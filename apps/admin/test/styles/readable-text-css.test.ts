@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -843,6 +843,25 @@ describe("the table of the Requests tab", () => {
     expect(sets(bodyOf(requests, `${box} .table td`), "overflow-wrap", "anywhere")).toBe(true);
     // "Oct 23, 2026, 10:14 AM UTC": balanced, it breaks after the date, not between 10:14 and AM.
     expect(sets(bodyOf(requests, `${box} .time-stack__utc`), "text-wrap", "balance")).toBe(true);
+  });
+});
+
+describe("a column that a narrow screen folds away", () => {
+  /** Every stylesheet under a directory, with the path from the root. */
+  const stylesheets = (dir: string): string[] =>
+    readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? stylesheets(`${dir}/${entry.name}`) : entry.name.endsWith(".css") ? [`${dir}/${entry.name}`] : [],
+    );
+
+  it("is out of the accessibility tree as well as out of sight, in every stylesheet of the admin: a folded cell that kept its text would have a screen reader read a number or a name twice, once in its column and once in the line that replaces it", () => {
+    // The recipe of a folded cell: no width, no padding, nothing painted outside it. The 12 of the tables that were converted to the boxed standard, and every one that comes.
+    const folded = stylesheets("apps/admin/src").flatMap((path) =>
+      parse(read(path))
+        .filter((rule) => sets(rule.body, "width", "0") && sets(rule.body, "padding", "0") && /(?:^|[;\s])overflow\s*:\s*hidden/.test(rule.body))
+        .map((rule) => ({ path, rule })),
+    );
+    expect(folded.length).toBeGreaterThanOrEqual(12);
+    for (const { path, rule } of folded) expect(sets(rule.body, "visibility", "hidden"), `${path}: ${rule.selector}`).toBe(true);
   });
 });
 

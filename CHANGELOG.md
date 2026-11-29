@@ -120,6 +120,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 ### Fixed
 
+- Keep a table column that a narrow screen folds away out of reach of screen readers, so they no longer read its numbers or names twice ([#2003](https://github.com/solarssk/admitto/pull/2003))
 - Keep the colour popover in Branding open when you click away to dismiss the system colour picker, instead of closing both at once ([#1964](https://github.com/solarssk/admitto/pull/1964))
 
 - Save an attendee's email in lower case when staff add or edit it, and refuse an address that differs from another's only in capitals ([#1781](https://github.com/solarssk/admitto/pull/1781))

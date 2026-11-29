@@ -57,6 +57,7 @@
     padding: 0;
     border: 0;
     overflow: hidden;
+    visibility: hidden;
     font-size: 0;
     line-height: 0;
     white-space: nowrap;

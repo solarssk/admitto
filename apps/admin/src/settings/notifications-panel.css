@@ -141,6 +141,7 @@
     padding: 0;
     border: 0;
     overflow: hidden;
+    visibility: hidden;
   }
 
   .item-table.notifications-recipients .table th.notifications-recipients__from-1280 {
@@ -162,6 +163,7 @@
     padding: 0;
     border: 0;
     overflow: hidden;
+    visibility: hidden;
   }
 
   .item-table.notifications-recipients .table th.notifications-recipients__from-1024 {
