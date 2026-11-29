@@ -116,6 +116,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the times of a registration request in the standard look, and the guest's own clock under the time of the request when the event kept the guest's time zone ([#1998](https://github.com/solarssk/admitto/pull/1998))
 - Keep the Requests table readable on narrower screens: the company moves under the guest below 1360 px and the last email under the status below 1180 px ([#1999](https://github.com/solarssk/admitto/pull/1999))
 - Show the guest's own clock under the time of each request in the Requests list, when the event kept the guest's time zone ([#2000](https://github.com/solarssk/admitto/pull/2000))
+- Show the Wallet push history in the standard boxed table, with the three counts under the scope below 1180 px and cards below 1024 px ([#2002](https://github.com/solarssk/admitto/pull/2002))
 
 ### Fixed
 

@@ -1,0 +1,125 @@
+/* The Wallet push history in the shared boxed table (components/item-table.css) from 1024px, and cards below it (`useIsDesktop(1024)` in EventWalletPanel.tsx). Every column has a
+   width, so a box wider than their sum is shared in proportion. From 1180px the table has all six columns (49.25rem in the 49.6rem of its box at that width, with the classic
+   scrollbar). Below it Updated, Skipped and Errored fold into one line under the scope and three columns are left (32rem in the 39.9rem of 1024px). The date is 12.25rem: the UTC
+   time ("Jun 07, 2026, 10:00 AM UTC") is one line in it from about 1280px and two balanced lines below, and a number column is 5.75rem for its heading in capitals. */
+
+/* Date, Status, Scope, Updated, Skipped, Errored. */
+.item-table.wallet-push-history-box .table :is(th, td):nth-child(1) {
+  width: 12.25rem;
+}
+
+.item-table.wallet-push-history-box .table :is(th, td):nth-child(2) {
+  width: 8.5rem;
+}
+
+.item-table.wallet-push-history-box .table :is(th, td):nth-child(3) {
+  width: 11.25rem;
+}
+
+.item-table.wallet-push-history-box .table :is(th, td):nth-child(4),
+.item-table.wallet-push-history-box .table :is(th, td):nth-child(5),
+.item-table.wallet-push-history-box .table :is(th, td):nth-child(6) {
+  width: 5.75rem;
+}
+
+/* A cell of a fixed layout cannot grow to fit a long word: a reason of a failed push with no break in it wraps instead of painting across the next cell. */
+.item-table.wallet-push-history-box .table td {
+  overflow-wrap: anywhere;
+}
+
+/* Numbers sit at the right of their column, with digits that line up, under a heading that sits there too. */
+.item-table.wallet-push-history-box .table :is(th, td).wallet-push-history__count {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The time of a row is one line when its column has the room and two balanced lines when it has not ("Jun 07, 2026," over "10:00 AM UTC"). */
+.item-table.wallet-push-history-box .time-stack__utc {
+  text-wrap: balance;
+}
+
+/* Why a push failed, under its badge: what the job stored, in the grey of every secondary text. */
+.wallet-push-history__error {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+}
+
+/* The three counts as one line under the scope: nothing on a screen with room for their columns. */
+.wallet-push-history__below-1180 {
+  display: none;
+  margin-top: var(--space-1);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  color: var(--text-muted);
+}
+
+@media (max-width: 1179px) {
+  /* No size for the text either: a hidden cell that kept its text would still be as tall as it, in a cell of no width. */
+  .item-table.wallet-push-history-box .table :is(th, td).wallet-push-history__from-1180 {
+    width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    font-size: 0;
+    line-height: 0;
+    white-space: nowrap;
+  }
+
+  .item-table.wallet-push-history-box .table :is(th, td).wallet-push-history__from-1180 > * {
+    display: none;
+  }
+
+  .item-table.wallet-push-history-box .wallet-push-history__below-1180 {
+    display: block;
+  }
+}
+
+/* Cards, below the width the table fits: one push each, in a box that looks like the table's (a border, rounded corners, hairlines between the cards). */
+.wallet-push-history__cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.wallet-push-history__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.wallet-push-history__item:last-child {
+  border-bottom: 0;
+}
+
+.wallet-push-history__item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.wallet-push-history__item-scope {
+  overflow-wrap: anywhere;
+}
+
+.wallet-push-history__item-counts {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* The placeholder is a block that holds the box (or the cards) and, after 8 seconds, the note that the wait is long. */
+.wallet-push-history__skeleton {
+  display: block;
+}
+
+.wallet-push-history__skeleton-note {
+  display: block;
+  padding-top: var(--space-2);
+  text-align: center;
+  color: var(--text-secondary);
+}

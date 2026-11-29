@@ -126,25 +126,10 @@
   margin-top: 0;
 }
 
-/* Wallet push history: unpadded Card so the table bleeds edge-to-edge on desktop (same framing
-   as Communication's Delivery log, communication.css's .communication-table-wrap), instead of
-   the padded-Card + negative-margin-bleed trick (.audit-log-table-wrap) this card used before -
-   the intro text and pagination footer need their own compensating padding since the Card body
-   itself no longer provides any. */
-.wallet-push-history-card__intro {
-  padding: var(--space-4) var(--space-4) var(--space-3);
-}
-
-.wallet-push-history-card__body-note {
-  padding: 0 var(--space-4) var(--space-4);
-}
-
-.wallet-push-history-table-wrap {
-  overflow-x: auto;
-}
-
-.wallet-push-history-card__footer {
-  padding: 0 var(--space-4) var(--space-4);
+/* Wallet push history: a padded Card whose table sits in the shared box (settings/wallet-push-history-table.css), so the intro only needs its own space
+   above the box. */
+.event-settings-page .wallet-push-history-card__intro {
+  margin-bottom: var(--space-4);
 }
 
 /* Tab bar + panels ------------------------------------------------------ */
