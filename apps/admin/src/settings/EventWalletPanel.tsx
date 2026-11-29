@@ -6,33 +6,26 @@ import {
   HintLabel,
   Input,
   Notice,
-  StatusBadge,
   Switch,
   Tooltip,
 } from "@admitto/ui";
 import { WALLET_MAPPING_PLACEHOLDERS } from "@admitto/wallet/passcreator-mapper";
 import { formatEventHoursRange } from "@admitto/shared/region-date-format";
 import { isMapReady, resolveAppleMapsUrl, resolveGoogleMapsUrl } from "@admitto/location";
-import type { WalletPushHistoryScope } from "../api/client.js";
 import type { EventCustomFieldDto, EventLocationDto, EventSettingsDto } from "../api/types.js";
-import { ActorOrViewerLocalTimeLine } from "../components/ActorOrViewerLocalTimeLine.js";
 import { PaginationFooter } from "../components/PaginationFooter.js";
 import { RefetchRegion } from "../components/RefetchRegion.js";
 import { RetryEmptyState } from "../components/RetryEmptyState.js";
-import { RowsSkeleton } from "../components/RowsSkeleton.js";
 import { useCardLoad } from "../hooks/useCardLoad.js";
+import { useIsDesktop } from "../hooks/useIsDesktop.js";
 import type { WalletPushHistoryState } from "../hooks/useEventSettingsWalletTab.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { SamsungWalletIcon } from "../components/SamsungWalletIcon.js";
-import { TimeStack } from "../components/TimeStack.js";
 import type { EventSettingsFormPanelProps, SettingsForm } from "../pages/EventSettingsPage.js";
 import { walletTestFingerprint, type WalletExpirationTest } from "./walletExpirationTest.js";
-import {
-  formatUtcDateTime,
-  formatWalletDatePreview,
-  formatWalletDatePreviewShort,
-} from "../utils/event-dates.js";
+import { formatWalletDatePreview, formatWalletDatePreviewShort } from "../utils/event-dates.js";
 import { EVENT_TYPE_LABELS } from "./eventTypeOptions.js";
+import { WalletPushHistoryRows, WalletPushHistorySkeleton } from "./WalletPushHistoryTable.js";
 import { NO_AUTOFILL_PROPS, SecretFieldRow, SettingsFooter } from "./mailTransportFormParts.js";
 import {
   buildWalletCustomFieldOptions,
@@ -225,30 +218,8 @@ export function computeWalletPlaceholderPreview(
 const WALLET_PUSH_HISTORY_PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 export const WALLET_PUSH_HISTORY_PAGE_SIZE_DEFAULT = 10;
 
-/** This is when the push job ran on the server, not an event-schedule fact - always UTC-primary
- * with the triggering admin's own local time underneath, same as Delivery log's "Sent / Queued"
- * column. Deliberately not event-timezone: an admin in one timezone triggering a push for an
- * event venue in another would otherwise see neither their own clock nor a real operational
- * instant, just a third, unrelated time. */
-const WALLET_PUSH_HISTORY_TIME_HINT =
-  "Top: when this ran, in UTC. Below: the same moment in the local time of whoever's browser triggered it, when known.";
-
 interface WalletPushHistoryCardProps {
   readonly history: WalletPushHistoryState;
-}
-
-/** "3 attendees", "Whole event · location update" - the scope column's text. `null` (a job from
- * before this field existed) reads as an em-dash rather than a blank cell, so it's visibly "we
- * don't know" and not confused with a genuinely-scopeless push. */
-function describeWalletPushScope(scope: WalletPushHistoryScope | null): string {
-  if (!scope) return "—";
-  if (scope.kind === "attendee_ids") {
-    return `${scope.count} ${scope.count === 1 ? "attendee" : "attendees"}`;
-  }
-  if (scope.reason === "location") return "Whole event · location update";
-  if (scope.reason === "settings") return "Whole event · settings update";
-  if (scope.reason === "manual") return "Whole event · manual push";
-  return "Whole event";
 }
 
 /** Recent wallet_push jobs for this event, from the async job system's own triggers (bulk
@@ -259,6 +230,7 @@ function describeWalletPushScope(scope: WalletPushHistoryScope | null): string {
  * its own separate history there. */
 function WalletPushHistoryCard({ history }: WalletPushHistoryCardProps) {
   const { list, page, pageSize, setPage, setPageSize } = history;
+  const isDesktop = useIsDesktop(1024);
   const card = useCardLoad(list);
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
@@ -267,11 +239,7 @@ function WalletPushHistoryCard({ history }: WalletPushHistoryCardProps) {
 
   let body: ReactNode;
   if (!card.gate.showContent || card.idle) {
-    body = (
-      <div className="wallet-push-history-card__body-note">
-        <RowsSkeleton label="Loading wallet push history" held={!card.gate.showIndicator} slow={card.slow} rows={3} rowHeight={54} />
-      </div>
-    );
+    body = <WalletPushHistorySkeleton held={!card.gate.showIndicator} slow={card.slow} desktop={isDesktop} />;
   } else if (card.failure.error) {
     body = (
       <RetryEmptyState
@@ -291,75 +259,35 @@ function WalletPushHistoryCard({ history }: WalletPushHistoryCardProps) {
             description="Pushes appear here after a bulk wallet push for this event, such as a ticket-type change."
           />
         ) : (
-          <div className="wallet-push-history-table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>
-                    <HintLabel hint={WALLET_PUSH_HISTORY_TIME_HINT}>Date</HintLabel>
-                  </th>
-                  <th>Status</th>
-                  <th>Scope</th>
-                  <th>Updated</th>
-                  <th>Skipped</th>
-                  <th>Errored</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((entry) => (
-                  <tr key={entry.id}>
-                    <td>
-                      <TimeStack primary={formatUtcDateTime(entry.created_at)}>
-                        {entry.client_timezone && (
-                          <ActorOrViewerLocalTimeLine iso={entry.created_at} actorTimezone={entry.client_timezone} />
-                        )}
-                      </TimeStack>
-                    </td>
-                    <td>
-                      <StatusBadge status={entry.status} />
-                      {entry.status === "failed" && entry.error && (
-                        <div style={{ color: "var(--text-muted)" }}>{entry.error}</div>
-                      )}
-                    </td>
-                    <td>{describeWalletPushScope(entry.scope)}</td>
-                    <td>{entry.reissued}</td>
-                    <td>{entry.skipped}</td>
-                    <td>{entry.errored}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <WalletPushHistoryRows rows={rows} isDesktop={isDesktop} />
         )}
       </RefetchRegion>
     );
   }
 
   return (
-    <Card title="Wallet push history" className="event-settings-card wallet-push-history-card" padded={false}>
+    <Card title="Wallet push history" className="event-settings-card wallet-push-history-card">
       <p className="settings-card-intro wallet-push-history-card__intro">
         Automatic refreshes of data already on an issued pass, triggered by a ticket-type change
         or a relevant settings save. For a custom message, use Communication &gt; Wallets.
       </p>
       {body}
       {total > 0 && (
-        <div className="wallet-push-history-card__footer">
-          <PaginationFooter
-            idPrefix="wallet-push-history"
-            page={safePage}
-            pageSize={pageSize}
-            totalPages={totalPages}
-            totalRows={total}
-            pageSizeOptions={WALLET_PUSH_HISTORY_PAGE_SIZE_OPTIONS}
-            busy={list.refreshing || list.loading}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setPage(1);
-            }}
-            onPrevious={() => setPage(Math.max(1, safePage - 1))}
-            onNext={() => setPage(safePage + 1)}
-          />
-        </div>
+        <PaginationFooter
+          idPrefix="wallet-push-history"
+          page={safePage}
+          pageSize={pageSize}
+          totalPages={totalPages}
+          totalRows={total}
+          pageSizeOptions={WALLET_PUSH_HISTORY_PAGE_SIZE_OPTIONS}
+          busy={list.refreshing || list.loading}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          onPrevious={() => setPage(Math.max(1, safePage - 1))}
+          onNext={() => setPage(safePage + 1)}
+        />
       )}
     </Card>
   );

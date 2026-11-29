@@ -1200,6 +1200,33 @@ describe("EventSettingsPage tabs", () => {
     expect(localTimeLines[0]!.textContent).toMatch(/\d{1,2}:\d{2}/);
   });
 
+  it("draws the push history in the shared box from 1024px and as cards below it", async () => {
+    const queries: string[] = [];
+    vi.stubGlobal("matchMedia", (query: string) => {
+      queries.push(query);
+      return { matches: query === "(min-width: 1024px)", media: query, addEventListener: () => undefined, removeEventListener: () => undefined };
+    });
+    const item = { id: "job-1", created_at: "2026-06-07T10:00:00.000Z", client_timezone: null, reissued: 3, skipped: 1, errored: 0, status: "succeeded" as const, error: null, scope: null };
+    vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
+    vi.mocked(fetchWalletPushHistory).mockResolvedValueOnce({ items: [item], total: 1 });
+    renderSettings("/admin/events/evt-1/settings?tab=wallet");
+
+    await screen.findByText("Succeeded");
+    expect(document.querySelector(".item-table.wallet-push-history-box table")).toBeTruthy();
+    expect(document.querySelector(".wallet-push-history__cards")).toBeNull();
+    expect(queries).toContain("(min-width: 1024px)");
+
+    cleanup();
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
+    vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
+    vi.mocked(fetchWalletPushHistory).mockResolvedValueOnce({ items: [item], total: 1 });
+    renderSettings("/admin/events/evt-1/settings?tab=wallet");
+
+    await screen.findByText("Succeeded");
+    expect(document.querySelector(".wallet-push-history__cards")).toBeTruthy();
+    expect(document.querySelector(".wallet-push-history-box")).toBeNull();
+  });
+
   it("shows an em-dash scope for a job that predates the scope field", async () => {
     vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
     vi.mocked(fetchWalletPushHistory).mockResolvedValueOnce({
