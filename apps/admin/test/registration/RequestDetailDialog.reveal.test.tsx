@@ -54,7 +54,7 @@ async function openWindow({ waitForAnswers = true } = {}) {
   fireEvent.click(openButton("r1") as HTMLElement);
   const box = await screen.findByRole("dialog", { name: "Ann Kowalska" });
   // The window opens before the request is read and draws its sections when the read comes back, which a slow runner may do later.
-  if (waitForAnswers) await within(box).findByRole("heading", { name: "Answers" });
+  if (waitForAnswers) await within(box).findByRole("heading", { name: "What the guest wrote" });
   return box;
 }
 const sectionOf = (box: HTMLElement, title: string) => within(box).getByRole("heading", { name: title }).parentElement as HTMLElement;
@@ -83,10 +83,10 @@ afterEach(() => {
 });
 
 describe("a request's sensitive answers", { timeout: 30_000 }, () => {
-  it("shows an ordinary answer, and the sensitive questions as hidden, in the Answers and the Companion sections", async () => {
+  it("shows an ordinary answer, and the sensitive questions as hidden, in the sections of what the guest wrote and of the companion", async () => {
     const box = await openWindow();
 
-    const answers = sectionOf(box, "Answers");
+    const answers = sectionOf(box, "What the guest wrote");
     expect(within(answers).getByText("M")).toBeTruthy();
     expect(within(answers).getByText("Accessibility needs").parentElement?.textContent).toContain("Hidden");
     const companion = sectionOf(box, "Companion");
@@ -94,32 +94,32 @@ describe("a request's sensitive answers", { timeout: 30_000 }, () => {
     expect(reveal.request).not.toHaveBeenCalled();
   });
 
-  it("draws the Answers section for the sensitive questions alone when the guest gave no ordinary answer", async () => {
+  it("draws the section of what the guest wrote for the sensitive questions alone when the guest gave no ordinary answer", async () => {
     api.fetchRegistration.mockResolvedValue(detail("r1", { custom_data: {}, companions: [] }));
 
     const box = await openWindow();
 
-    const answers = sectionOf(box, "Answers");
+    const answers = sectionOf(box, "What the guest wrote");
     expect(within(answers).getByText("Accessibility needs").parentElement?.textContent).toContain("Hidden");
     expect(within(answers).queryByText("Shirt size")).toBeNull();
   });
 
-  it("draws no Answers section when there is no answer and no sensitive question for the guest", async () => {
+  it("draws no section of what the guest wrote when there is no answer, no company, no department and no sensitive question for the guest", async () => {
     api.fetchEventCustomFields.mockResolvedValue([field("shirt", "Shirt size")]);
     api.fetchRegistration.mockResolvedValue(detail("r1", { custom_data: {}, companions: [] }));
 
     const box = await openWindow({ waitForAnswers: false });
-    // A section that only the ready window has: until it is there the Answers section may be missing only because the read has not come back.
+    // A section that only the ready window has: until it is there the section of what the guest wrote may be missing only because the read has not come back.
     await within(box).findByRole("heading", { name: "Emails" });
 
-    expect(within(box).queryByRole("heading", { name: "Answers" })).toBeNull();
+    expect(within(box).queryByRole("heading", { name: "What the guest wrote" })).toBeNull();
   });
 
   it("shows each person's answers from their own button, one call and one audit entry for each", async () => {
     const box = await openWindow();
 
-    await show(sectionOf(box, "Answers"), "guest");
-    expect(within(sectionOf(box, "Answers")).getByText(SECRET)).toBeTruthy();
+    await show(sectionOf(box, "What the guest wrote"), "guest");
+    expect(within(sectionOf(box, "What the guest wrote")).getByText(SECRET)).toBeTruthy();
     expect(reveal.request).toHaveBeenCalledWith("evt-1", "r1");
     expect(within(sectionOf(box, "Companion")).queryByText(COMPANION_SECRET)).toBeNull();
 
@@ -132,7 +132,7 @@ describe("a request's sensitive answers", { timeout: 30_000 }, () => {
     assignments = [{ role: "operator", scope_type: "event", scope_id: "evt-1" } as RoleAssignment];
     const box = await openWindow();
     expect(within(box).queryByRole("button", { name: /Show sensitive answers/ })).toBeNull();
-    expect(within(sectionOf(box, "Answers")).getByText("Accessibility needs").parentElement?.textContent).toContain("Hidden");
+    expect(within(sectionOf(box, "What the guest wrote")).getByText("Accessibility needs").parentElement?.textContent).toContain("Hidden");
     cleanup();
 
     assignments = [makeOrgAdminAssignment({ scope_id: "org-other" })];
@@ -144,24 +144,24 @@ describe("a request's sensitive answers", { timeout: 30_000 }, () => {
     reveal.request.mockRejectedValue(new ApiError(404, "not_found", "not_found"));
     const box = await openWindow();
 
-    await show(sectionOf(box, "Answers"), "guest");
+    await show(sectionOf(box, "What the guest wrote"), "guest");
 
     expect(within(box).getByRole("alert").textContent).toBe(CODE_MESSAGES.not_found);
-    expect(within(sectionOf(box, "Answers")).getByText("Accessibility needs").parentElement?.textContent).toContain("Hidden");
+    expect(within(sectionOf(box, "What the guest wrote")).getByText("Accessibility needs").parentElement?.textContent).toContain("Hidden");
   });
 
   it("drops the answers when the window is closed, and shows the mask again when it is opened again", async () => {
     const box = await openWindow();
-    await show(sectionOf(box, "Answers"), "guest");
+    await show(sectionOf(box, "What the guest wrote"), "guest");
 
     fireEvent.click(within(box).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.body.textContent).not.toContain(SECRET);
     fireEvent.click(openButton("r1") as HTMLElement);
     const again = await screen.findByRole("dialog", { name: "Ann Kowalska" });
-    await within(again).findByRole("heading", { name: "Answers" });
+    await within(again).findByRole("heading", { name: "What the guest wrote" });
 
-    expect(within(sectionOf(again, "Answers")).getByText("Accessibility needs").parentElement?.textContent).toContain("Hidden");
+    expect(within(sectionOf(again, "What the guest wrote")).getByText("Accessibility needs").parentElement?.textContent).toContain("Hidden");
   });
 
   it("draws no block for a request of an event that has no sensitive question", async () => {
