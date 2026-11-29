@@ -68,6 +68,12 @@ export type RegistrationListItemDto = {
   status: RegistrationStatus;
   created_at: string;
   companions_count: number;
+  /**
+   * The IANA time zone of the guest's browser, for the guest's own clock under the time of the request. Null when the event did not keep it
+   * (`keep_origin`) or the browser sent none. Personal data of the guest, like the rest of the origin: only the zone is here, never the
+   * address, the country or the region, which stay in the window of one request.
+   */
+  time_zone: string | null;
   /** The mail queued last for this registration; null when none was queued. */
   last_mail: RegistrationMailBriefDto | null;
 };
@@ -168,6 +174,7 @@ const LIST_SELECT = {
   confirm_expires_at: true,
   created_at: true,
   companions: true,
+  submitted_timezone: true,
 } as const satisfies Prisma.RegistrationSelect;
 
 const DETAIL_SELECT = {
@@ -254,6 +261,7 @@ function serializeListItem(row: ListRow, lastMail: RegistrationMailBriefDto | un
     status: row.status as RegistrationStatus,
     created_at: row.created_at.toISOString(),
     companions_count: Array.isArray(row.companions) ? row.companions.length : 0,
+    time_zone: row.submitted_timezone,
     last_mail: lastMail ?? null,
   };
 }

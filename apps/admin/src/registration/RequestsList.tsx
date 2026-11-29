@@ -146,7 +146,7 @@ function RequestTableRow({ row, selected, onToggle, onOpen }: Readonly<RowProps>
         <RequestMail mail={row.last_mail} />
       </td>
       <td>
-        <RequestSentTime iso={row.created_at} timeZone={null} />
+        <RequestSentTime iso={row.created_at} timeZone={row.time_zone} />
       </td>
     </tr>
   );
@@ -167,7 +167,7 @@ function RequestCard({ row, selected, onToggle, onOpen }: Readonly<RowProps>) {
         {affiliation ? <span className="registration-requests__affiliation">{affiliation}</span> : null}
         <div className="registration-requests__card-facts">
           <RequestStatus status={row.status} />
-          <RequestSentTime iso={row.created_at} timeZone={null} />
+          <RequestSentTime iso={row.created_at} timeZone={row.time_zone} />
         </div>
         <div className="registration-requests__card-mail">
           <span className="registration-requests__card-label">Last email</span>

@@ -25,6 +25,7 @@ export function request(id: string, over: Partial<RegistrationListItemDto> = {})
     status: "pending",
     created_at: "2026-10-23T10:14:00.000Z",
     companions_count: 0,
+    time_zone: null,
     last_mail: null,
     ...over,
   };

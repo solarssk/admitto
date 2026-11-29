@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import type { RegistrationListDto } from "../../src/api/types.js";
 import { reportApiError } from "../../src/connection/ConnectionStateProvider.js";
+import { formatZonedClockTime } from "../../src/utils/event-dates.js";
 import { LOAD_TIMEOUT_MESSAGE, SLOW_NOTICE_TEXT } from "../../src/utils/loading-timing.js";
 import { advanceTimers, deferred, hangUntilAborted, isOff, mockMatchMedia } from "../test-utils.js";
 import { answer, bodyRows, counts, guestNames, renderTab, request, requestsPanel, table } from "./requestsFixtures.js";
@@ -251,8 +252,33 @@ describe("RegistrationRequestsTab: the requests", () => {
     // The zone is its own element, quiet as in every other time (time-stack.css), and the time is the primary line of a time stack.
     expect(time.querySelector(".time-stack__zone")?.textContent).toBe(" UTC");
     expect(time.closest(".time-stack__utc")).toBeTruthy();
-    // The list is not sent the zone of a guest's browser, so it has no clock of theirs: the viewer's own is never put in its place.
+    // The request kept no zone of the guest's browser: it has no clock of theirs, and the viewer's own is never put in its place.
     expect(row.querySelector(".time-stack__local")).toBeNull();
+  });
+
+  it("shows the guest's own clock under the time of a request that kept the guest's zone, in the table and in the cards, and none under one that kept none", async () => {
+    fetchRegistrations.mockResolvedValue(
+      answer([request("r1", { time_zone: "Asia/Tokyo" }), request("r2", { time_zone: null }), request("r3", { time_zone: "America/New_York", created_at: "2026-10-23T22:30:00.000Z" })]),
+    );
+    renderTab();
+    await listLoaded();
+
+    const [tokyo, none, newYork] = bodyRows().map((row) => row.querySelector(".time-stack__local"));
+    // The line says whose clock it is, to a screen reader too, and shows the instant in the zone the guest's browser reported.
+    expect(tokyo?.textContent).toContain("Guest's local time");
+    expect(tokyo?.textContent).toContain(formatZonedClockTime("2026-10-23T10:14:00.000Z", "Asia/Tokyo"));
+    expect(none).toBeNull();
+    expect(newYork?.textContent).toContain(formatZonedClockTime("2026-10-23T22:30:00.000Z", "America/New_York"));
+    // The time above it stays the UTC one: the guest's clock is the second line, not a replacement.
+    expect(bodyRows()[0]!.querySelector(".time-stack__utc time")?.getAttribute("datetime")).toBe("2026-10-23T10:14:00.000Z");
+
+    cleanup();
+    mockMatchMedia(false);
+    renderTab();
+    const list = await screen.findByRole("list", { name: "Requests" });
+    const cards = within(list).getAllByRole("listitem");
+    expect(cards[0]!.querySelector(".time-stack__local")?.textContent).toContain(formatZonedClockTime("2026-10-23T10:14:00.000Z", "Asia/Tokyo"));
+    expect(cards[1]!.querySelector(".time-stack__local")).toBeNull();
   });
 
   it("marks a guest who brings someone, and says so to a screen reader", async () => {

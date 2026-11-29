@@ -151,7 +151,7 @@ The column shows the email the guest was sent last, and what happened to it.
 **Other things on a row**
 
 - **+1** after a name means the guest brings someone, who takes a seat too.
-- The time under **Registered** is in UTC, with the zone in grey after the time. A request has no time zone of its own, and every staff member reads the same time. The window of the request adds the guest's own clock when the event kept the guest's time zone.
+- The time under **Registered** is in UTC, with the zone in grey after the time. A request has no time zone of its own, and every staff member reads the same time. When the event kept the guest's time zone, the guest's own clock is under it, in the list and in the window of the request.
 - An address or a name that is long wraps. It is never cut.
 
 ## What changes after this action
