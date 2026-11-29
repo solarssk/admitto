@@ -846,6 +846,80 @@ describe("the table of the Requests tab", () => {
   });
 });
 
+describe("the Wallet push history table", () => {
+  const wallet = parse(read("apps/admin/src/settings/wallet-push-history-table.css"));
+  const settingsPage = parse(read("apps/admin/src/pages/event-settings-page.css"));
+  const box = ".item-table.wallet-push-history-box";
+  // The three counts share one rule, so a column is found by the selector list that names it.
+  const width = (column: number) => {
+    const selector = `${box} .table :is(th, td):nth-child(${column})`;
+    const rule = wallet.find((r) => r.media === null && r.selector.includes(selector));
+    expect(rule, `no rule for column ${column}`).toBeDefined();
+    return rem(rule!.body, "width");
+  };
+  const sum = (...columns: number[]) => columns.reduce((total, column) => total + width(column), 0);
+  const CLASSIC_SCROLLBAR = 15 / 16;
+
+  it("fits its six columns in the box at 1180px and the three that stay below it at 1024px, with the classic scrollbar, since a fixed layout paints past its box when they add up to more", () => {
+    // Date, Status, Scope, Updated, Skipped, Errored.
+    expect(sum(1, 2, 3, 4, 5, 6)).toBeLessThanOrEqual(boxRem(1180) - CLASSIC_SCROLLBAR);
+    expect(sum(1, 2, 3)).toBeLessThanOrEqual(boxRem(1024) - CLASSIC_SCROLLBAR);
+  });
+
+  it("gives every column a width, so that a wider box is shared in proportion, and the three counts one width so that their headings and numbers line up", () => {
+    for (const column of [1, 2, 3, 4, 5, 6]) expect(Number.isFinite(width(column)), `column ${column}`).toBe(true);
+    expect(wallet.some((rule) => [4, 5, 6].every((column) => rule.selector.includes(`:nth-child(${column})`)))).toBe(true);
+  });
+
+  it("sets the counts at the right of their columns, in digits that line up, under headings that sit there too", () => {
+    const counts = bodyOf(wallet, `${box} .table :is(th, td).wallet-push-history__count`);
+    expect(sets(counts, "text-align", "right")).toBe(true);
+    expect(sets(counts, "font-variant-numeric", "tabular-nums")).toBe(true);
+  });
+
+  it("folds the three counts below 1180px into a line under the scope, and shows that line only there", () => {
+    const folded = bodyOf(wallet, `${box} .table :is(th, td).wallet-push-history__from-1180`, "@media (max-width: 1179px)");
+    expect(sets(folded, "width", "0")).toBe(true);
+    // A hidden cell that kept the size of its text would still be as tall as it, and a second size after the first would win over it.
+    expect(sets(folded, "font-size", "0")).toBe(true);
+    expect(folded.match(/(?:^|[;\s])font-size\s*:/g)).toHaveLength(1);
+    expect(sets(folded, "white-space", "nowrap")).toBe(true);
+    // The numbers are in the line under the scope: a folded cell that stayed in the accessibility tree would have a screen reader read each of them twice.
+    expect(sets(folded, "visibility", "hidden")).toBe(true);
+    expect(sets(bodyOf(wallet, `${box} .wallet-push-history__below-1180`, "@media (max-width: 1179px)"), "display", "block")).toBe(true);
+    expect(sets(bodyOf(wallet, ".wallet-push-history__below-1180"), "display", "none")).toBe(true);
+  });
+
+  it("wraps a long word in any cell, balances a time that does not fit on one line, and keeps the reason of a failed push in the grey of a secondary text", () => {
+    expect(sets(bodyOf(wallet, `${box} .table td`), "overflow-wrap", "anywhere")).toBe(true);
+    expect(sets(bodyOf(wallet, `${box} .time-stack__utc`), "text-wrap", "balance")).toBe(true);
+    expect(sets(bodyOf(wallet, ".wallet-push-history__error"), "color", "var\\(--text-muted\\)")).toBe(true);
+  });
+
+  it("keeps the shared fixed layout: no minimum width, no automatic layout and no sideways scroll of its own", () => {
+    for (const rule of wallet.filter((r) => r.selector.includes("wallet-push-history-box"))) {
+      for (const property of ["min-width", "table-layout", "overflow-x"]) expect(declares(rule.body, property), `${rule.selector} ${property}`).toBe(false);
+    }
+  });
+
+  it("has a card that is a padded Card with its intro apart from the box, and none of the insets of the unpadded card it was before", () => {
+    for (const gone of [".wallet-push-history-table-wrap", ".wallet-push-history-card__body-note", ".wallet-push-history-card__footer"]) {
+      expect(settingsPage.some((rule) => rule.selector.includes(gone)), gone).toBe(false);
+    }
+    const intro = bodyOf(settingsPage, ".event-settings-page .wallet-push-history-card__intro");
+    expect(sets(intro, "margin-bottom", "var\\(--space-4\\)")).toBe(true);
+    expect(declares(intro, "padding")).toBe(false);
+  });
+
+  it("gives the cards a box that looks like the table's: a border, rounded corners and a hairline between the cards", () => {
+    const cards = bodyOf(wallet, ".wallet-push-history__cards");
+    expect(sets(cards, "border", "1px solid var\\(--border\\)")).toBe(true);
+    expect(sets(cards, "overflow", "hidden")).toBe(true);
+    expect(sets(bodyOf(wallet, ".wallet-push-history__item"), "border-bottom", "1px solid var\\(--border\\)")).toBe(true);
+    expect(sets(bodyOf(wallet, ".wallet-push-history__item:last-child"), "border-bottom", "0")).toBe(true);
+  });
+});
+
 describe("a column that a narrow screen folds away", () => {
   /** Every stylesheet under a directory, with the path from the root. */
   const stylesheets = (dir: string): string[] =>
