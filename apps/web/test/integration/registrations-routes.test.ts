@@ -132,7 +132,7 @@ type SeedRegistration = {
   decidedAt?: Date | null;
   decidedBy?: string | null;
   locale?: string | null;
-  origin?: { ip: string; timeZone: string; country: string; region: string };
+  origin?: { ip: string; timeZone: string | null; country: string; region: string | null };
 };
 
 /** Writes one registration that satisfies the table's constraints: an accepted one gets its attendee, one
@@ -370,13 +370,35 @@ describe("the list", () => {
         status: "pending",
         created_at: "2026-10-01T10:00:00.000Z",
         companions_count: 1,
+        // The one part of the origin the list carries: the guest's clock under the time of the request needs the zone, and nothing else of it.
+        time_zone: ORIGIN.timeZone,
         last_mail: null,
       },
     ]);
     const raw = JSON.stringify(body);
-    for (const leaked of ["vegan", "Plus One", "newsletter", "locale", "consents", "custom_data", "decided", ORIGIN.ip, ORIGIN.timeZone, ORIGIN.region, "origin"]) {
+    for (const leaked of ["vegan", "Plus One", "newsletter", "locale", "consents", "custom_data", "decided", ORIGIN.ip, ORIGIN.country, ORIGIN.region, "origin", "submitted"]) {
       expect(raw).not.toContain(leaked);
     }
+  });
+
+  it("sends the time zone of a request that kept one, and null for one that kept none", async () => {
+    const kept = await addRegistration({ id: "reg-zone-kept", email: "kept@example.com", createdAt: new Date("2026-10-01T10:00:00.000Z"), origin: ORIGIN });
+    const none = await addRegistration({ id: "reg-zone-none", email: "none@example.com", createdAt: new Date("2026-10-01T11:00:00.000Z") });
+    // A request whose browser sent no zone, kept with the rest of an origin: the address is not the zone, so the zone is still null.
+    const noZone = await addRegistration({
+      id: "reg-zone-missing",
+      email: "missing@example.com",
+      createdAt: new Date("2026-10-01T12:00:00.000Z"),
+      origin: { ip: ORIGIN.ip, timeZone: null, country: ORIGIN.country, region: null },
+    });
+
+    const body = await list();
+
+    expect(body.items.map((item) => [item.id, item.time_zone])).toEqual([
+      [kept, ORIGIN.timeZone],
+      [none, null],
+      [noZone, null],
+    ]);
   });
 
   it("sends no cache header that would let a shared cache keep a guest's data", async () => {
