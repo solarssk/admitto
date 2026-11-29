@@ -54,12 +54,14 @@
 }
 
 @media (max-width: 1179px) {
-  /* No size for the text either: a hidden cell that kept its text would still be as tall as it, in a cell of no width. */
+  /* No size for the text either: a hidden cell that kept its text would still be as tall as it, in a cell of no width. And not read either: the numbers are in the
+     line under the scope, so a screen reader would read each of them twice (`visibility` keeps the cell, and its zero width, where it is in the layout). */
   .item-table.wallet-push-history-box .table :is(th, td).wallet-push-history__from-1180 {
     width: 0;
     padding: 0;
     border: 0;
     overflow: hidden;
+    visibility: hidden;
     font-size: 0;
     line-height: 0;
     white-space: nowrap;

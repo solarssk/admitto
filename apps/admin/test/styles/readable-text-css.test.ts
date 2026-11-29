@@ -884,6 +884,8 @@ describe("the Wallet push history table", () => {
     expect(sets(folded, "font-size", "0")).toBe(true);
     expect(folded.match(/(?:^|[;\s])font-size\s*:/g)).toHaveLength(1);
     expect(sets(folded, "white-space", "nowrap")).toBe(true);
+    // The numbers are in the line under the scope: a folded cell that stayed in the accessibility tree would have a screen reader read each of them twice.
+    expect(sets(folded, "visibility", "hidden")).toBe(true);
     expect(sets(bodyOf(wallet, `${box} .wallet-push-history__below-1180`, "@media (max-width: 1179px)"), "display", "block")).toBe(true);
     expect(sets(bodyOf(wallet, ".wallet-push-history__below-1180"), "display", "none")).toBe(true);
   });
