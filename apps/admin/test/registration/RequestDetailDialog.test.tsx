@@ -121,8 +121,8 @@ describe("opening a request", () => {
 
     await advanceTimers(200);
     expect(box.querySelector(".at-loading-hold")).toBeNull();
-    expect(within(box).getByText("Request", { selector: "h3" })).toBeTruthy();
-    expect(within(box).getByText("Emails", { selector: "h3" })).toBeTruthy();
+    // The placeholder starts as the window does: what the guest wrote, then the request, then the emails.
+    expect([...box.querySelectorAll("h3")].map((heading) => heading.textContent)).toEqual(["What the guest wrote", "Request", "Emails"]);
 
     await advanceTimers(8000);
     expect(within(box).getByText(SLOW_NOTICE_TEXT)).toBeTruthy();
@@ -130,6 +130,73 @@ describe("opening a request", () => {
 });
 
 describe("what a request says", () => {
+  it("starts with what the guest wrote, then the people the guest brings, then the request itself, where it came from, the consents and the emails", async () => {
+    api.fetchEventCustomFields.mockResolvedValue([field("diet", "Diet")]);
+    api.fetchRegistration.mockResolvedValue(
+      detail("r1", {
+        company: "Northwind Ltd",
+        department: "Marketing",
+        custom_data: { diet: "Vegan" },
+        companions: [{ name: "Wiktoria Kowalska", custom_data: null }],
+        consents: { newsletter: "2026-10-23T10:14:00.000Z" },
+        origin: { ip: "203.0.113.7", time_zone: "Asia/Tokyo", country: "JP", region: null },
+      }),
+    );
+    renderTab({ search: EVERY_STATE });
+    await loaded();
+
+    const box = await openRequest("r1", "Ann Kowalska");
+    await within(box).findByText("Emails", { selector: "h3" });
+
+    // What staff open a request to read comes first: the guest's own words, and the person they bring. The facts of the request itself follow.
+    expect([...box.querySelectorAll("h3")].map((heading) => heading.textContent)).toEqual([
+      "What the guest wrote",
+      "Companion",
+      "Request",
+      "Where it came from",
+      "Consents",
+      "Emails",
+    ]);
+  });
+
+  it("holds the company and the department the guest typed with their answers, and the facts of the request apart from them", async () => {
+    api.fetchEventCustomFields.mockResolvedValue([field("diet", "Diet")]);
+    api.fetchRegistration.mockResolvedValue(detail("r1", { company: "Northwind Ltd", department: "Marketing", custom_data: { diet: "Vegan" } }));
+    renderTab({ search: EVERY_STATE });
+    await loaded();
+
+    const box = await openRequest("r1", "Ann Kowalska");
+    await within(box).findByText("Request", { selector: "h3" });
+
+    const written = sectionOf(box, "What the guest wrote");
+    expect([...written.querySelectorAll("dt")].map((label) => label.textContent)).toEqual(["Company", "Department", "Diet"]);
+    expect(valueOf(written, "Company")).toBe("Northwind Ltd");
+    expect(valueOf(written, "Department")).toBe("Marketing");
+    expect(valueOf(written, "Diet")).toBe("Vegan");
+    // The request's own section holds what happened to it, not what the guest typed.
+    expect([...sectionOf(box, "Request").querySelectorAll("dt")].map((label) => label.textContent)).toEqual([
+      "Status",
+      "Sent",
+      "Address confirmed",
+      "Terms accepted",
+      "Decision",
+    ]);
+  });
+
+  it("draws what the guest wrote for a company alone, with no question asked, and shows the copies the server keeps in the answers only once", async () => {
+    // The server mirrors the company and the department into the answers on every write: they are the typed rows, and not answers a second time.
+    api.fetchRegistration.mockResolvedValue(detail("r1", { company: "Northwind Ltd", department: "Marketing", custom_data: { company: "Northwind Ltd", department: "Marketing" } }));
+    renderTab({ search: EVERY_STATE });
+    await loaded();
+
+    const box = await openRequest("r1", "Ann Kowalska");
+    await within(box).findByText("Request", { selector: "h3" });
+
+    const written = sectionOf(box, "What the guest wrote");
+    expect([...written.querySelectorAll("dt")].map((label) => label.textContent)).toEqual(["Company", "Department"]);
+    expect(within(box).getAllByText("Northwind Ltd")).toHaveLength(1);
+  });
+
   it("lists the request: its state, when it was sent and decided and by whom, the address check, the terms and the company, each time in UTC", async () => {
     api.fetchRegistration.mockResolvedValue(
       detail("r1", {
@@ -273,7 +340,7 @@ describe("what a request says", () => {
     await loaded();
 
     const box = await openRequest("r1", "Ann Kowalska");
-    await within(box).findByText("Answers");
+    await within(box).findByText("What the guest wrote");
 
     expect(valueOf(box, "Parking plate")).toBe("WX 12345");
     expect(valueOf(box, "Needs the shuttle")).toBe("Yes");
@@ -292,14 +359,14 @@ describe("what a request says", () => {
     await loaded();
 
     const box = await openRequest("r1", "Ann Kowalska");
-    await within(box).findByText("Answers");
+    await within(box).findByText("What the guest wrote");
     expect(within(box).getByText("Anything we should know?", { selector: "dt" }).parentElement?.classList.contains("request-detail__wide")).toBe(true);
     fireEvent.click(within(box).getByRole("button", { name: "Close" }));
 
     api.fetchRegistration.mockResolvedValue(detail("r2", { custom_data: null }));
     const second = await openRequest("r2", "Bo Lee");
     await within(second).findByText("Request");
-    expect(within(second).queryByText("Answers")).toBeNull();
+    expect(within(second).queryByText("What the guest wrote")).toBeNull();
   });
 
   it("names the extra consents by their titles, and says when each was given", async () => {
@@ -349,7 +416,7 @@ describe("what a request says", () => {
     await within(box).findByText("Companion");
 
     const companion = sectionOf(box, "Companion");
-    const guest = sectionOf(box, "Answers");
+    const guest = sectionOf(box, "What the guest wrote");
     expect(valueOf(companion, "Badge name")).toBe("Wika");
     expect(within(companion).queryByText("Diet", { selector: "dt" })).toBeNull();
     expect(valueOf(guest, "Diet")).toBe("None");
@@ -382,7 +449,7 @@ describe("what a request says", () => {
     await loaded();
 
     let box = await openRequest("r1", "Ann Kowalska");
-    await within(box).findByText("Answers");
+    await within(box).findByText("What the guest wrote");
     expect(valueOf(box, "Parking plate")).toBe("WX 12345");
     expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(within(box).getByRole("button", { name: "Close" }));
@@ -390,7 +457,7 @@ describe("what a request says", () => {
     api.fetchEventCustomFields.mockResolvedValue([field("parking_plate", "Where the car stands")]);
     api.fetchRegistration.mockResolvedValue(detail("r2", { custom_data: { parking_plate: "KR 1" } }));
     box = await openRequest("r2", "Bo Lee");
-    await within(box).findByText("Answers");
+    await within(box).findByText("What the guest wrote");
     expect(valueOf(box, "Where the car stands")).toBe("KR 1");
     expect(api.fetchEventCustomFields).toHaveBeenCalledTimes(2);
   });

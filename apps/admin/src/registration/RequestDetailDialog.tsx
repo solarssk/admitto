@@ -165,48 +165,21 @@ function RequestSection({
   timezone,
   canReveal,
 }: Readonly<{ eventId: string; detail: RegistrationDetailDto; lookups: RequestLookups; timezone: string; canReveal: boolean }>) {
-  const answers = allCustomDataEntries(detail.custom_data, lookups.fields, humanizeFieldKey, timezone);
+  // What the guest wrote comes first, since it is what staff open a request to read: the company and the department they typed, then the answers to
+  // the event's questions (`allCustomDataEntries` leaves out the copies of the company and the department that the server keeps in the answers).
+  const written: (readonly [string, string, string])[] = [
+    ...(detail.company ? [["company", "Company", detail.company] as const] : []),
+    ...(detail.department ? [["department", "Department", detail.department] as const] : []),
+    ...allCustomDataEntries(detail.custom_data, lookups.fields, humanizeFieldKey, timezone),
+  ];
   const consents = Object.entries(detail.consents);
   return (
     <>
-      <div>
-        <h3 className="delivery-modal__section-title">Request</h3>
-        <dl className="delivery-modal-kv request-detail__grid">
-          <Pair label="Status">
-            <StatusBadge status={`registration_${detail.status}`} />
-          </Pair>
-          <Pair label="Sent">
-            <RequestSentTime iso={detail.created_at} timeZone={detail.origin.time_zone} />
-          </Pair>
-          {detail.company ? <Pair label="Company">{detail.company}</Pair> : null}
-          {detail.department ? <Pair label="Department">{detail.department}</Pair> : null}
-          <Pair label="Address confirmed">
-            <AddressCheck detail={detail} />
-          </Pair>
-          <Pair label="Terms accepted">{detail.accepted_at ? <RequestInlineTime iso={detail.accepted_at} /> : "-"}</Pair>
-          <Pair label="Decision">
-            <Decision detail={detail} />
-          </Pair>
-        </dl>
-      </div>
-      <OriginSection detail={detail} />
-      {answers.length > 0 || hasSensitive(lookups.fields, guestQuestions) ? (
+      {written.length > 0 || hasSensitive(lookups.fields, guestQuestions) ? (
         <div>
-          <h3 className="delivery-modal__section-title">Answers</h3>
-          {answers.length > 0 ? <Answers entries={answers} /> : null}
+          <h3 className="delivery-modal__section-title">What the guest wrote</h3>
+          {written.length > 0 ? <Answers entries={written} /> : null}
           <PersonSensitive eventId={eventId} detail={detail} lookups={lookups} timezone={timezone} canReveal={canReveal} slot={null} />
-        </div>
-      ) : null}
-      {consents.length > 0 ? (
-        <div>
-          <h3 className="delivery-modal__section-title">Consents</h3>
-          <dl className="delivery-modal-kv request-detail__grid">
-            {consents.map(([key, given]) => (
-              <Pair key={key} label={lookups.consentTitles.get(key) ?? humanizeFieldKey(key)}>
-                Given <RequestInlineTime iso={given} />
-              </Pair>
-            ))}
-          </dl>
         </div>
       ) : null}
       {detail.companions.map((companion, index) => (
@@ -219,6 +192,37 @@ function RequestSection({
           sensitive={<PersonSensitive eventId={eventId} detail={detail} lookups={lookups} timezone={timezone} canReveal={canReveal} slot={index + 1} />}
         />
       ))}
+      <div>
+        <h3 className="delivery-modal__section-title">Request</h3>
+        <dl className="delivery-modal-kv request-detail__grid">
+          <Pair label="Status">
+            <StatusBadge status={`registration_${detail.status}`} />
+          </Pair>
+          <Pair label="Sent">
+            <RequestSentTime iso={detail.created_at} timeZone={detail.origin.time_zone} />
+          </Pair>
+          <Pair label="Address confirmed">
+            <AddressCheck detail={detail} />
+          </Pair>
+          <Pair label="Terms accepted">{detail.accepted_at ? <RequestInlineTime iso={detail.accepted_at} /> : "-"}</Pair>
+          <Pair label="Decision">
+            <Decision detail={detail} />
+          </Pair>
+        </dl>
+      </div>
+      <OriginSection detail={detail} />
+      {consents.length > 0 ? (
+        <div>
+          <h3 className="delivery-modal__section-title">Consents</h3>
+          <dl className="delivery-modal-kv request-detail__grid">
+            {consents.map(([key, given]) => (
+              <Pair key={key} label={lookups.consentTitles.get(key) ?? humanizeFieldKey(key)}>
+                Given <RequestInlineTime iso={given} />
+              </Pair>
+            ))}
+          </dl>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -332,7 +336,7 @@ function MailsSection({
 }
 
 /**
- * One request in full, in a window over the list: the answers, the consents, the people the guest brings, the emails the guest was sent
+ * One request in full, in a window over the list: what the guest wrote (the company, the department and the answers), the people the guest brings, the request itself, where it came from, the consents, the emails the guest was sent
  * (and the one that can be sent again), and the decisions. It follows the record-modal recipe: the header and the decisions that need
  * nothing from the record are there from the first frame, and the record is read once (`usePanelLoad`: nothing drawn for 200ms, then
  * the placeholder, a note after 8 seconds, an error with a busy Retry after 30). A decision opens its confirmation over this window (the
