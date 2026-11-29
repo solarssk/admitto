@@ -1581,6 +1581,8 @@ export interface RegistrationHeadDto {
 export interface RegistrationListItemDto extends RegistrationHeadDto {
   /** The people the guest brings; each takes a seat. */
   companions_count: number;
+  /** The IANA time zone of the guest's browser, for the guest's own clock under the time of the request; null when the event did not keep it. */
+  time_zone: string | null;
   /** The mail queued last for this request; null when none was queued. */
   last_mail: RegistrationMailBriefDto | null;
 }
