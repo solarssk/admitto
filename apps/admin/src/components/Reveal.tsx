@@ -49,5 +49,5 @@ export function Reveal({ open, children }: Readonly<{ open: boolean; children: R
   }, [open]);
 
   if (!mounted) return null;
-  return <div ref={ref}>{open ? children : kept.current}</div>;
+  return <div ref={ref} inert={!open}>{open ? children : kept.current}</div>;
 }

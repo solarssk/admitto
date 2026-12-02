@@ -229,6 +229,18 @@ describe("EventCustomFieldModal: Both", { timeout: 30_000 }, () => {
     expect(pressed()).toEqual(["Guest"]);
   });
 
+  it("gives the companion another key when the guest's own key already ends the way the companion's would", async () => {
+    await openEditor(null, EVENT, true);
+    // 50 characters of slug, then "_companion": the guest key is the key the copy would have, and it is not in the list yet.
+    typeLabel(`${"a".repeat(50)} companion`);
+    fireEvent.click(bothButton()!);
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    const [guest, companion] = api.create.mock.calls.map((call) => (call[1] as { source_field: string }).source_field);
+    expect(guest).toBe(`${"a".repeat(50)}_companion`);
+    expect(companion).not.toBe(guest);
+  });
+
   it("saves one question for Guest, and a second about the companion for Both, with its own key and no condition", async () => {
     await openEditor(null, EVENT, true);
     typeLabel("Dietary needs");

@@ -96,13 +96,15 @@ export function FieldRulesEditor({ type, draft, problems, onChange, saving }: Re
             }}
           />
         </div>
-        {type === "phone" ? (
+        {/* The guest form leaves the country picker out for a number that is only digits or has a length rule, so the example is plain there too. */}
+        {type === "phone" && !draft.digitsOnly && draft.minLength === "" && draft.maxLength === "" ? (
           <PhoneNumberInput
             id="cf-rules-example"
             label="Example"
             countryLabel="Example country code"
             value={draft.example}
             disabled={saving}
+            invalid={problems.example !== undefined}
             hint={
               problems.example ? (
                 <span className="at-hint--error" role="alert">

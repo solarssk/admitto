@@ -1039,6 +1039,27 @@ describe("EventCustomFieldModal: the format rules", () => {
     expect(String((lastCall(createEventCustomField).rules as { example?: string }).example)).toContain("600100200");
   });
 
+  it("asks the Example of a phone as a plain box when the answer is only digits or has a length rule, as the guest form does", () => {
+    renderModal(null);
+    fireEvent.click(typeButton("Phone"));
+    expect(screen.queryByRole("button", { name: /^Example country code/ })).not.toBeNull();
+    fireEvent.click(digitsOnlySwitch());
+    expect(screen.queryByRole("button", { name: /^Example country code/ })).toBeNull();
+    fireEvent.click(digitsOnlySwitch());
+    expect(screen.queryByRole("button", { name: /^Example country code/ })).not.toBeNull();
+    setBox("Longest answer", "12");
+    expect(screen.queryByRole("button", { name: /^Example country code/ })).toBeNull();
+  });
+
+  it("marks the number box of a phone Example as wrong when the Example has a problem", () => {
+    renderModal(null);
+    fireEvent.click(typeButton("Phone"));
+    fireEvent.click(typeButton("Text"));
+    setBox("Example", "x".repeat(300));
+    fireEvent.click(typeButton("Phone"));
+    expect(screen.getByLabelText("Example").getAttribute("aria-invalid")).toBe("true");
+  });
+
   it("leaves a rule out that is empty or turned off, and sends no rules at all when there are none", async () => {
     vi.mocked(createEventCustomField).mockResolvedValueOnce(dietaryField);
     renderModal(null);

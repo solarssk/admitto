@@ -233,7 +233,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   /** The question about the companion that goes with the one just made. If it fails the guest's question is already saved, so this says so and the
    * modal closes as for any save: the copy can be made again from the list. */
   async function createCompanionCopy() {
-    const key = uniqueItemKey(`${form.source_field.slice(0, 50)}_companion`, fields.map((f) => f.source_field));
+    const key = uniqueItemKey(`${form.source_field.slice(0, 50)}_companion`, [...fields.map((f) => f.source_field), form.source_field]);
     try {
       await createEventCustomField(eventId, createFieldBody(key, companionCopyOf(save), showOnForm));
     } catch (err) {

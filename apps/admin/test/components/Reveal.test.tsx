@@ -31,4 +31,12 @@ describe("Reveal", () => {
     act(() => runs.at(-1)!.onfinish?.());
     expect(screen.queryByText("Old text")).toBeNull();
   });
+
+  it("takes no input from what is left of the block while it closes", () => {
+    (HTMLElement.prototype as { animate?: unknown }).animate = vi.fn(() => ({ onfinish: null, cancel: vi.fn() }));
+    const { rerender } = render(<Reveal open>Old text</Reveal>);
+    expect(screen.getByText("Old text").hasAttribute("inert")).toBe(false);
+    rerender(<Reveal open={false}>Old text</Reveal>);
+    expect(screen.getByText("Old text").hasAttribute("inert")).toBe(true);
+  });
 });

@@ -17,6 +17,8 @@ export interface PhoneNumberInputProps {
   onChange: (value: string) => void;
   disabled?: boolean;
   required?: boolean;
+  /** The number box is marked as wrong (the text saying why goes in `hint`). */
+  invalid?: boolean;
   /** The text under the row, and the id it has (the number box is described by it). */
   hint?: ReactNode;
   /** More attributes of the number box (the autofill ones of an attendee form). */
@@ -26,7 +28,7 @@ export interface PhoneNumberInputProps {
 /** A phone number, in the picker the staff phone fields use: a country code with its flag, and the number beside it. The value is still
  * one string, the code and the digits (`+48600100200`). With no code picked the number is typed whole, and may start with a +. The attendee's
  * phone answers and the example of a phone question both use it, so a number is entered the same way everywhere. */
-export function PhoneNumberInput({ id, label, countryLabel, value, onChange, disabled, required, hint, inputProps }: Readonly<PhoneNumberInputProps>) {
+export function PhoneNumberInput({ id, label, countryLabel, value, onChange, disabled, required, invalid, hint, inputProps }: Readonly<PhoneNumberInputProps>) {
   // What was typed stays as typed: the value holds only the digits, and is empty while a code is picked and no number is.
   const [typed, setTyped] = useState(() => ({ ...splitPhoneForPicker(value), answer: value }));
   // A value the form changed (cleared, or another attendee's) takes the place of what was typed.
@@ -58,6 +60,7 @@ export function PhoneNumberInput({ id, label, countryLabel, value, onChange, dis
           value={typed.nationalNumber}
           disabled={disabled}
           required={required}
+          invalid={invalid}
           aria-describedby={hint ? `${id}-hint` : undefined}
           onChange={(e) => {
             // A number typed or pasted with its country code sets the picker, instead of becoming a second code after the one picked.
