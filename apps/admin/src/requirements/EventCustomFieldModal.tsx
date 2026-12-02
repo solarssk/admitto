@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { EventCustomFieldType } from "@admitto/shared";
 import { Button, IconButton, ModalBackdrop, Notice, Tooltip, useToast } from "@admitto/ui";
 import { ApiError, createEventCustomField, updateEventCustomField } from "../api/client.js";
@@ -167,6 +167,40 @@ function describeDraft(form: FormState, field: EventCustomFieldDto | null, field
   return { problems, save, onForm, dependency, canSubmit, dirty, changesAnswerFormat, movesRecipient };
 }
 
+/**
+ * The options this edit drops by moving the question away from a single choice that attendees hold (every one for a sensitive question,
+ * whose counts are not told). Their saved answers stay as they are, but are checked against the new type.
+ */
+function droppedOptionsOf(
+  field: EventCustomFieldDto | null,
+  type: EventCustomFieldType,
+  usage: Pick<ReturnType<typeof useOptionUsage>, "counts" | "hidden">,
+): string[] {
+  const counts = usage.counts;
+  if (field?.type !== "select" || type === "select" || counts === null) return [];
+  return (field.options ?? []).filter((option) => usage.hidden || (counts[option] ?? 0) > 0);
+}
+
+/** How long the window takes to fade away once its changes are discarded (the css of `.event-item-modal--leaving`). */
+const DISCARD_FADE_MS = 120;
+
+/** Discarding fades the window away (`leaving` sets the css class) and closes it once the fade is done; with no animation to show, at once. */
+function useDiscardFade(panelRef: RefObject<HTMLDivElement | null>, onClose: () => void) {
+  const [leaving, setLeaving] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  function discard() {
+    const canFade = typeof panelRef.current?.animate === "function" && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!canFade) {
+      onClose();
+      return;
+    }
+    setLeaving(true);
+    timer.current = window.setTimeout(onClose, DISCARD_FADE_MS);
+  }
+  return { leaving, discard };
+}
+
 /** Add/edit modal for one EventCustomField registry row (dietary, shirt size, ...). */
 export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved, showOnForm = false }: Readonly<EventCustomFieldModalProps>) {
   const { addToast } = useToast();
@@ -196,7 +230,12 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
     if (changed && !saving) setConfirmDiscard(true);
     else onClose();
   }
+  // Discarding fades the window and its question away as one piece, here and not by the copy that fades a closed dialog (it cannot
+  // show what the window held a moment ago exactly, and the window and the question would leave one after the other).
   const panelRef = useRef<HTMLDivElement>(null);
+  const { leaving, discard } = useDiscardFade(panelRef, onClose);
+  // Once the window has started to leave there is no way back: Escape in that moment must not bring the question down and leave the window to close anyway.
+  const keepEditing = () => !leaving && setConfirmDiscard(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Suspended while the risky-rename ConfirmDialog is open (same pattern as EventItemDrawer's
   // and UserEditModal's own nested confirm dialogs) - both dialogs otherwise register their own
@@ -218,12 +257,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   // already confirmed in place, so it isn't repeated here.
   const riskyRenames = riskyRenamesOf(form.options, usage);
 
-  // The options this edit drops by moving the question away from a single choice that attendees hold (every one for a sensitive question, whose
-  // counts are not told). Their saved answers stay as they are, but are checked against the new type.
-  const droppedOptions =
-    field?.type === "select" && form.type !== "select" && usageCounts !== null
-      ? (field.options ?? []).filter((option) => usage.hidden || (usageCounts[option] ?? 0) > 0)
-      : [];
+  const droppedOptions = droppedOptionsOf(field, form.type, usage);
 
   function selectType(type: EventCustomFieldType) {
     setForm((f) => ({ ...f, type, options: type === "select" ? f.options : [] }));
@@ -284,7 +318,13 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   }
 
   return (
-    <dialog open className="event-item-modal" aria-modal="true" aria-labelledby="custom-field-modal-title">
+    <dialog
+      open
+      className={leaving ? "event-item-modal event-item-modal--leaving" : "event-item-modal"}
+      data-no-exit-fade
+      aria-modal="true"
+      aria-labelledby="custom-field-modal-title"
+    >
       <ModalBackdrop />
       <div ref={panelRef} className="event-item-modal__panel event-item-modal__panel--wide">
         <div ref={scrollRef} className="event-item-modal__scroll at-scroll">
@@ -486,8 +526,8 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
         confirmLabel="Discard changes"
         cancelLabel="Keep editing"
         confirmVariant="warning"
-        onCancel={() => setConfirmDiscard(false)}
-        onConfirm={onClose}
+        onCancel={keepEditing}
+        onConfirm={discard}
       />
       <ConfirmDialog
         open={confirmTypeChange}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Badge, Button, Card, EmptyState, HintLabel, IconButton, Switch, Tooltip, useToast } from "@admitto/ui";
+import { Button, Card, EmptyState, HintLabel, IconButton, Switch, Tooltip, useToast } from "@admitto/ui";
 import { ApiError, deleteEventCustomField } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { AddSuggestedFieldsResponse, EventCustomFieldDto, EventDto } from "../api/types.js";
@@ -12,8 +12,8 @@ import { isCompanionQuestion } from "../utils/questionRecipient.js";
 import { customFieldTypeIcon, customFieldTypeLabel } from "./customFieldType.js";
 import { disambiguatedLabel, findDuplicateLabels } from "./duplicateLabels.js";
 import { EventCustomFieldModal } from "./EventCustomFieldModal.js";
-import { conditionLine, deleteBlockedMessage } from "./fieldDependencies.js";
-import { guestFormIconGlyph, guestFormIconLabel } from "./guestFormIcons.js";
+import { conditionAnswerLine, conditionLine, deleteBlockedMessage } from "./fieldDependencies.js";
+import { fieldTreeRows } from "./fieldTree.js";
 import { moveKey, useFieldFormControls, type FieldsChange, type MoveDirection } from "./useFieldFormControls.js";
 import "../attendees/attendees.css";
 import "../components/item-table.css";
@@ -122,6 +122,7 @@ function MoveButton({
 
 function CustomFieldRow({
   field,
+  depth,
   fields,
   event,
   duplicateLabels,
@@ -130,6 +131,8 @@ function CustomFieldRow({
   onDelete,
 }: {
   readonly field: EventCustomFieldDto;
+  /** How deep the question hangs under the one it waits for (0: it hangs under none). */
+  readonly depth: number;
   /** All the fields of the event, to name the question this one depends on. */
   readonly fields: readonly EventCustomFieldDto[];
   readonly event: EventDto;
@@ -141,12 +144,15 @@ function CustomFieldRow({
   const description = field.description?.trim() ?? "";
   const typeLabel = customFieldTypeLabel(field.type);
   const name = disambiguatedLabel(field.label, field.source_field, duplicateLabels);
-  const iconGlyph = guestFormIconGlyph(field.rules?.icon);
-  const condition = conditionLine(field, fields);
+  // Under its question the line need not name it again.
+  const condition = depth > 0 ? conditionAnswerLine(field) : conditionLine(field, fields);
   return (
     <tr data-row-id={field.id}>
       <td>
-        <div className="requirements-item-cell">
+        <div
+          className={depth > 0 ? "requirements-item-cell requirements-item-cell--child" : "requirements-item-cell"}
+          style={depth > 0 ? ({ "--field-depth": depth } as React.CSSProperties) : undefined}
+        >
           <Tooltip content={typeLabel}>
             <span className="requirements-item-type-icon" role="img" aria-label={typeLabel}>
               <i className={`ti ${customFieldTypeIcon(field.type)}`} aria-hidden="true" />
@@ -154,27 +160,28 @@ function CustomFieldRow({
           </Tooltip>
           <div className="requirements-item-info">
             <div className="requirements-item-name">
-              {iconGlyph ? (
-                <span className="requirements-item-form-icon" role="img" aria-label={`Icon on the form: ${guestFormIconLabel(field.rules?.icon)}`}>
-                  <i className={`ti ti-${iconGlyph}`} aria-hidden="true" />
-                </span>
-              ) : null}
               {name}
+              {isCompanionQuestion(field) ? (
+                <Tooltip content="Companion">
+                  <span className="requirements-item-mark requirements-item-mark--companion" role="img" aria-label="Companion">
+                    <i className="ti ti-users" aria-hidden="true" />
+                  </span>
+                </Tooltip>
+              ) : (
+                <Tooltip content="Guest">
+                  <span className="requirements-item-mark" role="img" aria-label="Guest">
+                    <i className="ti ti-user" aria-hidden="true" />
+                  </span>
+                </Tooltip>
+              )}
+              {field.sensitive === true ? (
+                <Tooltip content="Sensitive">
+                  <span className="requirements-item-mark requirements-item-mark--sensitive" role="img" aria-label="Sensitive">
+                    <i className="ti ti-lock" aria-hidden="true" />
+                  </span>
+                </Tooltip>
+              ) : null}
             </div>
-            {field.sensitive === true ? (
-              <div className="requirements-item-recipient">
-                <Badge variant="warn">
-                  <i className="ti ti-lock" aria-hidden="true" /> Sensitive
-                </Badge>
-              </div>
-            ) : null}
-            {isCompanionQuestion(field) ? (
-              <div className="requirements-item-recipient">
-                <Badge variant="info">
-                  <i className="ti ti-users" aria-hidden="true" /> Companion
-                </Badge>
-              </div>
-            ) : null}
             {condition ? <div className="requirements-item-condition">{condition}</div> : null}
           </div>
         </div>
@@ -318,21 +325,22 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
             </tr>
           </thead>
           <tbody>
-            {fields.map((field, index) => (
+            {fieldTreeRows(fields).map(({ field, depth, first, last }) => (
               <CustomFieldRow
                 key={field.id}
                 field={field}
+                depth={depth}
                 fields={fields}
                 event={event}
                 duplicateLabels={duplicateLabels}
                 formControls={{
                   // Its own request only: a switch made while a move is on its way waits for the move behind it.
                   switchBusy: form.switching.has(field.id),
-                  first: index === 0,
-                  last: index === fields.length - 1,
+                  first,
+                  last,
                   moving: form.moving,
                   onToggleOnForm: () => void form.toggleOnForm(field),
-                  onMove: (direction) => void form.move(index, direction),
+                  onMove: (direction) => void form.move(fields.indexOf(field), direction),
                 }}
                 onEdit={() => setEditField(field)}
                 onDelete={() => setDeleteTarget(field)}

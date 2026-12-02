@@ -4,6 +4,7 @@ import { ApiError, reorderEventCustomFields, updateEventCustomField } from "../a
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventCustomFieldDto } from "../api/types.js";
 import { useInFlightIds } from "../hooks/useInFlightIds.js";
+import { fieldTreeRows, idsAfterMove } from "./fieldTree.js";
 
 export type FieldsChange = (fields: EventCustomFieldDto[]) => EventCustomFieldDto[];
 export type MoveDirection = "up" | "down";
@@ -125,13 +126,12 @@ export function useFieldFormControls({ eventId, fields, onChanged, onUpdated, ro
 
   async function move(index: number, direction: MoveDirection): Promise<void> {
     const field = fields[index];
-    const target = direction === "up" ? index - 1 : index + 1;
-    if (!field || target < 0 || target >= fields.length) return;
+    if (!field) return;
+    // One place among the questions that hang under the same one, with what hangs under it (`fieldTree.ts`).
+    const ids = idsAfterMove(fields, field.id, direction);
+    if (!ids) return;
     const key = moveKey(field.id, direction);
     if (!startMove(key)) return;
-    const ids = fields.map((item) => item.id);
-    ids.splice(index, 1);
-    ids.splice(target, 0, field.id);
     // A host that has no way to show a change reads the list after the answer instead.
     refocusRef.current = { fieldId: field.id, direction };
     onUpdated?.(inOrder(ids));
@@ -166,8 +166,9 @@ export function useFieldFormControls({ eventId, fields, onChanged, onUpdated, ro
     const pressed = refocusRef.current;
     if (!pressed) return;
     refocusRef.current = null;
-    const place = fields.findIndex((row) => row.id === pressed.fieldId);
-    const atEnd = pressed.direction === "up" ? place <= 0 : place === fields.length - 1;
+    // The end is the end among the siblings, as the row's own arrows are turned off by (a question under a question has its own).
+    const row = fieldTreeRows(fields).find((treeRow) => treeRow.field.id === pressed.fieldId);
+    const atEnd = !row || (pressed.direction === "up" ? row.first : row.last);
     const otherArrow = pressed.direction === "up" ? "down" : "up";
     const direction = atEnd ? otherArrow : pressed.direction;
     const arrows = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>("[data-reorder]") ?? []);

@@ -131,3 +131,9 @@ export function conditionLine(field: EventCustomFieldDto, fields: readonly Event
   const name = controller ? fieldNameIn(controller, fields) : condition.field;
   return `Shown only when ${quoted(name)} is ${answerLabel(condition.value)}`;
 }
+
+/** The same line for a field that hangs under the question it waits for, which already says which one: "Shown only if the answer above is Yes". */
+export function conditionAnswerLine(field: EventCustomFieldDto): string | null {
+  const condition = field.rules?.show_when;
+  return condition ? `Shown only if the answer above is ${answerLabel(condition.value)}` : null;
+}

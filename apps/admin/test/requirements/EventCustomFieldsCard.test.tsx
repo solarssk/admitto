@@ -110,7 +110,7 @@ function Host({ initial }: Readonly<{ initial: EventCustomFieldDto[] }>) {
   );
 }
 
-const rowNames = () => screen.getAllByRole("row").slice(1).map((row) => row.querySelector(".requirements-item-name")?.textContent);
+const rowNames = () => screen.getAllByRole("row").slice(1).map((row) => row.querySelector(".requirements-item-name")?.firstChild?.textContent);
 
 describe("EventCustomFieldsCard", () => {
   it("is titled Attendee fields", () => {
@@ -177,33 +177,32 @@ describe("EventCustomFieldsCard", () => {
     expect(marker.querySelector(`i.${icon}`)).not.toBeNull();
   });
 
-  it("marks a question about the companion with a Companion badge under its name, and none on a question about the guest", () => {
+  it("marks a question about the companion with the two-people icon beside its name, and the one-person icon on a question about the guest", () => {
     const badgeField: EventCustomFieldDto = { ...dietaryField, id: "field-badge", source_field: "badge", label: "Badge name", applies_to: "companion" };
     renderCard([dietaryField, badgeField]);
 
     const companionRow = screen.getByText("Badge name").closest("tr")!;
-    const mark = within(companionRow).getByText("Companion");
-    expect(mark.closest(".at-badge")).not.toBeNull();
-    expect(mark.closest(".requirements-item-recipient")).not.toBeNull();
-    expect(within(screen.getByText("Dietary requirements").closest("tr")!).queryByText("Companion")).toBeNull();
+    const mark = within(companionRow).getByRole("img", { name: "Companion" });
+    expect(mark.querySelector("i.ti-users")).not.toBeNull();
+    expect(mark.closest(".requirements-item-name")).not.toBeNull();
+    expect(within(screen.getByText("Dietary requirements").closest("tr")!).queryByRole("img", { name: "Companion" })).toBeNull();
     // The name stays the question's own, without the word.
     expect(rowNames()).toEqual(["Dietary requirements", "Badge name"]);
   });
 
-  it("marks a sensitive question with a Sensitive badge (a lock and the word), and no other", () => {
+  it("marks a sensitive question with a lock after its name, and no other", () => {
     const access: EventCustomFieldDto = { ...dietaryField, id: "field-access", source_field: "access", label: "Accessibility needs", sensitive: true };
     renderCard([dietaryField, access]);
 
-    const mark = within(screen.getByText("Accessibility needs").closest("tr")!).getByText("Sensitive");
-    expect(mark.closest(".at-badge")).not.toBeNull();
-    expect(mark.closest(".at-badge")?.querySelector("i.ti-lock")).not.toBeNull();
-    expect(within(screen.getByText("Dietary requirements").closest("tr")!).queryByText("Sensitive")).toBeNull();
+    const mark = within(screen.getByText("Accessibility needs").closest("tr")!).getByRole("img", { name: "Sensitive" });
+    expect(mark.querySelector("i.ti-lock")).not.toBeNull();
+    expect(within(screen.getByText("Dietary requirements").closest("tr")!).queryByRole("img", { name: "Sensitive" })).toBeNull();
     expect(rowNames()).toEqual(["Dietary requirements", "Accessibility needs"]);
   });
 
   it("marks a field that says nothing of its recipient as the guest's: no badge", () => {
     renderCard([dietaryField, { ...shirtField, applies_to: "guest" }]);
-    expect(screen.queryByText("Companion")).toBeNull();
+    expect(screen.queryByRole("img", { name: "Companion" })).toBeNull();
   });
 
   it("opens the edit modal of a question about the companion with Companion pressed", () => {
@@ -797,17 +796,13 @@ describe("EventCustomFieldsCard: the icon and the condition of a question", { ti
   const food: EventCustomFieldDto = { ...dietaryField, rules: { icon: "food" } };
   const rowOf = (name: string) => screen.getByText(name, { selector: ".requirements-item-name" }).closest("tr") as HTMLTableRowElement;
 
-  it("draws the icon of the question before its name, with a name of its own, and the glyph Tabler has for it", () => {
+  it("keeps the icon of the guest form out of the list: it is chosen in the editor, and the type of the answer is the only icon of a row", () => {
     renderCard([food, parking]);
-    const icon = within(rowOf("Dietary requirements")).getByRole("img", { name: "Icon on the form: Food" });
-    expect(icon.querySelector("i")?.className).toBe("ti ti-tools-kitchen-2");
-    const name = rowOf("Dietary requirements").querySelector(".requirements-item-name") as HTMLElement;
-    expect(name.contains(icon)).toBe(true);
-    expect(name.firstElementChild).toBe(icon);
-    expect(within(rowOf("Needs parking")).getByRole("img", { name: "Icon on the form: Parking" })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /Icon on the form/ })).toBeNull();
+    expect(within(rowOf("Dietary requirements")).getByRole("img", { name: "Text" })).toBeTruthy();
   });
 
-  it("draws no icon for a question that has none, or whose icon this version does not know", () => {
+  it("draws the type of a question that has none, or whose icon this version does not know, all the same", () => {
     const unknown = { ...shirtField, rules: { icon: "rocket" } } as unknown as EventCustomFieldDto;
     renderCard([dietaryField, unknown]);
     expect(within(rowOf("Dietary requirements")).queryByRole("img", { name: /Icon on the form/ })).toBeNull();
@@ -816,13 +811,36 @@ describe("EventCustomFieldsCard: the icon and the condition of a question", { ti
     expect(within(rowOf("Dietary requirements")).getByRole("img", { name: "Text" })).toBeTruthy();
   });
 
-  it("says under the name of a question that has a condition which question it is shown for, and the answer", () => {
+  it("says under the name of a question that hangs under another only which answer shows it, since the question is above", () => {
     renderCard([parking, plate, meal, veganNote]);
-    expect(within(rowOf("Plate number")).getByText("Shown only when “Needs parking” is Yes")).toBeTruthy();
-    expect(within(rowOf("Vegan note")).getByText("Shown only when “Meal” is “Vegan”")).toBeTruthy();
-    const line = within(rowOf("Plate number")).getByText("Shown only when “Needs parking” is Yes");
+    expect(within(rowOf("Plate number")).getByText("Shown only if the answer above is Yes")).toBeTruthy();
+    expect(within(rowOf("Vegan note")).getByText("Shown only if the answer above is “Vegan”")).toBeTruthy();
+    const line = within(rowOf("Plate number")).getByText("Shown only if the answer above is Yes");
     expect(line.classList.contains("requirements-item-condition")).toBe(true);
     expect(line.previousElementSibling?.classList.contains("requirements-item-name")).toBe(true);
+  });
+
+  it("gives the focus to the other arrow of a question that has reached the top among its siblings, though other rows are above it", async () => {
+    const second: EventCustomFieldDto = { ...plate, id: "field-plate-2", source_field: "plate_2", label: "Second plate" };
+    const all = [parking, plate, second, food];
+    vi.mocked(reorderEventCustomFields).mockImplementation(async (_eventId, ids) => ids.map((id) => all.find((field) => field.id === id)!));
+    renderWithToast(<Host initial={all} />);
+    const button = screen.getByRole("button", { name: "Move Second plate up" });
+
+    button.focus();
+    fireEvent.click(button);
+
+    // First among its siblings now, at row 1 of the list: its Up is off, so the focus must go to its Down, and stay there once the move lands.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Second plate down" }));
+    await waitFor(() => expect(button.hasAttribute("aria-busy")).toBe(false));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Second plate down" }));
+  });
+
+  it("says in every row whether the question is about the guest or the person the guest brings", () => {
+    renderCard([dietaryField, { ...shirtField, applies_to: "companion" } as EventCustomFieldDto]);
+    expect(within(rowOf("Dietary requirements")).getByRole("img", { name: "Guest" })).toBeTruthy();
+    expect(within(rowOf("Shirt size")).getByRole("img", { name: "Companion" })).toBeTruthy();
+    expect(within(rowOf("Shirt size")).queryByRole("img", { name: "Guest" })).toBeNull();
   });
 
   it("says nothing under a question that is always asked, and the question it depends on is not marked", () => {
@@ -831,10 +849,9 @@ describe("EventCustomFieldsCard: the icon and the condition of a question", { ti
     expect(rowOf("Meal").querySelector(".requirements-item-condition")).toBeNull();
   });
 
-  it("tells two questions with the same label apart in that line, by the key", () => {
-    const twin = { ...parking, id: "field-parking-2", source_field: "parking_2" };
-    renderCard([parking, twin, plate]);
-    expect(within(rowOf("Plate number")).getByText("Shown only when “Needs parking (parking)” is Yes")).toBeTruthy();
+  it("names the question in that line when it is not above, because it is gone from the list", () => {
+    renderCard([plate]);
+    expect(within(rowOf("Plate number")).getByText("Shown only when “parking” is Yes")).toBeTruthy();
   });
 
   it("opens the editor of a question with its condition in place, and offers the questions of the event", async () => {
