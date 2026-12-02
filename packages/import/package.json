@@ -28,7 +28,7 @@
     "@admitto/shared": "*",
     "@admitto/storage": "*",
     "@admitto/tickets": "*",
-    "zod": "^4.6.4"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@prisma/client": "^7.10.1",
