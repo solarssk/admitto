@@ -60,7 +60,7 @@
     "countries-list": "^3.4.1",
     "ip-location-api": "5.0.2",
     "tzdata": "^1.0.50",
-    "undici": "^8.12.4"
+    "undici": "^8.13.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
