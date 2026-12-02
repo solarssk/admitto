@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { setPreferredLocale } from "../../src/utils/locale-store.js";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AttendeesTable } from "../../src/attendees/AttendeesTable.js";
@@ -235,6 +236,58 @@ describe("the Attendees list table", () => {
       render(<AttendeesTable {...props} />);
       expect(sortIsInMenu(), `${width}px`).toBe(inMenu);
       cleanup();
+    }
+  });
+
+  it("names all three providers in the one wallet icon, and colours it for a Samsung pass alone", () => {
+    screenOf(1440);
+    const wallet_status = {
+      apple_active_registrations: 0,
+      apple_inactive_registrations: 0,
+      google_active_registrations: 0,
+      google_inactive_registrations: 0,
+      samsung_active_registrations: 1,
+      samsung_inactive_registrations: 0,
+      provider_removed_at: null,
+    };
+    render(<AttendeesTable {...props} walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} items={[{ ...row, wallet_status }]} />);
+    const icon = screen.getByRole("img", { name: /Wallets:/ });
+    expect(icon.getAttribute("aria-label")).toBe("Wallets: Apple Wallet: Not added, Google Wallet: Not added, Samsung Wallet: Registered");
+    expect(icon.className).toContain("attendees-table-v2__wallet-icon--active");
+  });
+
+  it("names a Samsung and Google pair and colours the icon for a Google pass alone", () => {
+    screenOf(1440);
+    const wallet_status = {
+      apple_active_registrations: 0,
+      apple_inactive_registrations: 0,
+      google_active_registrations: 1,
+      google_inactive_registrations: 0,
+      samsung_active_registrations: 0,
+      samsung_inactive_registrations: 0,
+      provider_removed_at: null,
+    };
+    render(<AttendeesTable {...props} walletPlatforms={{ apple: false, google: true, samsung: true, any: true }} items={[{ ...row, wallet_status }]} />);
+    const icon = screen.getByRole("img", { name: /Wallets:/ });
+    expect(icon.getAttribute("aria-label")).toBe("Wallets: Google Wallet: Registered, Samsung Wallet: Not added");
+    expect(icon.className).toContain("attendees-table-v2__wallet-icon--active");
+  });
+
+  it.each([
+    ["ja-JP", /^5月15日$/],
+    ["zh-CN", /^5月15日$/],
+    ["ko-KR", /^5월 15일$/],
+    ["ru-RU", /^15 мая$/],
+  ])("leaves the year out of the check-in day by formatting, not by cutting digits, for %s", (locale, shortDay) => {
+    screenOf(1440);
+    setPreferredLocale(locale);
+    try {
+      render(<AttendeesTable {...props} items={[{ ...row, admitted_at: "2020-05-15T09:44:00.000Z" }]} />);
+      const day = screen.getByText(shortDay);
+      expect(day.getAttribute("title")).toMatch(/2020/);
+      expect(day.textContent).not.toMatch(/2020|^年|^년|г\.$/);
+    } finally {
+      setPreferredLocale(null);
     }
   });
 });

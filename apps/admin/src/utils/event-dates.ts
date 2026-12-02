@@ -23,6 +23,15 @@ export function formatEventDate(iso: string, timezone?: string): string {
   });
 }
 
+/** The day and month of an instant in the preferred locale, with no year ("15 May", "5月15日"): the year is left out by the formatter, never cut from its text. */
+export function formatEventDayMonth(iso: string, timezone?: string): string {
+  return new Date(iso).toLocaleDateString(getPreferredLocale(), {
+    day: "2-digit",
+    month: "short",
+    timeZone: timezone ?? "UTC",
+  });
+}
+
 /**
  * Calendar date for `Event.date` (date-only input stored as UTC noon).
  * Uses the UTC calendar day from storage so negative/positive offsets cannot shift the picked day.

@@ -34,7 +34,7 @@ import { TicketTypeBadge, resolveTicketTypeLabel } from "./ticketTypeBadge.js";
 import { MailStatusIcon, TicketTypeIcon } from "./attendeeListIcons.js";
 import { readRememberedRowCount, rememberRowCount } from "./rememberedRowCount.js";
 import { WalletColumnCell } from "./walletColumnCell.js";
-import { formatAdmissionDisplayParts } from "../utils/event-dates.js";
+import { formatAdmissionDisplayParts, formatEventDate, formatEventDayMonth } from "../utils/event-dates.js";
 import { SLOW_NOTICE_MS, SLOW_NOTICE_TEXT } from "../utils/loading-timing.js";
 import { SectionLabel } from "./SectionLabel.js";
 import "../components/item-table.css";
@@ -231,12 +231,13 @@ function CheckInCell({
   if (!admittedAt) return <span className="attendee-readonly">-</span>;
   const parts = formatAdmissionDisplayParts(admittedAt, eventTimezone);
   // Two lines of one line each: the year is the event's own, so the day reads "28 Nov" and the full date is its tooltip.
-  const shortDay = parts.day.replace(/,?\s*\d{4}\b/, "");
+  const isDate = parts.day === formatEventDate(admittedAt, eventTimezone);
+  const shortDay = isDate ? formatEventDayMonth(admittedAt, eventTimezone) : parts.day;
   return (
     <span className="attendees-table-v2__checkin">
       <i className="ti ti-circle-check attendees-table-v2__checkin-icon" aria-hidden="true" />
       <span className="attendees-table-v2__checkin-lines">
-        <span className="attendees-table-v2__checkin-day" title={shortDay === parts.day ? undefined : parts.day}>
+        <span className="attendees-table-v2__checkin-day" title={isDate ? parts.day : undefined}>
           {shortDay}
         </span>
         <span className="attendees-table-v2__checkin-time">{parts.time}</span>
