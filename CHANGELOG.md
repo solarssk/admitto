@@ -73,7 +73,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 
 ### Changed
-- Show the fields of a registration as a tree, with a question that depends on another hanging under it, and mark each as about the guest or the companion ([#PR](https://github.com/solarssk/admitto/pull/PR))
+- Show the fields of a registration as a tree, with a question that depends on another hanging under it, and mark each as about the guest or the companion ([#2025](https://github.com/solarssk/admitto/pull/2025))
 - Show the explanatory line of every card in the same darker grey as the rest of the explanatory text, so it reads on the card ([#2023](https://github.com/solarssk/admitto/pull/2023))
 - Tidy the Requests tab: a note over the list says how many requests wait and when the oldest came in, the table sits in a box, and Delete all matching moves to More actions ([#1965](https://github.com/solarssk/admitto/pull/1965))
 - Show the Attendees list as a boxed table: from 1440 px every column, then Mail, Wallet, Ticket and Company fold into icons and one line, and "Sort by" moves into Filters ([#2021](https://github.com/solarssk/admitto/pull/2021))
@@ -125,7 +125,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the Wallet push history in the standard boxed table, with the three counts under the scope below 1180 px and cards below 1024 px ([#2002](https://github.com/solarssk/admitto/pull/2002))
 
 ### Fixed
-- Stop the Edit field window from flashing when its changes are discarded ([#PR](https://github.com/solarssk/admitto/pull/PR))
+- Stop the Edit field window from flashing when its changes are discarded ([#2025](https://github.com/solarssk/admitto/pull/2025))
 
 - Find a big city such as Las Vegas or Miami in the Event timezone search, and fill the timezone from the venue you pick ([#2020](https://github.com/solarssk/admitto/pull/2020))
 - Keep a table column that a narrow screen folds away out of reach of screen readers, so they no longer read its numbers or names twice ([#2003](https://github.com/solarssk/admitto/pull/2003))
