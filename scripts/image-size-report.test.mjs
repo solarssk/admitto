@@ -96,12 +96,14 @@ test('a baseline file that is not JSON is the same as none', () => {
     chmodSync(docker, 0o755)
     const bad = join(dir, 'baseline.json')
     writeFileSync(bad, '{not json')
+    const summary = join(dir, 'summary.md')
+    writeFileSync(summary, '')
     const result = spawnSync('bash', [script], {
       encoding: 'utf8',
-      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, IMAGE_REF: 'x', PLATFORM: 'linux/amd64', BASELINE_FILE: bad, FAKE_LEFTOVERS: '', FAKE_SIZE: '5' },
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, IMAGE_REF: 'x', PLATFORM: 'linux/amd64', BASELINE_FILE: bad, GITHUB_STEP_SUMMARY: summary, FAKE_LEFTOVERS: '', FAKE_SIZE: '5' },
     })
     assert.equal(result.status, 0, result.stdout + result.stderr)
-    assert.match(result.stdout, /No baseline is set/)
+    assert.match(readFileSync(summary, 'utf8'), /No baseline is set/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
