@@ -9,9 +9,10 @@ function PlatformIcon({
   iconClass,
   active,
   label,
-}: Readonly<{ iconClass: string; active: boolean; label: string }>) {
+  tip,
+}: Readonly<{ iconClass: string; active: boolean; label: string; tip?: string }>) {
   return (
-    <Tooltip content={label}>
+    <Tooltip content={tip ?? label}>
       {/* Tabler icon font glyph (CSS content, no bitmap/vector to swap for a real <img>) - the
           Sonar-preferred native tag doesn't exist for this case. role="img" + aria-label is the
           standard accessible-icon-font pattern; without it screen readers announce nothing here,
@@ -114,6 +115,8 @@ export function WalletColumnCell({
     enabledPlatforms.google ? `Google Wallet: ${googleLabel}` : null,
     enabledPlatforms.samsung ? `Samsung Wallet: ${samsungLabel}` : null,
   ].filter((line) => line !== null);
+  // The tooltip is one line per provider (the bubble keeps line breaks); the name read aloud stays one sentence.
+  const tip = lines.map((line) => line.replace(" Wallet:", ":")).join("\n");
   const anyActive =
     (enabledPlatforms.apple && appleActive) ||
     (enabledPlatforms.google && googleActive) ||
@@ -122,7 +125,7 @@ export function WalletColumnCell({
     <>
       {each}
       <span className="attendees-list__wallet-group">
-        <PlatformIcon iconClass="ti-wallet" active={anyActive} label={`Wallets: ${lines.join(", ")}`} />
+        <PlatformIcon iconClass="ti-wallet" active={anyActive} label={`Wallets: ${lines.join(", ")}`} tip={tip} />
       </span>
     </>
   );

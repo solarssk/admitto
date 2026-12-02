@@ -142,6 +142,9 @@ describe("the Attendees list table", () => {
     const groupIcon = within(group).getByRole("img");
     expect(groupIcon.getAttribute("aria-label")).toBe("Wallets: Apple Wallet: Not added, Google Wallet: Not added");
     expect(groupIcon.className).not.toContain("--active");
+    // The tooltip lists the providers one to a line, not as one sentence.
+    fireEvent.mouseEnter(groupIcon.parentElement as HTMLElement);
+    expect(screen.getByRole("tooltip").textContent).toBe("Apple: Not added\nGoogle: Not added");
   });
 
   it("colours the one wallet icon when any provider has the pass, and names each provider", () => {
