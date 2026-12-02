@@ -820,6 +820,22 @@ describe("EventCustomFieldsCard: the icon and the condition of a question", { ti
     expect(line.previousElementSibling?.classList.contains("requirements-item-name")).toBe(true);
   });
 
+  it("gives the focus to the other arrow of a question that has reached the top among its siblings, though other rows are above it", async () => {
+    const second: EventCustomFieldDto = { ...plate, id: "field-plate-2", source_field: "plate_2", label: "Second plate" };
+    const all = [parking, plate, second, food];
+    vi.mocked(reorderEventCustomFields).mockImplementation(async (_eventId, ids) => ids.map((id) => all.find((field) => field.id === id)!));
+    renderWithToast(<Host initial={all} />);
+    const button = screen.getByRole("button", { name: "Move Second plate up" });
+
+    button.focus();
+    fireEvent.click(button);
+
+    // First among its siblings now, at row 1 of the list: its Up is off, so the focus must go to its Down, and stay there once the move lands.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Second plate down" }));
+    await waitFor(() => expect(button.hasAttribute("aria-busy")).toBe(false));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Second plate down" }));
+  });
+
   it("says in every row whether the question is about the guest or the person the guest brings", () => {
     renderCard([dietaryField, { ...shirtField, applies_to: "companion" } as EventCustomFieldDto]);
     expect(within(rowOf("Dietary requirements")).getByRole("img", { name: "Guest" })).toBeTruthy();

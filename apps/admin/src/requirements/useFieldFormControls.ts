@@ -4,7 +4,7 @@ import { ApiError, reorderEventCustomFields, updateEventCustomField } from "../a
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventCustomFieldDto } from "../api/types.js";
 import { useInFlightIds } from "../hooks/useInFlightIds.js";
-import { idsAfterMove } from "./fieldTree.js";
+import { fieldTreeRows, idsAfterMove } from "./fieldTree.js";
 
 export type FieldsChange = (fields: EventCustomFieldDto[]) => EventCustomFieldDto[];
 export type MoveDirection = "up" | "down";
@@ -166,8 +166,9 @@ export function useFieldFormControls({ eventId, fields, onChanged, onUpdated, ro
     const pressed = refocusRef.current;
     if (!pressed) return;
     refocusRef.current = null;
-    const place = fields.findIndex((row) => row.id === pressed.fieldId);
-    const atEnd = pressed.direction === "up" ? place <= 0 : place === fields.length - 1;
+    // The end is the end among the siblings, as the row's own arrows are turned off by (a question under a question has its own).
+    const row = fieldTreeRows(fields).find((treeRow) => treeRow.field.id === pressed.fieldId);
+    const atEnd = !row || (pressed.direction === "up" ? row.first : row.last);
     const otherArrow = pressed.direction === "up" ? "down" : "up";
     const direction = atEnd ? otherArrow : pressed.direction;
     const arrows = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>("[data-reorder]") ?? []);
