@@ -971,12 +971,12 @@ describe("the table of the Attendees list", () => {
   });
 
   it("gives the badges the room of their longest label after the padding of the cell (24px, 16px from the step with the 8px padding)", () => {
-    // "Confirmed" and "Registered" are 85px, "Delivered" 78px, the three wallet icons 50px, the mail icon 17px and the gap between the kinds 12px.
+    // "Confirmed" and "Registered" are 85px, "Delivered" 78px, the one wallet icon 17px, the mail icon 17px and the gap between the kinds 12px.
     expect(width(5, 1440) * 16 - 24).toBeGreaterThanOrEqual(85);
     expect(width(6, 1440) * 16 - 24).toBeGreaterThanOrEqual(85);
     expect(width(7, 1440) * 16 - 24).toBeGreaterThanOrEqual(78);
-    expect(width(8, 1440) * 16 - 24).toBeGreaterThanOrEqual(50);
-    expect(width(8, 1439) * 16 - 24).toBeGreaterThanOrEqual(50 + 12 + 17);
+    expect(width(8, 1440) * 16 - 24).toBeGreaterThanOrEqual(45); // the head "Wallet"
+    expect(width(8, 1439) * 16 - 24).toBeGreaterThanOrEqual(17 + 12 + 17);
     expect(width(5, 1279) * 16 - 16).toBeGreaterThanOrEqual(85);
     expect(width(6, 1279) * 16 - 16).toBeGreaterThanOrEqual(85);
     expect(width(8, 1279) * 16 - 16).toBeGreaterThanOrEqual(17 + 12 + 17);
@@ -997,9 +997,6 @@ describe("the table of the Attendees list", () => {
     }
     expect(sets(bodyOf(attendees, ".attendees-list__mail-icon"), "display", "none")).toBe(true);
     expect(sets(bodyOf(attendees, ".attendees-list__mail-icon", "@media (max-width: 1439px)"), "display", "inline-flex")).toBe(true);
-    expect(sets(bodyOf(attendees, ".attendees-list__wallet-group"), "display", "none")).toBe(true);
-    expect(sets(bodyOf(attendees, ".attendees-list__wallet-group", "@media (max-width: 1279px)"), "display", "inline-flex")).toBe(true);
-    expect(sets(bodyOf(attendees, ".attendees-list__wallet-each", "@media (max-width: 1279px)"), "display", "none")).toBe(true);
     expect(sets(bodyOf(attendees, ".attendees-list__ticket-icon"), "display", "none")).toBe(true);
     expect(sets(bodyOf(attendees, ".attendees-list__ticket-icon", "@media (max-width: 1279px)"), "display", "inline-flex")).toBe(true);
     expect(sets(bodyOf(attendees, ".attendees-list__ticket-badge", "@media (max-width: 1279px)"), "display", "none")).toBe(true);

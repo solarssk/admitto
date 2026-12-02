@@ -127,23 +127,18 @@ describe("the Attendees list table", () => {
     expect(screen.getByRole("img", { name: "Mail: Not sent" })).toBeTruthy();
   });
 
-  it("keeps the wallet icons once, beside the mail icon, in the one cell", () => {
+  it("shows one wallet icon for all the providers, beside the mail icon, in the one cell, with each provider in its name and its tooltip", () => {
     screenOf(1440);
     render(<AttendeesTable {...props} />);
     const table = screen.getByRole("table", { name: "Attendees" });
     const cell = table.querySelector(".attendees-list__delivery-cell") as HTMLElement;
     expect(within(cell).getByRole("img", { name: "Mail: Sent" })).toBeTruthy();
-    expect(within(cell).getByRole("img", { name: /^Apple Wallet:/ })).toBeTruthy();
-    expect(within(cell).getByRole("img", { name: /^Google Wallet:/ })).toBeTruthy();
-    const each = cell.querySelector(".attendees-list__wallet-each") as HTMLElement;
-    expect(within(each).getAllByRole("img")).toHaveLength(2);
-    // One icon for all providers, which the CSS shows instead of the separate ones below 1280px; its name lists each provider.
-    const group = cell.querySelector(".attendees-list__wallet-group") as HTMLElement;
-    const groupIcon = within(group).getByRole("img");
-    expect(groupIcon.getAttribute("aria-label")).toBe("Wallets: Apple Wallet: Not added, Google Wallet: Not added");
-    expect(groupIcon.className).not.toContain("--active");
+    const wallet = within(cell).getByRole("img", { name: /Wallet/ });
+    expect(wallet.getAttribute("aria-label")).toBe("Wallets: Apple Wallet: Not added, Google Wallet: Not added");
+    expect(wallet.className).not.toContain("--active");
+    expect(within(table).getAllByRole("img", { name: /Wallet/ })).toHaveLength(1);
     // The tooltip lists the providers one to a line, not as one sentence.
-    fireEvent.mouseEnter(groupIcon.parentElement as HTMLElement);
+    fireEvent.mouseEnter(wallet.parentElement as HTMLElement);
     expect(screen.getByRole("tooltip").textContent).toBe("Apple: Not added\nGoogle: Not added");
   });
 
@@ -159,8 +154,7 @@ describe("the Attendees list table", () => {
       provider_removed_at: null,
     };
     render(<AttendeesTable {...props} items={[{ ...row, wallet_status }]} />);
-    const group = screen.getByRole("table", { name: "Attendees" }).querySelector(".attendees-list__wallet-group") as HTMLElement;
-    const icon = within(group).getByRole("img");
+    const icon = screen.getByRole("img", { name: /Wallets:/ });
     expect(icon.className).toContain("attendees-table-v2__wallet-icon--active");
     expect(icon.getAttribute("aria-label")).toBe("Wallets: Apple Wallet: Registered, Google Wallet: Unregistered");
   });

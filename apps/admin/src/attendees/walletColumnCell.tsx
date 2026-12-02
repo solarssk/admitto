@@ -74,8 +74,8 @@ export function WalletColumnCell({
 }: Readonly<{
   status: AttendeeRowDto["wallet_status"];
   enabledPlatforms: EnabledWalletPlatforms;
-  /** The Attendees table: also renders one wallet icon for all providers, which the table's own CSS shows
-   * instead of the separate icons on a narrower screen (a fourth provider then needs no more room). */
+  /** The Attendees table: one wallet icon for all providers, in place of one each when the event has two or more
+   * instead of the separate icons (a fourth provider then needs no more room). */
   grouped?: boolean;
 }>) {
   if (!enabledPlatforms.apple && !enabledPlatforms.google && !enabledPlatforms.samsung) return null;
@@ -96,7 +96,7 @@ export function WalletColumnCell({
     ? walletRegistrationLabel(status.samsung_active_registrations, status.samsung_inactive_registrations, removed)
     : "Not added";
   const each = (
-    <span className={`attendees-table-v2__wallet${grouped ? " attendees-list__wallet-each" : ""}`}>
+    <span className="attendees-table-v2__wallet">
       {enabledPlatforms.apple && (
         <PlatformIcon iconClass="ti-brand-apple" active={appleActive} label={`Apple Wallet: ${appleLabel}`} />
       )}
@@ -122,11 +122,8 @@ export function WalletColumnCell({
     (enabledPlatforms.google && googleActive) ||
     (enabledPlatforms.samsung && samsungActive);
   return (
-    <>
-      {each}
-      <span className="attendees-list__wallet-group">
-        <PlatformIcon iconClass="ti-wallet" active={anyActive} label={`Wallets: ${lines.join(", ")}`} tip={tip} />
-      </span>
-    </>
+    <span className="attendees-table-v2__wallet">
+      <PlatformIcon iconClass="ti-wallet" active={anyActive} label={`Wallets: ${lines.join(", ")}`} tip={tip} />
+    </span>
   );
 }
