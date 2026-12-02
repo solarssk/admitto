@@ -26,6 +26,10 @@ interface FieldDragOptions {
  */
 export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
   const droppedRef = useRef(false);
+  // The drop goes through the callback of the latest render, not the one the drag started with: a move made meanwhile (a key on another
+  // handle) has changed the order the callback places the question in, and an old one would put that move back.
+  const onPlaceRef = useRef(onPlace);
+  onPlaceRef.current = onPlace;
   // Puts a drag that is on back as it was: the card can go (Back, a shortcut) while a pointer is held, and a drag that is not ended would leave
   // the text of every later screen unselectable and its Escape listener on the document.
   const cancelRef = useRef<(() => void) | null>(null);
@@ -106,7 +110,7 @@ export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
         window.setTimeout(() => {
           droppedRef.current = false;
         }, 200);
-        onPlace(fieldId, target);
+        onPlaceRef.current(fieldId, target);
       }
     };
     const onUp = (up: PointerEvent) => {

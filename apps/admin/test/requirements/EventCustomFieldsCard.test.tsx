@@ -745,6 +745,37 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
         }
       });
 
+      it("starts no drag from a handle whose move is still out, and drops through the order of the moment, not the one the drag began with", async () => {
+        const first = deferred<EventCustomFieldDto[]>();
+        vi.mocked(reorderEventCustomFields).mockReturnValueOnce(first.promise).mockResolvedValue([]);
+        const spy = stackRows();
+        try {
+          renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
+          keyMove("Dietary requirements", "down");
+          const busy = screen.getByRole("button", { name: "Move Dietary requirements" });
+          fireEvent.pointerDown(busy, { button: 0, pointerId: 1, isPrimary: true, clientY: 20 });
+          fireEvent.pointerMove(busy, { pointerId: 1, clientY: 200 });
+          expect((busy.closest("tr") as HTMLElement).style.transform).toBe("");
+          fireEvent.pointerUp(busy, { pointerId: 1, clientY: 200 });
+          expect(reorderEventCustomFields).toHaveBeenCalledTimes(1);
+          await act(async () => first.resolve([shirtField, dietaryField, parkingField]));
+          vi.mocked(reorderEventCustomFields).mockClear();
+
+          // Rows: Shirt size, Dietary requirements, Needs parking. Drag the first down one place; meanwhile the last moves up with a key.
+          const handle = screen.getByRole("button", { name: "Move Shirt size" });
+          fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: 20 });
+          keyMove("Needs parking", "up");
+          fireEvent.pointerMove(handle, { pointerId: 1, clientY: 70 });
+          fireEvent.pointerUp(handle, { pointerId: 1, clientY: 70 });
+
+          await waitFor(() => expect(reorderEventCustomFields).toHaveBeenCalledTimes(2));
+          // The key put the last one second; the drop then puts the dragged one second among three: the key's move is kept.
+          expect(vi.mocked(reorderEventCustomFields).mock.calls[1]![1]).toEqual(["field-parking", "field-shirt", "field-dietary"]);
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
       it("cannot be dragged from the handle of an archived event", () => {
         const spy = stackRows();
         try {

@@ -114,7 +114,8 @@ function MoveHandle({
             icon={<i className="ti ti-grip-vertical" aria-hidden="true" />}
             loading={moving.has(moveKey(field.id))}
             data-reorder={moveKey(field.id)}
-            onPointerDown={guard.disabled ? undefined : onDragStart}
+            // A handle whose move is out is busy (still focusable, so not `disabled`): it starts no drag, whose drop would be refused.
+            onPointerDown={guard.disabled || moving.has(moveKey(field.id)) ? undefined : onDragStart}
             onKeyDown={(key) => {
               if (guard.disabled || (key.key !== "ArrowUp" && key.key !== "ArrowDown")) return;
               key.preventDefault();
