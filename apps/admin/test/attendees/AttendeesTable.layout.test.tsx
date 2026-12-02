@@ -164,6 +164,13 @@ describe("the Attendees list table", () => {
     screenOf(1440);
     render(<AttendeesTable {...props} />);
     expect(screen.getByTitle("Acme Industries · Finance")).toBeTruthy();
+    cleanup();
+    // A cut company name is whole in the title even with no department; nothing to show for none at all.
+    render(<AttendeesTable {...props} items={[{ ...row, department: null }]} />);
+    expect(screen.getByTitle("Acme Industries")).toBeTruthy();
+    cleanup();
+    const { container } = render(<AttendeesTable {...props} items={[{ ...row, company: null, department: null }]} />);
+    expect(container.querySelector(".attendees-table-v2__company")?.getAttribute("title")).toBeNull();
   });
 
   it("keeps the icons column for the mail icon when the event has no wallet, and hides it beside the Mail column", () => {

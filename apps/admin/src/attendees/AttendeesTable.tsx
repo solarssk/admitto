@@ -1555,7 +1555,7 @@ function AttendeeTableRow({
       <td className="attendees-list__from-1180">
         <div
           className="attendees-table-v2__company"
-          title={row.department ? `${row.company ?? ""} · ${row.department}` : undefined}
+          title={[row.company, row.department].filter(Boolean).join(" · ") || undefined}
         >
           <span className="attendees-list__company">{row.company ?? "-"}</span>
           {row.department ? <span className="attendees-table-v2__department">{row.department}</span> : null}
