@@ -927,8 +927,29 @@ describe("EventCustomFieldModal: while it saves and with the keyboard", { timeou
     expect(screen.queryByRole("list", { name: "Question" })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     expect(within(group("Icon")).getByRole("button", { name: "Car" }).getAttribute("aria-pressed")).toBe("true");
+    // The icon was changed, so the second Escape asks before the dialog goes.
     fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes at once when nothing was changed, and asks first when something was", async () => {
+    const { onClose } = await openEditor(diet);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    const second = await openEditor(diet);
+    press("Car");
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(second.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(second.onClose).not.toHaveBeenCalled();
+    expect(within(group("Icon")).getByRole("button", { name: "Car" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+    expect(second.onClose).toHaveBeenCalledTimes(1);
   });
 
   it("opens a list and picks from it with the keyboard alone: the trigger and every entry are buttons", async () => {

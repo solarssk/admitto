@@ -185,6 +185,17 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   // A sensitive question tells no counts (usage.hidden): an option that exists is confirmed before it is removed, here, and before it is
   // renamed, at Save, because nobody can say whether an answer is on it. `null` = no removal is waiting for an answer.
   const [removalToConfirm, setRemovalToConfirm] = useState<OptionRow | null>(null);
+  // Closing with the window as it was opened needs no question; closing with a change in it asks first, because it would be lost.
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Moving a single choice question to another type drops its options, and attendees may hold them: Save asks first.
+  const [confirmTypeChange, setConfirmTypeChange] = useState(false);
+  const openedAs = useRef<string | null>(null);
+  openedAs.current ??= JSON.stringify(form);
+  const changed = alsoCompanion || JSON.stringify(form) !== openedAs.current;
+  function requestClose() {
+    if (changed && !saving) setConfirmDiscard(true);
+    else onClose();
+  }
   const panelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Suspended while the risky-rename ConfirmDialog is open (same pattern as EventItemDrawer's
@@ -192,7 +203,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   // capture-phase Escape listener on document, and this modal's runs first (mounted first), so
   // pressing Escape to dismiss just the confirmation would instead call this modal's own onClose
   // and discard the whole draft, options changes included.
-  useModalFocusTrap(panelRef, !confirmRiskyRenames && removalToConfirm === null, onClose);
+  useModalFocusTrap(panelRef, !confirmRiskyRenames && removalToConfirm === null && !confirmDiscard && !confirmTypeChange, requestClose);
   useOverscrollBounceGuard(scrollRef);
 
   const usageUnknown = usageCounts === null;
@@ -206,6 +217,13 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   // sending the PATCH straight away. A row removed via OptionsEditor's own trash button is
   // already confirmed in place, so it isn't repeated here.
   const riskyRenames = riskyRenamesOf(form.options, usage);
+
+  // The options this edit drops by moving the question away from a single choice that attendees hold (every one for a sensitive question, whose
+  // counts are not told). Their saved answers stay as they are, but are checked against the new type.
+  const droppedOptions =
+    field?.type === "select" && form.type !== "select" && usageCounts !== null
+      ? (field.options ?? []).filter((option) => usage.hidden || (usageCounts[option] ?? 0) > 0)
+      : [];
 
   function selectType(type: EventCustomFieldType) {
     setForm((f) => ({ ...f, type, options: type === "select" ? f.options : [] }));
@@ -223,6 +241,10 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
     e.preventDefault();
     // Enter in a field submits the form without going through the Save button, which swallows a click while it works.
     if (!canSubmit || usageUnknown || saving) return;
+    if (droppedOptions.length > 0) {
+      setConfirmTypeChange(true);
+      return;
+    }
     if (riskyRenames.length > 0) {
       setConfirmRiskyRenames(true);
       return;
@@ -278,7 +300,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                   : "Collect extra attendee details on import and show them to operators during check-in."}
               </p>
             </div>
-            <IconButton label="Close" onClick={onClose} icon={<i className="ti ti-x" />} />
+            <IconButton label="Close" onClick={requestClose} icon={<i className="ti ti-x" />} />
           </div>
           <form id="custom-field-form" className="event-item-modal__body" onSubmit={handleFormSubmit}>
             <SectionLabel>Question</SectionLabel>
@@ -440,7 +462,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
               </p>
             )}
             <div className="event-item-modal__footer-end">
-              <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>
+              <Button type="button" variant="ghost" disabled={saving} onClick={requestClose}>
                 Cancel
               </Button>
               <Button
@@ -456,6 +478,47 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmDiscard}
+        icon={<i className="ti ti-alert-triangle" />}
+        title="Discard your changes?"
+        message="This field has changes that are not saved. If you close it now, they are lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        confirmVariant="warning"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={onClose}
+      />
+      <ConfirmDialog
+        open={confirmTypeChange}
+        icon={<i className="ti ti-alert-triangle" />}
+        title="This will affect existing attendees"
+        message={
+          usage.hidden
+            ? "Answers to this question are hidden, so Admitto cannot tell whether anyone chose one of its options. The options are removed with the change of type, and answers saved for them are kept but checked against the new type."
+            : "The options are removed with the change of type. Answers saved for them are kept, but checked against the new type, so an attendee whose answer no longer fits cannot be edited until it is replaced or cleared."
+        }
+        confirmLabel="Change type"
+        confirmVariant="warning"
+        onCancel={() => setConfirmTypeChange(false)}
+        onConfirm={() => {
+          setConfirmTypeChange(false);
+          void performSave();
+        }}
+      >
+        {usage.hidden ? null : (
+          <ul className="custom-field-risky-list">
+            {droppedOptions.map((option) => {
+              const count = usageCounts?.[option] ?? 0;
+              return (
+                <li key={option}>
+                  &ldquo;{option}&rdquo; is chosen by {count} {count === 1 ? "attendee" : "attendees"}.
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </ConfirmDialog>
       <ConfirmDialog
         open={removalToConfirm !== null}
         icon={<i className="ti ti-alert-triangle" />}
