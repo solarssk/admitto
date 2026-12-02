@@ -72,6 +72,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 
 ### Changed
+- Show the explanatory line of every card in the same darker grey as the rest of the explanatory text, so it reads on the card ([#2023](https://github.com/solarssk/admitto/pull/2023))
 - Tidy the Requests tab: a note over the list says how many requests wait and when the oldest came in, the table sits in a box, and Delete all matching moves to More actions ([#1965](https://github.com/solarssk/admitto/pull/1965))
 - Show the Attendees list as a boxed table: from 1440 px every column, then Mail, Wallet, Ticket and Company fold into icons and one line, and "Sort by" moves into Filters ([#2021](https://github.com/solarssk/admitto/pull/2021))
 - Redesign the Legal tab: two cards with plain tables, an Asked switch for each extra consent, Publish and Delete in a row menu, and Back in the editor footer ([#1957](https://github.com/solarssk/admitto/pull/1957))

@@ -1124,3 +1124,21 @@ describe("the tables of Organisation settings", () => {
   });
 });
 
+
+describe("the colour of explanatory text", () => {
+  // One colour for the line that explains a card or a row: --text-secondary, not the fainter --text-muted (contrast on the card and on the page).
+  const colourOf = (path: string, selector: string) => {
+    const body = bodyOf(parse(read(path)), selector);
+    return /(?:^|[;\s])color\s*:\s*([^;]+)/.exec(body)?.[1]?.trim();
+  };
+
+  it.each([
+    ["apps/admin/src/staff.css", ".settings-card-intro"],
+    ["apps/admin/src/staff.css", ".settings-row__text p"],
+    ["apps/admin/src/staff.css", ".overview-check__detail"],
+    ["apps/admin/src/pages/event-settings-page.css", ".event-settings-page .settings-card-intro, .event-settings-page .ticket-types-card__intro, .event-settings-page .mail-test-send__hint"],
+    ["apps/admin/src/pages/reports-page.css", ".wallets-description"],
+  ])("%s: %s is --text-secondary", (path, selector) => {
+    expect(colourOf(path, selector)).toBe("var(--text-secondary)");
+  });
+});
