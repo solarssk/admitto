@@ -190,6 +190,89 @@ function nextSaveStep(ready: boolean, dropped: number, risky: number): SaveStep 
   return risky > 0 ? "confirm-renames" : "save";
 }
 
+const attendeesOf = (count: number) => `${count} ${count === 1 ? "attendee" : "attendees"}`;
+
+interface RiskConfirmProps {
+  readonly open: boolean;
+  /** A sensitive question tells no counts: the dialog says so and lists nothing. */
+  readonly hidden: boolean;
+  readonly usageCounts: Readonly<Record<string, number>> | null;
+  readonly onCancel: () => void;
+  readonly onConfirm: () => void;
+}
+
+/** The question before a change of type drops the options attendees may hold. */
+function TypeChangeConfirm({ open, hidden, dropped, usageCounts, onCancel, onConfirm }: Readonly<RiskConfirmProps & { dropped: readonly string[] }>) {
+  return (
+    <ConfirmDialog
+      open={open}
+      icon={<i className="ti ti-alert-triangle" />}
+      title="This will affect existing attendees"
+      message={
+        hidden
+          ? "Answers to this question are hidden, so Admitto cannot tell whether anyone chose one of its options. The options are removed with the change of type, and answers saved for them are kept but checked against the new type."
+          : "The options are removed with the change of type. Answers saved for them are kept, but checked against the new type, so an attendee whose answer no longer fits cannot be edited until it is replaced or cleared."
+      }
+      confirmLabel="Change type"
+      confirmVariant="warning"
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    >
+      {hidden ? null : (
+        <ul className="custom-field-risky-list">
+          {dropped.map((option) => (
+            <li key={option}>
+              &ldquo;{option}&rdquo; is chosen by {attendeesOf(usageCounts?.[option] ?? 0)}.
+            </li>
+          ))}
+        </ul>
+      )}
+    </ConfirmDialog>
+  );
+}
+
+/** The question before Save renames or blanks options that attendees may hold. */
+function RenameRiskConfirm({ open, hidden, renames, usageCounts, onCancel, onConfirm }: Readonly<RiskConfirmProps & { renames: readonly OptionRow[] }>) {
+  return (
+    <ConfirmDialog
+      open={open}
+      icon={<i className="ti ti-alert-triangle" />}
+      title={hidden ? "Answers are hidden" : "This will affect existing attendees"}
+      message={
+        hidden
+          ? HIDDEN_ANSWERS_MESSAGE
+          : "Renaming these options changes what attendees currently have selected - they'll show as unset until reassigned."
+      }
+      confirmLabel={hidden ? "Continue" : "Save anyway"}
+      confirmVariant="warning"
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    >
+      {hidden ? null : (
+        <ul className="custom-field-risky-list">
+          {renames.map((r) => {
+            const trimmed = r.text.trim();
+            const affected = attendeesOf(usageCounts?.[r.originalText] ?? 0);
+            return (
+              <li key={r.key}>
+                {trimmed === "" ? (
+                  <>
+                    Removing &ldquo;{r.originalText}&rdquo; affects {affected}.
+                  </>
+                ) : (
+                  <>
+                    Renaming &ldquo;{r.originalText}&rdquo; to &ldquo;{trimmed}&rdquo; affects {affected}.
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </ConfirmDialog>
+  );
+}
+
 /** How long the window takes to fade away once its changes are discarded (the css of `.event-item-modal--leaving`). */
 const DISCARD_FADE_MS = 120;
 
@@ -536,36 +619,17 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
         onCancel={keepEditing}
         onConfirm={discard}
       />
-      <ConfirmDialog
+      <TypeChangeConfirm
         open={confirmTypeChange}
-        icon={<i className="ti ti-alert-triangle" />}
-        title="This will affect existing attendees"
-        message={
-          usage.hidden
-            ? "Answers to this question are hidden, so Admitto cannot tell whether anyone chose one of its options. The options are removed with the change of type, and answers saved for them are kept but checked against the new type."
-            : "The options are removed with the change of type. Answers saved for them are kept, but checked against the new type, so an attendee whose answer no longer fits cannot be edited until it is replaced or cleared."
-        }
-        confirmLabel="Change type"
-        confirmVariant="warning"
+        hidden={usage.hidden}
+        dropped={droppedOptions}
+        usageCounts={usageCounts}
         onCancel={() => setConfirmTypeChange(false)}
         onConfirm={() => {
           setConfirmTypeChange(false);
           void performSave();
         }}
-      >
-        {usage.hidden ? null : (
-          <ul className="custom-field-risky-list">
-            {droppedOptions.map((option) => {
-              const count = usageCounts?.[option] ?? 0;
-              return (
-                <li key={option}>
-                  &ldquo;{option}&rdquo; is chosen by {count} {count === 1 ? "attendee" : "attendees"}.
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </ConfirmDialog>
+      />
       <ConfirmDialog
         open={removalToConfirm !== null}
         icon={<i className="ti ti-alert-triangle" />}
@@ -580,46 +644,17 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
           if (removed) setForm((f) => ({ ...f, options: f.options.filter((row) => row.key !== removed.key) }));
         }}
       />
-      <ConfirmDialog
+      <RenameRiskConfirm
         open={confirmRiskyRenames}
-        icon={<i className="ti ti-alert-triangle" />}
-        title={usage.hidden ? "Answers are hidden" : "This will affect existing attendees"}
-        message={
-          usage.hidden
-            ? HIDDEN_ANSWERS_MESSAGE
-            : "Renaming these options changes what attendees currently have selected - they'll show as unset until reassigned."
-        }
-        confirmLabel={usage.hidden ? "Continue" : "Save anyway"}
-        confirmVariant="warning"
+        hidden={usage.hidden}
+        renames={riskyRenames}
+        usageCounts={usageCounts}
         onCancel={() => setConfirmRiskyRenames(false)}
         onConfirm={() => {
           setConfirmRiskyRenames(false);
           void performSave();
         }}
-      >
-        {usage.hidden ? null : (
-          <ul className="custom-field-risky-list">
-          {riskyRenames.map((r) => {
-            const trimmed = r.text.trim();
-            const count = usageCounts?.[r.originalText] ?? 0;
-            const attendeeWord = count === 1 ? "attendee" : "attendees";
-            return (
-              <li key={r.key}>
-                {trimmed === "" ? (
-                  <>
-                    Removing &ldquo;{r.originalText}&rdquo; affects {count} {attendeeWord}.
-                  </>
-                ) : (
-                  <>
-                    Renaming &ldquo;{r.originalText}&rdquo; to &ldquo;{trimmed}&rdquo; affects {count} {attendeeWord}.
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-        )}
-      </ConfirmDialog>
+      />
     </dialog>
   );
 }
