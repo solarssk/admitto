@@ -1026,6 +1026,19 @@ describe("EventCustomFieldModal: the format rules", () => {
     expect(lastCall(createEventCustomField)).toMatchObject({ type, rules: { max_length: 12 } });
   });
 
+  it("asks the Example of a phone field with the shared country picker, and of other types with a plain box", async () => {
+    vi.mocked(createEventCustomField).mockResolvedValueOnce({ ...dietaryField, type: "phone" });
+    renderModal(null);
+    setBox("Display label", "Mobile");
+    expect(screen.queryByRole("button", { name: /^Example country code/ })).toBeNull();
+    fireEvent.click(typeButton("Phone"));
+    expect(screen.getByRole("button", { name: /^Example country code/ })).toBeTruthy();
+    setBox("Example", "600100200");
+    fireEvent.click(createButton());
+    await waitFor(() => expect(createEventCustomField).toHaveBeenCalled());
+    expect(String((lastCall(createEventCustomField).rules as { example?: string }).example)).toContain("600100200");
+  });
+
   it("leaves a rule out that is empty or turned off, and sends no rules at all when there are none", async () => {
     vi.mocked(createEventCustomField).mockResolvedValueOnce(dietaryField);
     renderModal(null);

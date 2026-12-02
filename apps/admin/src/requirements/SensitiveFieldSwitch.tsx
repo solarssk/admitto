@@ -32,16 +32,14 @@ export function SensitiveFieldSwitch({ checked, wasSensitive, isEdit, disabled, 
   const stopsBeingSensitive = isEdit && !checked && wasSensitive;
   return (
     <div className="at-field">
-      <div className="custom-field-sensitive">
-        <div className="custom-field-sensitive__text">
-          <span className="at-label" id="cf-sensitive-label">
+      <div className="settings-row settings-row--switch custom-field-switch-row">
+        <div className="settings-row__text">
+          <strong id="cf-sensitive-label">
             <HintLabel hint={SENSITIVE_PLACES}>
               <i className="ti ti-lock" aria-hidden="true" /> Sensitive
             </HintLabel>
-          </span>
-          <span className="at-hint" id="cf-sensitive-effects">
-            {SENSITIVE_SUMMARY}
-          </span>
+          </strong>
+          <p id="cf-sensitive-effects">{SENSITIVE_SUMMARY}</p>
         </div>
         <Switch
           checked={checked}

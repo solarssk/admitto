@@ -51,13 +51,13 @@ const noticeText = () => Array.from(document.querySelectorAll(".at-notice")).map
 const MOVE_NOTICE = "Answers already given stay where they are and are not moved to the other person.";
 
 describe("EventCustomFieldModal: Applies to", { timeout: 30_000 }, () => {
-  it("is a group of two buttons named Applies to, before the field type: Guest pressed for a new field", async () => {
+  it("is a group of buttons named Applies to, before the field type: Guest, Companion and Both for a new field, Guest pressed", async () => {
     await openEditor(null, []);
     const group = recipients();
     expect(group.tagName).toBe("FIELDSET");
-    expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["Guest", "Companion"]);
+    expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["Guest", "Companion", "Both"]);
     expect(pressed()).toEqual(["Guest"]);
-    expect(within(group).getAllByRole("button").map((button) => button.querySelectorAll("i.ti").length)).toEqual([1, 1]);
+    expect(within(group).getAllByRole("button").map((button) => button.querySelectorAll("i.ti").length)).toEqual([1, 1, 1]);
     const types = screen.getByRole("group", { name: "Field type" });
     expect(Boolean(group.compareDocumentPosition(types) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
@@ -206,20 +206,30 @@ describe("EventCustomFieldModal: the questions a condition may wait for", { time
   });
 });
 
-describe("EventCustomFieldModal: Also ask the companion", { timeout: 30_000 }, () => {
-  const alsoAsk = () => screen.queryByRole("checkbox", { name: "Also ask the companion" }) as HTMLInputElement | null;
+describe("EventCustomFieldModal: Both", { timeout: 30_000 }, () => {
+  const bothButton = () => within(recipients()).queryByRole("button", { name: "Both", exact: true });
 
-  it("is offered for a new question about the guest only: not for the companion's, not for an edit", async () => {
+  it("is a third button of Applies to for a new question, and not for an edit", async () => {
     await openEditor(null);
-    expect(alsoAsk()).not.toBeNull();
-    fireEvent.click(recipientButton("Companion"));
-    expect(alsoAsk()).toBeNull();
+    expect(bothButton()).not.toBeNull();
+    expect(pressed()).toEqual(["Guest"]);
     cleanup();
     await openEditor(notes);
-    expect(alsoAsk()).toBeNull();
+    expect(bothButton()).toBeNull();
   });
 
-  it("saves one question when it is left off, and a second about the companion when it is on, with its own key and no condition", async () => {
+  it("says what it does, and gives the choice back to Guest or Companion when it is left", async () => {
+    await openEditor(null);
+    fireEvent.click(bothButton()!);
+    expect(pressed()).toEqual(["Both"]);
+    expect(screen.getByText(/two separate questions with the same label, type and options/)).toBeTruthy();
+    fireEvent.click(recipientButton("Companion"));
+    expect(pressed()).toEqual(["Companion"]);
+    fireEvent.click(recipientButton("Guest"));
+    expect(pressed()).toEqual(["Guest"]);
+  });
+
+  it("saves one question for Guest, and a second about the companion for Both, with its own key and no condition", async () => {
     await openEditor(null, EVENT, true);
     typeLabel("Dietary needs");
     fireEvent.click(saveButton());
@@ -230,7 +240,7 @@ describe("EventCustomFieldModal: Also ask the companion", { timeout: 30_000 }, (
 
     await openEditor(null, EVENT, true);
     typeLabel("Dietary needs");
-    fireEvent.click(alsoAsk()!);
+    fireEvent.click(bothButton()!);
     fireEvent.click(saveButton());
     await act(() => Promise.resolve());
     expect(api.create).toHaveBeenCalledTimes(2);
@@ -243,7 +253,7 @@ describe("EventCustomFieldModal: Also ask the companion", { timeout: 30_000 }, (
     const taken = answerField("dietary_needs_companion", "Old", "text", { applies_to: "companion" });
     await openEditor(null, [...EVENT, taken]);
     typeLabel("Dietary needs");
-    fireEvent.click(alsoAsk()!);
+    fireEvent.click(bothButton()!);
     fireEvent.click(saveButton());
     await act(() => Promise.resolve());
     expect(api.create.mock.calls[1]![1]).toMatchObject({ source_field: "dietary_needs_companion_2" });
@@ -254,7 +264,7 @@ describe("EventCustomFieldModal: Also ask the companion", { timeout: 30_000 }, (
     renderWithToast(<EventCustomFieldModal eventId="evt-1" field={null} fields={EVENT} onClose={vi.fn()} onSaved={onSaved} />);
     await act(() => Promise.resolve());
     typeLabel("Dietary needs");
-    fireEvent.click(alsoAsk()!);
+    fireEvent.click(bothButton()!);
     api.create.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("boom"));
     fireEvent.click(saveButton());
     await act(() => Promise.resolve());

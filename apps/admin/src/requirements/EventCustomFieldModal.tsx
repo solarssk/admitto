@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
 import type { EventCustomFieldType } from "@admitto/shared";
-import { Button, Checkbox, IconButton, ModalBackdrop, Notice, Tooltip, useToast } from "@admitto/ui";
+import { Button, IconButton, ModalBackdrop, Notice, Tooltip, useToast } from "@admitto/ui";
 import { ApiError, createEventCustomField, updateEventCustomField } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventCustomFieldDto, EventCustomFieldRecipient } from "../api/types.js";
 import { CUSTOM_FIELD_TYPES } from "./customFieldType.js";
 import { dependencyMessage, dependencyProblem } from "./fieldDependencies.js";
 import { companionCopyOf, createFieldBody, fieldSaveOf, recipientOfField, sameFieldSave, updateFieldPatch, type FieldSave } from "./fieldRequests.js";
-import { FieldRecipientPicker, FIELD_RECIPIENTS } from "./FieldRecipientPicker.js";
+import { BOTH_RECIPIENT, FieldRecipientPicker, FIELD_RECIPIENTS, type FieldRecipientChoice } from "./FieldRecipientPicker.js";
 import { FieldRulesEditor } from "./FieldRulesEditor.js";
 import { FieldTypePicker } from "./FieldTypePicker.js";
 import {
@@ -15,6 +15,7 @@ import {
   formatRulesFromDraft,
   hasRulesProblem,
   rulesDraftFromRules,
+  rulesLengthCap,
   rulesProblems,
   rulesToSave,
   sameRules,
@@ -25,8 +26,10 @@ import { FormRulesEditor } from "./FormRulesEditor.js";
 import { slugifyItemKey, uniqueItemKey } from "./itemKey.js";
 import { SensitiveFieldSwitch } from "./SensitiveFieldSwitch.js";
 import { editOf, optionRowsFromOptions, OptionsEditor, type OptionRow } from "./OptionsEditor.js";
+import { SectionLabel } from "../attendees/SectionLabel.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import { RetryHint } from "../components/RetryHint.js";
+import { Reveal } from "../components/Reveal.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import { useOptionUsage } from "./useOptionUsage.js";
@@ -170,7 +173,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   const isEdit = field !== null;
   const [form, setForm] = useState<FormState>(() => (field ? formFromField(field) : emptyForm()));
   const [saving, setSaving] = useState(false);
-  // Add only, and only for a question about the guest: also make the same question for the companion (a copy, separate after it is saved).
+  // The "Both" button of the Add window: also make the same question for the companion (a copy, separate after it is saved).
   const [alsoCompanion, setAlsoCompanion] = useState(false);
   // Why the server refused to make the question sensitive (an item still shows it): said in the editor, where the switch is.
   const [sensitiveRefusal, setSensitiveRefusal] = useState<string | null>(null);
@@ -195,7 +198,8 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   const usageUnknown = usageCounts === null;
 
   const { problems, save, onForm, dependency, canSubmit, dirty, changesAnswerFormat, movesRecipient } = describeDraft(form, field, fields, showOnForm);
-  const recipientHint = FIELD_RECIPIENTS.find((recipient) => recipient.value === form.appliesTo)?.hint;
+  const recipientChoice: FieldRecipientChoice = alsoCompanion && form.appliesTo === "guest" ? "both" : form.appliesTo;
+  const recipientHint = [...FIELD_RECIPIENTS, BOTH_RECIPIENT].find((recipient) => recipient.value === recipientChoice)?.hint;
 
   // Options renamed - or blanked, which selectOptions below treats as a removal - away from a
   // value with attendees currently on it. Save gates on these with ConfirmDialog instead of
@@ -277,6 +281,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
             <IconButton label="Close" onClick={onClose} icon={<i className="ti ti-x" />} />
           </div>
           <form id="custom-field-form" className="event-item-modal__body" onSubmit={handleFormSubmit}>
+            <SectionLabel>Question</SectionLabel>
             <div className="at-field">
               <label className="at-label" htmlFor="cf-label">
                 Display label
@@ -321,28 +326,22 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                 readOnly={saving}
               />
             </div>
+            <SectionLabel>Who answers</SectionLabel>
             <div className="at-field">
               <span className="at-label" id="cf-applies-to-label">
                 Applies to
               </span>
               <FieldRecipientPicker
-                value={form.appliesTo}
-                onChange={(appliesTo) => setForm((f) => ({ ...f, appliesTo }))}
+                value={recipientChoice}
+                allowBoth={!isEdit}
+                onChange={(choice) => {
+                  setAlsoCompanion(choice === "both");
+                  setForm((f) => ({ ...f, appliesTo: choice === "both" ? "guest" : choice }));
+                }}
                 labelledBy="cf-applies-to-label"
                 disabled={saving}
               />
               <span className="at-hint">{recipientHint}</span>
-              {!isEdit && form.appliesTo === "guest" && (
-                <>
-                  <Checkbox
-                    checked={alsoCompanion}
-                    onChange={(e) => setAlsoCompanion(e.target.checked)}
-                    disabled={saving}
-                    label="Also ask the companion"
-                  />
-                  <span className="at-hint">Adds a second question for the companion with the same label, type and options. They are separate after saving.</span>
-                </>
-              )}
               {movesRecipient && (
                 <Notice variant="warning" as="output">
                   Answers already given stay where they are and are not moved to the other person. This question is not asked of the
@@ -350,6 +349,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                 </Notice>
               )}
             </div>
+            <SectionLabel>Answer</SectionLabel>
             <div className="at-field">
               <span className="at-label" id="cf-type-label">
                 Field type
@@ -358,7 +358,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
               <span className="at-hint">
                 {CUSTOM_FIELD_TYPES.find((type) => type.value === form.type)?.hint}
               </span>
-              {form.type === "select" && (
+              <Reveal open={form.type === "select"}>
                 <>
                   <span className="at-label">Options</span>
                   {usage.error && (
@@ -379,7 +379,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                     onChange={(rows) => setForm((f) => ({ ...f, options: rows }))}
                   />
                 </>
-              )}
+              </Reveal>
             </div>
             <SensitiveFieldSwitch
               checked={form.sensitive}
@@ -391,24 +391,26 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                 setForm((f) => ({ ...f, sensitive }));
               }}
             />
-            {sensitiveRefusal && (
+            <Reveal open={sensitiveRefusal !== null}>
               <Notice variant="error" role="alert">
                 {sensitiveRefusal}
               </Notice>
-            )}
+            </Reveal>
             {dependency?.kind === "controls_others" && (
               <Notice variant="warning" as="output">
                 {dependencyMessage(dependency, fields)}
               </Notice>
             )}
             {/* Says nothing for a type that takes no rules. */}
-            <FieldRulesEditor
-              type={form.type}
-              draft={form.rules}
-              problems={problems}
-              saving={saving}
-              onChange={(rules) => setForm((f) => ({ ...f, rules }))}
-            />
+            <Reveal open={rulesLengthCap(form.type) !== null}>
+              <FieldRulesEditor
+                type={form.type}
+                draft={form.rules}
+                problems={problems}
+                saving={saving}
+                onChange={(rules) => setForm((f) => ({ ...f, rules }))}
+              />
+            </Reveal>
             <FormRulesEditor
               type={form.type}
               required={form.required}
@@ -422,12 +424,12 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
               saving={saving}
               onChange={(rules) => setForm((f) => ({ ...f, rules }))}
             />
-            {changesAnswerFormat && (
+            <Reveal open={changesAnswerFormat}>
               <Notice variant="warning" as="output">
                 Answers already saved are not changed, but they are checked against the new type and rules. An attendee whose
                 saved answer no longer fits can&apos;t be edited until that answer is replaced or cleared.
               </Notice>
-            )}
+            </Reveal>
           </form>
           <div className="event-item-modal__footer custom-field-modal__footer">
             {/* Apart from the questions above, so that it is not read as the end of the last hint. */}
