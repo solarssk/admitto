@@ -2055,7 +2055,7 @@ export function AttendeesTable({
           erasedCount={erasedCount}
           showErased={showErased}
           onShowErasedChange={onShowErasedChange}
-          sortInMenu={!isDesktop || !showsEveryColumn}
+          sortInMenu={!showsEveryColumn}
           sortBy={sortBy}
           sortDir={sortDir}
           onSortChange={onSortChange}

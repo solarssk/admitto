@@ -152,6 +152,14 @@ describe("the Attendees list table", () => {
     expect(screen.getByRole("img", { name: "No ticket type" })).toBeTruthy();
   });
 
+  it("draws the icon of a ticket type whose colour the palette does not know in grey, as the badge does", () => {
+    screenOf(1440);
+    const odd = { ...vip, color: "magenta" } as unknown as TicketTypeDto;
+    render(<AttendeesTable {...props} ticketTypes={[odd]} />);
+    const icon = screen.getByRole("img", { name: "VIP guest" });
+    expect(icon.getAttribute("style")).toContain("--at-gray-600");
+  });
+
   it("puts the company and its department in one title, for the one-line form", () => {
     screenOf(1440);
     render(<AttendeesTable {...props} />);
