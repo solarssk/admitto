@@ -51,7 +51,7 @@
     "redis": "^6.2.1",
     "sanitize-html": "^2.18.1",
     "sharp": "^0.35.5",
-    "zod": "^4.6.4"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@testcontainers/redis": "^12.2.1",
