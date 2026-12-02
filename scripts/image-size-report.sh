@@ -21,7 +21,7 @@ leftovers="$(docker run --rm --entrypoint sh "$IMAGE_REF" -c '
   find /app -type f \( -name "GeoLite2-*.csv" -o -name "GeoLite2-*.zip" \) 2>/dev/null
   if [ -e /app/node_modules/ip-location-api/tmp ]; then echo /app/node_modules/ip-location-api/tmp; fi
 ')"
-if [ -n "$leftovers" ]; then
+if [[ -n "$leftovers" ]]; then
   echo "::error::The image carries GeoIP build leftovers: $(echo "$leftovers" | tr '\n' ' ')"
   exit 1
 fi
@@ -39,7 +39,7 @@ read -r baseline budget < <(node -e '
   console.log([entry?.unpacked_bytes ?? "none", data.budget_percent ?? 10].join(" "));
 ' "$BASELINE_FILE" "$PLATFORM")
 
-mib() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1048576 }'; }
+mib() { local bytes="$1"; awk -v b="$bytes" 'BEGIN { printf "%.1f", b / 1048576 }'; }
 
 {
   echo "### Image size, ${PLATFORM}"
@@ -49,7 +49,7 @@ mib() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1048576 }'; }
   echo "| Unpacked (\`docker image inspect\`) | ${unpacked} | $(mib "$unpacked") |"
   echo "| Compressed (gzip of \`docker save\`, an estimate of a pull) | ${compressed} | $(mib "$compressed") |"
   echo
-  if [ "$baseline" = "none" ]; then
+  if [[ "$baseline" == "none" ]]; then
     echo "No baseline is set for ${PLATFORM} in \`${BASELINE_FILE}\`: nothing to compare with yet."
   else
     echo "Baseline for ${PLATFORM}: ${baseline} bytes, budget ${budget}%."
@@ -58,9 +58,9 @@ mib() { awk -v b="$1" 'BEGIN { printf "%.1f", b / 1048576 }'; }
   echo "Unpacked and compressed sizes are different measures, and the two platforms are measured on their own runners: do not compare one with the other."
 } >> "$SUMMARY"
 
-if [ "$baseline" != "none" ]; then
+if [[ "$baseline" != "none" ]]; then
   limit="$(awk -v b="$baseline" -v p="$budget" 'BEGIN { printf "%d", b * (1 + p / 100) }')"
-  if [ "$unpacked" -gt "$limit" ]; then
+  if [[ "$unpacked" -gt "$limit" ]]; then
     echo "::warning::The ${PLATFORM} image is ${unpacked} bytes unpacked, more than ${budget}% over its baseline of ${baseline} bytes. If the growth is deliberate, raise the baseline in ${BASELINE_FILE} in the same pull request and say why."
   fi
 fi
