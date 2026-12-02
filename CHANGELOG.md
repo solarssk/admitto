@@ -73,6 +73,8 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 
 ### Changed
+- Replace the up and down arrows of the Fields list with a handle you drag (or move with the arrow keys), taking the questions under a question with it ([#2026](https://github.com/solarssk/admitto/pull/2026))
+- Space the blocks of the Edit custom field window evenly: the Format rules hint under its box, no extra gap above the Suggestions button ([#2026](https://github.com/solarssk/admitto/pull/2026))
 - Show the fields of a registration as a tree, with a question that depends on another hanging under it, and mark each as about the guest or the companion ([#2025](https://github.com/solarssk/admitto/pull/2025))
 - Show the explanatory line of every card in the same darker grey as the rest of the explanatory text, so it reads on the card ([#2023](https://github.com/solarssk/admitto/pull/2023))
 - Tidy the Requests tab: a note over the list says how many requests wait and when the oldest came in, the table sits in a box, and Delete all matching moves to More actions ([#1965](https://github.com/solarssk/admitto/pull/1965))

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EventCustomFieldDto } from "../../src/api/types.js";
-import { fieldTreeRows, idsAfterMove } from "../../src/requirements/fieldTree.js";
+import { fieldTreeRows, idsAfterMove, idsAfterPlace, siblingBlocks } from "../../src/requirements/fieldTree.js";
 
 /** A question with the key and id `key`; `when` names the question whose answer shows it. */
 function question(key: string, when?: string): EventCustomFieldDto {
@@ -31,14 +31,48 @@ describe("fieldTreeRows", () => {
     expect(circle).toHaveLength(2);
     expect(new Set(circle.map((row) => row.split(":")[1]))).toEqual(new Set(["a", "b"]));
   });
+});
 
-  it("tells the first and the last among those under the same question", () => {
-    const rows = fieldTreeRows([question("a"), question("x", "a"), question("y", "a"), question("b")]);
-    const of = (id: string) => rows.find((row) => row.field.id === id)!;
-    expect([of("a").first, of("a").last]).toEqual([true, false]);
-    expect([of("x").first, of("x").last]).toEqual([true, false]);
-    expect([of("y").first, of("y").last]).toEqual([false, true]);
-    expect([of("b").first, of("b").last]).toEqual([false, true]);
+describe("siblingBlocks", () => {
+  const rows = () => fieldTreeRows([question("a"), question("x", "a"), question("y", "a"), question("b"), question("c")]);
+
+  it("gives the rows a question takes with what hangs under it, among those under the same question", () => {
+    expect(siblingBlocks(rows(), "b")).toEqual({
+      blocks: [
+        { start: 0, end: 3 },
+        { start: 3, end: 4 },
+        { start: 4, end: 5 },
+      ],
+      index: 1,
+    });
+    expect(siblingBlocks(rows(), "y")).toEqual({
+      blocks: [
+        { start: 1, end: 2 },
+        { start: 2, end: 3 },
+      ],
+      index: 1,
+    });
+  });
+
+  it("is null for a question the list does not have", () => {
+    expect(siblingBlocks(rows(), "zzz")).toBeNull();
+  });
+});
+
+describe("idsAfterPlace", () => {
+  const fields = [question("a"), question("x", "a"), question("y", "a"), question("b"), question("c")];
+
+  it("puts a question at a place among those under the same question, with what hangs under it", () => {
+    expect(idsAfterPlace(fields, "a", 2)).toEqual(["b", "c", "a", "x", "y"]);
+    expect(idsAfterPlace(fields, "c", 0)).toEqual(["c", "a", "x", "y", "b"]);
+    expect(idsAfterPlace(fields, "y", 0)).toEqual(["a", "y", "x", "b", "c"]);
+  });
+
+  it("is null where it already is, outside the places, or for a question the list does not have", () => {
+    expect(idsAfterPlace(fields, "a", 0)).toBeNull();
+    expect(idsAfterPlace(fields, "a", 3)).toBeNull();
+    expect(idsAfterPlace(fields, "a", -1)).toBeNull();
+    expect(idsAfterPlace(fields, "zzz", 0)).toBeNull();
   });
 });
 

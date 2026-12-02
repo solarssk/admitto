@@ -14,6 +14,7 @@ import { disambiguatedLabel, findDuplicateLabels } from "./duplicateLabels.js";
 import { EventCustomFieldModal } from "./EventCustomFieldModal.js";
 import { conditionAnswerLine, conditionLine, deleteBlockedMessage } from "./fieldDependencies.js";
 import { fieldTreeRows } from "./fieldTree.js";
+import { useFieldDrag } from "./useFieldDrag.js";
 import { moveKey, useFieldFormControls, type FieldsChange, type MoveDirection } from "./useFieldFormControls.js";
 import "../attendees/attendees.css";
 import "../components/item-table.css";
@@ -39,20 +40,21 @@ export interface EventCustomFieldsCardProps {
   /** A field was added, changed or deleted, or the list is out of date: the host reads it again. A host that returns the
    * read lets the card wait for it after a refused move, before it sends what is queued behind that move. */
   readonly onChanged: () => void | Promise<void>;
-  /** Shows what the server answered to a switch or an arrow on the list the host has now, at once. Left out, the host reads
+  /** Shows what the server answered to a switch or a move on the list the host has now, at once. Left out, the host reads
    * the list again (`onChanged`) instead. */
   readonly onUpdated?: (change: FieldsChange) => void;
 }
 
-/** What a row does besides showing its field: the "On the form" switch and the arrows that order the fields. */
+/** What a row does besides showing its field: the "On the form" switch and the handle that orders the fields. */
 interface RowFormControls {
   readonly switchBusy: boolean;
-  readonly first: boolean;
-  readonly last: boolean;
-  /** The arrows whose reorder is on its way (`moveKey`). */
+  /** The handles whose reorder is on its way (`moveKey`). */
   readonly moving: ReadonlySet<string>;
   readonly onToggleOnForm: () => void;
+  /** One place up or down, with the arrow keys on the handle. */
   readonly onMove: (direction: MoveDirection) => void;
+  /** The handle is pressed: a drag may start. */
+  readonly onDragStart: (event: React.PointerEvent<HTMLElement>) => void;
 }
 
 function OnFormCell({
@@ -85,36 +87,42 @@ function OnFormCell({
   );
 }
 
-function MoveButton({
+/** The handle at the left of a row: drag it to put the question, with what hangs under it, in another place among the questions
+ * that hang under the same one. A button, so a keyboard reaches it: Arrow up and Arrow down move the question one place. */
+function MoveHandle({
   field,
   event,
   name,
-  direction,
-  atEnd,
   moving,
   onMove,
+  onDragStart,
 }: Readonly<{
   field: EventCustomFieldDto;
   event: EventDto;
   name: string;
-  direction: MoveDirection;
-  atEnd: boolean;
   moving: ReadonlySet<string>;
   onMove: (direction: MoveDirection) => void;
+  onDragStart: (event: React.PointerEvent<HTMLElement>) => void;
 }>) {
-  const key = moveKey(field.id, direction);
   return (
-    <ArchivedGuard event={event} reasonId={`move-${direction}-custom-field-reason-${field.id}`} disabled={atEnd}>
+    <ArchivedGuard event={event} reasonId={`move-custom-field-reason-${field.id}`}>
       {(guard) => (
-        <IconButton
-          label={`Move ${name} ${direction}`}
-          size="sm"
-          icon={<i className={`ti ti-arrow-${direction}`} aria-hidden="true" />}
-          loading={moving.has(key)}
-          data-reorder={key}
-          onClick={() => onMove(direction)}
-          {...guard}
-        />
+          <IconButton
+            label={`Move ${name}`}
+            size="sm"
+            className="requirements-item-handle"
+            icon={<i className="ti ti-grip-vertical" aria-hidden="true" />}
+            loading={moving.has(moveKey(field.id))}
+            data-reorder={moveKey(field.id)}
+            // A handle whose move is out is busy (still focusable, so not `disabled`): it starts no drag, whose drop would be refused.
+            onPointerDown={guard.disabled || moving.has(moveKey(field.id)) ? undefined : onDragStart}
+            onKeyDown={(key) => {
+              if (guard.disabled || (key.key !== "ArrowUp" && key.key !== "ArrowDown")) return;
+              key.preventDefault();
+              onMove(key.key === "ArrowUp" ? "up" : "down");
+            }}
+            {...guard}
+          />
       )}
     </ArchivedGuard>
   );
@@ -149,6 +157,15 @@ function CustomFieldRow({
   return (
     <tr data-row-id={field.id}>
       <td>
+        <div className="requirements-item-row">
+        <MoveHandle
+          field={field}
+          event={event}
+          name={name}
+          moving={formControls.moving}
+          onMove={formControls.onMove}
+          onDragStart={formControls.onDragStart}
+        />
         <div
           className={depth > 0 ? "requirements-item-cell requirements-item-cell--child" : "requirements-item-cell"}
           style={depth > 0 ? ({ "--field-depth": depth } as React.CSSProperties) : undefined}
@@ -161,19 +178,6 @@ function CustomFieldRow({
           <div className="requirements-item-info">
             <div className="requirements-item-name">
               {name}
-              {isCompanionQuestion(field) ? (
-                <Tooltip content="Companion">
-                  <span className="requirements-item-mark requirements-item-mark--companion" role="img" aria-label="Companion">
-                    <i className="ti ti-users" aria-hidden="true" />
-                  </span>
-                </Tooltip>
-              ) : (
-                <Tooltip content="Guest">
-                  <span className="requirements-item-mark" role="img" aria-label="Guest">
-                    <i className="ti ti-user" aria-hidden="true" />
-                  </span>
-                </Tooltip>
-              )}
               {field.sensitive === true ? (
                 <Tooltip content="Sensitive">
                   <span className="requirements-item-mark requirements-item-mark--sensitive" role="img" aria-label="Sensitive">
@@ -181,32 +185,50 @@ function CustomFieldRow({
                   </span>
                 </Tooltip>
               ) : null}
+              {isCompanionQuestion(field) ? (
+                // The For column is folded away on a phone (css); the one answer that is not the default stays here, beside the name.
+                <span className="requirements-item-mark requirements-item-mark--companion" role="img" aria-label="Companion">
+                  <i className="ti ti-users" aria-hidden="true" />
+                </span>
+              ) : null}
             </div>
             {condition ? <div className="requirements-item-condition">{condition}</div> : null}
           </div>
         </div>
+        </div>
+      </td>
+      <td className="requirements-item-for-col">
+        {isCompanionQuestion(field) ? (
+          <span className="requirements-item-for requirements-item-for--companion" role="img" aria-label="Companion">
+            <i className="ti ti-users" aria-hidden="true" />
+            <span className="requirements-item-for__word" aria-hidden="true">Companion</span>
+          </span>
+        ) : (
+          <span className="requirements-item-for" role="img" aria-label="Guest">
+            <i className="ti ti-user" aria-hidden="true" />
+            <span className="requirements-item-for__word" aria-hidden="true">Guest</span>
+          </span>
+        )}
       </td>
       <td className="requirements-item-desc-col">
         {description !== "" ? (
           <div className="requirements-item-desc">{description}</div>
         ) : null}
       </td>
-      <td className="requirements-item-status-col">{field.required ? "Yes" : "No"}</td>
+      <td className="requirements-item-status-col">
+        {field.required ? (
+          <span className="requirements-item-required" role="img" aria-label="Required">
+            <i className="ti ti-check" aria-hidden="true" />
+          </span>
+        ) : (
+          <span className="requirements-item-optional" role="img" aria-label="Optional">
+            –
+          </span>
+        )}
+      </td>
       <OnFormCell field={field} event={event} name={name} busy={formControls.switchBusy} onToggle={formControls.onToggleOnForm} />
       <td className="requirements-item-actions">
         <div className="requirements-item-actions__wrap">
-          {(["up", "down"] as const).map((direction) => (
-            <MoveButton
-              key={direction}
-              field={field}
-              event={event}
-              name={name}
-              direction={direction}
-              atEnd={direction === "up" ? formControls.first : formControls.last}
-              moving={formControls.moving}
-              onMove={formControls.onMove}
-            />
-          ))}
           <ArchivedGuard event={event} reasonId={`edit-custom-field-reason-${field.id}`}>
             {(guard) => (
               <IconButton
@@ -252,10 +274,13 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
   // the effect that follows the render puts the focus back on the button that opened it.
   const [suggestFocusBack, setSuggestFocusBack] = useState(0);
   const form = useFieldFormControls({ eventId, fields, onChanged, onUpdated, rootRef: sectionRef });
-  // A row that is moved slides to its new place instead of jumping.
+  const rows = fieldTreeRows(fields);
+  const drag = useFieldDrag({ rootRef: sectionRef, rows, onPlace: (fieldId, to) => void form.place(fieldId, to) });
+  // A row that is moved slides to its new place instead of jumping, unless a drag has just shown it there.
   useRowSlide(
     sectionRef,
     fields.map((field) => field.id),
+    drag.droppedRef,
   );
 
   useEffect(() => {
@@ -318,6 +343,7 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
           <thead>
             <tr>
               <th>Field</th>
+              <th className="requirements-item-for-col">For</th>
               <th className="requirements-item-desc-col">Description</th>
               <th className="requirements-item-status-col">Required</th>
               <th className="requirements-item-form-col">On the form</th>
@@ -325,7 +351,7 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
             </tr>
           </thead>
           <tbody>
-            {fieldTreeRows(fields).map(({ field, depth, first, last }) => (
+            {rows.map(({ field, depth }) => (
               <CustomFieldRow
                 key={field.id}
                 field={field}
@@ -336,11 +362,10 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
                 formControls={{
                   // Its own request only: a switch made while a move is on its way waits for the move behind it.
                   switchBusy: form.switching.has(field.id),
-                  first,
-                  last,
                   moving: form.moving,
                   onToggleOnForm: () => void form.toggleOnForm(field),
-                  onMove: (direction) => void form.move(fields.indexOf(field), direction),
+                  onMove: (direction) => void form.move(field.id, direction),
+                  onDragStart: (event) => drag.start(event, field.id),
                 }}
                 onEdit={() => setEditField(field)}
                 onDelete={() => setDeleteTarget(field)}

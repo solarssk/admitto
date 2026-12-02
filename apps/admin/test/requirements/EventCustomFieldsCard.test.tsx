@@ -110,6 +110,10 @@ function Host({ initial }: Readonly<{ initial: EventCustomFieldDto[] }>) {
   );
 }
 
+/** One place up or down with the arrow keys on the handle of a question: the handle is named after it. */
+const keyMove = (name: string, direction: "up" | "down") =>
+  fireEvent.keyDown(screen.getByRole("button", { name: `Move ${name}` }), { key: direction === "up" ? "ArrowUp" : "ArrowDown" });
+
 const rowNames = () => screen.getAllByRole("row").slice(1).map((row) => row.querySelector(".requirements-item-name")?.firstChild?.textContent);
 
 describe("EventCustomFieldsCard", () => {
@@ -153,9 +157,9 @@ describe("EventCustomFieldsCard", () => {
     expect(within(dietaryRow!).queryByText("dietary")).toBeNull();
     expect(within(dietaryRow!).getByText("Allergies and meal preferences")).toBeTruthy();
     expect(within(dietaryRow!).getByLabelText("Text")).toBeTruthy();
-    expect(within(dietaryRow!).getByText("No")).toBeTruthy();
+    expect(within(dietaryRow!).getByRole("img", { name: "Optional" })).toBeTruthy();
 
-    expect(within(shirtRow!).getByText("Yes")).toBeTruthy();
+    expect(within(shirtRow!).getByRole("img", { name: "Required" })).toBeTruthy();
     expect(within(shirtRow!).getByLabelText("Single choice")).toBeTruthy();
     expect(within(shirtRow!).queryByText("Single choice")).toBeNull();
   });
@@ -177,14 +181,16 @@ describe("EventCustomFieldsCard", () => {
     expect(marker.querySelector(`i.${icon}`)).not.toBeNull();
   });
 
-  it("marks a question about the companion with the two-people icon beside its name, and the one-person icon on a question about the guest", () => {
+  it("marks a question about the companion with the two-people icon in the column For, and the one-person icon on a question about the guest", () => {
     const badgeField: EventCustomFieldDto = { ...dietaryField, id: "field-badge", source_field: "badge", label: "Badge name", applies_to: "companion" };
     renderCard([dietaryField, badgeField]);
 
     const companionRow = screen.getByText("Badge name").closest("tr")!;
-    const mark = within(companionRow).getByRole("img", { name: "Companion" });
-    expect(mark.querySelector("i.ti-users")).not.toBeNull();
-    expect(mark.closest(".requirements-item-name")).not.toBeNull();
+    // Two marks: the one in the For column, and the one beside the name that a phone shows when the column is folded away (css).
+    const [beside, mark] = within(companionRow).getAllByRole("img", { name: "Companion" });
+    expect(mark!.querySelector("i.ti-users")).not.toBeNull();
+    expect(mark!.closest(".requirements-item-for-col")).not.toBeNull();
+    expect(beside!.classList.contains("requirements-item-mark--companion")).toBe(true);
     expect(within(screen.getByText("Dietary requirements").closest("tr")!).queryByRole("img", { name: "Companion" })).toBeNull();
     // The name stays the question's own, without the word.
     expect(rowNames()).toEqual(["Dietary requirements", "Badge name"]);
@@ -309,8 +315,8 @@ describe("EventCustomFieldsCard", () => {
       ...screen.getAllByRole("button", { name: "Delete field" }),
       screen.getByRole("button", { name: "Add suggested questions" }),
       screen.getByRole("switch", { name: "Dietary requirements on the form" }),
-      screen.getByRole("button", { name: "Move Dietary requirements down" }),
-      screen.getByRole("button", { name: "Move Shirt size up" }),
+      screen.getByRole("button", { name: "Move Dietary requirements" }),
+      screen.getByRole("button", { name: "Move Shirt size" }),
     ];
     for (const control of controls) {
       expect((control as HTMLButtonElement | HTMLInputElement).disabled).toBe(true);
@@ -329,14 +335,14 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
     expect(document.querySelector(".requirements-section--registration")).not.toBeNull();
   });
 
-  it("names the switch and the arrows of two fields with the same label by their slugs", () => {
+  it("names the switch and the handle of two fields with the same label by their slugs", () => {
     const first: EventCustomFieldDto = { ...dietaryField, id: "f-a", source_field: "shirt_size", label: "Shirt size" };
     const second: EventCustomFieldDto = { ...dietaryField, id: "f-b", source_field: "shirt_size_2", label: "Shirt size" };
     renderCard([first, second]);
 
     expect(screen.getByRole("switch", { name: "Shirt size (shirt_size) on the form" })).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Shirt size (shirt_size_2) on the form" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Move Shirt size (shirt_size_2) up" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Move Shirt size (shirt_size_2)" })).toBeTruthy();
   });
 
   it("creates a new field already on the form", async () => {
@@ -551,25 +557,23 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
     });
   });
 
-  describe("the arrows", () => {
-    it("are named after the field, and off where a field cannot go further", () => {
+  describe("the handle", () => {
+    it("is named after the field, and off for no field but those of an archived event", () => {
       renderCard([dietaryField, shirtField, parkingField]);
 
       const off = (name: string) => (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
-      expect(off("Move Dietary requirements up")).toBe(true);
-      expect(off("Move Dietary requirements down")).toBe(false);
-      expect(off("Move Shirt size up")).toBe(false);
-      expect(off("Move Shirt size down")).toBe(false);
-      expect(off("Move Needs parking up")).toBe(false);
-      expect(off("Move Needs parking down")).toBe(true);
+      expect(off("Move Dietary requirements")).toBe(false);
+      expect(off("Move Shirt size")).toBe(false);
+      expect(off("Move Needs parking")).toBe(false);
+      expect(screen.queryByRole("button", { name: /Move .* (up|down)$/ })).toBeNull();
     });
 
-    it("send the ids of all the fields with the moved one a place further, show the new order at once, and then the order the server answers", async () => {
+    it("sends the ids of all the fields with the moved one a place further, show the new order at once, and then the order the server answers", async () => {
       const answer = [shirtField, dietaryField, parkingField];
       vi.mocked(reorderEventCustomFields).mockResolvedValueOnce(answer);
       const { onUpdated, onChanged } = renderCard([dietaryField, shirtField, parkingField]);
 
-      fireEvent.click(screen.getByRole("button", { name: "Move Dietary requirements down" }));
+      keyMove("Dietary requirements", "down");
 
       // At once, before the server has answered.
       expect(onUpdated).toHaveBeenCalledTimes(1);
@@ -583,45 +587,236 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
       expect(onChanged).not.toHaveBeenCalled();
     });
 
-    it("move a field up the same way", async () => {
+    it("moves a field up the same way", async () => {
       vi.mocked(reorderEventCustomFields).mockResolvedValueOnce([]);
       renderCard([dietaryField, shirtField, parkingField]);
 
-      fireEvent.click(screen.getByRole("button", { name: "Move Needs parking up" }));
+      keyMove("Needs parking", "up");
 
       await waitFor(() => expect(reorderEventCustomFields).toHaveBeenCalled());
       expect(reorderEventCustomFields).toHaveBeenCalledWith("evt-1", ["field-dietary", "field-parking", "field-shirt"]);
     });
 
-    it("do nothing at the end of the list", () => {
+    describe("dragged", () => {
+      /** jsdom has no layout: each row is 40 px high and the rows stack in the order they are drawn. */
+      const stackRows = () =>
+        vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+          const row = this.closest("tr[data-row-id]");
+          const top = row?.parentElement ? [...row.parentElement.children].indexOf(row) * 40 : 0;
+          return { top, bottom: top + 40, left: 0, right: 100, width: 100, height: 40, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+        });
+      const drag = (name: string, from: number, to: number) => {
+        const handle = screen.getByRole("button", { name: `Move ${name}` });
+        fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: from });
+        fireEvent.pointerMove(handle, { pointerId: 1, clientY: to });
+        fireEvent.pointerUp(handle, { pointerId: 1, clientY: to });
+      };
+
+      it("puts a question where it is dropped, among the questions of its own, and asks for the new order once", async () => {
+        vi.mocked(reorderEventCustomFields).mockResolvedValueOnce([]);
+        const spy = stackRows();
+        try {
+          renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
+
+          drag("Dietary requirements", 20, 200);
+
+          expect(reorderEventCustomFields).toHaveBeenCalledTimes(1);
+          expect(reorderEventCustomFields).toHaveBeenCalledWith("evt-1", ["field-shirt", "field-parking", "field-dietary"]);
+          expect(rowNames()).toEqual(["Shirt size", "Needs parking", "Dietary requirements"]);
+          await waitFor(() => expect(screen.getByRole("button", { name: "Move Dietary requirements" }).hasAttribute("aria-busy")).toBe(false));
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it("moves a question with what hangs under it, and leaves what is dropped where it was dragged from alone", () => {
+        vi.mocked(reorderEventCustomFields).mockResolvedValue([]);
+        const spy = stackRows();
+        try {
+          const plate: EventCustomFieldDto = {
+            ...dietaryField,
+            id: "field-plate",
+            source_field: "plate",
+            label: "Plate number",
+            description: null,
+            rules: { show_when: { field: "parking", value: true } },
+          };
+          renderWithToast(<Host initial={[parkingField, plate, dietaryField]} />);
+
+          // The question that has one under it: its block is two rows, and dropping it below the last takes both.
+          drag("Needs parking", 20, 300);
+
+          expect(reorderEventCustomFields).toHaveBeenCalledWith("evt-1", ["field-dietary", "field-parking", "field-plate"]);
+          // A drop where it was changes nothing.
+          vi.mocked(reorderEventCustomFields).mockClear();
+          drag("Dietary requirements", 20, 22);
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it("does not take a question out from under the one it waits for", () => {
+        const spy = stackRows();
+        try {
+          const plate: EventCustomFieldDto = { ...dietaryField, id: "field-plate", source_field: "plate", label: "Plate number", description: null, rules: { show_when: { field: "parking", value: true } } };
+          renderWithToast(<Host initial={[parkingField, plate, shirtField]} />);
+
+          // The only question under "Needs parking": there is no other place for it, so there is nothing to drag.
+          drag("Plate number", 60, 300);
+
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+          expect(rowNames()).toEqual(["Needs parking", "Plate number", "Shirt size"]);
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it("puts everything back when Escape is pressed, or the pointer is cancelled", () => {
+        const spy = stackRows();
+        try {
+          renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
+          const handle = screen.getByRole("button", { name: "Move Dietary requirements" });
+
+          fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: 20 });
+          fireEvent.pointerMove(handle, { pointerId: 1, clientY: 200 });
+          expect((handle.closest("tr") as HTMLElement).style.transform).not.toBe("");
+          fireEvent.keyDown(document, { key: "Escape" });
+
+          expect((handle.closest("tr") as HTMLElement).style.transform).toBe("");
+          fireEvent.pointerUp(handle, { pointerId: 1, clientY: 200 });
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it("moves a question up when it is dragged above the one before it, and ignores a second pointer, a button that is not the main one and any key but Escape", () => {
+        vi.mocked(reorderEventCustomFields).mockResolvedValue([]);
+        const spy = stackRows();
+        try {
+          renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
+          const handle = screen.getByRole("button", { name: "Move Needs parking" });
+
+          fireEvent.pointerDown(handle, { button: 0, pointerId: 2, isPrimary: false, clientY: 100 });
+          fireEvent.pointerDown(handle, { button: 2, pointerId: 1, isPrimary: true, clientY: 100 });
+          fireEvent.pointerMove(handle, { pointerId: 1, clientY: 0 });
+          fireEvent.pointerUp(handle, { pointerId: 1, clientY: 0 });
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+
+          handle.setPointerCapture = vi.fn();
+          fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: 100 });
+          expect(handle.setPointerCapture).toHaveBeenCalledWith(1);
+          fireEvent.pointerMove(handle, { pointerId: 1, clientY: 0 });
+          fireEvent.keyDown(document, { key: "a" });
+          expect((handle.closest("tr") as HTMLElement).style.transform).not.toBe("");
+          fireEvent.pointerCancel(handle, { pointerId: 1 });
+          expect((handle.closest("tr") as HTMLElement).style.transform).toBe("");
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+
+          drag("Needs parking", 100, 0);
+          expect(reorderEventCustomFields).toHaveBeenCalledWith("evt-1", ["field-parking", "field-dietary", "field-shirt"]);
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it("follows only the pointer that started it, and lets go of the page when the card goes while it is held", () => {
+        vi.mocked(reorderEventCustomFields).mockResolvedValue([]);
+        const spy = stackRows();
+        try {
+          const view = renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
+          const handle = screen.getByRole("button", { name: "Move Dietary requirements" });
+
+          fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: 20 });
+          // A second finger moves and lifts on the same handle: neither the preview nor the drop is its business.
+          fireEvent.pointerMove(handle, { pointerId: 2, clientY: 200 });
+          expect((handle.closest("tr") as HTMLElement).style.transform).toBe("");
+          fireEvent.pointerUp(handle, { pointerId: 2, clientY: 200 });
+          fireEvent.pointerCancel(handle, { pointerId: 2 });
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+          expect(document.body.style.userSelect).toBe("none");
+
+          // The card goes with the pointer still down (Back, a shortcut): the page is left as it was found.
+          view.unmount();
+          expect(document.body.style.userSelect).toBe("");
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it("starts no drag from a handle whose move is still out, and drops through the order of the moment, not the one the drag began with", async () => {
+        const first = deferred<EventCustomFieldDto[]>();
+        vi.mocked(reorderEventCustomFields).mockReturnValueOnce(first.promise).mockResolvedValue([]);
+        const spy = stackRows();
+        try {
+          renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
+          keyMove("Dietary requirements", "down");
+          const busy = screen.getByRole("button", { name: "Move Dietary requirements" });
+          fireEvent.pointerDown(busy, { button: 0, pointerId: 1, isPrimary: true, clientY: 20 });
+          fireEvent.pointerMove(busy, { pointerId: 1, clientY: 200 });
+          expect((busy.closest("tr") as HTMLElement).style.transform).toBe("");
+          fireEvent.pointerUp(busy, { pointerId: 1, clientY: 200 });
+          expect(reorderEventCustomFields).toHaveBeenCalledTimes(1);
+          await act(async () => first.resolve([shirtField, dietaryField, parkingField]));
+          vi.mocked(reorderEventCustomFields).mockClear();
+
+          // Rows: Shirt size, Dietary requirements, Needs parking. Drag the first down one place; meanwhile the last moves up with a key.
+          const handle = screen.getByRole("button", { name: "Move Shirt size" });
+          fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: 20 });
+          keyMove("Needs parking", "up");
+          fireEvent.pointerMove(handle, { pointerId: 1, clientY: 70 });
+          fireEvent.pointerUp(handle, { pointerId: 1, clientY: 70 });
+
+          await waitFor(() => expect(reorderEventCustomFields).toHaveBeenCalledTimes(2));
+          // The key put the last one second; the drop then puts the dragged one second among three: the key's move is kept.
+          expect(vi.mocked(reorderEventCustomFields).mock.calls[1]![1]).toEqual(["field-parking", "field-shirt", "field-dietary"]);
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
+      it("cannot be dragged from the handle of an archived event", () => {
+        const spy = stackRows();
+        try {
+          renderCard([dietaryField, shirtField], archivedEvent);
+          drag("Dietary requirements", 20, 200);
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+        } finally {
+          spy.mockRestore();
+        }
+      });
+    });
+
+    it("does nothing at the end of the list", () => {
       renderCard([dietaryField, shirtField]);
 
-      fireEvent.click(screen.getByRole("button", { name: "Move Dietary requirements up" }));
-      fireEvent.click(screen.getByRole("button", { name: "Move Shirt size down" }));
+      keyMove("Dietary requirements", "up");
+      keyMove("Shirt size", "down");
 
       expect(reorderEventCustomFields).not.toHaveBeenCalled();
     });
 
-    it("keep the pressed arrow busy, with its focus, let the same arrow through once and put a move of another arrow behind the first", async () => {
+    it("keeps the used handle busy, with its focus, lets the same handle through once and puts a move of another handle behind the first", async () => {
       const first = deferred<EventCustomFieldDto[]>();
       vi.mocked(reorderEventCustomFields).mockReturnValueOnce(first.promise).mockResolvedValueOnce([]);
       renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
-      const pressed = screen.getByRole("button", { name: "Move Dietary requirements down" });
+      const pressed = screen.getByRole("button", { name: "Move Dietary requirements" });
 
       pressed.focus();
-      fireEvent.click(pressed);
+      keyMove("Dietary requirements", "down");
 
-      // The rows are in their new places at once, and the pressed arrow went with its row.
+      // The rows are in their new places at once, and the used handle went with its row.
       expect(rowNames()).toEqual(["Shirt size", "Dietary requirements", "Needs parking"]);
       expect(pressed.getAttribute("aria-busy")).toBe("true");
       expect(pressed.getAttribute("aria-disabled")).toBe("true");
       expect((pressed as HTMLButtonElement).disabled).toBe(false);
       expect(document.activeElement).toBe(pressed);
-      // The same arrow again is swallowed. The arrow of another row goes through, behind the first move, made from the order that
+      // The same handle again is swallowed. The handle of another row goes through, behind the first move, made from the order that
       // is on the screen now, and is busy itself.
-      fireEvent.click(pressed);
-      const other = screen.getByRole("button", { name: "Move Needs parking up" });
-      fireEvent.click(other);
+      keyMove("Dietary requirements", "down");
+      const other = screen.getByRole("button", { name: "Move Needs parking" });
+      keyMove("Needs parking", "up");
       expect(reorderEventCustomFields).toHaveBeenCalledTimes(1);
       expect(other.getAttribute("aria-busy")).toBe("true");
       expect(rowNames()).toEqual(["Shirt size", "Needs parking", "Dietary requirements"]);
@@ -635,13 +830,13 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
       expect(rowNames()).toEqual(["Shirt size", "Needs parking", "Dietary requirements"]);
     });
 
-    it("keep the switches usable during a move: one pressed then is busy on its own row, waits for the move and keeps the rows where they are", async () => {
+    it("keeps the switches usable during a move: one pressed then is busy on its own row, waits for the move and keeps the rows where they are", async () => {
       const move = deferred<EventCustomFieldDto[]>();
       vi.mocked(reorderEventCustomFields).mockReturnValueOnce(move.promise);
       // The answer of the switch carries the place the row had before the move.
       vi.mocked(updateEventCustomField).mockResolvedValueOnce({ ...shirtField, show_on_form: true, display_order: 1 });
       renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
-      fireEvent.click(screen.getByRole("button", { name: "Move Dietary requirements down" }));
+      keyMove("Dietary requirements", "down");
       const toggle = screen.getByRole("switch", { name: "Shirt size on the form" });
       expect(toggle.hasAttribute("aria-busy")).toBe(false);
 
@@ -658,14 +853,14 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
       expect(rowNames()).toEqual(["Shirt size", "Dietary requirements", "Needs parking"]);
     });
 
-    it("show a move made while a switch request is on its way at once, and send it when the switch has landed", async () => {
+    it("shows a move made while a switch request is on its way at once, and send it when the switch has landed", async () => {
       const request = deferred<EventCustomFieldDto>();
       vi.mocked(updateEventCustomField).mockReturnValueOnce(request.promise);
       vi.mocked(reorderEventCustomFields).mockResolvedValueOnce([shirtField, dietaryField, parkingField]);
       renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
       fireEvent.click(screen.getByRole("switch", { name: "Shirt size on the form" }));
 
-      fireEvent.click(screen.getByRole("button", { name: "Move Dietary requirements down" }));
+      keyMove("Dietary requirements", "down");
 
       expect(rowNames()).toEqual(["Shirt size", "Dietary requirements", "Needs parking"]);
       expect(reorderEventCustomFields).not.toHaveBeenCalled();
@@ -674,50 +869,29 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
       expect(reorderEventCustomFields).toHaveBeenCalledWith("evt-1", ["field-shirt", "field-dietary", "field-parking"]);
     });
 
-    it("give the focus back to the arrow that was pressed once its row has moved", async () => {
+    it("gives the focus back to the handle that was used once its row has moved", async () => {
       vi.mocked(reorderEventCustomFields).mockImplementation(async (_eventId, ids) =>
         ids.map((id) => [dietaryField, shirtField, parkingField].find((field) => field.id === id)!),
       );
       renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
-      const press = async (name: string) => {
-        const button = screen.getByRole("button", { name });
-        button.focus();
-        fireEvent.click(button);
-        await waitFor(() => expect(button.hasAttribute("aria-busy")).toBe(false));
+      const press = async (direction: "up" | "down") => {
+        const handle = screen.getByRole("button", { name: "Move Dietary requirements" });
+        handle.focus();
+        keyMove("Dietary requirements", direction);
+        await waitFor(() => expect(handle.hasAttribute("aria-busy")).toBe(false));
       };
 
-      await press("Move Dietary requirements down");
+      await press("down");
       expect(rowNames()).toEqual(["Shirt size", "Dietary requirements", "Needs parking"]);
-      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Dietary requirements down" })));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Dietary requirements" })));
 
-      await press("Move Dietary requirements down");
+      // At the end of the list the handle keeps the focus too: there is no other control of the row to give it to.
+      await press("down");
       expect(rowNames()).toEqual(["Shirt size", "Needs parking", "Dietary requirements"]);
-      // Now last: its Down is off, so the focus goes to the Up of the same row instead of to the page.
-      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Dietary requirements up" })));
-
-      await press("Move Dietary requirements up");
-      expect(rowNames()).toEqual(["Shirt size", "Dietary requirements", "Needs parking"]);
-      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Dietary requirements up" })));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Dietary requirements" })));
     });
 
-    it("give the focus to the other arrow of a row that has reached the top", async () => {
-      vi.mocked(reorderEventCustomFields).mockImplementation(async (_eventId, ids) =>
-        ids.map((id) => [dietaryField, shirtField, parkingField].find((field) => field.id === id)!),
-      );
-      renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
-      const button = screen.getByRole("button", { name: "Move Shirt size up" });
-
-      button.focus();
-      fireEvent.click(button);
-
-      expect(rowNames()).toEqual(["Shirt size", "Dietary requirements", "Needs parking"]);
-      // Now first: its Up is off, so the focus goes to the Down of the same row, not to the page, and stays there once the move lands.
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Shirt size down" }));
-      await waitFor(() => expect(button.hasAttribute("aria-busy")).toBe(false));
-      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Shirt size down" }));
-    });
-
-    it("slide the two rows that change places to their new places, and no other", async () => {
+    it("slides the two rows that change places to their new places, and no other", async () => {
       // jsdom has no layout and no Web Animations: rows are 40 px high and stack in the order they are drawn.
       const animate = vi.fn();
       const originalTop = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetTop");
@@ -733,11 +907,11 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
         vi.mocked(reorderEventCustomFields).mockResolvedValueOnce([]);
         renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
 
-        fireEvent.click(screen.getByRole("button", { name: "Move Dietary requirements down" }));
+        keyMove("Dietary requirements", "down");
 
         expect(animate).toHaveBeenCalledTimes(2);
         expect(animate.mock.contexts.map((row) => (row as HTMLElement).dataset.rowId).sort()).toEqual(["field-dietary", "field-shirt"]);
-        await waitFor(() => expect(screen.getByRole("button", { name: "Move Dietary requirements down" }).hasAttribute("aria-busy")).toBe(false));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Move Dietary requirements" }).hasAttribute("aria-busy")).toBe(false));
         // The answer that lands changes no place: nothing slides again.
         expect(animate).toHaveBeenCalledTimes(2);
       } finally {
@@ -746,11 +920,11 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
       }
     });
 
-    it("refresh the list when it is out of date, and say so", async () => {
+    it("refreshes the list when it is out of date, and says so", async () => {
       vi.mocked(reorderEventCustomFields).mockRejectedValueOnce(new ApiError(409, "stale_write", "stale_write"));
       const { onChanged, onUpdated } = renderCard([dietaryField, shirtField]);
 
-      fireEvent.click(screen.getByRole("button", { name: "Move Dietary requirements down" }));
+      keyMove("Dietary requirements", "down");
 
       await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
       expect(addToast).toHaveBeenCalledWith(expect.stringMatching(/so it was refreshed. Move the field again\./), "warning");
@@ -758,18 +932,18 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
       expect(onUpdated).toHaveBeenCalledTimes(1);
     });
 
-    it("say that a move failed for any other reason, never the server's own words, and read the list again to put the rows back", async () => {
+    it("says that a move failed for any other reason, never the server's own words, and read the list again to put the rows back", async () => {
       vi.mocked(reorderEventCustomFields).mockRejectedValueOnce(new ApiError(500, "SELECT secret FROM x", ""));
       const { onChanged, onUpdated } = renderCard([dietaryField, shirtField]);
 
-      fireEvent.click(screen.getByRole("button", { name: "Move Dietary requirements down" }));
+      keyMove("Dietary requirements", "down");
 
       await waitFor(() => expect(addToast).toHaveBeenCalledWith("Failed to move the field.", "error"));
       // The rows moved at once (told to the host once); reading the list again puts them where the server has them.
       expect(onUpdated).toHaveBeenCalledTimes(1);
       expect(onChanged).toHaveBeenCalledTimes(1);
-      // The arrow is free again.
-      expect(screen.getByRole("button", { name: "Move Dietary requirements down" }).hasAttribute("aria-busy")).toBe(false);
+      // The handle is free again.
+      expect(screen.getByRole("button", { name: "Move Dietary requirements" }).hasAttribute("aria-busy")).toBe(false);
     });
   });
 });
@@ -820,26 +994,10 @@ describe("EventCustomFieldsCard: the icon and the condition of a question", { ti
     expect(line.previousElementSibling?.classList.contains("requirements-item-name")).toBe(true);
   });
 
-  it("gives the focus to the other arrow of a question that has reached the top among its siblings, though other rows are above it", async () => {
-    const second: EventCustomFieldDto = { ...plate, id: "field-plate-2", source_field: "plate_2", label: "Second plate" };
-    const all = [parking, plate, second, food];
-    vi.mocked(reorderEventCustomFields).mockImplementation(async (_eventId, ids) => ids.map((id) => all.find((field) => field.id === id)!));
-    renderWithToast(<Host initial={all} />);
-    const button = screen.getByRole("button", { name: "Move Second plate up" });
-
-    button.focus();
-    fireEvent.click(button);
-
-    // First among its siblings now, at row 1 of the list: its Up is off, so the focus must go to its Down, and stay there once the move lands.
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Second plate down" }));
-    await waitFor(() => expect(button.hasAttribute("aria-busy")).toBe(false));
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move Second plate down" }));
-  });
-
   it("says in every row whether the question is about the guest or the person the guest brings", () => {
     renderCard([dietaryField, { ...shirtField, applies_to: "companion" } as EventCustomFieldDto]);
     expect(within(rowOf("Dietary requirements")).getByRole("img", { name: "Guest" })).toBeTruthy();
-    expect(within(rowOf("Shirt size")).getByRole("img", { name: "Companion" })).toBeTruthy();
+    expect(within(rowOf("Shirt size")).getAllByRole("img", { name: "Companion" })).toHaveLength(2);
     expect(within(rowOf("Shirt size")).queryByRole("img", { name: "Guest" })).toBeNull();
   });
 

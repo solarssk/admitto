@@ -12,9 +12,11 @@ const SLIDE_MS = 180;
  * sliding adds its new slide to the one that is running (`composite: "add"`), so it carries on from where it is on the screen
  * instead of jumping to the place it was going to.
  *
+ * `skipRef`, when it is raised as the order changes, says that the move was shown already, and is lowered again.
+ *
  * Skipped where there is nothing to play it with (jsdom has no Web Animations) and under `prefers-reduced-motion`.
  */
-export function useRowSlide(rootRef: RefObject<HTMLElement | null>, order: readonly string[]): void {
+export function useRowSlide(rootRef: RefObject<HTMLElement | null>, order: readonly string[], skipRef?: RefObject<boolean>): void {
   const orderRef = useRef(order);
   const topsRef = useRef(new Map<HTMLElement, number>());
 
@@ -27,6 +29,11 @@ export function useRowSlide(rootRef: RefObject<HTMLElement | null>, order: reado
     const reordered = orderRef.current.join("\n") !== order.join("\n");
     topsRef.current = tops;
     orderRef.current = order;
+    // The order was shown already (a drag that was dropped): the rows are where they were put, there is nothing to slide.
+    if (reordered && skipRef?.current) {
+      skipRef.current = false;
+      return;
+    }
     if (!reordered || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     for (const [row, to] of tops) {
       const from = before.get(row);

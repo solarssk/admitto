@@ -469,7 +469,7 @@ describe("RegistrationFieldsTab: a change", () => {
     renderTab();
     await cardLoaded();
 
-    fireEvent.click(screen.getByRole("button", { name: "Move Needs parking up" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Move Needs parking" }), { key: "ArrowUp" });
 
     await waitFor(() => expect(rowNames()).toEqual(["Dietary requirements", "Needs parking", "Shirt size"]));
     expect(reorderEventCustomFields).toHaveBeenCalledWith("evt-1", ["field-dietary", "field-parking", "field-shirt"]);
@@ -483,7 +483,7 @@ describe("RegistrationFieldsTab: a change", () => {
     renderTab();
     await cardLoaded();
 
-    fireEvent.click(screen.getByRole("button", { name: "Move Dietary requirements down" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Move Dietary requirements" }), { key: "ArrowDown" });
 
     await waitFor(() => expect(rowNames()).toEqual(["Dietary requirements", "Shirt size", "Added meanwhile"]));
     expect(fetchEventCustomFields).toHaveBeenCalledTimes(2);

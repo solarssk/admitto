@@ -40,7 +40,6 @@ export function FieldRulesEditor({ type, draft, problems, onChange, saving }: Re
       <span className="at-label" id="cf-rules-title">
         Format rules
       </span>
-      <span className="at-hint">Optional. An answer that breaks a rule is refused.</span>
       <div className="field-rules__panel">
         <div className="field-rules__lengths">
           <Input
@@ -130,6 +129,7 @@ export function FieldRulesEditor({ type, draft, problems, onChange, saving }: Re
           />
         )}
       </div>
+      <span className="at-hint">Optional. An answer that breaks a rule is refused.</span>
     </fieldset>
   );
 }
