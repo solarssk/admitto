@@ -133,7 +133,7 @@ describe("EventCustomFieldModal: the icon", { timeout: 30_000 }, () => {
     expect(within(group("Icon")).getByRole("button", { name: "Food" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(group("Icon")).getByRole("button", { name: "No icon" }).getAttribute("aria-pressed")).toBe("false");
     expect(
-      screen.getByText("Drawn on the registration form next to optional Yes / No questions and next to one-line answers (Text, Date, Date and time, Phone)."),
+      screen.getByText("The guest sees this icon on the registration form, next to optional Yes / No questions and next to one-line answers (Text, Date, Date and time, Phone)."),
     ).toBeTruthy();
   });
 
@@ -311,7 +311,7 @@ describe("EventCustomFieldModal: an icon that the form does not draw", { timeout
     const notice = document.querySelector(".at-notice")!;
     expect(notice.tagName).toBe("OUTPUT");
     expect(group("Registration form").contains(notice)).toBe(true);
-    const hint = screen.getByText(/Drawn on the registration form next to optional Yes/);
+    const hint = screen.getByText(/The guest sees this icon on the registration form, next to optional Yes/);
     expect(hint.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -950,6 +950,30 @@ describe("EventCustomFieldModal: while it saves and with the keyboard", { timeou
     fireEvent.click(screen.getAllByRole("button", { name: "Cancel" })[0]!);
     fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(second.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("fades the window and its question away as one piece when the changes are discarded, then closes", async () => {
+    (HTMLElement.prototype as unknown as { animate: unknown }).animate = vi.fn();
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.useFakeTimers();
+    try {
+      const { onClose } = await openEditor(diet);
+      press("Car");
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      fireEvent.click(screen.getByRole("button", { name: "Discard changes" }));
+      const dialog = document.querySelector("dialog.event-item-modal");
+      expect(dialog?.classList.contains("event-item-modal--leaving")).toBe(true);
+      expect(dialog?.hasAttribute("data-no-exit-fade")).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(130);
+      });
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      delete (HTMLElement.prototype as unknown as { animate?: unknown }).animate;
+    }
   });
 
   it("opens a list and picks from it with the keyboard alone: the trigger and every entry are buttons", async () => {

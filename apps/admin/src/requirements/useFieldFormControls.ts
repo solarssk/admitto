@@ -4,6 +4,7 @@ import { ApiError, reorderEventCustomFields, updateEventCustomField } from "../a
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventCustomFieldDto } from "../api/types.js";
 import { useInFlightIds } from "../hooks/useInFlightIds.js";
+import { idsAfterMove } from "./fieldTree.js";
 
 export type FieldsChange = (fields: EventCustomFieldDto[]) => EventCustomFieldDto[];
 export type MoveDirection = "up" | "down";
@@ -125,13 +126,11 @@ export function useFieldFormControls({ eventId, fields, onChanged, onUpdated, ro
 
   async function move(index: number, direction: MoveDirection): Promise<void> {
     const field = fields[index];
-    const target = direction === "up" ? index - 1 : index + 1;
-    if (!field || target < 0 || target >= fields.length) return;
+    // One place among the questions that hang under the same one, with what hangs under it (`fieldTree.ts`).
+    const ids = field ? idsAfterMove(fields, field.id, direction) : null;
+    if (!field || !ids) return;
     const key = moveKey(field.id, direction);
     if (!startMove(key)) return;
-    const ids = fields.map((item) => item.id);
-    ids.splice(index, 1);
-    ids.splice(target, 0, field.id);
     // A host that has no way to show a change reads the list after the answer instead.
     refocusRef.current = { fieldId: field.id, direction };
     onUpdated?.(inOrder(ids));

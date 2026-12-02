@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { EventCustomFieldType } from "@admitto/shared";
 import { Button, IconButton, ModalBackdrop, Notice, Tooltip, useToast } from "@admitto/ui";
 import { ApiError, createEventCustomField, updateEventCustomField } from "../api/client.js";
@@ -168,6 +168,9 @@ function describeDraft(form: FormState, field: EventCustomFieldDto | null, field
 }
 
 /** Add/edit modal for one EventCustomField registry row (dietary, shirt size, ...). */
+/** How long the window takes to fade away once its changes are discarded (the css of `.event-item-modal--leaving`). */
+const DISCARD_FADE_MS = 120;
+
 export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved, showOnForm = false }: Readonly<EventCustomFieldModalProps>) {
   const { addToast } = useToast();
   const isEdit = field !== null;
@@ -195,6 +198,20 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   function requestClose() {
     if (changed && !saving) setConfirmDiscard(true);
     else onClose();
+  }
+  // Discarding fades the window and its question away as one piece, here and not by the copy that fades a closed dialog (it cannot
+  // show what the window held a moment ago exactly, and the window and the question would leave one after the other).
+  const [leaving, setLeaving] = useState(false);
+  const leaveTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(leaveTimer.current), []);
+  function discard() {
+    const canFade = typeof panelRef.current?.animate === "function" && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!canFade) {
+      onClose();
+      return;
+    }
+    setLeaving(true);
+    leaveTimer.current = window.setTimeout(onClose, DISCARD_FADE_MS);
   }
   const panelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -284,7 +301,13 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   }
 
   return (
-    <dialog open className="event-item-modal" aria-modal="true" aria-labelledby="custom-field-modal-title">
+    <dialog
+      open
+      className={leaving ? "event-item-modal event-item-modal--leaving" : "event-item-modal"}
+      data-no-exit-fade
+      aria-modal="true"
+      aria-labelledby="custom-field-modal-title"
+    >
       <ModalBackdrop />
       <div ref={panelRef} className="event-item-modal__panel event-item-modal__panel--wide">
         <div ref={scrollRef} className="event-item-modal__scroll at-scroll">
@@ -487,7 +510,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
         cancelLabel="Keep editing"
         confirmVariant="warning"
         onCancel={() => setConfirmDiscard(false)}
-        onConfirm={onClose}
+        onConfirm={discard}
       />
       <ConfirmDialog
         open={confirmTypeChange}

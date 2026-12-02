@@ -5,6 +5,9 @@ const EXIT_MS = 120;
 /** Set on the copy, so that removing the copy is not taken for a dialog closing (which would copy it again, for ever). */
 const COPY_MARK = "data-dialog-exit-copy";
 
+/** Set on a dialog that fades itself out before it is taken away: a copy of it would fade it a second time. */
+const OWN_FADE_MARK = "data-no-exit-fade";
+
 /**
  * Every dialog here is taken out of the page the moment it closes, so CSS has nothing left to animate. This watches for
  * a `<dialog>` that has just been removed and leaves a still copy of it behind for `EXIT_MS`, fading out: the dimmed
@@ -14,27 +17,41 @@ const COPY_MARK = "data-dialog-exit-copy";
  * Skipped where there is nothing to play it with (jsdom has no Web Animations) and under `prefers-reduced-motion`.
  */
 export function installDialogExitFade(): () => void {
+  // Where each scrolled panel was scrolled to: a copy of a node starts at the top, and a node that is already out of the page has
+  // forgotten where it was, so it is kept while it is still in the page.
+  const scrolled = new WeakMap<Element, number>();
+  const onScroll = (event: Event) => {
+    if (event.target instanceof Element) scrolled.set(event.target, event.target.scrollTop);
+  };
+  document.addEventListener("scroll", onScroll, true);
   const observer = new MutationObserver((records) => {
     for (const record of records) {
       for (const node of record.removedNodes) {
         // A dialog is also taken out with the page that holds it (a removal that navigates away while its dialog is
         // still open), and then the record names the page, not the dialog.
         if (!(node instanceof Element)) continue;
-        for (const dialog of openDialogsIn(node)) fadeOutCopy(dialog, record.target);
+        for (const dialog of openDialogsIn(node)) fadeOutCopy(dialog, record.target, scrolled);
       }
     }
   });
   observer.observe(document.body, { childList: true, subtree: true });
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+    document.removeEventListener("scroll", onScroll, true);
+  };
 }
 
 function openDialogsIn(node: Element): HTMLDialogElement[] {
   const open = `dialog[open]:not([${COPY_MARK}])`;
   const found = [...node.querySelectorAll<HTMLDialogElement>(open)];
-  return node.matches(open) ? [node as HTMLDialogElement, ...found] : found;
+  // What sits in a dialog that fades itself is part of that fade, so it is left out too.
+  const all = (node.matches(open) ? [node as HTMLDialogElement, ...found] : found).filter((dialog) => dialog.closest(`[${OWN_FADE_MARK}]`) === null);
+  // A dialog inside another (the question "Discard your changes?" sits in the window it asks about) leaves with it, and the copy of the
+  // outer one already holds it: copying both would show it twice, and the page would flash twice.
+  return all.filter((dialog) => !all.some((other) => other !== dialog && other.contains(dialog)));
 }
 
-function fadeOutCopy(dialog: HTMLDialogElement, parent: Node): void {
+function fadeOutCopy(dialog: HTMLDialogElement, parent: Node, scrolled: WeakMap<Element, number>): void {
   if (!(parent instanceof Element) || !parent.isConnected) return;
   if (typeof dialog.animate !== "function") return;
   if (globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
@@ -50,8 +67,17 @@ function fadeOutCopy(dialog: HTMLDialogElement, parent: Node): void {
   copy.style.animation = "none";
   for (const el of copy.querySelectorAll<HTMLElement>("*")) el.style.animation = "none";
   parent.append(copy);
+  // The copy shows what the person saw: a window that was scrolled down does not jump back to its top as it fades.
+  const copied = copy.querySelectorAll("*");
+  dialog.querySelectorAll("*").forEach((original, index) => {
+    const top = scrolled.get(original);
+    const target = copied[index];
+    if (top && target) target.scrollTop = top;
+  });
 
-  const panel = [...copy.children].find((el) => !/backdrop/.test(el.className));
+  // A window with a question in it fades as one piece. Sinking its panel alone would take the window away before the question, and
+  // the two would be seen leaving one after the other.
+  const panel = copy.querySelector("dialog") ? undefined : [...copy.children].find((el) => !/backdrop/.test(el.className));
   panel?.animate(
     [
       { opacity: 1, transform: "none" },

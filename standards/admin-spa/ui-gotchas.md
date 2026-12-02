@@ -93,3 +93,7 @@ The box of a table is the screen less the sidebar (256px), the page padding and 
 3. Scroll sideways inside the box only when the width comes from the data (the preview of the file in Import), and show that there is more. A log or a list of records is read and acted on row by row, which a card does better.
 
 Under 768px every list is cards, as it was.
+
+**A list of questions says whom a row is about, and what it hangs under, in the row itself.** The grey icon at the left is the type of the answer; the icon the guest sees on the form is chosen in the editor only. After the name come small marks, not badges: one person (the guest), two (the companion), a lock (sensitive), each with a tooltip of one word. A question that is shown only for an answer of another hangs under it with a line from the icon above, and says "Shown only if the answer above is Yes"; the full sentence with the name is for a question whose parent is not in the list.
+
+**A dialog that closes with a question in it fades itself.** The copy that fades a closed dialog (`installDialogExitFade`) cannot show what the window held a moment ago, and a window with its question (`ConfirmDialog` sits inside it) would leave in two steps. Such a window sets `data-no-exit-fade`, fades its own element (`opacity` transition, as `.event-item-modal--leaving`) and calls `onClose` when that is over; where there is no `animate` or `prefers-reduced-motion` is set, it closes at once.

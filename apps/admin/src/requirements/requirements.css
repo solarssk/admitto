@@ -56,11 +56,24 @@
 }
 
 /* The icon a question carries on the registration form, before its name. */
-.requirements-item-form-icon {
-  display: inline-flex;
-  margin-right: var(--space-1);
-  vertical-align: -0.1em;
-  color: var(--primary);
+/* A question that is shown only for an answer of another hangs under it: one step in for each level, with a line down and across to its own
+   icon, so that it reads as a branch. The line stays inside the row (it starts at the top edge of the cell, under the row separator). */
+.requirements-item-cell--child {
+  --tree-indent: 1.75rem;
+  position: relative;
+  margin-left: calc(var(--field-depth, 1) * var(--tree-indent));
+}
+
+.requirements-item-cell--child::before {
+  content: "";
+  position: absolute;
+  left: calc(0.625rem - var(--tree-indent));
+  top: calc(-1 * var(--space-2));
+  height: calc(50% + var(--space-2));
+  width: calc(var(--tree-indent) - 0.625rem - 0.25rem);
+  border-left: 1px solid var(--border-strong);
+  border-bottom: 1px solid var(--border-strong);
+  border-bottom-left-radius: var(--radius-sm);
 }
 
 /* "Shown only when Parking is Yes", under the name of a question that has a condition. It wraps, never cut: it names the question
@@ -72,9 +85,22 @@
   overflow-wrap: anywhere;
 }
 
-/* "Companion", under the name of a question about the person the guest brings. */
-.requirements-item-recipient {
-  margin-top: 2px;
+/* Small marks after the name, in the line of its last word: whom the question is about (one person the guest, two the companion) and
+   a lock for a sensitive answer. They wrap with the name, never to a line of their own. */
+.requirements-item-mark {
+  display: inline-flex;
+  margin-left: var(--space-2);
+  vertical-align: middle;
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.requirements-item-mark--companion {
+  color: var(--status-info-fg);
+}
+
+.requirements-item-mark--sensitive {
+  color: var(--status-warn-fg);
 }
 
 .requirements-item-desc-col {
@@ -608,6 +634,13 @@
 }
 
 /* Event item centered modal */
+/* The window and the question that asked about its changes fade out together (the question is inside the window). */
+.event-item-modal--leaving {
+  opacity: 0;
+  transition: opacity 120ms ease-in;
+  pointer-events: none;
+}
+
 .event-item-modal {
   position: fixed;
   inset: 0;

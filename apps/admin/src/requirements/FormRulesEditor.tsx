@@ -196,7 +196,7 @@ export function FormRulesEditor({
           onChange={(name) => onChange({ ...draft, icon: guestFormIconNamed(name) })}
         />
         <span className="at-hint">
-          Drawn on the registration form next to optional Yes / No questions and next to one-line answers (Text, Date, Date and time, Phone).
+          The guest sees this icon on the registration form, next to optional Yes / No questions and next to one-line answers (Text, Date, Date and time, Phone).
         </span>
         {notDrawn ? (
           <Notice variant="warning" as="output">
