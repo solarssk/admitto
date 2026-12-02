@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { EventCustomFieldType } from "@admitto/shared";
 import { Button, IconButton, ModalBackdrop, Notice, Tooltip, useToast } from "@admitto/ui";
 import { ApiError, createEventCustomField, updateEventCustomField } from "../api/client.js";
@@ -167,10 +167,27 @@ function describeDraft(form: FormState, field: EventCustomFieldDto | null, field
   return { problems, save, onForm, dependency, canSubmit, dirty, changesAnswerFormat, movesRecipient };
 }
 
-/** Add/edit modal for one EventCustomField registry row (dietary, shirt size, ...). */
 /** How long the window takes to fade away once its changes are discarded (the css of `.event-item-modal--leaving`). */
 const DISCARD_FADE_MS = 120;
 
+/** Discarding fades the window away (`leaving` sets the css class) and closes it once the fade is done; with no animation to show, at once. */
+function useDiscardFade(panelRef: RefObject<HTMLDivElement | null>, onClose: () => void) {
+  const [leaving, setLeaving] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  function discard() {
+    const canFade = typeof panelRef.current?.animate === "function" && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!canFade) {
+      onClose();
+      return;
+    }
+    setLeaving(true);
+    timer.current = window.setTimeout(onClose, DISCARD_FADE_MS);
+  }
+  return { leaving, discard };
+}
+
+/** Add/edit modal for one EventCustomField registry row (dietary, shirt size, ...). */
 export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved, showOnForm = false }: Readonly<EventCustomFieldModalProps>) {
   const { addToast } = useToast();
   const isEdit = field !== null;
@@ -201,19 +218,8 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   }
   // Discarding fades the window and its question away as one piece, here and not by the copy that fades a closed dialog (it cannot
   // show what the window held a moment ago exactly, and the window and the question would leave one after the other).
-  const [leaving, setLeaving] = useState(false);
-  const leaveTimer = useRef<number | undefined>(undefined);
-  useEffect(() => () => window.clearTimeout(leaveTimer.current), []);
-  function discard() {
-    const canFade = typeof panelRef.current?.animate === "function" && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (!canFade) {
-      onClose();
-      return;
-    }
-    setLeaving(true);
-    leaveTimer.current = window.setTimeout(onClose, DISCARD_FADE_MS);
-  }
   const panelRef = useRef<HTMLDivElement>(null);
+  const { leaving, discard } = useDiscardFade(panelRef, onClose);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Suspended while the risky-rename ConfirmDialog is open (same pattern as EventItemDrawer's
   // and UserEditModal's own nested confirm dialogs) - both dialogs otherwise register their own
