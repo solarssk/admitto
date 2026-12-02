@@ -121,6 +121,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 ### Fixed
 
+- Find a big city such as Las Vegas or Miami in the Event timezone search, and fill the timezone from the venue you pick ([#2020](https://github.com/solarssk/admitto/pull/2020))
 - Keep a table column that a narrow screen folds away out of reach of screen readers, so they no longer read its numbers or names twice ([#2003](https://github.com/solarssk/admitto/pull/2003))
 - Keep the colour popover in Branding open when you click away to dismiss the system colour picker, instead of closing both at once ([#1964](https://github.com/solarssk/admitto/pull/1964))
 

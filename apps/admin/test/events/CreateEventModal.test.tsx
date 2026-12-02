@@ -12,14 +12,16 @@ vi.mock("../../src/api/client.js", async (importOriginal) => {
     ...actual,
     createEvent: vi.fn(),
     searchGeocoding: vi.fn(),
+    fetchTimezoneForCoordinates: vi.fn(),
   };
 });
 
-import { createEvent, searchGeocoding } from "../../src/api/client.js";
+import { createEvent, fetchTimezoneForCoordinates, searchGeocoding } from "../../src/api/client.js";
 import { ApiError } from "../../src/api/client.js";
 
 const mockCreateEvent = vi.mocked(createEvent);
 const mockSearchGeocoding = vi.mocked(searchGeocoding);
+const mockTimezoneForPin = vi.mocked(fetchTimezoneForCoordinates);
 
 afterEach(cleanup);
 
@@ -33,6 +35,8 @@ describe("CreateEventModal", () => {
     mockCreateEvent.mockReset();
     mockSearchGeocoding.mockReset();
     mockSearchGeocoding.mockResolvedValue({ results: [], contact_configured: true });
+    mockTimezoneForPin.mockReset();
+    mockTimezoneForPin.mockResolvedValue({ timezone: null });
     vi.spyOn(eventDates, "todayIsoDate").mockReturnValue("2026-09-01");
     vi.spyOn(eventDates, "formatCalendarMonth").mockReturnValue("September 2026");
     vi.spyOn(eventDates, "getWeekdayLabelsShort").mockReturnValue([
@@ -409,6 +413,100 @@ describe("CreateEventModal", () => {
         longitude: undefined,
         geocoding_provider: undefined,
       });
+    });
+  });
+
+  describe("timezone from the venue's pin", () => {
+    const vegas = {
+      name: "Convention Center",
+      formatted_address: "3150 Paradise Rd, Las Vegas",
+      latitude: 36.1292,
+      longitude: -115.1536,
+      provider: "nominatim",
+    };
+
+    async function pickVenue() {
+      mockSearchGeocoding.mockResolvedValueOnce({ results: [vegas], contact_configured: true });
+      fireEvent.change(screen.getByLabelText("Location (optional)"), {
+        target: { value: "Convention Center" },
+      });
+      fireEvent.click(await screen.findByRole("button", { name: /Convention Center/ }));
+    }
+
+    async function create() {
+      mockCreateEvent.mockResolvedValueOnce({
+        id: "evt-1",
+        title: "Test Event",
+        slug: "test-event",
+        date: "2026-09-29",
+        timezone: "America/Los_Angeles",
+        location: null,
+        organization_id: "org-1",
+        archived_at: null,
+      });
+      fireEvent.change(screen.getByLabelText(/Event title/), { target: { value: "Test Event" } });
+      pickEventDate("2026-09-29");
+      fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+      await waitFor(() => expect(mockCreateEvent).toHaveBeenCalled());
+      return mockCreateEvent.mock.calls[0]?.[0].timezone;
+    }
+
+    it("fills the timezone of the picked venue", async () => {
+      mockTimezoneForPin.mockResolvedValue({ timezone: "America/Los_Angeles" });
+      render(<CreateEventModal open onClose={() => {}} onCreated={() => {}} />);
+      await pickVenue();
+      await waitFor(() =>
+        expect(screen.getByLabelText(/Event timezone/).textContent).toContain("America/Los_Angeles"),
+      );
+      expect(mockTimezoneForPin).toHaveBeenCalledWith(36.1292, -115.1536);
+      expect(await create()).toBe("America/Los_Angeles");
+    });
+
+    it("never replaces a timezone the admin chose", async () => {
+      let answer: (value: { timezone: string }) => void = () => {};
+      mockTimezoneForPin.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      render(<CreateEventModal open onClose={() => {}} onCreated={() => {}} />);
+      await pickVenue();
+      fireEvent.click(screen.getByLabelText(/Event timezone/));
+      fireEvent.change(screen.getByLabelText("Search timezones"), { target: { value: "tokyo" } });
+      fireEvent.click(screen.getAllByRole("option")[0]!);
+      await act(async () => answer({ timezone: "America/Los_Angeles" }));
+      expect(await create()).toBe("Asia/Tokyo");
+    });
+
+    it("ignores a lookup that answers after the venue was retyped", async () => {
+      let answer: (value: { timezone: string }) => void = () => {};
+      mockTimezoneForPin.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      render(<CreateEventModal open onClose={() => {}} onCreated={() => {}} />);
+      const before = screen.getByLabelText(/Event timezone/).textContent;
+      await pickVenue();
+      fireEvent.change(screen.getByLabelText("Location (optional)"), { target: { value: "Elsewhere" } });
+      await act(async () => answer({ timezone: "America/Los_Angeles" }));
+      expect(screen.getByLabelText(/Event timezone/).textContent).toBe(before);
+    });
+
+    it("ignores a lookup that answers after Create was pressed", async () => {
+      let answer: (value: { timezone: string }) => void = () => {};
+      mockTimezoneForPin.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      mockCreateEvent.mockReturnValue(new Promise(() => {}));
+      render(<CreateEventModal open onClose={() => {}} onCreated={() => {}} />);
+      await pickVenue();
+      const before = screen.getByLabelText(/Event timezone/).textContent;
+      fireEvent.change(screen.getByLabelText(/Event title/), { target: { value: "Test Event" } });
+      pickEventDate("2026-09-29");
+      fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+      await waitFor(() => expect(mockCreateEvent).toHaveBeenCalled());
+      await act(async () => answer({ timezone: "America/Los_Angeles" }));
+      expect(screen.getByLabelText(/Event timezone/).textContent).toBe(before);
+    });
+
+    it("keeps the timezone when the lookup fails or finds nothing", async () => {
+      mockTimezoneForPin.mockRejectedValue(new Error("offline"));
+      render(<CreateEventModal open onClose={() => {}} onCreated={() => {}} />);
+      const before = screen.getByLabelText(/Event timezone/).textContent;
+      await pickVenue();
+      await waitFor(() => expect(mockTimezoneForPin).toHaveBeenCalled());
+      expect(screen.getByLabelText(/Event timezone/).textContent).toBe(before);
     });
   });
 });

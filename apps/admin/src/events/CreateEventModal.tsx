@@ -11,6 +11,7 @@ import { VenueAutocomplete } from "../components/VenueAutocomplete.js";
 import { componentsFromResult } from "../settings/locationGeocode.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
+import { useTimezoneFromPin } from "../hooks/useTimezoneFromPin.js";
 import { NO_AUTOFILL_PROPS } from "../settings/mailTransportFormParts.js";
 import "../attendees/add-attendee-modal.css";
 
@@ -39,6 +40,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
   const eventHoursStartValidRef = useRef(true);
   const eventHoursEndValidRef = useRef(true);
   const [timezone, setTimezone] = useState(defaultBrowserTimezone);
+  const timezoneFromPin = useTimezoneFromPin(setTimezone);
   const [venueName, setVenueName] = useState("");
   // Only set right after picking a geocoding suggestion; free-typed text carries just
   // venue_name below, matching the Location tab's own venue_name vs. geocoded-fields split.
@@ -56,6 +58,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
     setEventHoursStartValid(true);
     setEventHoursEndValid(true);
     setTimezone(defaultBrowserTimezone());
+    timezoneFromPin.reset();
     setVenueName("");
     setVenueGeocode(null);
     setError(null);
@@ -85,6 +88,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
     // Create is disabled while submitting or while the form is incomplete.
     // The refs make the just-blurred TimeInput authoritative even before React re-renders its button.
     if (!canSubmit || !eventHoursStartValidRef.current || !eventHoursEndValidRef.current) return;
+    timezoneFromPin.cancel();
     setSubmitting(true);
     setError(null);
     try {
@@ -177,7 +181,10 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
             <TimezoneSelect
               id={timezoneId}
               value={timezone}
-              onChange={setTimezone}
+              onChange={(tz) => {
+                timezoneFromPin.markChosen();
+                setTimezone(tz);
+              }}
               disabled={submitting}
               required
               hint="Search by city (for example Warsaw). Admitto saves the official region clock for that place (shown as Europe/Warsaw) so event times and reports stay correct."
@@ -195,10 +202,12 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
             onChange={(text) => {
               setVenueName(text);
               setVenueGeocode(null);
+              timezoneFromPin.cancel();
             }}
             onSelectResult={(result) => {
               setVenueName(result.name ?? result.formatted_address);
               setVenueGeocode(result);
+              timezoneFromPin.followPin(result);
             }}
           />
         </div>
