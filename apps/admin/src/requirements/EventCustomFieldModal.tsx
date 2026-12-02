@@ -32,6 +32,7 @@ import { RetryHint } from "../components/RetryHint.js";
 import { Reveal } from "../components/Reveal.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
+import { droppedOptionsOf, holdersOf } from "./optionRisk.js";
 import { useOptionUsage } from "./useOptionUsage.js";
 import "./requirements.css";
 
@@ -167,20 +168,6 @@ function describeDraft(form: FormState, field: EventCustomFieldDto | null, field
   return { problems, save, onForm, dependency, canSubmit, dirty, changesAnswerFormat, movesRecipient };
 }
 
-/**
- * The options this edit drops by moving the question away from a single choice that attendees hold (every one for a sensitive question,
- * whose counts are not told). Their saved answers stay as they are, but are checked against the new type.
- */
-function droppedOptionsOf(
-  field: EventCustomFieldDto | null,
-  type: EventCustomFieldType,
-  usage: Pick<ReturnType<typeof useOptionUsage>, "counts" | "hidden">,
-): string[] {
-  const counts = usage.counts;
-  if (field?.type !== "select" || type === "select" || counts === null) return [];
-  return (field.options ?? []).filter((option) => usage.hidden || (counts[option] ?? 0) > 0);
-}
-
 type SaveStep = "none" | "confirm-type-change" | "confirm-renames" | "save";
 
 /** What Save does next: nothing while it cannot save, else ask about the options a type change drops, then about the renames that may hold answers, else save. */
@@ -222,7 +209,7 @@ function TypeChangeConfirm({ open, hidden, dropped, usageCounts, onCancel, onCon
         <ul className="custom-field-risky-list">
           {dropped.map((option) => (
             <li key={option}>
-              &ldquo;{option}&rdquo; is chosen by {attendeesOf(usageCounts?.[option] ?? 0)}.
+              &ldquo;{option}&rdquo; is chosen by {attendeesOf(holdersOf(usageCounts, option))}.
             </li>
           ))}
         </ul>
@@ -252,7 +239,7 @@ function RenameRiskConfirm({ open, hidden, renames, usageCounts, onCancel, onCon
         <ul className="custom-field-risky-list">
           {renames.map((r) => {
             const trimmed = r.text.trim();
-            const affected = attendeesOf(usageCounts?.[r.originalText] ?? 0);
+            const affected = attendeesOf(holdersOf(usageCounts, r.originalText));
             return (
               <li key={r.key}>
                 {trimmed === "" ? (
@@ -639,9 +626,10 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
         confirmVariant="warning"
         onCancel={() => setRemovalToConfirm(null)}
         onConfirm={() => {
-          const removed = removalToConfirm;
+          // The question is open only while a removal waits for its answer.
+          const removedKey = removalToConfirm!.key;
           setRemovalToConfirm(null);
-          if (removed) setForm((f) => ({ ...f, options: f.options.filter((row) => row.key !== removed.key) }));
+          setForm((f) => ({ ...f, options: f.options.filter((row) => row.key !== removedKey) }));
         }}
       />
       <RenameRiskConfirm

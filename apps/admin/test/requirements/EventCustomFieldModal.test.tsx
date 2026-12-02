@@ -622,6 +622,20 @@ describe("EventCustomFieldModal — edit", () => {
     await waitFor(() => expect(updateEventCustomField).toHaveBeenCalled());
   });
 
+  it("keeps the question as it was when the question about the change of type is cancelled", async () => {
+    vi.mocked(fetchEventCustomFieldOptionUsage).mockResolvedValueOnce({ M: 42 });
+    renderModal(shirtField);
+    await waitForUsageLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    const question = (await screen.findByText("This will affect existing attendees")).closest("dialog")!;
+
+    fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Change type" })).toBeNull());
+    expect(updateEventCustomField).not.toHaveBeenCalled();
+  });
+
   it("moves a single choice question that nobody chose from to another type without asking", async () => {
     vi.mocked(fetchEventCustomFieldOptionUsage).mockResolvedValueOnce({});
     vi.mocked(updateEventCustomField).mockResolvedValueOnce({ ...shirtField, type: "text", options: null });
