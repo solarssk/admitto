@@ -481,7 +481,7 @@ describe("AttendeesTable loading states (#271)", () => {
     expect(wrap()?.classList.contains("attendees-table-wrap--loading")).toBe(true);
   });
 
-  it("omits the Wallet column from the shimmer skeleton too when no wallet platform is enabled", () => {
+  it("names no Wallet heading in the shimmer skeleton when no wallet platform is enabled (the icons column stays, for the mail icon)", () => {
     vi.useFakeTimers();
     const { container } = render(
       <AttendeesTable
@@ -499,8 +499,7 @@ describe("AttendeesTable loading states (#271)", () => {
     const table = container.querySelector("table[aria-hidden='true']") as HTMLElement;
     expect(table).toBeTruthy();
     expect(within(table).queryByText("Wallet")).toBeNull();
-    expect(table.querySelector("td[colspan='8']")).toBeTruthy();
-    expect(table.querySelector("td[colspan='9']")).toBeNull();
+    expect(table.querySelector("td[colspan='9']")).toBeTruthy();
   });
 });
 
