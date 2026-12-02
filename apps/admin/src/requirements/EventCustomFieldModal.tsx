@@ -167,6 +167,20 @@ function describeDraft(form: FormState, field: EventCustomFieldDto | null, field
   return { problems, save, onForm, dependency, canSubmit, dirty, changesAnswerFormat, movesRecipient };
 }
 
+/**
+ * The options this edit drops by moving the question away from a single choice that attendees hold (every one for a sensitive question,
+ * whose counts are not told). Their saved answers stay as they are, but are checked against the new type.
+ */
+function droppedOptionsOf(
+  field: EventCustomFieldDto | null,
+  type: EventCustomFieldType,
+  usage: Pick<ReturnType<typeof useOptionUsage>, "counts" | "hidden">,
+): string[] {
+  const counts = usage.counts;
+  if (field?.type !== "select" || type === "select" || counts === null) return [];
+  return (field.options ?? []).filter((option) => usage.hidden || (counts[option] ?? 0) > 0);
+}
+
 /** How long the window takes to fade away once its changes are discarded (the css of `.event-item-modal--leaving`). */
 const DISCARD_FADE_MS = 120;
 
@@ -241,12 +255,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   // already confirmed in place, so it isn't repeated here.
   const riskyRenames = riskyRenamesOf(form.options, usage);
 
-  // The options this edit drops by moving the question away from a single choice that attendees hold (every one for a sensitive question, whose
-  // counts are not told). Their saved answers stay as they are, but are checked against the new type.
-  const droppedOptions =
-    field?.type === "select" && form.type !== "select" && usageCounts !== null
-      ? (field.options ?? []).filter((option) => usage.hidden || (usageCounts[option] ?? 0) > 0)
-      : [];
+  const droppedOptions = droppedOptionsOf(field, form.type, usage);
 
   function selectType(type: EventCustomFieldType) {
     setForm((f) => ({ ...f, type, options: type === "select" ? f.options : [] }));
