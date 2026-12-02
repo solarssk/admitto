@@ -495,7 +495,7 @@ describe("TimezoneSelect", () => {
       render(<TimezoneSelect value="UTC" onChange={onChange} />);
       openPicker();
       fireEvent.change(screen.getByLabelText("Search timezones"), { target: { value: "miami" } });
-      fireEvent.click(await screen.findByRole("option", { name: /^MiamiFlorida/ }));
+      fireEvent.click(await screen.findByRole("option", { name: /^MiamiAmerica\/New_York · Florida/ }));
       expect(onChange).toHaveBeenCalledWith("America/New_York");
     });
 
