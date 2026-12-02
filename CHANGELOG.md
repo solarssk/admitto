@@ -9,6 +9,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 ## [Unreleased]
 
 ### Added
+- Add "Also ask the companion" to a new question about the guest: it also makes the same question for the companion ([#2024](https://github.com/solarssk/admitto/pull/2024))
 
 - Add a Checklist tab to the Registration page that splits what registration still needs into steps for you and steps that wait for a superadmin, with the number of open steps on the tab, and drop the card of questions from the registration settings (the Checklist row says how many are on the form) ([#1949](https://github.com/solarssk/admitto/pull/1949))
 - Add a Bot protection row to the Access method card in Event settings > Registration, where a superadmin switches the bot check off or on for one event, and show on the Checklist tab whether it is off for the event or for the organisation ([#1944](https://github.com/solarssk/admitto/pull/1944))

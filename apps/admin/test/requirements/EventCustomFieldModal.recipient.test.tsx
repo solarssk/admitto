@@ -205,3 +205,60 @@ describe("EventCustomFieldModal: the questions a condition may wait for", { time
     expect(screen.getByText("This event has no yes/no or single choice question without a condition yet. Add one first.")).toBeTruthy();
   });
 });
+
+describe("EventCustomFieldModal: Also ask the companion", { timeout: 30_000 }, () => {
+  const alsoAsk = () => screen.queryByRole("checkbox", { name: "Also ask the companion" }) as HTMLInputElement | null;
+
+  it("is offered for a new question about the guest only: not for the companion's, not for an edit", async () => {
+    await openEditor(null);
+    expect(alsoAsk()).not.toBeNull();
+    fireEvent.click(recipientButton("Companion"));
+    expect(alsoAsk()).toBeNull();
+    cleanup();
+    await openEditor(notes);
+    expect(alsoAsk()).toBeNull();
+  });
+
+  it("saves one question when it is left off, and a second about the companion when it is on, with its own key and no condition", async () => {
+    await openEditor(null, EVENT, true);
+    typeLabel("Dietary needs");
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    expect(api.create).toHaveBeenCalledTimes(1);
+    cleanup();
+    api.create.mockClear();
+
+    await openEditor(null, EVENT, true);
+    typeLabel("Dietary needs");
+    fireEvent.click(alsoAsk()!);
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    expect(api.create).toHaveBeenCalledTimes(2);
+    expect(api.create.mock.calls[0]![1]).toMatchObject({ source_field: "dietary_needs", label: "Dietary needs" });
+    expect(api.create.mock.calls[0]![1]).not.toHaveProperty("applies_to");
+    expect(api.create.mock.calls[1]![1]).toMatchObject({ source_field: "dietary_needs_companion", label: "Dietary needs", applies_to: "companion", show_on_form: true });
+  });
+
+  it("takes the next free key when the companion's key is already used", async () => {
+    const taken = answerField("dietary_needs_companion", "Old", "text", { applies_to: "companion" });
+    await openEditor(null, [...EVENT, taken]);
+    typeLabel("Dietary needs");
+    fireEvent.click(alsoAsk()!);
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    expect(api.create.mock.calls[1]![1]).toMatchObject({ source_field: "dietary_needs_companion_2" });
+  });
+
+  it("says so, and still closes with the guest's question saved, when the companion's question fails", async () => {
+    const onSaved = vi.fn();
+    renderWithToast(<EventCustomFieldModal eventId="evt-1" field={null} fields={EVENT} onClose={vi.fn()} onSaved={onSaved} />);
+    await act(() => Promise.resolve());
+    typeLabel("Dietary needs");
+    fireEvent.click(alsoAsk()!);
+    api.create.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("boom"));
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/The question about the guest was added, but the one about the companion was not/)).toBeTruthy();
+  });
+});

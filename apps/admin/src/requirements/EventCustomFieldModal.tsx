@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import type { EventCustomFieldType } from "@admitto/shared";
-import { Button, IconButton, ModalBackdrop, Notice, Tooltip, useToast } from "@admitto/ui";
+import { Button, Checkbox, IconButton, ModalBackdrop, Notice, Tooltip, useToast } from "@admitto/ui";
 import { ApiError, createEventCustomField, updateEventCustomField } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventCustomFieldDto, EventCustomFieldRecipient } from "../api/types.js";
 import { CUSTOM_FIELD_TYPES } from "./customFieldType.js";
 import { dependencyMessage, dependencyProblem } from "./fieldDependencies.js";
-import { createFieldBody, fieldSaveOf, recipientOfField, sameFieldSave, updateFieldPatch, type FieldSave } from "./fieldRequests.js";
+import { companionCopyOf, createFieldBody, fieldSaveOf, recipientOfField, sameFieldSave, updateFieldPatch, type FieldSave } from "./fieldRequests.js";
 import { FieldRecipientPicker, FIELD_RECIPIENTS } from "./FieldRecipientPicker.js";
 import { FieldRulesEditor } from "./FieldRulesEditor.js";
 import { FieldTypePicker } from "./FieldTypePicker.js";
@@ -22,7 +22,7 @@ import {
   type RulesDraft,
 } from "./fieldRules.js";
 import { FormRulesEditor } from "./FormRulesEditor.js";
-import { slugifyItemKey } from "./itemKey.js";
+import { slugifyItemKey, uniqueItemKey } from "./itemKey.js";
 import { SensitiveFieldSwitch } from "./SensitiveFieldSwitch.js";
 import { editOf, optionRowsFromOptions, OptionsEditor, type OptionRow } from "./OptionsEditor.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
@@ -170,6 +170,8 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   const isEdit = field !== null;
   const [form, setForm] = useState<FormState>(() => (field ? formFromField(field) : emptyForm()));
   const [saving, setSaving] = useState(false);
+  // Add only, and only for a question about the guest: also make the same question for the companion (a copy, separate after it is saved).
+  const [alsoCompanion, setAlsoCompanion] = useState(false);
   // Why the server refused to make the question sensitive (an item still shows it): said in the editor, where the switch is.
   const [sensitiveRefusal, setSensitiveRefusal] = useState<string | null>(null);
   // How many attendees hold each option of a select field being edited (null = still being read, or the read failed): the
@@ -224,6 +226,17 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
     void performSave();
   }
 
+  /** The question about the companion that goes with the one just made. If it fails the guest's question is already saved, so this says so and the
+   * modal closes as for any save: the copy can be made again from the list. */
+  async function createCompanionCopy() {
+    const key = uniqueItemKey(`${form.source_field.slice(0, 50)}_companion`, fields.map((f) => f.source_field));
+    try {
+      await createEventCustomField(eventId, createFieldBody(key, companionCopyOf(save), showOnForm));
+    } catch (err) {
+      addToast(`The question about the guest was added, but the one about the companion was not. ${operatorApiErrorMessage(err, "Failed to save field.")}`, "error");
+    }
+  }
+
   async function performSave() {
     setSaving(true);
     setSensitiveRefusal(null);
@@ -232,6 +245,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
         await updateEventCustomField(eventId, field.id, updateFieldPatch(field, save));
       } else {
         await createEventCustomField(eventId, createFieldBody(form.source_field, save, showOnForm));
+        if (alsoCompanion && form.appliesTo === "guest") await createCompanionCopy();
       }
       onSaved();
     } catch (err) {
@@ -318,6 +332,17 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                 disabled={saving}
               />
               <span className="at-hint">{recipientHint}</span>
+              {!isEdit && form.appliesTo === "guest" && (
+                <>
+                  <Checkbox
+                    checked={alsoCompanion}
+                    onChange={(e) => setAlsoCompanion(e.target.checked)}
+                    disabled={saving}
+                    label="Also ask the companion"
+                  />
+                  <span className="at-hint">Adds a second question for the companion with the same label, type and options. They are separate after saving.</span>
+                </>
+              )}
               {movesRecipient && (
                 <Notice variant="warning" as="output">
                   Answers already given stay where they are and are not moved to the other person. This question is not asked of the
