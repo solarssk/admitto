@@ -86,7 +86,7 @@ export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
       handle.removeEventListener("pointermove", onMove);
       handle.removeEventListener("pointerup", onUp);
       handle.removeEventListener("pointercancel", onCancel);
-      handle.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
       document.body.style.userSelect = previousSelect;
       for (const block of area) {
         for (const row of block.rows) {
@@ -114,7 +114,8 @@ export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onUp);
     handle.addEventListener("pointercancel", onCancel);
-    handle.addEventListener("keydown", onKey);
+    // On the document: a mouse press with preventDefault does not focus the handle, so Escape goes to whatever had the focus before.
+    document.addEventListener("keydown", onKey, true);
   }
 
   return { start, droppedRef };

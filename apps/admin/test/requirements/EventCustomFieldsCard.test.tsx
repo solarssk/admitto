@@ -679,7 +679,7 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
           fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: 20 });
           fireEvent.pointerMove(handle, { pointerId: 1, clientY: 200 });
           expect((handle.closest("tr") as HTMLElement).style.transform).not.toBe("");
-          fireEvent.keyDown(handle, { key: "Escape" });
+          fireEvent.keyDown(document, { key: "Escape" });
 
           expect((handle.closest("tr") as HTMLElement).style.transform).toBe("");
           fireEvent.pointerUp(handle, { pointerId: 1, clientY: 200 });
@@ -706,7 +706,7 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
           fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: 100 });
           expect(handle.setPointerCapture).toHaveBeenCalledWith(1);
           fireEvent.pointerMove(handle, { pointerId: 1, clientY: 0 });
-          fireEvent.keyDown(handle, { key: "a" });
+          fireEvent.keyDown(document, { key: "a" });
           expect((handle.closest("tr") as HTMLElement).style.transform).not.toBe("");
           fireEvent.pointerCancel(handle, { pointerId: 1 });
           expect((handle.closest("tr") as HTMLElement).style.transform).toBe("");
