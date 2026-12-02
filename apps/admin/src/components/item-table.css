@@ -48,7 +48,7 @@
 }
 
 /* A column that only a wide screen has (the Status). Under 1024px (the shell has a fixed sidebar from 768px, so the content is narrow long before the screen is) it takes no width and shows nothing (not `display: none`, which
-   a fixed layout and the kebab menu's fixed panel do not forgive), and the row says the same in `.item-table__narrow-only`,
+   a fixed layout and the kebab menu's fixed panel do not forgive; `visibility: hidden` keeps it out of the accessibility tree, so that a screen reader does not read it twice), and the row says the same in `.item-table__narrow-only`,
    under the name. Media queries, not container queries: a container holds the fixed panel of a menu inside its own box. */
 .item-table__narrow-only {
   display: none;
@@ -62,6 +62,7 @@
     padding: 0;
     border: 0;
     overflow: hidden;
+    visibility: hidden;
   }
 
   .item-table .table th.item-table__wide-only {

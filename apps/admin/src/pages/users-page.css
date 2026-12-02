@@ -1111,6 +1111,7 @@
     padding: 0;
     border: 0;
     overflow: hidden;
+    visibility: hidden;
   }
 
   .item-table.users-table--staff .table th.users-table__wide-only {
@@ -1160,6 +1161,7 @@
     padding: 0;
     border: 0;
     overflow: hidden;
+    visibility: hidden;
   }
 
   .item-table.users-table--roles .table th.users-table__wide-only {
