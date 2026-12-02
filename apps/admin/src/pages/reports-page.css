@@ -830,12 +830,13 @@
 /* Card description line - matches .settings-card-intro (event-settings-page.css), the app's
    actual established convention for a card-body intro line under a title ("Set the event
    details used across admin and tickets.", the Wallet push history card's intro, etc.):
-   fs-sm/text-muted, not fs-body/text-secondary (that's the page-level PageHeader subtitle, a
-   different, larger context) and not the even fainter .reports-muted. */
+   fs-sm/text-secondary (the one colour of explanatory text, standards/admin-spa/readability.md),
+   not fs-body (that's the page-level PageHeader subtitle, a different, larger context) and not
+   the even fainter .reports-muted. */
 .wallets-description {
   margin: 0 0 var(--space-4);
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   max-width: 68ch;
 }
 

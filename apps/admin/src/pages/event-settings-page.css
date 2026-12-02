@@ -68,7 +68,7 @@
 .event-settings-page .mail-test-send__hint {
   margin: 0;
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 /* Hints inside a field group already get gap from .settings-field-group — don't also apply

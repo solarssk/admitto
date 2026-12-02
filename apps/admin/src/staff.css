@@ -5187,7 +5187,7 @@ output.mail-field-hint {
 .settings-card-intro {
   margin: 0;
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 /* Recipient + Send test: same width as one .mail-transport-section column
