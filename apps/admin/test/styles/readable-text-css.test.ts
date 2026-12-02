@@ -928,14 +928,94 @@ describe("a column that a narrow screen folds away", () => {
     );
 
   it("is out of the accessibility tree as well as out of sight, in every stylesheet of the admin: a folded cell that kept its text would have a screen reader read a number or a name twice, once in its column and once in the line that replaces it", () => {
-    // The recipe of a folded cell: no width, no padding, nothing painted outside it. The 12 of the tables that were converted to the boxed standard, and every one that comes.
+    // The recipe of a folded cell: no width, no padding, nothing painted outside it. The 15 of the tables that were converted to the boxed standard, and every one that comes.
     const folded = stylesheets("apps/admin/src").flatMap((path) =>
       parse(read(path))
         .filter((rule) => sets(rule.body, "width", "0") && sets(rule.body, "padding", "0") && /(?:^|[;\s])overflow\s*:\s*hidden/.test(rule.body))
         .map((rule) => ({ path, rule })),
     );
-    expect(folded.length).toBeGreaterThanOrEqual(12);
+    expect(folded.length).toBeGreaterThanOrEqual(15);
     for (const { path, rule } of folded) expect(sets(rule.body, "visibility", "hidden"), `${path}: ${rule.selector}`).toBe(true);
+  });
+});
+
+describe("the table of the Attendees list", () => {
+  const attendees = parse(read("apps/admin/src/attendees/attendees-list-table.css"));
+  const box = ".item-table.attendees-list__box";
+  const CLASSIC_SCROLLBAR = 15 / 16;
+  /** The width a column has at a screen width: the base rule, then each `max-width` step the screen is under, the last one winning. */
+  const width = (column: number, viewport: number) => {
+    const selector = (r: Rule) => r.selector.includes(`${box} .table :is(th, td):nth-child(${column})`);
+    const applies = (r: Rule) => r.media === null || viewport <= Number(/max-width: (\d+)px/.exec(r.media)?.[1] ?? Number.NaN);
+    const found = attendees.filter((r) => selector(r) && applies(r) && declares(r.body, "width"));
+    expect(found.length, `column ${column} at ${viewport}px`).toBeGreaterThan(0);
+    return rem(found.at(-1)!.body, "width");
+  };
+  /** What the table takes of the box: a folded column takes none (Mail below 1440px, Company below 1180px). */
+  const taken = (column: number, viewport: number) =>
+    (column === 7 && viewport <= 1439) || (column === 3 && viewport <= 1179) ? 0 : width(column, viewport);
+  const others = (viewport: number) => [1, 3, 4, 5, 6, 7, 8, 9].reduce((total, column) => total + taken(column, viewport), 0);
+  const sum = (viewport: number) => others(viewport) + width(2, viewport);
+
+  it("fits its columns in the box at the narrowest screen of each step, with the classic scrollbar, since a fixed layout paints past its box when they add up to more", () => {
+    for (const viewport of [1440, 1439, 1280, 1279, 1180, 1179, 1024]) {
+      expect(sum(viewport), `${viewport}px`).toBeLessThanOrEqual(boxRem(viewport) - CLASSIC_SCROLLBAR);
+    }
+  });
+
+  it("leaves the attendee, who takes what the others leave, at least 9rem at the narrowest screen of each step", () => {
+    for (const viewport of [1440, 1439, 1280, 1279, 1180, 1179, 1024]) {
+      expect(boxRem(viewport) - CLASSIC_SCROLLBAR - others(viewport), `${viewport}px`).toBeGreaterThanOrEqual(MIN_NAME);
+    }
+    expect(width(2, 1440)).toBeGreaterThan(width(3, 1440));
+  });
+
+  it("gives the badges the room of their longest label after the padding of the cell (24px, 16px from the step with the 8px padding)", () => {
+    // "Confirmed" and "Registered" are 85px, "Delivered" 78px, the three wallet icons 50px, the mail icon 17px and the gap between the kinds 12px.
+    expect(width(5, 1440) * 16 - 24).toBeGreaterThanOrEqual(85);
+    expect(width(6, 1440) * 16 - 24).toBeGreaterThanOrEqual(85);
+    expect(width(7, 1440) * 16 - 24).toBeGreaterThanOrEqual(78);
+    expect(width(8, 1440) * 16 - 24).toBeGreaterThanOrEqual(50);
+    expect(width(8, 1439) * 16 - 24).toBeGreaterThanOrEqual(50 + 12 + 17);
+    expect(width(5, 1279) * 16 - 16).toBeGreaterThanOrEqual(85);
+    expect(width(6, 1279) * 16 - 16).toBeGreaterThanOrEqual(85);
+    expect(width(8, 1279) * 16 - 16).toBeGreaterThanOrEqual(50 + 12 + 17);
+  });
+
+  it("folds Mail below 1440px into an icon, Company to one line and Ticket to an icon below 1280px, and Company away below 1180px, and shows each replacement only there", () => {
+    for (const [selector, query] of [
+      [`${box} .table :is(th, td).attendees-list__from-1440`, "@media (max-width: 1439px)"],
+      [`${box} .table :is(th, td).attendees-list__from-1180`, "@media (max-width: 1179px)"],
+      [`${box} .table :is(th, td).attendees-list__delivery--mail-only`, "@media (min-width: 1440px)"],
+    ] as const) {
+      const folded = bodyOf(attendees, selector, query);
+      expect(sets(folded, "width", "0"), selector).toBe(true);
+      // A hidden cell that kept the size of its text would still be as tall as it, and a second size after the first would win over it.
+      expect(sets(folded, "font-size", "0"), selector).toBe(true);
+      expect(folded.match(/(?:^|[;\s])font-size\s*:/g), selector).toHaveLength(1);
+      expect(sets(folded, "white-space", "nowrap"), selector).toBe(true);
+    }
+    expect(sets(bodyOf(attendees, ".attendees-list__mail-icon"), "display", "none")).toBe(true);
+    expect(sets(bodyOf(attendees, ".attendees-list__mail-icon", "@media (max-width: 1439px)"), "display", "inline-flex")).toBe(true);
+    expect(sets(bodyOf(attendees, ".attendees-list__ticket-icon"), "display", "none")).toBe(true);
+    expect(sets(bodyOf(attendees, ".attendees-list__ticket-icon", "@media (max-width: 1279px)"), "display", "inline-flex")).toBe(true);
+    expect(sets(bodyOf(attendees, ".attendees-list__ticket-badge", "@media (max-width: 1279px)"), "display", "none")).toBe(true);
+    const company = bodyOf(attendees, `${box} .attendees-list__company`, "@media (max-width: 1279px)");
+    expect(sets(company, "text-overflow", "ellipsis")).toBe(true);
+    expect(sets(company, "white-space", "nowrap")).toBe(true);
+    expect(sets(bodyOf(attendees, `${box} .table .attendees-table-v2__department`, "@media (max-width: 1279px)"), "display", "none")).toBe(true);
+  });
+
+  it("keeps the mail and wallet icons apart from each other: a gap between the kinds and a smaller one between the wallets", () => {
+    expect(sets(bodyOf(attendees, ".attendees-list__delivery-cell"), "gap", String.raw`var\(--space-3\)`)).toBe(true);
+    expect(sets(bodyOf(attendees, `${box} .attendees-list__delivery-cell .attendees-table-v2__wallet`), "gap", String.raw`var\(--space-2\)`)).toBe(true);
+  });
+
+  it("cuts a long ticket type with an ellipsis instead of painting it across the next cell, and insets the box like the other lists", () => {
+    const badge = bodyOf(attendees, ".attendees-list__ticket-badge .at-badge");
+    expect(sets(badge, "text-overflow", "ellipsis")).toBe(true);
+    expect(sets(badge, "max-width", "100%")).toBe(true);
+    expect(sets(bodyOf(attendees, ".attendees-list__box"), "margin", String.raw`var\(--space-4\)`)).toBe(true);
   });
 });
 
