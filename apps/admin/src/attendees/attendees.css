@@ -1175,9 +1175,11 @@
 
 .attendees-table-v2__checkin-day {
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .attendees-table-v2__checkin-time {
+  white-space: nowrap;
   font-size: var(--fs-xs);
   font-weight: 400;
   color: var(--text-muted);

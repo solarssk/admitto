@@ -14,17 +14,17 @@
 }
 
 /* The widths, in rem, with the box the table has at the narrowest screen of each step (the screen width less 386px, the classic scrollbar counted; the badges are
-   measured: "Confirmed" and "Registered" are 5.3rem plus the 1.5rem of the cell, "Delivered" 4.9rem, the three wallet icons 3.1rem, a check-in 3.3rem):
-   - from 1440px (65.9rem): 3 + 16 + 8.5 + 7 + 7 + 7 + 6.5 + 5 + 5.5 = 65.5, the Attendee has the rest;
-   - 1280 to 1439px (55.9rem): Mail has folded, the icons column is 6.5, the Attendee 11: 3 + 11 + 8.5 + 7 + 7 + 7 + 6.5 + 5.5 = 55.5;
-   - 1180 to 1279px (49.6rem, cells of 8px): 3 + 11 + 8 + 3.5 + 6.5 + 6.5 + 6 + 5 = 49.5;
-   - 1024 to 1179px (39.9rem): the Company is gone: 3 + 9 + 3.5 + 6.5 + 6.5 + 6 + 5 = 39.5. */
+   measured: "Confirmed" and "Registered" are 5.3rem plus the 1.5rem of the cell, "Delivered" 4.9rem, the one wallet icon 1.1rem, a check-in 3.3rem):
+   - from 1440px (65.9rem): 3 + 15 + 8.5 + 7 + 7 + 7 + 6.5 + 4.5 + 7 = 65.5, the Attendee has the rest;
+   - 1280 to 1439px (55.9rem): Mail has folded, the icons column is 4.5, the Attendee 11: 3 + 11 + 8.5 + 7 + 7 + 7 + 4.5 + 7 = 55;
+   - 1180 to 1279px (49.6rem, cells of 8px): 3 + 11 + 8 + 3.5 + 6.5 + 6.5 + 4.5 + 5.5 = 48.5;
+   - 1024 to 1179px (39.9rem): the Company is gone: 3 + 9 + 3.5 + 6.5 + 6.5 + 4.5 + 5.5 = 38.5. */
 .item-table.attendees-list__box .table :is(th, td):nth-child(1) {
   width: 3rem;
 }
 
 .item-table.attendees-list__box .table :is(th, td):nth-child(2) {
-  width: 16rem;
+  width: 15rem;
 }
 
 .item-table.attendees-list__box .table :is(th, td):nth-child(3) {
@@ -48,11 +48,11 @@
 }
 
 .item-table.attendees-list__box .table :is(th, td):nth-child(8) {
-  width: 5rem;
+  width: 4.5rem;
 }
 
 .item-table.attendees-list__box .table :is(th, td):nth-child(9) {
-  width: 5.5rem;
+  width: 7rem;
 }
 
 /* A name or an address that does not fit is cut with an ellipsis (the full text is the title), as it always was in this list: without the old 240px cap the
@@ -81,8 +81,7 @@
   font-size: 1.05rem;
 }
 
-/* The icons of the delivery column (the mail icon and one icon per wallet provider the event offers: three today, and the column is sized for them, 17px and 50px
-   with the gaps; a fourth provider needs about 1.2rem more here, in the widths above and in the test of this table), apart from each other: the mail icon first, then the wallets, a wider gap between the two kinds. */
+/* The icons of the delivery column (the mail icon and one wallet icon for all the providers the event offers, 17px each: a new provider changes nothing here), apart from each other: the mail icon first, then the wallets, a wider gap between the two kinds. */
 .attendees-list__delivery-cell {
   display: inline-flex;
   align-items: center;
@@ -133,7 +132,7 @@
   }
 
   .item-table.attendees-list__box .table :is(th, td):nth-child(8) {
-    width: 6.5rem;
+    width: 4.5rem;
   }
 
   /* No size for the text either: a hidden cell that kept its text would still be as tall as it, in a cell of no width. */
@@ -172,11 +171,16 @@
   }
 
   .item-table.attendees-list__box .table :is(th, td):nth-child(8) {
-    width: 6rem;
+    width: 4.5rem;
   }
 
   .item-table.attendees-list__box .table :is(th, td):nth-child(9) {
-    width: 5rem;
+    width: 5.5rem;
+  }
+
+  /* The day and the time are the check-in; the green of the text says it, so the icon goes where the column is narrow. */
+  .item-table.attendees-list__box .attendees-table-v2__checkin-icon {
+    display: none;
   }
 
   .item-table.attendees-list__box .attendees-list__company {

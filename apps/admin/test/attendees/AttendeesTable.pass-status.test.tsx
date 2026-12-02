@@ -93,16 +93,15 @@ describe("AttendeesTable pass status badge", () => {
 });
 
 describe("AttendeesTable Wallet column", () => {
-  it("shows both platform icons muted for an attendee with no WalletPass row", () => {
+  it("shows the one wallet icon muted, naming both platforms, for an attendee with no WalletPass row", () => {
     render(<AttendeesTable {...tableProps} items={[baseRow]} />);
 
     const table = within(screen.getByRole("table"));
     expect(table.getByText("Wallet")).toBeTruthy();
-    expect(screen.getByLabelText("Apple Wallet: Not added")).toBeTruthy();
-    expect(screen.getByLabelText("Google Wallet: Not added")).toBeTruthy();
+    expect(screen.getByLabelText("Wallets: Apple Wallet: Not added, Google Wallet: Not added")).toBeTruthy();
   });
 
-  it("shows a highlighted platform icon once the attendee has registered a device", () => {
+  it("shows the one wallet icon highlighted once the attendee has registered a device", () => {
     render(
       <AttendeesTable
         {...tableProps}
@@ -120,8 +119,8 @@ describe("AttendeesTable Wallet column", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Google Wallet: Registered")).toBeTruthy();
-    expect(screen.getByLabelText("Apple Wallet: Not added")).toBeTruthy();
+    const icon = screen.getByLabelText("Wallets: Apple Wallet: Not added, Google Wallet: Registered");
+    expect(icon.className).toContain("attendees-table-v2__wallet-icon--active");
   });
 
   it("no longer renders the per-row view/revoke icon actions column", () => {
@@ -196,7 +195,7 @@ describe("AttendeesTable check-in column (#359), two stacked lines", () => {
     expect(screen.getByText("Yesterday")).toBeTruthy();
   });
 
-  it("shows the full date above the time for anything older than yesterday", () => {
+  it("shows the day without the year above the time for anything older than yesterday, with the full date as its tooltip", () => {
     render(
       <AttendeesTable
         {...tableProps}
@@ -204,7 +203,8 @@ describe("AttendeesTable check-in column (#359), two stacked lines", () => {
       />,
     );
 
-    expect(screen.getByText(/May 15, 2026/)).toBeTruthy();
+    const day = screen.getByText("May 15");
+    expect(day.getAttribute("title")).toBe("May 15, 2026");
     expect(screen.getByText(/09:44/)).toBeTruthy();
   });
 });
