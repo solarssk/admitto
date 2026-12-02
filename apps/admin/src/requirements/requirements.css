@@ -555,6 +555,19 @@
   color: var(--status-error-fg);
 }
 
+/* The Digits only switch is one more rule among the others in the panel: its title and its line read like a field label and a hint, not like a heading of their own. */
+.field-rules__panel .settings-row__text strong {
+  margin-bottom: var(--space-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+}
+
+.field-rules__panel .settings-row__text p {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+
 .field-rules__lengths {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
