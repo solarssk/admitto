@@ -157,9 +157,9 @@ describe("EventCustomFieldsCard", () => {
     expect(within(dietaryRow!).queryByText("dietary")).toBeNull();
     expect(within(dietaryRow!).getByText("Allergies and meal preferences")).toBeTruthy();
     expect(within(dietaryRow!).getByLabelText("Text")).toBeTruthy();
-    expect(within(dietaryRow!).getByText("No")).toBeTruthy();
+    expect(within(dietaryRow!).getByRole("img", { name: "Optional" })).toBeTruthy();
 
-    expect(within(shirtRow!).getByText("Yes")).toBeTruthy();
+    expect(within(shirtRow!).getByRole("img", { name: "Required" })).toBeTruthy();
     expect(within(shirtRow!).getByLabelText("Single choice")).toBeTruthy();
     expect(within(shirtRow!).queryByText("Single choice")).toBeNull();
   });
@@ -181,14 +181,14 @@ describe("EventCustomFieldsCard", () => {
     expect(marker.querySelector(`i.${icon}`)).not.toBeNull();
   });
 
-  it("marks a question about the companion with the two-people icon beside its name, and the one-person icon on a question about the guest", () => {
+  it("marks a question about the companion with the two-people icon in the column For, and the one-person icon on a question about the guest", () => {
     const badgeField: EventCustomFieldDto = { ...dietaryField, id: "field-badge", source_field: "badge", label: "Badge name", applies_to: "companion" };
     renderCard([dietaryField, badgeField]);
 
     const companionRow = screen.getByText("Badge name").closest("tr")!;
     const mark = within(companionRow).getByRole("img", { name: "Companion" });
     expect(mark.querySelector("i.ti-users")).not.toBeNull();
-    expect(mark.closest(".requirements-item-name")).not.toBeNull();
+    expect(mark.closest(".requirements-item-for-col")).not.toBeNull();
     expect(within(screen.getByText("Dietary requirements").closest("tr")!).queryByRole("img", { name: "Companion" })).toBeNull();
     // The name stays the question's own, without the word.
     expect(rowNames()).toEqual(["Dietary requirements", "Badge name"]);

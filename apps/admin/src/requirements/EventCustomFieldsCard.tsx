@@ -107,7 +107,6 @@ function MoveHandle({
   return (
     <ArchivedGuard event={event} reasonId={`move-custom-field-reason-${field.id}`}>
       {(guard) => (
-        <Tooltip content={guard.disabled ? undefined : "Drag to move, or use the arrow keys"}>
           <IconButton
             label={`Move ${name}`}
             size="sm"
@@ -123,7 +122,6 @@ function MoveHandle({
             }}
             {...guard}
           />
-        </Tooltip>
       )}
     </ArchivedGuard>
   );
@@ -179,19 +177,6 @@ function CustomFieldRow({
           <div className="requirements-item-info">
             <div className="requirements-item-name">
               {name}
-              {isCompanionQuestion(field) ? (
-                <Tooltip content="Companion">
-                  <span className="requirements-item-mark requirements-item-mark--companion" role="img" aria-label="Companion">
-                    <i className="ti ti-users" aria-hidden="true" />
-                  </span>
-                </Tooltip>
-              ) : (
-                <Tooltip content="Guest">
-                  <span className="requirements-item-mark" role="img" aria-label="Guest">
-                    <i className="ti ti-user" aria-hidden="true" />
-                  </span>
-                </Tooltip>
-              )}
               {field.sensitive === true ? (
                 <Tooltip content="Sensitive">
                   <span className="requirements-item-mark requirements-item-mark--sensitive" role="img" aria-label="Sensitive">
@@ -205,12 +190,35 @@ function CustomFieldRow({
         </div>
         </div>
       </td>
+      <td className="requirements-item-for-col">
+        {isCompanionQuestion(field) ? (
+          <span className="requirements-item-for requirements-item-for--companion" role="img" aria-label="Companion">
+            <i className="ti ti-users" aria-hidden="true" />
+            <span className="requirements-item-for__word" aria-hidden="true">Companion</span>
+          </span>
+        ) : (
+          <span className="requirements-item-for" role="img" aria-label="Guest">
+            <i className="ti ti-user" aria-hidden="true" />
+            <span className="requirements-item-for__word" aria-hidden="true">Guest</span>
+          </span>
+        )}
+      </td>
       <td className="requirements-item-desc-col">
         {description !== "" ? (
           <div className="requirements-item-desc">{description}</div>
         ) : null}
       </td>
-      <td className="requirements-item-status-col">{field.required ? "Yes" : "No"}</td>
+      <td className="requirements-item-status-col">
+        {field.required ? (
+          <span className="requirements-item-required" role="img" aria-label="Required">
+            <i className="ti ti-check" aria-hidden="true" />
+          </span>
+        ) : (
+          <span className="requirements-item-optional" role="img" aria-label="Optional">
+            –
+          </span>
+        )}
+      </td>
       <OnFormCell field={field} event={event} name={name} busy={formControls.switchBusy} onToggle={formControls.onToggleOnForm} />
       <td className="requirements-item-actions">
         <div className="requirements-item-actions__wrap">
@@ -328,6 +336,7 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
           <thead>
             <tr>
               <th>Field</th>
+              <th className="requirements-item-for-col">For</th>
               <th className="requirements-item-desc-col">Description</th>
               <th className="requirements-item-status-col">Required</th>
               <th className="requirements-item-form-col">On the form</th>

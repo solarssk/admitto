@@ -95,10 +95,6 @@
   font-size: 1rem;
 }
 
-.requirements-item-mark--companion {
-  color: var(--status-info-fg);
-}
-
 .requirements-item-mark--sensitive {
   color: var(--status-warn-fg);
 }
@@ -220,8 +216,7 @@
   color: var(--text-muted);
 }
 
-/* The Registration page's card has one more column, the "On the form" switch, and two more buttons in each row, the arrows
-   that order the fields; the others make room for them. */
+/* The Registration page's card has one more column, the "On the form" switch; the others make room for it. */
 .requirements-item-form-col {
   width: 7rem;
   white-space: nowrap;
@@ -261,7 +256,7 @@
 }
 
 .requirements-section--registration .requirements-item-actions {
-  width: 9.25rem;
+  width: 6rem;
 }
 
 /* A field's name and description are the question a guest reads, so here they wrap and the row grows, never cut to an
@@ -311,11 +306,6 @@
 
   .requirements-section--registration .requirements-item-actions {
     width: 5.5rem;
-  }
-
-  .requirements-section--registration .requirements-item-actions__wrap {
-    flex-wrap: wrap;
-    justify-content: flex-end;
   }
 }
 
@@ -890,5 +880,50 @@
 @media (prefers-reduced-motion: reduce) {
   .requirements-row--making-room {
     transition: none;
+  }
+}
+
+/* Whom the question is about, in a column of its own after the name: one person for the guest, two for the companion. The word goes
+   first as the card narrows, the icon stays. */
+.requirements-item-for-col {
+  width: 7.5rem;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.requirements-item-for {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.requirements-item-for > i {
+  font-size: 1rem;
+}
+
+.requirements-item-for--companion {
+  color: var(--status-info-fg);
+}
+
+/* Required: a tick, and a dash for a question that may be left empty, instead of the words Yes and No. */
+.requirements-item-required {
+  display: inline-flex;
+  color: var(--status-confirmed-fg);
+  font-size: 1.125rem;
+}
+
+.requirements-item-optional {
+  color: var(--text-muted);
+}
+
+@container (max-width: 719px) {
+  .requirements-section--registration .requirements-item-for__word {
+    display: none;
+  }
+
+  .requirements-section--registration .requirements-item-for-col {
+    width: 3.5rem;
   }
 }
