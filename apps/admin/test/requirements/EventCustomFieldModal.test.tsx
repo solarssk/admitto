@@ -1071,11 +1071,11 @@ describe("EventCustomFieldModal: the format rules", () => {
   it("asks the Example of a phone as a plain box when the answer is only digits or has a length rule, as the guest form does", () => {
     renderModal(null);
     fireEvent.click(typeButton("Phone"));
-    expect(screen.queryByRole("button", { name: /^Example country code/ })).not.toBeNull();
+    expect(screen.getByRole("button", { name: /^Example country code/ })).toBeTruthy();
     fireEvent.click(digitsOnlySwitch());
     expect(screen.queryByRole("button", { name: /^Example country code/ })).toBeNull();
     fireEvent.click(digitsOnlySwitch());
-    expect(screen.queryByRole("button", { name: /^Example country code/ })).not.toBeNull();
+    expect(screen.getByRole("button", { name: /^Example country code/ })).toBeTruthy();
     setBox("Longest answer", "12");
     expect(screen.queryByRole("button", { name: /^Example country code/ })).toBeNull();
   });
