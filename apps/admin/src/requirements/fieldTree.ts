@@ -7,13 +7,10 @@ interface FieldNode {
   readonly children: FieldNode[];
 }
 
-/** One row of the list: the question, how deep under another it hangs (0 for a question of its own) and whether the arrows can
- * move it, among the questions that hang under the same one. */
+/** One row of the list: the question, and how deep under another it hangs (0 for a question of its own). */
 export interface FieldTreeRow {
   readonly field: EventCustomFieldDto;
   readonly depth: number;
-  readonly first: boolean;
-  readonly last: boolean;
 }
 
 /**
@@ -46,21 +43,50 @@ function flatten(nodes: readonly FieldNode[]): FieldNode[] {
 export function fieldTreeRows(fields: readonly EventCustomFieldDto[]): FieldTreeRow[] {
   const rows: FieldTreeRow[] = [];
   const walk = (nodes: readonly FieldNode[], depth: number): void => {
-    nodes.forEach((node, index) => {
-      rows.push({ field: node.field, depth, first: index === 0, last: index === nodes.length - 1 });
+    for (const node of nodes) {
+      rows.push({ field: node.field, depth });
       walk(node.children, depth + 1);
-    });
+    }
   };
   walk(buildTree(fields), 0);
   return rows;
 }
 
+/** The rows a question takes on the list: its own and those of what hangs under it, from `start` up to, not including, `end`. */
+export interface RowBlock {
+  readonly start: number;
+  readonly end: number;
+}
+
 /**
- * The ids in the order the list has after an arrow moved a question one place among those that hang under the same one, with what
- * hangs under it going with it; null when it is at the end. The order is the order of the tree, which is also the order the guest
- * form asks them in, so a question never comes before the one it waits for.
+ * The blocks of the questions that hang under the same one as the question `id`, in order, and which of them is `id`'s: what a
+ * drag of that question can be put between. Null when the question is not on the list.
  */
-export function idsAfterMove(fields: readonly EventCustomFieldDto[], id: string, direction: MoveDirection): string[] | null {
+export function siblingBlocks(rows: readonly FieldTreeRow[], id: string): { blocks: RowBlock[]; index: number } | null {
+  const at = rows.findIndex((row) => row.field.id === id);
+  if (at < 0) return null;
+  const depth = rows[at]!.depth;
+  // The rows of the question above it, from its row to the first row that is not under it.
+  let from = at;
+  while (from > 0 && rows[from - 1]!.depth >= depth) from -= 1;
+  let to = at + 1;
+  while (to < rows.length && rows[to]!.depth >= depth) to += 1;
+  const blocks: RowBlock[] = [];
+  for (let row = from; row < to; ) {
+    let end = row + 1;
+    while (end < to && rows[end]!.depth > depth) end += 1;
+    blocks.push({ start: row, end });
+    row = end;
+  }
+  return { blocks, index: blocks.findIndex((block) => block.start === at) };
+}
+
+/**
+ * The ids in the order the list has after the question `id` was put at place `to` among those that hang under the same one, with
+ * what hangs under it going with it; null when it is already there. The order is the order of the tree, which is also the order
+ * the guest form asks them in, so a question never comes before the one it waits for.
+ */
+export function idsAfterPlace(fields: readonly EventCustomFieldDto[], id: string, to: number): string[] | null {
   const roots = buildTree(fields);
   const siblingsOf = (nodes: FieldNode[]): FieldNode[] | null => {
     if (nodes.some((node) => node.field.id === id)) return nodes;
@@ -73,9 +99,15 @@ export function idsAfterMove(fields: readonly EventCustomFieldDto[], id: string,
   const siblings = siblingsOf(roots);
   if (!siblings) return null;
   const index = siblings.findIndex((node) => node.field.id === id);
-  const target = direction === "up" ? index - 1 : index + 1;
-  if (target < 0 || target >= siblings.length) return null;
+  if (to === index || to < 0 || to >= siblings.length) return null;
   const [moved] = siblings.splice(index, 1);
-  siblings.splice(target, 0, moved!);
+  siblings.splice(to, 0, moved!);
   return flatten(roots).map((node) => node.field.id);
+}
+
+/** The same for one place up or down (the arrow keys on the handle); null when it is at the end. */
+export function idsAfterMove(fields: readonly EventCustomFieldDto[], id: string, direction: MoveDirection): string[] | null {
+  const siblings = siblingBlocks(fieldTreeRows(fields), id);
+  if (!siblings) return null;
+  return idsAfterPlace(fields, id, siblings.index + (direction === "up" ? -1 : 1));
 }

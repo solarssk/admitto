@@ -851,3 +851,44 @@
 .event-item-modal__body > .form-rules {
   margin-top: var(--space-3);
 }
+
+/* The handle at the left of a field row, and what a row looks like while it is dragged or makes room for the dragged one. */
+.requirements-item-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.requirements-item-row > .requirements-item-cell {
+  flex: 1;
+  min-width: 0;
+}
+
+.requirements-item-handle {
+  flex: none;
+  cursor: grab;
+  touch-action: none;
+  color: var(--text-muted);
+}
+
+.requirements-item-handle:active {
+  cursor: grabbing;
+}
+
+.requirements-row--dragging {
+  position: relative;
+  z-index: 1;
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card);
+  cursor: grabbing;
+}
+
+.requirements-row--making-room {
+  transition: transform 150ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .requirements-row--making-room {
+    transition: none;
+  }
+}

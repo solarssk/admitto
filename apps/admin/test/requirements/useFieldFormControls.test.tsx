@@ -60,7 +60,7 @@ function renderOnHost(initial: EventCustomFieldDto[]) {
   const ids = () => view.result.current.fields.map((row) => row.id);
   const press = (index: number, direction: "up" | "down") =>
     act(() => {
-      void view.result.current.form.move(index, direction);
+      void view.result.current.form.move(view.result.current.fields[index]!.id, direction);
     });
   return { ...view, ids, press, onChanged };
 }
@@ -76,7 +76,7 @@ describe("useFieldFormControls: the answer of a move", () => {
     );
     let moved!: Promise<void>;
     act(() => {
-      moved = result.current.move(0, "down");
+      moved = result.current.move("a", "down");
     });
     expect(reorderEventCustomFields).toHaveBeenCalledWith("evt-1", ["b", "a", "c"]);
     request.resolve(answer);
@@ -153,7 +153,7 @@ describe("useFieldFormControls: a move on the screen", () => {
     expect(ids()).toEqual(["b", "a", "c"]);
     expect(result.current.fields.map((row) => row.display_order)).toEqual([0, 1, 2]);
     expect(reorderEventCustomFields).toHaveBeenCalledWith("evt-1", ["b", "a", "c"]);
-    expect(result.current.form.moving.has("a:down")).toBe(true);
+    expect(result.current.form.moving.has("a")).toBe(true);
     await act(async () => request.resolve([field("b", "B", 0), field("a", "A", 1), field("c", "C", 2)]));
     expect(result.current.form.moving.size).toBe(0);
   });
@@ -185,7 +185,7 @@ describe("useFieldFormControls: a move on the screen", () => {
     const { result, press } = renderOnHost([a, b, c]);
 
     press(0, "down");
-    expect(result.current.form.moving.has("a:down")).toBe(true);
+    expect(result.current.form.moving.has("a")).toBe(true);
     // a is now second; its Down arrow is the one that is busy.
     press(1, "down");
     expect(reorderEventCustomFields).toHaveBeenCalledTimes(1);
@@ -245,7 +245,7 @@ describe("useFieldFormControls: a move on the screen", () => {
       return { fields, form: useFieldFormControls({ eventId: "evt-1", fields, onChanged, onUpdated: setFields, rootRef: { current: null } }) };
     });
     act(() => {
-      void result.current.form.move(0, "down");
+      void result.current.form.move("a", "down");
     });
     act(() => {
       void result.current.form.toggleOnForm(result.current.fields[1]!);
@@ -273,7 +273,7 @@ describe("useFieldFormControls: a move on the screen", () => {
     });
     let moved!: Promise<void>;
     act(() => {
-      moved = result.current.form.move(0, "down");
+      moved = result.current.form.move("a", "down");
     });
     act(() => {
       void result.current.form.toggleOnForm(result.current.fields[1]!);

@@ -4,14 +4,14 @@ import { ApiError, reorderEventCustomFields, updateEventCustomField } from "../a
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventCustomFieldDto } from "../api/types.js";
 import { useInFlightIds } from "../hooks/useInFlightIds.js";
-import { idsAfterMove } from "./fieldTree.js";
+import { idsAfterMove, idsAfterPlace } from "./fieldTree.js";
 
 export type FieldsChange = (fields: EventCustomFieldDto[]) => EventCustomFieldDto[];
 export type MoveDirection = "up" | "down";
 
-/** What an arrow is called while its reorder is on its way, and in the `data-reorder` attribute that finds it again. */
-export function moveKey(fieldId: string, direction: MoveDirection): string {
-  return `${fieldId}:${direction}`;
+/** What a handle is called while its reorder is on its way, and in the `data-reorder` attribute that finds it again. */
+export function moveKey(fieldId: string): string {
+  return fieldId;
 }
 
 interface FieldFormControlsOptions {
@@ -25,7 +25,7 @@ interface FieldFormControlsOptions {
   /** Shows a move at once, and what the server answers to a move or a switch, on the list the host has now; read again
    * (`onChanged`) after the answer when there is none. */
   readonly onUpdated?: (change: FieldsChange) => void;
-  /** The card, to find the arrow that gets the focus back after a move. */
+  /** The card, to find the handle that gets the focus back after a move. */
   readonly rootRef: RefObject<HTMLElement | null>;
 }
 
@@ -64,13 +64,13 @@ function inOrderOf(answer: readonly EventCustomFieldDto[]): FieldsChange {
 
 /**
  * What the Fields tab's card does besides listing, adding, editing and deleting fields: an "On the form" switch for each field
- * and arrows that put a field one place up or down.
+ * and a handle that puts a field in another place among those under the same question (dragged, or with the arrow keys).
  *
  * A move shows its new order at once (`inOrder`) and its request follows. A reorder sends the whole list, and the answer of a
  * reorder or of a switch replaces rows, so every request of the card goes through one line, one at a time, in the order the
  * controls were pressed: a switch pressed during a move waits for it, and a move pressed during a switch waits for the switch,
  * so neither puts back what the other has just changed. The switch shows its busy mark from the click, on its own row only, also
- * while it waits, and an arrow shows its own while its move is out. Only the answer of the last move that is out is shown
+ * while it waits, and a handle shows its own while its move is out. Only the answer of the last move that is out is shown
  * (`inOrderOf`): an earlier one would put back a place that the next move has taken. It takes only the order from the answer,
  * so an edit or a delete made on the card meanwhile is not undone, and the answer of a switch keeps the place its row has on the
  * screen. A move that the server refuses puts the rows back by reading the list again (`onChanged`), and the moves queued behind
@@ -86,8 +86,8 @@ export function useFieldFormControls({ eventId, fields, onChanged, onUpdated, ro
   const epochRef = useRef(0);
   // How many moves are queued or on their way.
   const movesOutRef = useRef(0);
-  // The arrow that gets the focus back once the rows are in their new order.
-  const refocusRef = useRef<{ fieldId: string; direction: MoveDirection } | null>(null);
+  // The handle that gets the focus back once the rows are in their new order.
+  const refocusRef = useRef<string | null>(null);
 
   function show(change: FieldsChange) {
     if (onUpdated) onUpdated(change);
@@ -124,15 +124,23 @@ export function useFieldFormControls({ eventId, fields, onChanged, onUpdated, ro
     });
   }
 
-  async function move(index: number, direction: MoveDirection): Promise<void> {
-    const field = fields[index];
-    // One place among the questions that hang under the same one, with what hangs under it (`fieldTree.ts`).
-    const ids = field ? idsAfterMove(fields, field.id, direction) : null;
-    if (!field || !ids) return;
-    const key = moveKey(field.id, direction);
+  /** One place up or down (the arrow keys on the handle) among the questions that hang under the same one. */
+  function move(fieldId: string, direction: MoveDirection): Promise<void> {
+    return send(fieldId, idsAfterMove(fields, fieldId, direction));
+  }
+
+  /** Put at place `to` among the questions that hang under the same one (a drag that was dropped). */
+  function place(fieldId: string, to: number): Promise<void> {
+    return send(fieldId, idsAfterPlace(fields, fieldId, to));
+  }
+
+  // What hangs under a question goes with it (`fieldTree.ts`).
+  async function send(fieldId: string, ids: string[] | null): Promise<void> {
+    if (!ids) return;
+    const key = moveKey(fieldId);
     if (!startMove(key)) return;
     // A host that has no way to show a change reads the list after the answer instead.
-    refocusRef.current = { fieldId: field.id, direction };
+    refocusRef.current = fieldId;
     onUpdated?.(inOrder(ids));
     const epoch = epochRef.current;
     movesOutRef.current += 1;
@@ -157,21 +165,15 @@ export function useFieldFormControls({ eventId, fields, onChanged, onUpdated, ro
     });
   }
 
-  // The rows are in a new order, and a browser drops the focus of a button whose row has been moved in the page. The arrow
-  // that was pressed gets it back, or, when its row is now at the end of the list, the other arrow of the same row. The end
-  // is read from the order, not from the arrow being off: while its move is out the pressed arrow is busy, not off, and it
-  // turns off when the answer is in, with the focus on it.
+  // The rows are in a new order, and a browser drops the focus of a button whose row has been moved in the page. The handle
+  // that was used gets it back.
   useEffect(() => {
-    const pressed = refocusRef.current;
-    if (!pressed) return;
+    const used = refocusRef.current;
+    if (!used) return;
     refocusRef.current = null;
-    const place = fields.findIndex((row) => row.id === pressed.fieldId);
-    const atEnd = pressed.direction === "up" ? place <= 0 : place === fields.length - 1;
-    const otherArrow = pressed.direction === "up" ? "down" : "up";
-    const direction = atEnd ? otherArrow : pressed.direction;
-    const arrows = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>("[data-reorder]") ?? []);
-    arrows.find((button) => button.dataset.reorder === moveKey(pressed.fieldId, direction))?.focus();
+    const handles = Array.from(rootRef.current?.querySelectorAll<HTMLButtonElement>("[data-reorder]") ?? []);
+    handles.find((button) => button.dataset.reorder === moveKey(used))?.focus();
   }, [fields, rootRef]);
 
-  return { switching, moving, toggleOnForm, move };
+  return { switching, moving, toggleOnForm, move, place };
 }
