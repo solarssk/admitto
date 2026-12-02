@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { siblingBlocks, type FieldTreeRow } from "./fieldTree.js";
 
 /** The classes of the rows while a drag is on: the dragged one, and the ones that make room for it (requirements.css). */
@@ -26,6 +26,10 @@ interface FieldDragOptions {
  */
 export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
   const droppedRef = useRef(false);
+  // Puts a drag that is on back as it was: the card can go (Back, a shortcut) while a pointer is held, and a drag that is not ended would leave
+  // the text of every later screen unselectable and its Escape listener on the document.
+  const cancelRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelRef.current?.(), []);
 
   function start(event: ReactPointerEvent<HTMLElement>, fieldId: string): void {
     if (event.button !== 0 || event.isPrimary === false) return;
@@ -63,6 +67,7 @@ export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
     };
 
     const onMove = (move: PointerEvent) => {
+      if (move.pointerId !== event.pointerId) return;
       const shift = Math.min(maxShift, Math.max(minShift, move.clientY - startY));
       for (const row of dragged.rows) set(row, shift);
       // The dragged question passes another when its leading edge passes the middle of that one: the bottom edge going down, the top
@@ -87,6 +92,7 @@ export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
       handle.removeEventListener("pointerup", onUp);
       handle.removeEventListener("pointercancel", onCancel);
       document.removeEventListener("keydown", onKey, true);
+      cancelRef.current = null;
       document.body.style.userSelect = previousSelect;
       for (const block of area) {
         for (const row of block.rows) {
@@ -103,8 +109,13 @@ export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
         onPlace(fieldId, target);
       }
     };
-    const onUp = () => finish(true);
-    const onCancel = () => finish(false);
+    const onUp = (up: PointerEvent) => {
+      if (up.pointerId === event.pointerId) finish(true);
+    };
+    const onCancel = (cancel: PointerEvent) => {
+      if (cancel.pointerId === event.pointerId) finish(false);
+    };
+    cancelRef.current = () => finish(false);
     const onKey = (key: KeyboardEvent) => {
       if (key.key === "Escape") {
         key.stopPropagation();

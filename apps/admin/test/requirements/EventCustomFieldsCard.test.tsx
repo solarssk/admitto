@@ -721,6 +721,30 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
         }
       });
 
+      it("follows only the pointer that started it, and lets go of the page when the card goes while it is held", () => {
+        vi.mocked(reorderEventCustomFields).mockResolvedValue([]);
+        const spy = stackRows();
+        try {
+          const view = renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
+          const handle = screen.getByRole("button", { name: "Move Dietary requirements" });
+
+          fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: 20 });
+          // A second finger moves and lifts on the same handle: neither the preview nor the drop is its business.
+          fireEvent.pointerMove(handle, { pointerId: 2, clientY: 200 });
+          expect((handle.closest("tr") as HTMLElement).style.transform).toBe("");
+          fireEvent.pointerUp(handle, { pointerId: 2, clientY: 200 });
+          fireEvent.pointerCancel(handle, { pointerId: 2 });
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+          expect(document.body.style.userSelect).toBe("none");
+
+          // The card goes with the pointer still down (Back, a shortcut): the page is left as it was found.
+          view.unmount();
+          expect(document.body.style.userSelect).toBe("");
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
       it("cannot be dragged from the handle of an archived event", () => {
         const spy = stackRows();
         try {
