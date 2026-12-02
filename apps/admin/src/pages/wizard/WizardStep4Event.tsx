@@ -76,6 +76,7 @@ export const WizardStep4Event = forwardRef<WizardStep4EventHandle, WizardStep4Ev
 
     const createAndContinue = async (): Promise<boolean> => {
       if (!canSubmit || submitting) return false;
+      timezoneFromPin.cancel();
       setSubmitting(true);
       try {
         const event = await createEvent({
@@ -186,6 +187,7 @@ export const WizardStep4Event = forwardRef<WizardStep4EventHandle, WizardStep4Ev
             onChange={(text) => {
               setLocation(text);
               setLocationGeocode(null);
+              timezoneFromPin.cancel();
               onDirtyChange?.(true);
             }}
             onSelectResult={(result) => {

@@ -440,4 +440,33 @@ describe("WizardStep4Event", () => {
     );
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
   });
+
+  it("ignores a timezone lookup that answers after the location was retyped", async () => {
+    let answer: (value: { timezone: string }) => void = () => {};
+    mockTimezoneForPin.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mockSearchGeocoding.mockResolvedValueOnce({
+      results: [
+        {
+          name: "Convention Center",
+          formatted_address: "3150 Paradise Rd, Las Vegas",
+          latitude: 36.1292,
+          longitude: -115.1536,
+          provider: "nominatim",
+        },
+      ],
+      contact_configured: true,
+    });
+    renderWithToast(
+      <WizardProvider>
+        <WizardStep4Event onCanContinueChange={() => {}} onHasExistingEventsChange={() => {}} />
+      </WizardProvider>,
+    );
+    const location = await screen.findByLabelText("Location (optional)");
+    const before = screen.getByLabelText(/Event timezone/).textContent;
+    fireEvent.change(location, { target: { value: "Convention Center" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Convention Center/ }));
+    fireEvent.change(location, { target: { value: "Somewhere else" } });
+    await act(async () => answer({ timezone: "America/Los_Angeles" }));
+    expect(screen.getByLabelText(/Event timezone/).textContent).toBe(before);
+  });
 });

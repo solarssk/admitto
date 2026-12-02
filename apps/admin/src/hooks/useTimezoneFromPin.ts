@@ -20,6 +20,11 @@ export function useTimezoneFromPin(apply: (timezone: string) => void) {
     request.current += 1;
   }, []);
 
+  /** Drops a lookup that is still running (venue text changed, or the form is being saved). */
+  const cancel = useCallback(() => {
+    request.current += 1;
+  }, []);
+
   const reset = useCallback(() => {
     chosenByAdmin.current = false;
     request.current += 1;
@@ -38,5 +43,5 @@ export function useTimezoneFromPin(apply: (timezone: string) => void) {
     );
   }, []);
 
-  return { followPin, markChosen, reset };
+  return { followPin, markChosen, cancel, reset };
 }

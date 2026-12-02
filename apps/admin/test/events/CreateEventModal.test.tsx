@@ -474,6 +474,32 @@ describe("CreateEventModal", () => {
       expect(await create()).toBe("Asia/Tokyo");
     });
 
+    it("ignores a lookup that answers after the venue was retyped", async () => {
+      let answer: (value: { timezone: string }) => void = () => {};
+      mockTimezoneForPin.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      render(<CreateEventModal open onClose={() => {}} onCreated={() => {}} />);
+      const before = screen.getByLabelText(/Event timezone/).textContent;
+      await pickVenue();
+      fireEvent.change(screen.getByLabelText("Location (optional)"), { target: { value: "Elsewhere" } });
+      await act(async () => answer({ timezone: "America/Los_Angeles" }));
+      expect(screen.getByLabelText(/Event timezone/).textContent).toBe(before);
+    });
+
+    it("ignores a lookup that answers after Create was pressed", async () => {
+      let answer: (value: { timezone: string }) => void = () => {};
+      mockTimezoneForPin.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+      mockCreateEvent.mockReturnValue(new Promise(() => {}));
+      render(<CreateEventModal open onClose={() => {}} onCreated={() => {}} />);
+      await pickVenue();
+      const before = screen.getByLabelText(/Event timezone/).textContent;
+      fireEvent.change(screen.getByLabelText(/Event title/), { target: { value: "Test Event" } });
+      pickEventDate("2026-09-29");
+      fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+      await waitFor(() => expect(mockCreateEvent).toHaveBeenCalled());
+      await act(async () => answer({ timezone: "America/Los_Angeles" }));
+      expect(screen.getByLabelText(/Event timezone/).textContent).toBe(before);
+    });
+
     it("keeps the timezone when the lookup fails or finds nothing", async () => {
       mockTimezoneForPin.mockRejectedValue(new Error("offline"));
       render(<CreateEventModal open onClose={() => {}} onCreated={() => {}} />);

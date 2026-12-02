@@ -88,6 +88,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
     // Create is disabled while submitting or while the form is incomplete.
     // The refs make the just-blurred TimeInput authoritative even before React re-renders its button.
     if (!canSubmit || !eventHoursStartValidRef.current || !eventHoursEndValidRef.current) return;
+    timezoneFromPin.cancel();
     setSubmitting(true);
     setError(null);
     try {
@@ -201,6 +202,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
             onChange={(text) => {
               setVenueName(text);
               setVenueGeocode(null);
+              timezoneFromPin.cancel();
             }}
             onSelectResult={(result) => {
               setVenueName(result.name ?? result.formatted_address);
