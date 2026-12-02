@@ -244,6 +244,10 @@ docker build --platform linux/amd64 -f ../Dockerfile -t admitto-app ..
 
 We have not tested or documented Synology ARM vs Intel paths separately - pick the platform flag that matches your NAS/CPU.
 
+### Image size
+
+Two sizes are quoted for the image, and they are not the same thing. **On disk** (`docker image inspect`, the unpacked size) is what the image takes on the host. **Pulled** (compressed) is what a `docker pull` transfers, and Docker does not pull a layer the host already has, so an upgrade usually transfers far less than the full image. The two platforms (`linux/amd64`, `linux/arm64`) are measured on their own and are never compared with each other. Each release build prints both sizes of both platforms in the job summary of `publish-container.yml`, and refuses an image that still holds the GeoIP download files.
+
 ## Memory for the app container
 
 **Give `app` at least 1 GB of memory. 2 GB is comfortable, and worth it if you import big attendee files.**
