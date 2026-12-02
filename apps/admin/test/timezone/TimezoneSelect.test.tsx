@@ -473,4 +473,48 @@ describe("TimezoneSelect", () => {
       vi.useRealTimers();
     }
   });
+
+  describe("city search", () => {
+    async function search(text: string) {
+      render(<TimezoneSelect value="UTC" onChange={() => {}} />);
+      openPicker();
+      // The city list loads when the panel opens; wait until a city shows up before judging.
+      fireEvent.change(screen.getByLabelText("Search timezones"), { target: { value: text } });
+    }
+
+    it("finds a big city that the zone list does not name, with its region and zone", async () => {
+      await search("las vegas");
+      const option = await screen.findByRole("option", { name: /Las Vegas/ });
+      expect(option.textContent).toContain("Nevada");
+      expect(option.textContent).toContain("America/Los_Angeles");
+      expect(screen.queryByText("No matching timezones")).toBeNull();
+    });
+
+    it("picks the zone of the city that was chosen", async () => {
+      const onChange = vi.fn();
+      render(<TimezoneSelect value="UTC" onChange={onChange} />);
+      openPicker();
+      fireEvent.change(screen.getByLabelText("Search timezones"), { target: { value: "miami" } });
+      fireEvent.click(await screen.findByRole("option", { name: /^MiamiFlorida/ }));
+      expect(onChange).toHaveBeenCalledWith("America/New_York");
+    });
+
+    it("keeps the zone results and lists cities after them", async () => {
+      await search("london");
+      await screen.findAllByRole("option");
+      await waitFor(() => {
+        const options = screen.getAllByRole("option");
+        expect(options[0]?.textContent).toContain("Europe/London");
+        expect(options.some((o) => o.textContent?.includes("Canada"))).toBe(true);
+      });
+    });
+
+    it("marks only the zone row as selected, not a city in the same zone", async () => {
+      render(<TimezoneSelect value="America/Los_Angeles" onChange={() => {}} />);
+      openPicker();
+      fireEvent.change(screen.getByLabelText("Search timezones"), { target: { value: "las vegas" } });
+      await screen.findByRole("option", { name: /Las Vegas/ });
+      expect(screen.queryAllByRole("option", { selected: true })).toHaveLength(0);
+    });
+  });
 });

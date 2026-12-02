@@ -2,7 +2,12 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent, fetchAdminEvents, searchGeocoding } from "../../src/api/client.js";
+import {
+  createEvent,
+  fetchAdminEvents,
+  fetchTimezoneForCoordinates,
+  searchGeocoding,
+} from "../../src/api/client.js";
 import {
   WizardStep4Event,
   type WizardStep4EventHandle,
@@ -17,12 +22,14 @@ vi.mock("../../src/api/client.js", async (importOriginal) => {
     createEvent: vi.fn(),
     fetchAdminEvents: vi.fn(),
     searchGeocoding: vi.fn(),
+    fetchTimezoneForCoordinates: vi.fn(),
   };
 });
 
 const mockCreateEvent = vi.mocked(createEvent);
 const mockFetchAdminEvents = vi.mocked(fetchAdminEvents);
 const mockSearchGeocoding = vi.mocked(searchGeocoding);
+const mockTimezoneForPin = vi.mocked(fetchTimezoneForCoordinates);
 
 afterEach(cleanup);
 
@@ -32,6 +39,8 @@ beforeEach(() => {
   mockSearchGeocoding.mockReset();
   mockFetchAdminEvents.mockResolvedValue([]);
   mockSearchGeocoding.mockResolvedValue({ results: [], contact_configured: true });
+  mockTimezoneForPin.mockReset();
+  mockTimezoneForPin.mockResolvedValue({ timezone: null });
 });
 
 describe("WizardStep4Event", () => {
@@ -397,5 +406,38 @@ describe("WizardStep4Event", () => {
     fireEvent.click(await screen.findByRole("button", { name: /1 Parade Square/ }));
 
     expect((location as HTMLInputElement).value).toBe("1 Parade Square, Warsaw");
+  });
+
+  it("fills the timezone of the picked location and marks the step dirty", async () => {
+    mockTimezoneForPin.mockResolvedValue({ timezone: "America/Los_Angeles" });
+    mockSearchGeocoding.mockResolvedValueOnce({
+      results: [
+        {
+          name: "Convention Center",
+          formatted_address: "3150 Paradise Rd, Las Vegas",
+          latitude: 36.1292,
+          longitude: -115.1536,
+          provider: "nominatim",
+        },
+      ],
+      contact_configured: true,
+    });
+    const onDirtyChange = vi.fn();
+    renderWithToast(
+      <WizardProvider>
+        <WizardStep4Event
+          onCanContinueChange={() => {}}
+          onHasExistingEventsChange={() => {}}
+          onDirtyChange={onDirtyChange}
+        />
+      </WizardProvider>,
+    );
+    const location = await screen.findByLabelText("Location (optional)");
+    fireEvent.change(location, { target: { value: "Convention Center" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Convention Center/ }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Event timezone/).textContent).toContain("America/Los_Angeles"),
+    );
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
   });
 });

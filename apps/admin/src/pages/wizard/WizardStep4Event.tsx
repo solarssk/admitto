@@ -15,6 +15,7 @@ import { TimezoneSelect } from "../../components/TimezoneSelect.js";
 import { VenueAutocomplete } from "../../components/VenueAutocomplete.js";
 import type { GeocodingResultDto } from "../../api/types.js";
 import { useOptionsLoad } from "../../hooks/useOptionsLoad.js";
+import { useTimezoneFromPin } from "../../hooks/useTimezoneFromPin.js";
 import { componentsFromResult } from "../../settings/locationGeocode.js";
 import { useWizard } from "./WizardContext.js";
 import { STEP_BODY } from "./WizardStepLoad.js";
@@ -41,6 +42,10 @@ export const WizardStep4Event = forwardRef<WizardStep4EventHandle, WizardStep4Ev
     const [timezone, setTimezone] = useState(
       () => Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
+    const timezoneFromPin = useTimezoneFromPin((tz) => {
+      setTimezone(tz);
+      onDirtyChange?.(true);
+    });
     const [location, setLocation] = useState("");
     const [locationGeocode, setLocationGeocode] = useState<GeocodingResultDto | null>(null);
     const [submitting, setSubmitting] = useState(false);
@@ -159,6 +164,7 @@ export const WizardStep4Event = forwardRef<WizardStep4EventHandle, WizardStep4Ev
             value={timezone}
             compact
             onChange={(tz) => {
+              timezoneFromPin.markChosen();
               setTimezone(tz);
               onDirtyChange?.(true);
             }}
@@ -185,6 +191,7 @@ export const WizardStep4Event = forwardRef<WizardStep4EventHandle, WizardStep4Ev
             onSelectResult={(result) => {
               setLocation(result.name ?? result.formatted_address);
               setLocationGeocode(result);
+              timezoneFromPin.followPin(result);
               onDirtyChange?.(true);
             }}
           />
