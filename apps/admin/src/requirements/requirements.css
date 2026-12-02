@@ -99,6 +99,12 @@
   color: var(--status-warn-fg);
 }
 
+/* The companion mark beside the name is for a phone only, where the For column is gone (see the 439px rule below). */
+.requirements-item-mark--companion {
+  display: none;
+  color: var(--status-info-fg);
+}
+
 .requirements-item-desc-col {
   /* Flexible middle column - status + actions stay content-sized on the right. */
   width: auto;
@@ -937,5 +943,17 @@
 
   .requirements-section--registration .requirements-item-for-col {
     width: 3.5rem;
+  }
+}
+
+/* A phone: the column of its own would leave the name a few pixels, so it goes, and a question about the companion carries its mark
+   beside the name (a question about the guest is the default and says nothing). */
+@container (max-width: 439px) {
+  .requirements-section--registration .requirements-item-for-col {
+    display: none;
+  }
+
+  .requirements-section--registration .requirements-item-mark--companion {
+    display: inline-flex;
   }
 }

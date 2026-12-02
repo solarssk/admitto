@@ -186,9 +186,11 @@ describe("EventCustomFieldsCard", () => {
     renderCard([dietaryField, badgeField]);
 
     const companionRow = screen.getByText("Badge name").closest("tr")!;
-    const mark = within(companionRow).getByRole("img", { name: "Companion" });
-    expect(mark.querySelector("i.ti-users")).not.toBeNull();
-    expect(mark.closest(".requirements-item-for-col")).not.toBeNull();
+    // Two marks: the one in the For column, and the one beside the name that a phone shows when the column is folded away (css).
+    const [beside, mark] = within(companionRow).getAllByRole("img", { name: "Companion" });
+    expect(mark!.querySelector("i.ti-users")).not.toBeNull();
+    expect(mark!.closest(".requirements-item-for-col")).not.toBeNull();
+    expect(beside!.classList.contains("requirements-item-mark--companion")).toBe(true);
     expect(within(screen.getByText("Dietary requirements").closest("tr")!).queryByRole("img", { name: "Companion" })).toBeNull();
     // The name stays the question's own, without the word.
     expect(rowNames()).toEqual(["Dietary requirements", "Badge name"]);
@@ -940,7 +942,7 @@ describe("EventCustomFieldsCard: the icon and the condition of a question", { ti
   it("says in every row whether the question is about the guest or the person the guest brings", () => {
     renderCard([dietaryField, { ...shirtField, applies_to: "companion" } as EventCustomFieldDto]);
     expect(within(rowOf("Dietary requirements")).getByRole("img", { name: "Guest" })).toBeTruthy();
-    expect(within(rowOf("Shirt size")).getByRole("img", { name: "Companion" })).toBeTruthy();
+    expect(within(rowOf("Shirt size")).getAllByRole("img", { name: "Companion" })).toHaveLength(2);
     expect(within(rowOf("Shirt size")).queryByRole("img", { name: "Guest" })).toBeNull();
   });
 

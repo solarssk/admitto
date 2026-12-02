@@ -184,6 +184,12 @@ function CustomFieldRow({
                   </span>
                 </Tooltip>
               ) : null}
+              {isCompanionQuestion(field) ? (
+                // The For column is folded away on a phone (css); the one answer that is not the default stays here, beside the name.
+                <span className="requirements-item-mark requirements-item-mark--companion" role="img" aria-label="Companion">
+                  <i className="ti ti-users" aria-hidden="true" />
+                </span>
+              ) : null}
             </div>
             {condition ? <div className="requirements-item-condition">{condition}</div> : null}
           </div>
