@@ -35,15 +35,15 @@ export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
     const trs = Array.from(root.querySelectorAll<HTMLElement>("tr[data-row-id]"));
     const { blocks, index } = layout;
     const area = blocks.map(({ start, end }) => {
-      const top = trs[start]?.getBoundingClientRect().top ?? 0;
-      const bottom = trs[end - 1]?.getBoundingClientRect().bottom ?? top;
+      const top = trs[start]!.getBoundingClientRect().top;
+      const bottom = trs[end - 1]!.getBoundingClientRect().bottom;
       return { top, bottom, height: bottom - top, rows: trs.slice(start, end) };
     });
     const dragged = area[index]!;
     const handle = event.currentTarget;
     const startY = event.clientY;
     const minShift = area[0]!.top - dragged.top;
-    const maxShift = area[area.length - 1]!.bottom - dragged.bottom;
+    const maxShift = area.at(-1)!.bottom - dragged.bottom;
     let target = index;
     const previousSelect = document.body.style.userSelect;
     event.preventDefault();
@@ -53,6 +53,13 @@ export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
 
     const set = (el: HTMLElement, shift: number) => {
       el.style.transform = shift === 0 ? "" : `translateY(${shift}px)`;
+    };
+
+    // How far a block moves to make room: up when the dragged one has passed it going down, down when it has passed it going up.
+    const roomFor = (place: number) => {
+      if (place > index && place <= target) return -dragged.height;
+      if (place < index && place >= target) return dragged.height;
+      return 0;
     };
 
     const onMove = (move: PointerEvent) => {
@@ -68,10 +75,9 @@ export function useFieldDrag({ rootRef, rows, onPlace }: FieldDragOptions) {
       target = index + passedBelow - passedAbove;
       area.forEach((block, place) => {
         if (place === index) return;
-        const room = place > index && place <= target ? -dragged.height : place < index && place >= target ? dragged.height : 0;
         for (const row of block.rows) {
           row.classList.add(MAKING_ROOM);
-          set(row, room);
+          set(row, roomFor(place));
         }
       });
     };

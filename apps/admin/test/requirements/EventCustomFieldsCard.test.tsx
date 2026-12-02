@@ -689,6 +689,36 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
         }
       });
 
+      it("moves a question up when it is dragged above the one before it, and ignores a second pointer, a button that is not the main one and any key but Escape", () => {
+        vi.mocked(reorderEventCustomFields).mockResolvedValue([]);
+        const spy = stackRows();
+        try {
+          renderWithToast(<Host initial={[dietaryField, shirtField, parkingField]} />);
+          const handle = screen.getByRole("button", { name: "Move Needs parking" });
+
+          fireEvent.pointerDown(handle, { button: 0, pointerId: 2, isPrimary: false, clientY: 100 });
+          fireEvent.pointerDown(handle, { button: 2, pointerId: 1, isPrimary: true, clientY: 100 });
+          fireEvent.pointerMove(handle, { pointerId: 1, clientY: 0 });
+          fireEvent.pointerUp(handle, { pointerId: 1, clientY: 0 });
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+
+          handle.setPointerCapture = vi.fn();
+          fireEvent.pointerDown(handle, { button: 0, pointerId: 1, isPrimary: true, clientY: 100 });
+          expect(handle.setPointerCapture).toHaveBeenCalledWith(1);
+          fireEvent.pointerMove(handle, { pointerId: 1, clientY: 0 });
+          fireEvent.keyDown(handle, { key: "a" });
+          expect((handle.closest("tr") as HTMLElement).style.transform).not.toBe("");
+          fireEvent.pointerCancel(handle, { pointerId: 1 });
+          expect((handle.closest("tr") as HTMLElement).style.transform).toBe("");
+          expect(reorderEventCustomFields).not.toHaveBeenCalled();
+
+          drag("Needs parking", 100, 0);
+          expect(reorderEventCustomFields).toHaveBeenCalledWith("evt-1", ["field-parking", "field-dietary", "field-shirt"]);
+        } finally {
+          spy.mockRestore();
+        }
+      });
+
       it("cannot be dragged from the handle of an archived event", () => {
         const spy = stackRows();
         try {
