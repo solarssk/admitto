@@ -17,15 +17,29 @@ export const FIELD_RECIPIENTS: readonly { value: EventCustomFieldRecipient; icon
   },
 ];
 
+/** "Both" of the Add window: a question about the guest and a second, separate one about the companion (see `companionCopyOf`). Not a stored value:
+ * a field is always about one of the two, so an edit has no such button. */
+export type FieldRecipientChoice = EventCustomFieldRecipient | "both";
+
+export const BOTH_RECIPIENT: { value: "both"; icon: string; label: string; hint: string } = {
+  value: "both",
+  icon: "ti-users-group",
+  label: "Both",
+  hint: "Asked of the guest and of the companion: two separate questions with the same label, type and options. After saving, each is edited on its own.",
+};
+
 export interface FieldRecipientPickerProps {
-  value: EventCustomFieldRecipient;
-  onChange: (recipient: EventCustomFieldRecipient) => void;
+  value: FieldRecipientChoice;
+  onChange: (recipient: FieldRecipientChoice) => void;
+  /** Offer "Both": for a new question only. */
+  allowBoth?: boolean;
   /** The id of the text that names the group (the "Applies to" label). */
   labelledBy: string;
   disabled?: boolean;
 }
 
-/** The two recipients of a question as a pair of buttons, one pressed. */
-export function FieldRecipientPicker({ value, onChange, labelledBy, disabled }: Readonly<FieldRecipientPickerProps>) {
-  return <FieldChoicePicker choices={FIELD_RECIPIENTS} value={value} onChange={onChange} labelledBy={labelledBy} disabled={disabled} />;
+/** The recipients of a question as a row of buttons, one pressed. */
+export function FieldRecipientPicker({ value, onChange, allowBoth, labelledBy, disabled }: Readonly<FieldRecipientPickerProps>) {
+  const choices: readonly { value: FieldRecipientChoice; icon: string; label: string }[] = allowBoth ? [...FIELD_RECIPIENTS, BOTH_RECIPIENT] : FIELD_RECIPIENTS;
+  return <FieldChoicePicker choices={choices} value={value} onChange={onChange} labelledBy={labelledBy} disabled={disabled} />;
 }

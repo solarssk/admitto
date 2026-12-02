@@ -1,5 +1,6 @@
 import { CONTACT_PHONE_MIN_DIGITS, type EventCustomFieldType } from "@admitto/shared";
 import { Input, Switch } from "@admitto/ui";
+import { PhoneNumberInput } from "../components/PhoneNumberInput.js";
 import { rulesLengthCap, type RulesDraft, type RulesProblems } from "./fieldRules.js";
 import "./requirements.css";
 
@@ -76,33 +77,58 @@ export function FieldRulesEditor({ type, draft, problems, onChange, saving }: Re
             <span className="at-hint">{lengthsHint(type, cap)}</span>
           )}
         </div>
-        <div className="at-field">
+        <div className="settings-row settings-row--switch custom-field-switch-row">
+          <div className="settings-row__text">
+            <strong id="cf-rules-digits-label">Digits only</strong>
+            <p id="cf-rules-digits-hint">
+              {type === "phone"
+                ? "Only the digits 0 to 9, so a number written with a + is refused."
+                : "Only the digits 0 to 9: no spaces, dashes or letters."}
+            </p>
+          </div>
           <Switch
-            label="Digits only"
             checked={draft.digitsOnly}
             aria-disabled={saving || undefined}
+            aria-labelledby="cf-rules-digits-label"
             aria-describedby="cf-rules-digits-hint"
             onChange={(e) => {
               if (!saving) onChange({ ...draft, digitsOnly: e.target.checked });
             }}
           />
-          <span className="at-hint" id="cf-rules-digits-hint">
-            {type === "phone"
-              ? "Only the digits 0 to 9, so a number written with a + is refused."
-              : "Only the digits 0 to 9: no spaces, dashes or letters."}
-          </span>
         </div>
-        <Input
-          id="cf-rules-example"
-          label="Example"
-          autoComplete="off"
-          placeholder={type === "phone" ? "+1 555 0100" : "A sample answer"}
-          value={draft.example}
-          readOnly={saving}
-          error={problems.example}
-          hint="A hint for the person answering. It is never checked."
-          onChange={(e) => onChange({ ...draft, example: e.target.value })}
-        />
+        {/* The guest form leaves the country picker out for a number that is only digits or has a length rule, so the example is plain there too. */}
+        {type === "phone" && !draft.digitsOnly && draft.minLength === "" && draft.maxLength === "" ? (
+          <PhoneNumberInput
+            id="cf-rules-example"
+            label="Example"
+            countryLabel="Example country code"
+            value={draft.example}
+            disabled={saving}
+            invalid={problems.example !== undefined}
+            hint={
+              problems.example ? (
+                <span className="at-hint--error" role="alert">
+                  {problems.example}
+                </span>
+              ) : (
+                "A hint for the person answering. It is never checked."
+              )
+            }
+            onChange={(example) => onChange({ ...draft, example })}
+          />
+        ) : (
+          <Input
+            id="cf-rules-example"
+            label="Example"
+            autoComplete="off"
+            placeholder="A sample answer"
+            value={draft.example}
+            readOnly={saving}
+            error={problems.example}
+            hint="A hint for the person answering. It is never checked."
+            onChange={(e) => onChange({ ...draft, example: e.target.value })}
+          />
+        )}
       </div>
     </fieldset>
   );

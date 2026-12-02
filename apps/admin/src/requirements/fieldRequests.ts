@@ -54,6 +54,14 @@ export function sameFieldSave(a: FieldSave, b: FieldSave): boolean {
   );
 }
 
+/** The question about the companion that is a copy of a question about the guest ("Also ask the companion"): the same label, type, description, options,
+ * rules and sensitivity. The condition is left out: it names an answer of the guest, and a companion's question can wait only for another question about
+ * the companion. */
+export function companionCopyOf(save: FieldSave): FieldSave {
+  const { show_when: _condition, ...rules } = save.rules ?? {};
+  return { ...save, appliesTo: "companion", rules: Object.keys(rules).length > 0 ? rules : null };
+}
+
 /** The body that creates a field. Only what is set is sent: a rule that is not set is no key, `show_on_form` is left out
  * unless the field is made on the Registration page, so the API's own default (off the form) applies, and so is the recipient
  * unless it is the companion's (the API's default is the guest's). */

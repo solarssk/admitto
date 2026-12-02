@@ -7,6 +7,7 @@ import { customFieldTypeIcon } from "./customFieldType.js";
 import { conditionCandidates, dependentsIn, fieldNameIn, ownConditionBlockedMessage } from "./fieldDependencies.js";
 import { typeTakesSuggestions, type RulesDraft, type RulesProblems } from "./fieldRules.js";
 import { GUEST_FORM_ICON_OPTIONS, guestFormIconNamed, iconNotDrawnMessage } from "./guestFormIcons.js";
+import { Reveal } from "../components/Reveal.js";
 import { IconPicker } from "./IconPicker.js";
 import { OptionsEditor } from "./OptionsEditor.js";
 import "./requirements.css";
@@ -215,7 +216,7 @@ export function FormRulesEditor({
         disabled={saving}
         onChange={onChange}
       />
-      {typeTakesSuggestions(type) ? (
+      <Reveal open={typeTakesSuggestions(type)}>
         <div className="at-field">
           <span className="at-label" id="cf-suggestions-label">
             Suggestions
@@ -244,7 +245,7 @@ export function FormRulesEditor({
             )}
           </div>
         </div>
-      ) : null}
+      </Reveal>
     </fieldset>
   );
 }

@@ -604,6 +604,35 @@ describe("EventCustomFieldModal — edit", () => {
     });
   });
 
+  it("asks before a single choice question with chosen options is moved to another type, and saves once confirmed", async () => {
+    vi.mocked(fetchEventCustomFieldOptionUsage).mockResolvedValueOnce({ M: 42, L: 1 });
+    vi.mocked(updateEventCustomField).mockResolvedValueOnce({ ...shirtField, type: "text", options: null });
+    renderModal(shirtField);
+    await waitForUsageLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Text" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(updateEventCustomField).not.toHaveBeenCalled();
+    expect(await screen.findByText("This will affect existing attendees")).toBeTruthy();
+    expect(screen.getByText(/“M” is chosen by 42 attendees/)).toBeTruthy();
+    expect(screen.getByText(/“L” is chosen by 1 attendee\./)).toBeTruthy();
+    expect(screen.queryByText(/“S” is chosen/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Change type" }));
+    await waitFor(() => expect(updateEventCustomField).toHaveBeenCalled());
+  });
+
+  it("moves a single choice question that nobody chose from to another type without asking", async () => {
+    vi.mocked(fetchEventCustomFieldOptionUsage).mockResolvedValueOnce({});
+    vi.mocked(updateEventCustomField).mockResolvedValueOnce({ ...shirtField, type: "text", options: null });
+    renderModal(shirtField);
+    await waitForUsageLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Text" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(updateEventCustomField).toHaveBeenCalled());
+    expect(screen.queryByText("This will affect existing attendees")).toBeNull();
+  });
+
   it("gates Save behind a confirmation when an in-use option is blanked instead of deleted, and drops it once confirmed", async () => {
     vi.mocked(fetchEventCustomFieldOptionUsage).mockResolvedValueOnce({ M: 42 });
     vi.mocked(updateEventCustomField).mockResolvedValueOnce({ ...shirtField, options: ["S", "L"] });
@@ -1024,6 +1053,40 @@ describe("EventCustomFieldModal: the format rules", () => {
     fireEvent.click(createButton());
     await waitFor(() => expect(createEventCustomField).toHaveBeenCalled());
     expect(lastCall(createEventCustomField)).toMatchObject({ type, rules: { max_length: 12 } });
+  });
+
+  it("asks the Example of a phone field with the shared country picker, and of other types with a plain box", async () => {
+    vi.mocked(createEventCustomField).mockResolvedValueOnce({ ...dietaryField, type: "phone" });
+    renderModal(null);
+    setBox("Display label", "Mobile");
+    expect(screen.queryByRole("button", { name: /^Example country code/ })).toBeNull();
+    fireEvent.click(typeButton("Phone"));
+    expect(screen.getByRole("button", { name: /^Example country code/ })).toBeTruthy();
+    setBox("Example", "600100200");
+    fireEvent.click(createButton());
+    await waitFor(() => expect(createEventCustomField).toHaveBeenCalled());
+    expect(String((lastCall(createEventCustomField).rules as { example?: string }).example)).toContain("600100200");
+  });
+
+  it("asks the Example of a phone as a plain box when the answer is only digits or has a length rule, as the guest form does", () => {
+    renderModal(null);
+    fireEvent.click(typeButton("Phone"));
+    expect(screen.getByRole("button", { name: /^Example country code/ })).toBeTruthy();
+    fireEvent.click(digitsOnlySwitch());
+    expect(screen.queryByRole("button", { name: /^Example country code/ })).toBeNull();
+    fireEvent.click(digitsOnlySwitch());
+    expect(screen.getByRole("button", { name: /^Example country code/ })).toBeTruthy();
+    setBox("Longest answer", "12");
+    expect(screen.queryByRole("button", { name: /^Example country code/ })).toBeNull();
+  });
+
+  it("marks the number box of a phone Example as wrong when the Example has a problem", () => {
+    renderModal(null);
+    fireEvent.click(typeButton("Phone"));
+    fireEvent.click(typeButton("Text"));
+    setBox("Example", "x".repeat(300));
+    fireEvent.click(typeButton("Phone"));
+    expect(screen.getByLabelText("Example").getAttribute("aria-invalid")).toBe("true");
   });
 
   it("leaves a rule out that is empty or turned off, and sends no rules at all when there are none", async () => {

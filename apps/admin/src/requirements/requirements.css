@@ -581,13 +581,9 @@
 
 .form-rules__condition {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* The question is a label that a guest reads (up to 60 characters) and the answer is short: one row, the question the wider. */
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--space-3);
-}
-
-/* The question is a label that a guest reads (up to 60 characters), so it takes the row; the answer is short and takes half of the next. */
-.form-rules__condition > :first-child {
-  grid-column: 1 / -1;
 }
 
 @media (max-width: 640px) {
@@ -810,17 +806,15 @@
   gap: var(--space-2);
 }
 
-/* The "Sensitive" switch of the field editor: the text and its effects on the left, the switch at the middle of the block. */
-.custom-field-sensitive {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+/* A switch of the field editor (Sensitive, Digits only) is the settings row of the rest of the admin (.settings-row--switch: the text on the left, the switch at
+   the middle of the block), without the rule and the padding a row has in a card. */
+.custom-field-switch-row {
+  padding: 0;
+  border-bottom: 0;
 }
 
-.custom-field-sensitive__text {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
+/* The field editor in groups: the labelled breaks (SectionLabel) set a group of fields apart, with a wider step above a break than between two fields of a group. */
+.event-item-modal__body > .attendees-section-label:not(:first-child),
+.event-item-modal__body > .form-rules {
+  margin-top: var(--space-3);
 }

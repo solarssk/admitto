@@ -6,8 +6,8 @@ import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-er
 import type { EventCustomFieldDto, EventCustomFieldRecipient } from "../api/types.js";
 import { CUSTOM_FIELD_TYPES } from "./customFieldType.js";
 import { dependencyMessage, dependencyProblem } from "./fieldDependencies.js";
-import { createFieldBody, fieldSaveOf, recipientOfField, sameFieldSave, updateFieldPatch, type FieldSave } from "./fieldRequests.js";
-import { FieldRecipientPicker, FIELD_RECIPIENTS } from "./FieldRecipientPicker.js";
+import { companionCopyOf, createFieldBody, fieldSaveOf, recipientOfField, sameFieldSave, updateFieldPatch, type FieldSave } from "./fieldRequests.js";
+import { BOTH_RECIPIENT, FieldRecipientPicker, FIELD_RECIPIENTS, type FieldRecipientChoice } from "./FieldRecipientPicker.js";
 import { FieldRulesEditor } from "./FieldRulesEditor.js";
 import { FieldTypePicker } from "./FieldTypePicker.js";
 import {
@@ -15,6 +15,7 @@ import {
   formatRulesFromDraft,
   hasRulesProblem,
   rulesDraftFromRules,
+  rulesLengthCap,
   rulesProblems,
   rulesToSave,
   sameRules,
@@ -22,11 +23,13 @@ import {
   type RulesDraft,
 } from "./fieldRules.js";
 import { FormRulesEditor } from "./FormRulesEditor.js";
-import { slugifyItemKey } from "./itemKey.js";
+import { slugifyItemKey, uniqueItemKey } from "./itemKey.js";
 import { SensitiveFieldSwitch } from "./SensitiveFieldSwitch.js";
 import { editOf, optionRowsFromOptions, OptionsEditor, type OptionRow } from "./OptionsEditor.js";
+import { SectionLabel } from "../attendees/SectionLabel.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import { RetryHint } from "../components/RetryHint.js";
+import { Reveal } from "../components/Reveal.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import { useOptionUsage } from "./useOptionUsage.js";
@@ -170,6 +173,8 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   const isEdit = field !== null;
   const [form, setForm] = useState<FormState>(() => (field ? formFromField(field) : emptyForm()));
   const [saving, setSaving] = useState(false);
+  // The "Both" button of the Add window: also make the same question for the companion (a copy, separate after it is saved).
+  const [alsoCompanion, setAlsoCompanion] = useState(false);
   // Why the server refused to make the question sensitive (an item still shows it): said in the editor, where the switch is.
   const [sensitiveRefusal, setSensitiveRefusal] = useState<string | null>(null);
   // How many attendees hold each option of a select field being edited (null = still being read, or the read failed): the
@@ -180,6 +185,17 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   // A sensitive question tells no counts (usage.hidden): an option that exists is confirmed before it is removed, here, and before it is
   // renamed, at Save, because nobody can say whether an answer is on it. `null` = no removal is waiting for an answer.
   const [removalToConfirm, setRemovalToConfirm] = useState<OptionRow | null>(null);
+  // Closing with the window as it was opened needs no question; closing with a change in it asks first, because it would be lost.
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Moving a single choice question to another type drops its options, and attendees may hold them: Save asks first.
+  const [confirmTypeChange, setConfirmTypeChange] = useState(false);
+  const openedAs = useRef<string | null>(null);
+  openedAs.current ??= JSON.stringify(form);
+  const changed = alsoCompanion || JSON.stringify(form) !== openedAs.current;
+  function requestClose() {
+    if (changed && !saving) setConfirmDiscard(true);
+    else onClose();
+  }
   const panelRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Suspended while the risky-rename ConfirmDialog is open (same pattern as EventItemDrawer's
@@ -187,19 +203,27 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   // capture-phase Escape listener on document, and this modal's runs first (mounted first), so
   // pressing Escape to dismiss just the confirmation would instead call this modal's own onClose
   // and discard the whole draft, options changes included.
-  useModalFocusTrap(panelRef, !confirmRiskyRenames && removalToConfirm === null, onClose);
+  useModalFocusTrap(panelRef, !confirmRiskyRenames && removalToConfirm === null && !confirmDiscard && !confirmTypeChange, requestClose);
   useOverscrollBounceGuard(scrollRef);
 
   const usageUnknown = usageCounts === null;
 
   const { problems, save, onForm, dependency, canSubmit, dirty, changesAnswerFormat, movesRecipient } = describeDraft(form, field, fields, showOnForm);
-  const recipientHint = FIELD_RECIPIENTS.find((recipient) => recipient.value === form.appliesTo)?.hint;
+  const recipientChoice: FieldRecipientChoice = alsoCompanion && form.appliesTo === "guest" ? "both" : form.appliesTo;
+  const recipientHint = [...FIELD_RECIPIENTS, BOTH_RECIPIENT].find((recipient) => recipient.value === recipientChoice)?.hint;
 
   // Options renamed - or blanked, which selectOptions below treats as a removal - away from a
   // value with attendees currently on it. Save gates on these with ConfirmDialog instead of
   // sending the PATCH straight away. A row removed via OptionsEditor's own trash button is
   // already confirmed in place, so it isn't repeated here.
   const riskyRenames = riskyRenamesOf(form.options, usage);
+
+  // The options this edit drops by moving the question away from a single choice that attendees hold (every one for a sensitive question, whose
+  // counts are not told). Their saved answers stay as they are, but are checked against the new type.
+  const droppedOptions =
+    field?.type === "select" && form.type !== "select" && usageCounts !== null
+      ? (field.options ?? []).filter((option) => usage.hidden || (usageCounts[option] ?? 0) > 0)
+      : [];
 
   function selectType(type: EventCustomFieldType) {
     setForm((f) => ({ ...f, type, options: type === "select" ? f.options : [] }));
@@ -217,11 +241,26 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
     e.preventDefault();
     // Enter in a field submits the form without going through the Save button, which swallows a click while it works.
     if (!canSubmit || usageUnknown || saving) return;
+    if (droppedOptions.length > 0) {
+      setConfirmTypeChange(true);
+      return;
+    }
     if (riskyRenames.length > 0) {
       setConfirmRiskyRenames(true);
       return;
     }
     void performSave();
+  }
+
+  /** The question about the companion that goes with the one just made. If it fails the guest's question is already saved, so this says so and the
+   * modal closes as for any save: the copy can be made again from the list. */
+  async function createCompanionCopy() {
+    const key = uniqueItemKey(`${form.source_field.slice(0, 50)}_companion`, [...fields.map((f) => f.source_field), form.source_field]);
+    try {
+      await createEventCustomField(eventId, createFieldBody(key, companionCopyOf(save), showOnForm));
+    } catch (err) {
+      addToast(`The question about the guest was added, but the one about the companion was not. ${operatorApiErrorMessage(err, "Failed to save field.")}`, "error");
+    }
   }
 
   async function performSave() {
@@ -232,6 +271,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
         await updateEventCustomField(eventId, field.id, updateFieldPatch(field, save));
       } else {
         await createEventCustomField(eventId, createFieldBody(form.source_field, save, showOnForm));
+        if (alsoCompanion && form.appliesTo === "guest") await createCompanionCopy();
       }
       onSaved();
     } catch (err) {
@@ -260,9 +300,10 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                   : "Collect extra attendee details on import and show them to operators during check-in."}
               </p>
             </div>
-            <IconButton label="Close" onClick={onClose} icon={<i className="ti ti-x" />} />
+            <IconButton label="Close" onClick={requestClose} icon={<i className="ti ti-x" />} />
           </div>
           <form id="custom-field-form" className="event-item-modal__body" onSubmit={handleFormSubmit}>
+            <SectionLabel>Question</SectionLabel>
             <div className="at-field">
               <label className="at-label" htmlFor="cf-label">
                 Display label
@@ -307,13 +348,18 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                 readOnly={saving}
               />
             </div>
+            <SectionLabel>Who answers</SectionLabel>
             <div className="at-field">
               <span className="at-label" id="cf-applies-to-label">
                 Applies to
               </span>
               <FieldRecipientPicker
-                value={form.appliesTo}
-                onChange={(appliesTo) => setForm((f) => ({ ...f, appliesTo }))}
+                value={recipientChoice}
+                allowBoth={!isEdit}
+                onChange={(choice) => {
+                  setAlsoCompanion(choice === "both");
+                  setForm((f) => ({ ...f, appliesTo: choice === "both" ? "guest" : choice }));
+                }}
                 labelledBy="cf-applies-to-label"
                 disabled={saving}
               />
@@ -325,6 +371,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                 </Notice>
               )}
             </div>
+            <SectionLabel>Answer</SectionLabel>
             <div className="at-field">
               <span className="at-label" id="cf-type-label">
                 Field type
@@ -333,7 +380,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
               <span className="at-hint">
                 {CUSTOM_FIELD_TYPES.find((type) => type.value === form.type)?.hint}
               </span>
-              {form.type === "select" && (
+              <Reveal open={form.type === "select"}>
                 <>
                   <span className="at-label">Options</span>
                   {usage.error && (
@@ -354,7 +401,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                     onChange={(rows) => setForm((f) => ({ ...f, options: rows }))}
                   />
                 </>
-              )}
+              </Reveal>
             </div>
             <SensitiveFieldSwitch
               checked={form.sensitive}
@@ -366,24 +413,26 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
                 setForm((f) => ({ ...f, sensitive }));
               }}
             />
-            {sensitiveRefusal && (
+            <Reveal open={sensitiveRefusal !== null}>
               <Notice variant="error" role="alert">
                 {sensitiveRefusal}
               </Notice>
-            )}
+            </Reveal>
             {dependency?.kind === "controls_others" && (
               <Notice variant="warning" as="output">
                 {dependencyMessage(dependency, fields)}
               </Notice>
             )}
             {/* Says nothing for a type that takes no rules. */}
-            <FieldRulesEditor
-              type={form.type}
-              draft={form.rules}
-              problems={problems}
-              saving={saving}
-              onChange={(rules) => setForm((f) => ({ ...f, rules }))}
-            />
+            <Reveal open={rulesLengthCap(form.type) !== null}>
+              <FieldRulesEditor
+                type={form.type}
+                draft={form.rules}
+                problems={problems}
+                saving={saving}
+                onChange={(rules) => setForm((f) => ({ ...f, rules }))}
+              />
+            </Reveal>
             <FormRulesEditor
               type={form.type}
               required={form.required}
@@ -397,12 +446,12 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
               saving={saving}
               onChange={(rules) => setForm((f) => ({ ...f, rules }))}
             />
-            {changesAnswerFormat && (
+            <Reveal open={changesAnswerFormat}>
               <Notice variant="warning" as="output">
                 Answers already saved are not changed, but they are checked against the new type and rules. An attendee whose
                 saved answer no longer fits can&apos;t be edited until that answer is replaced or cleared.
               </Notice>
-            )}
+            </Reveal>
           </form>
           <div className="event-item-modal__footer custom-field-modal__footer">
             {/* Apart from the questions above, so that it is not read as the end of the last hint. */}
@@ -413,7 +462,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
               </p>
             )}
             <div className="event-item-modal__footer-end">
-              <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>
+              <Button type="button" variant="ghost" disabled={saving} onClick={requestClose}>
                 Cancel
               </Button>
               <Button
@@ -429,6 +478,47 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
           </div>
         </div>
       </div>
+      <ConfirmDialog
+        open={confirmDiscard}
+        icon={<i className="ti ti-alert-triangle" />}
+        title="Discard your changes?"
+        message="This field has changes that are not saved. If you close it now, they are lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        confirmVariant="warning"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={onClose}
+      />
+      <ConfirmDialog
+        open={confirmTypeChange}
+        icon={<i className="ti ti-alert-triangle" />}
+        title="This will affect existing attendees"
+        message={
+          usage.hidden
+            ? "Answers to this question are hidden, so Admitto cannot tell whether anyone chose one of its options. The options are removed with the change of type, and answers saved for them are kept but checked against the new type."
+            : "The options are removed with the change of type. Answers saved for them are kept, but checked against the new type, so an attendee whose answer no longer fits cannot be edited until it is replaced or cleared."
+        }
+        confirmLabel="Change type"
+        confirmVariant="warning"
+        onCancel={() => setConfirmTypeChange(false)}
+        onConfirm={() => {
+          setConfirmTypeChange(false);
+          void performSave();
+        }}
+      >
+        {usage.hidden ? null : (
+          <ul className="custom-field-risky-list">
+            {droppedOptions.map((option) => {
+              const count = usageCounts?.[option] ?? 0;
+              return (
+                <li key={option}>
+                  &ldquo;{option}&rdquo; is chosen by {count} {count === 1 ? "attendee" : "attendees"}.
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </ConfirmDialog>
       <ConfirmDialog
         open={removalToConfirm !== null}
         icon={<i className="ti ti-alert-triangle" />}

@@ -51,13 +51,13 @@ const noticeText = () => Array.from(document.querySelectorAll(".at-notice")).map
 const MOVE_NOTICE = "Answers already given stay where they are and are not moved to the other person.";
 
 describe("EventCustomFieldModal: Applies to", { timeout: 30_000 }, () => {
-  it("is a group of two buttons named Applies to, before the field type: Guest pressed for a new field", async () => {
+  it("is a group of buttons named Applies to, before the field type: Guest, Companion and Both for a new field, Guest pressed", async () => {
     await openEditor(null, []);
     const group = recipients();
     expect(group.tagName).toBe("FIELDSET");
-    expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["Guest", "Companion"]);
+    expect(within(group).getAllByRole("button").map((button) => button.textContent)).toEqual(["Guest", "Companion", "Both"]);
     expect(pressed()).toEqual(["Guest"]);
-    expect(within(group).getAllByRole("button").map((button) => button.querySelectorAll("i.ti").length)).toEqual([1, 1]);
+    expect(within(group).getAllByRole("button").map((button) => button.querySelectorAll("i.ti").length)).toEqual([1, 1, 1]);
     const types = screen.getByRole("group", { name: "Field type" });
     expect(Boolean(group.compareDocumentPosition(types) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   });
@@ -203,5 +203,84 @@ describe("EventCustomFieldModal: the questions a condition may wait for", { time
   it("are still those about the guest in the words that were always there, for a question about the guest", async () => {
     await openEditor(notes, [notes, pet]);
     expect(screen.getByText("This event has no yes/no or single choice question without a condition yet. Add one first.")).toBeTruthy();
+  });
+});
+
+describe("EventCustomFieldModal: Both", { timeout: 30_000 }, () => {
+  const bothButton = () => within(recipients()).queryByRole("button", { name: "Both", exact: true });
+
+  it("is a third button of Applies to for a new question, and not for an edit", async () => {
+    await openEditor(null);
+    expect(bothButton()).not.toBeNull();
+    expect(pressed()).toEqual(["Guest"]);
+    cleanup();
+    await openEditor(notes);
+    expect(bothButton()).toBeNull();
+  });
+
+  it("says what it does, and gives the choice back to Guest or Companion when it is left", async () => {
+    await openEditor(null);
+    fireEvent.click(bothButton()!);
+    expect(pressed()).toEqual(["Both"]);
+    expect(screen.getByText(/two separate questions with the same label, type and options/)).toBeTruthy();
+    fireEvent.click(recipientButton("Companion"));
+    expect(pressed()).toEqual(["Companion"]);
+    fireEvent.click(recipientButton("Guest"));
+    expect(pressed()).toEqual(["Guest"]);
+  });
+
+  it("gives the companion another key when the guest's own key already ends the way the companion's would", async () => {
+    await openEditor(null, EVENT, true);
+    // 50 characters of slug, then "_companion": the guest key is the key the copy would have, and it is not in the list yet.
+    typeLabel(`${"a".repeat(50)} companion`);
+    fireEvent.click(bothButton()!);
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    const [guest, companion] = api.create.mock.calls.map((call) => (call[1] as { source_field: string }).source_field);
+    expect(guest).toBe(`${"a".repeat(50)}_companion`);
+    expect(companion).not.toBe(guest);
+  });
+
+  it("saves one question for Guest, and a second about the companion for Both, with its own key and no condition", async () => {
+    await openEditor(null, EVENT, true);
+    typeLabel("Dietary needs");
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    expect(api.create).toHaveBeenCalledTimes(1);
+    cleanup();
+    api.create.mockClear();
+
+    await openEditor(null, EVENT, true);
+    typeLabel("Dietary needs");
+    fireEvent.click(bothButton()!);
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    expect(api.create).toHaveBeenCalledTimes(2);
+    expect(api.create.mock.calls[0]![1]).toMatchObject({ source_field: "dietary_needs", label: "Dietary needs" });
+    expect(api.create.mock.calls[0]![1]).not.toHaveProperty("applies_to");
+    expect(api.create.mock.calls[1]![1]).toMatchObject({ source_field: "dietary_needs_companion", label: "Dietary needs", applies_to: "companion", show_on_form: true });
+  });
+
+  it("takes the next free key when the companion's key is already used", async () => {
+    const taken = answerField("dietary_needs_companion", "Old", "text", { applies_to: "companion" });
+    await openEditor(null, [...EVENT, taken]);
+    typeLabel("Dietary needs");
+    fireEvent.click(bothButton()!);
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    expect(api.create.mock.calls[1]![1]).toMatchObject({ source_field: "dietary_needs_companion_2" });
+  });
+
+  it("says so, and still closes with the guest's question saved, when the companion's question fails", async () => {
+    const onSaved = vi.fn();
+    renderWithToast(<EventCustomFieldModal eventId="evt-1" field={null} fields={EVENT} onClose={vi.fn()} onSaved={onSaved} />);
+    await act(() => Promise.resolve());
+    typeLabel("Dietary needs");
+    fireEvent.click(bothButton()!);
+    api.create.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("boom"));
+    fireEvent.click(saveButton());
+    await act(() => Promise.resolve());
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/The question about the guest was added, but the one about the companion was not/)).toBeTruthy();
   });
 });

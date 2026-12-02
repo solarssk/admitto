@@ -1,7 +1,7 @@
 import { EVENT_CUSTOM_FIELD_TYPES } from "@admitto/shared";
 import { describe, expect, it } from "vitest";
 import type { EventCustomFieldDto } from "../../src/api/types.js";
-import { createFieldBody, fieldSaveOf, sameFieldSave, updateFieldPatch, type FieldSave } from "../../src/requirements/fieldRequests.js";
+import { companionCopyOf, createFieldBody, fieldSaveOf, sameFieldSave, updateFieldPatch, type FieldSave } from "../../src/requirements/fieldRequests.js";
 
 const save = (changes: Partial<FieldSave> = {}): FieldSave => ({
   type: "text",
@@ -243,5 +243,19 @@ describe("the sensitive flag in the bodies", () => {
     expect(updateFieldPatch(field({ sensitive: true }), save({ sensitive: false }))).toMatchObject({ sensitive: false });
     expect(updateFieldPatch(field(), save())).not.toHaveProperty("sensitive");
     expect(updateFieldPatch(field({ sensitive: true }), save({ sensitive: true }))).not.toHaveProperty("sensitive");
+  });
+});
+
+describe("the question about the companion that copies one about the guest", () => {
+  it("keeps the label, type, description, options and sensitivity, and asks about the companion", () => {
+    const copy = companionCopyOf(save({ label: "Dietary needs", type: "select", options: ["Vegan", "None"], description: "Allergies", required: true, sensitive: true }));
+    expect(copy).toMatchObject({ appliesTo: "companion", label: "Dietary needs", type: "select", options: ["Vegan", "None"], description: "Allergies", required: true, sensitive: true });
+  });
+
+  it("leaves the condition out, since it names an answer of the guest, and keeps the other rules", () => {
+    const rules = { max_length: 40, suggestions: ["Vegan"], show_when: { field: "parking", value: true } };
+    expect(companionCopyOf(save({ rules })).rules).toEqual({ max_length: 40, suggestions: ["Vegan"] });
+    expect(companionCopyOf(save({ rules: { show_when: { field: "parking", value: true } } })).rules).toBeNull();
+    expect(companionCopyOf(save({ rules: null })).rules).toBeNull();
   });
 });
