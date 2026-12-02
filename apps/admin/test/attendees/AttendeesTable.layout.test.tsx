@@ -135,7 +135,31 @@ describe("the Attendees list table", () => {
     expect(within(cell).getByRole("img", { name: "Mail: Sent" })).toBeTruthy();
     expect(within(cell).getByRole("img", { name: /^Apple Wallet:/ })).toBeTruthy();
     expect(within(cell).getByRole("img", { name: /^Google Wallet:/ })).toBeTruthy();
-    expect(within(table).getAllByRole("img", { name: /Wallet:/ })).toHaveLength(2);
+    const each = cell.querySelector(".attendees-list__wallet-each") as HTMLElement;
+    expect(within(each).getAllByRole("img")).toHaveLength(2);
+    // One icon for all providers, which the CSS shows instead of the separate ones below 1280px; its name lists each provider.
+    const group = cell.querySelector(".attendees-list__wallet-group") as HTMLElement;
+    const groupIcon = within(group).getByRole("img");
+    expect(groupIcon.getAttribute("aria-label")).toBe("Wallets: Apple Wallet: Not added, Google Wallet: Not added");
+    expect(groupIcon.className).not.toContain("--active");
+  });
+
+  it("colours the one wallet icon when any provider has the pass, and names each provider", () => {
+    screenOf(1100);
+    const wallet_status = {
+      apple_active_registrations: 1,
+      apple_inactive_registrations: 0,
+      google_active_registrations: 0,
+      google_inactive_registrations: 1,
+      samsung_active_registrations: 0,
+      samsung_inactive_registrations: 0,
+      provider_removed_at: null,
+    };
+    render(<AttendeesTable {...props} items={[{ ...row, wallet_status }]} />);
+    const group = screen.getByRole("table", { name: "Attendees" }).querySelector(".attendees-list__wallet-group") as HTMLElement;
+    const icon = within(group).getByRole("img");
+    expect(icon.className).toContain("attendees-table-v2__wallet-icon--active");
+    expect(icon.getAttribute("aria-label")).toBe("Wallets: Apple Wallet: Registered, Google Wallet: Unregistered");
   });
 
   it("gives the ticket type as a badge and as an icon with the same name, and the badge a title for when it is cut", () => {

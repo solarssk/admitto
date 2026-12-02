@@ -230,11 +230,15 @@ function CheckInCell({
 }>) {
   if (!admittedAt) return <span className="attendee-readonly">-</span>;
   const parts = formatAdmissionDisplayParts(admittedAt, eventTimezone);
+  // Two lines of one line each: the year is the event's own, so the day reads "28 Nov" and the full date is its tooltip.
+  const shortDay = parts.day.replace(/,?\s*\d{4}\b/, "");
   return (
     <span className="attendees-table-v2__checkin">
-      <i className="ti ti-circle-check" aria-hidden="true" />
+      <i className="ti ti-circle-check attendees-table-v2__checkin-icon" aria-hidden="true" />
       <span className="attendees-table-v2__checkin-lines">
-        <span className="attendees-table-v2__checkin-day">{parts.day}</span>
+        <span className="attendees-table-v2__checkin-day" title={shortDay === parts.day ? undefined : parts.day}>
+          {shortDay}
+        </span>
         <span className="attendees-table-v2__checkin-time">{parts.time}</span>
       </span>
     </span>
@@ -1583,7 +1587,7 @@ function AttendeeTableRow({
           <span className="attendees-list__mail-icon">
             <MailStatusIcon status={row.last_mail_status} />
           </span>
-          {walletColumnVisible && <WalletColumnCell status={row.wallet_status} enabledPlatforms={walletPlatforms} />}
+          {walletColumnVisible && <WalletColumnCell status={row.wallet_status} enabledPlatforms={walletPlatforms} grouped />}
         </span>
       </td>
       <td>

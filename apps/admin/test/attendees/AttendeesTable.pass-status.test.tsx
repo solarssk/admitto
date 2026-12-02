@@ -196,7 +196,7 @@ describe("AttendeesTable check-in column (#359), two stacked lines", () => {
     expect(screen.getByText("Yesterday")).toBeTruthy();
   });
 
-  it("shows the full date above the time for anything older than yesterday", () => {
+  it("shows the day without the year above the time for anything older than yesterday, with the full date as its tooltip", () => {
     render(
       <AttendeesTable
         {...tableProps}
@@ -204,7 +204,8 @@ describe("AttendeesTable check-in column (#359), two stacked lines", () => {
       />,
     );
 
-    expect(screen.getByText(/May 15, 2026/)).toBeTruthy();
+    const day = screen.getByText("May 15");
+    expect(day.getAttribute("title")).toBe("May 15, 2026");
     expect(screen.getByText(/09:44/)).toBeTruthy();
   });
 });

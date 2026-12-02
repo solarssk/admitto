@@ -979,7 +979,7 @@ describe("the table of the Attendees list", () => {
     expect(width(8, 1439) * 16 - 24).toBeGreaterThanOrEqual(50 + 12 + 17);
     expect(width(5, 1279) * 16 - 16).toBeGreaterThanOrEqual(85);
     expect(width(6, 1279) * 16 - 16).toBeGreaterThanOrEqual(85);
-    expect(width(8, 1279) * 16 - 16).toBeGreaterThanOrEqual(50 + 12 + 17);
+    expect(width(8, 1279) * 16 - 16).toBeGreaterThanOrEqual(17 + 12 + 17);
   });
 
   it("folds Mail below 1440px into an icon, Company to one line and Ticket to an icon below 1280px, and Company away below 1180px, and shows each replacement only there", () => {
@@ -997,6 +997,9 @@ describe("the table of the Attendees list", () => {
     }
     expect(sets(bodyOf(attendees, ".attendees-list__mail-icon"), "display", "none")).toBe(true);
     expect(sets(bodyOf(attendees, ".attendees-list__mail-icon", "@media (max-width: 1439px)"), "display", "inline-flex")).toBe(true);
+    expect(sets(bodyOf(attendees, ".attendees-list__wallet-group"), "display", "none")).toBe(true);
+    expect(sets(bodyOf(attendees, ".attendees-list__wallet-group", "@media (max-width: 1279px)"), "display", "inline-flex")).toBe(true);
+    expect(sets(bodyOf(attendees, ".attendees-list__wallet-each", "@media (max-width: 1279px)"), "display", "none")).toBe(true);
     expect(sets(bodyOf(attendees, ".attendees-list__ticket-icon"), "display", "none")).toBe(true);
     expect(sets(bodyOf(attendees, ".attendees-list__ticket-icon", "@media (max-width: 1279px)"), "display", "inline-flex")).toBe(true);
     expect(sets(bodyOf(attendees, ".attendees-list__ticket-badge", "@media (max-width: 1279px)"), "display", "none")).toBe(true);
