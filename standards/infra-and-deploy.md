@@ -22,3 +22,5 @@ Two dead ends already ruled out, empirically, before landing on "just check the 
 Copy both `packages/<name>/package.json` and `--from=builder …/packages/<name>/dist` (same
 pattern as crypto/location/…). Builder already has all of `packages/`; omitting the production
 COPY lines yields `ERR_MODULE_NOT_FOUND` when the container starts (CI `migration-safety`).
+
+**An image size is quoted with its platform and its kind (unpacked or compressed), and a baseline is set only from a measured release.** `scripts/image-size-report.sh` (run by `publish-container.yml` for each platform) prints both and warns past the budget of `deploy/image-size-baseline.json`; it fails only on GeoIP build leftovers (`ip-location-api/tmp`, `GeoLite2-*.csv` or `.zip` under `/app`). Never compare an amd64 number with an arm64 one, or a compressed one with an unpacked one (a Docker Desktop arm64 build of the same commit is about 100 MB larger than the amd64 image on a NAS). To set a baseline, copy the unpacked bytes of a release from the job summary into `baselines` under the platform name, in the pull request that explains why; do not invent one.
