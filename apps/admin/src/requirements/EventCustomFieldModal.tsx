@@ -181,6 +181,15 @@ function droppedOptionsOf(
   return (field.options ?? []).filter((option) => usage.hidden || (counts[option] ?? 0) > 0);
 }
 
+type SaveStep = "none" | "confirm-type-change" | "confirm-renames" | "save";
+
+/** What Save does next: nothing while it cannot save, else ask about the options a type change drops, then about the renames that may hold answers, else save. */
+function nextSaveStep(ready: boolean, dropped: number, risky: number): SaveStep {
+  if (!ready) return "none";
+  if (dropped > 0) return "confirm-type-change";
+  return risky > 0 ? "confirm-renames" : "save";
+}
+
 /** How long the window takes to fade away once its changes are discarded (the css of `.event-item-modal--leaving`). */
 const DISCARD_FADE_MS = 120;
 
@@ -274,16 +283,14 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
     // Enter in a field submits the form without going through the Save button, which swallows a click while it works.
-    if (!canSubmit || usageUnknown || saving) return;
-    if (droppedOptions.length > 0) {
-      setConfirmTypeChange(true);
-      return;
-    }
-    if (riskyRenames.length > 0) {
-      setConfirmRiskyRenames(true);
-      return;
-    }
-    void performSave();
+    const step = nextSaveStep(canSubmit && !usageUnknown && !saving, droppedOptions.length, riskyRenames.length);
+    const run: Record<SaveStep, () => void> = {
+      none: () => undefined,
+      "confirm-type-change": () => setConfirmTypeChange(true),
+      "confirm-renames": () => setConfirmRiskyRenames(true),
+      save: () => void performSave(),
+    };
+    run[step]();
   }
 
   /** The question about the companion that goes with the one just made. If it fails the guest's question is already saved, so this says so and the
