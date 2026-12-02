@@ -4,6 +4,7 @@ import type { EventCustomFieldDto } from "../../src/api/types.js";
 import {
   answerLabel,
   conditionCandidates,
+  conditionAnswerLine,
   conditionLine,
   deleteBlockedMessage,
   dependencyMessage,
@@ -340,6 +341,14 @@ describe("deleteBlockedMessage", () => {
   it("is empty for a field that nothing depends on, one that depends on others included", () => {
     expect(deleteBlockedMessage(notes, EVENT)).toBe("");
     expect(deleteBlockedMessage(plate, EVENT)).toBe("");
+  });
+});
+
+describe("conditionAnswerLine", () => {
+  it("says only which answer shows a field that hangs under its question, and nothing for a field that is always asked", () => {
+    expect(conditionAnswerLine(plate)).toBe("Shown only if the answer above is Yes");
+    expect(conditionAnswerLine(veganNote)).toBe("Shown only if the answer above is “Vegan”");
+    expect(conditionAnswerLine(notes)).toBeNull();
   });
 });
 

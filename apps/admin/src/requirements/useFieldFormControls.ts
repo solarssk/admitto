@@ -126,9 +126,10 @@ export function useFieldFormControls({ eventId, fields, onChanged, onUpdated, ro
 
   async function move(index: number, direction: MoveDirection): Promise<void> {
     const field = fields[index];
+    if (!field) return;
     // One place among the questions that hang under the same one, with what hangs under it (`fieldTree.ts`).
-    const ids = field ? idsAfterMove(fields, field.id, direction) : null;
-    if (!field || !ids) return;
+    const ids = idsAfterMove(fields, field.id, direction);
+    if (!ids) return;
     const key = moveKey(field.id, direction);
     if (!startMove(key)) return;
     // A host that has no way to show a change reads the list after the answer instead.

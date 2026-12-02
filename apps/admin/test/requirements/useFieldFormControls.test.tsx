@@ -143,6 +143,15 @@ describe("useFieldFormControls: the answer of a move", () => {
 });
 
 describe("useFieldFormControls: a move on the screen", () => {
+  it("does nothing for a place that is not on the list", () => {
+    const { press, ids } = renderOnHost([a, b, c]);
+
+    press(7, "down");
+
+    expect(reorderEventCustomFields).not.toHaveBeenCalled();
+    expect(ids()).toEqual(["a", "b", "c"]);
+  });
+
   it("shows the new order at once, before the server has answered, and asks the server for it", async () => {
     const request = deferred<EventCustomFieldDto[]>();
     reorderEventCustomFields.mockReturnValueOnce(request.promise);

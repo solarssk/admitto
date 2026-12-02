@@ -71,8 +71,8 @@ function fadeOutCopy(dialog: HTMLDialogElement, parent: Node, scrolled: WeakMap<
   const copied = copy.querySelectorAll("*");
   dialog.querySelectorAll("*").forEach((original, index) => {
     const top = scrolled.get(original);
-    const target = copied[index];
-    if (top && target) target.scrollTop = top;
+    // The copy has the same elements in the same order as the dialog it was made from.
+    if (top) (copied[index] as Element).scrollTop = top;
   });
 
   // A window with a question in it fades as one piece. Sinking its panel alone would take the window away before the question, and
