@@ -622,7 +622,7 @@ describe("the styles of the own boxes", () => {
 
   it("lay the phone out as the staff app does: the button keeps 8.5rem and the number takes the rest", () => {
     const staff = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), "../../../admin/src/attendees/custom-data-field-input.css"),
+      join(dirname(fileURLToPath(import.meta.url)), "../../../admin/src/components/phone-number-input.css"),
       "utf8",
     );
     expect(staff).toContain("flex: 0 0 8.5rem;");

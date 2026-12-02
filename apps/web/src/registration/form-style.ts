@@ -143,7 +143,7 @@ export const REGISTRATION_PAGE_CSS = `
 /**
  * What the own boxes add (D-E9), only to the page of a form that has a question one of them takes over: the page of a form
  * with none does not carry a byte of it. The phone box is the country button beside the number, laid out as the staff app lays out its phone fields
- * (the phone row of `apps/admin/src/attendees/custom-data-field-input.css`: the button keeps 8.5rem and the number takes the rest).
+ * (the phone row of `apps/admin/src/components/phone-number-input.css`: the button keeps 8.5rem and the number takes the rest).
  * The button is the product's searchable-select trigger and the list under it its panel, so they come from the product's own rules
  * (above); these rules place them. Every colour is a token.
  */
