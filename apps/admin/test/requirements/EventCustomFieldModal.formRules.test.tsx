@@ -965,6 +965,9 @@ describe("EventCustomFieldModal: while it saves and with the keyboard", { timeou
       expect(dialog?.classList.contains("event-item-modal--leaving")).toBe(true);
       expect(dialog?.hasAttribute("data-no-exit-fade")).toBe(true);
       expect(onClose).not.toHaveBeenCalled();
+      // There is no way back once it is leaving: "Keep editing" does not take the question down while the window goes anyway.
+      fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+      expect(screen.getByRole("button", { name: "Discard changes" })).toBeTruthy();
       act(() => {
         vi.advanceTimersByTime(130);
       });

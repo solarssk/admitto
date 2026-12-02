@@ -234,6 +234,8 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
   // show what the window held a moment ago exactly, and the window and the question would leave one after the other).
   const panelRef = useRef<HTMLDivElement>(null);
   const { leaving, discard } = useDiscardFade(panelRef, onClose);
+  // Once the window has started to leave there is no way back: Escape in that moment must not bring the question down and leave the window to close anyway.
+  const keepEditing = () => !leaving && setConfirmDiscard(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   // Suspended while the risky-rename ConfirmDialog is open (same pattern as EventItemDrawer's
   // and UserEditModal's own nested confirm dialogs) - both dialogs otherwise register their own
@@ -524,7 +526,7 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
         confirmLabel="Discard changes"
         cancelLabel="Keep editing"
         confirmVariant="warning"
-        onCancel={() => setConfirmDiscard(false)}
+        onCancel={keepEditing}
         onConfirm={discard}
       />
       <ConfirmDialog
