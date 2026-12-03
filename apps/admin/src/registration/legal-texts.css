@@ -189,12 +189,3 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-
-/* The state of the text is as tall, and as square, as the button beside it. */
-.legal-editor__header-actions .at-badge {
-  align-self: stretch;
-  height: var(--control-h-sm);
-  padding: 0 var(--space-3);
-  font-size: var(--fs-sm);
-  border-radius: var(--radius);
-}

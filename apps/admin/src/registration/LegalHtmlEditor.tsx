@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import { Editor } from "@tiptap/core";
+import { Editor, mergeAttributes, Mark, Node } from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
 import Document from "@tiptap/extension-document";
 import Heading from "@tiptap/extension-heading";
@@ -42,19 +42,66 @@ const LegalLink = Link.extend({
   isAllowedUri: (url) => safeLegalHref(url) !== null,
 });
 
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    legalItalic: { toggleItalic: () => ReturnType };
+    legalBlockquote: { toggleBlockquote: () => ReturnType };
+    legalRule: { setRule: () => ReturnType };
+  }
+}
+
+// Italics, a quote and a rule are three small pieces of the server's list (em, blockquote, hr), written here and not taken
+// from a package: each is a tag and a command, and the editor then holds exactly what the server keeps.
+const LegalItalic = Mark.create({
+  name: "italic",
+  parseHTML: () => [{ tag: "em" }, { tag: "i" }],
+  renderHTML: ({ HTMLAttributes }) => ["em", mergeAttributes(HTMLAttributes), 0],
+  addCommands() {
+    return { toggleItalic: () => ({ commands }) => commands.toggleMark(this.name) };
+  },
+  addKeyboardShortcuts() {
+    return { "Mod-i": () => this.editor.commands.toggleItalic() };
+  },
+});
+
+const LegalBlockquote = Node.create({
+  name: "blockquote",
+  group: "block",
+  content: "block+",
+  defining: true,
+  parseHTML: () => [{ tag: "blockquote" }],
+  renderHTML: ({ HTMLAttributes }) => ["blockquote", mergeAttributes(HTMLAttributes), 0],
+  addCommands() {
+    return { toggleBlockquote: () => ({ commands }) => commands.toggleWrap(this.name) };
+  },
+});
+
+const LegalRule = Node.create({
+  name: "horizontalRule",
+  group: "block",
+  parseHTML: () => [{ tag: "hr" }],
+  renderHTML: ({ HTMLAttributes }) => ["hr", mergeAttributes(HTMLAttributes)],
+  addCommands() {
+    return { setRule: () => ({ commands }) => commands.insertContent({ type: this.name }) };
+  },
+});
+
 /**
- * What a legal text may be made of: paragraphs, two levels of heading, bold, bulleted and numbered lists and links
- * (http, https and mailto). Nothing else exists in this editor, so nothing else can be pasted into it: a pasted page keeps
- * its words and loses its italics, tables and images. The server's list is wider (apps/web/src/legal/sanitize-legal-html.ts);
- * everything the editor writes is on it.
+ * What a legal text may be made of: paragraphs, three levels of heading, bold and italics, bulleted and numbered lists,
+ * quotes, rules and links (http, https and mailto). Nothing else exists in this editor, so nothing else can be pasted into
+ * it: a pasted page keeps its words and loses its tables and images. The server's list is wider
+ * (apps/web/src/legal/sanitize-legal-html.ts: it also keeps a line break); everything the editor writes is on it.
  */
 export function createLegalEditorExtensions() {
   return [
     Document,
     Paragraph,
     Text,
-    Heading.configure({ levels: [2, 3] }),
+    Heading.configure({ levels: [2, 3, 4] }),
     Bold,
+    LegalItalic,
+    LegalBlockquote,
+    LegalRule,
     BulletList,
     OrderedList,
     LegalListItem,
@@ -69,7 +116,7 @@ export function serializeLegalEditor(editor: Editor): string {
   return normalizeLegalHtml(editor.getHTML());
 }
 
-/** The text in the form this editor holds it: what a text keeps once it is loaded into the editor (no italics, quotes, small headings or rules). */
+/** The text in the form this editor holds it: what a text keeps once it is loaded into the editor (no line breaks, and nothing the server removes). */
 export function settleLegalHtml(html: string): string {
   const scratch = new Editor({ extensions: createLegalEditorExtensions(), content: html });
   try {
@@ -204,7 +251,10 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
     selector: ({ editor: current }) => ({
       heading: current.isActive("heading", { level: 2 }),
       subheading: current.isActive("heading", { level: 3 }),
+      small: current.isActive("heading", { level: 4 }),
       bold: current.isActive("bold"),
+      italic: current.isActive("italic"),
+      quote: current.isActive("blockquote"),
       bullet: current.isActive("bulletList"),
       ordered: current.isActive("orderedList"),
       link: current.isActive("link"),
@@ -244,12 +294,28 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
         />
         <ToolbarButton
+          label="Small heading"
+          icon="h-4"
+          pressed={active.small}
+          disabled={disabled}
+          onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}
+        />
+        <span className="legal-toolbar__rule" aria-hidden="true" />
+        <ToolbarButton
           label="Bold"
           icon="bold"
           pressed={active.bold}
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleBold().run()}
         />
+        <ToolbarButton
+          label="Italic"
+          icon="italic"
+          pressed={active.italic}
+          disabled={disabled}
+          onClick={() => editor.chain().focus().toggleItalic().run()}
+        />
+        <span className="legal-toolbar__rule" aria-hidden="true" />
         <ToolbarButton
           label="Bulleted list"
           icon="list"
@@ -264,6 +330,15 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         />
+        <ToolbarButton
+          label="Quote"
+          icon="blockquote"
+          pressed={active.quote}
+          disabled={disabled}
+          onClick={() => editor.chain().focus().toggleBlockquote().run()}
+        />
+        <ToolbarButton label="Divider" icon="separator-horizontal" pressed={false} disabled={disabled} onClick={() => editor.chain().focus().setRule().run()} />
+        <span className="legal-toolbar__rule" aria-hidden="true" />
         <ToolbarButton
           label="Link"
           icon="link"

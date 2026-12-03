@@ -62,8 +62,8 @@ function editorHint(saved: LegalDocumentWithContentDto | null): string {
 }
 
 function stateBadge(saved: LegalDocumentWithContentDto | null) {
-  if (saved === null) return <Badge variant="neutral">Not saved</Badge>;
-  return <Badge variant={saved.published ? "ok" : "warn"}>{saved.published ? "Published" : "Draft"}</Badge>;
+  if (saved === null) return <Badge variant="neutral" dot>Not saved</Badge>;
+  return <Badge variant={saved.published ? "ok" : "warn"} dot>{saved.published ? "Published" : "Draft"}</Badge>;
 }
 
 /** The header of the card: the page guests read (for a published text) and the state of the text. */
@@ -93,7 +93,7 @@ function FormNotices({ changed, lossy }: Readonly<{ changed: boolean; lossy: boo
       )}
       {lossy && (
         <Notice variant="warning" role="status">
-          This text has formatting the editor cannot show, such as italics, quotes or line breaks. It is shown without it, and saving removes it.
+          This text has formatting the editor cannot show, such as line breaks. It is shown without it, and saving removes it.
         </Notice>
       )}
     </>
@@ -244,7 +244,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   // The text as the editor reports it ("" for none), and what it reported when this text was loaded: the difference is the edit.
   const [html, setHtml] = useState<string | null>(null);
   const [baseline, setBaseline] = useState<string | null>(null);
-  // True when what was stored has things the editor cannot show (italics, quotes, line breaks): it is shown without them.
+  // True when what was stored has things the editor cannot show (line breaks): it is shown without them.
   const [lossy, setLossy] = useState(false);
   // True after a save whose answer was not what was sent.
   const [changed, setChanged] = useState(false);

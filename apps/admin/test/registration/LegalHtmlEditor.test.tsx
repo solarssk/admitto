@@ -97,16 +97,20 @@ describe("LegalHtmlEditor: the editing surface", () => {
 });
 
 describe("LegalHtmlEditor: the toolbar", () => {
-  it("is a group named for what it does, with a button for each of the four things", () => {
+  it("is a group named for what it does, with a button for each thing a text can have", () => {
     renderEditor();
 
     const group = screen.getByRole("group", { name: "Text formatting" });
     expect(within(group).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
       "Heading",
       "Subheading",
+      "Small heading",
       "Bold",
+      "Italic",
       "Bulleted list",
       "Numbered list",
+      "Quote",
+      "Divider",
       "Link",
     ]);
   });
@@ -359,8 +363,41 @@ describe("LegalHtmlEditor: the HTML view", () => {
     });
 
     expect(previewHtml).toHaveBeenCalledWith("<p>Clean <em>text</em></p>");
-    expect(lastHtml(onHtml)).toBe("<p>Clean text</p>");
+    expect(lastHtml(onHtml)).toBe("<p>Clean <em>text</em></p>");
     vi.useRealTimers();
+  });
+
+  it("writes italics, a quote and a divider from the toolbar", async () => {
+    const { onHtml } = renderEditor({ html: "<p>Some words to work with.</p>" });
+    selectWords(tiptap());
+
+    fireEvent.click(button("Italic"));
+    expect(button("Italic").getAttribute("aria-pressed")).toBe("true");
+    expect(lastHtml(onHtml)).toContain("<em>Some words</em>");
+    fireEvent.click(button("Quote"));
+    expect(lastHtml(onHtml)).toContain("<blockquote>");
+    fireEvent.click(button("Divider"));
+    expect(lastHtml(onHtml)).toContain("<hr />");
+  });
+
+  it("makes the selected words italic with Ctrl+I", () => {
+    const { onHtml } = renderEditor({ html: "<p>Some words to work with.</p>" });
+    const editor = tiptap();
+    selectWords(editor);
+
+    const handled = editor.view.someProp("handleKeyDown", (handle) => handle(editor.view, new KeyboardEvent("keydown", { key: "i", ctrlKey: true, cancelable: true })));
+
+    expect(handled).toBe(true);
+    expect(lastHtml(onHtml)).toContain("<em>Some words</em>");
+  });
+
+  it("makes a small heading", () => {
+    const { onHtml } = renderEditor({ html: "<p>Some words to work with.</p>" });
+    selectWords(tiptap());
+
+    fireEvent.click(button("Small heading"));
+
+    expect(lastHtml(onHtml)).toBe("<h4>Some words to work with.</h4>");
   });
 
   it("is read-only in the view mode, and off while a save is on its way", async () => {

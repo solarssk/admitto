@@ -70,6 +70,13 @@ describe("legalLinkFromInput", () => {
 });
 
 describe("normalizeLegalHtml", () => {
+  it("writes a rule and a line break the way the server does, and leaves the text the same when it is written again", () => {
+    const written = normalizeLegalHtml("<p>a<br>b</p><hr>");
+
+    expect(written).toBe("<p>a<br />b</p><hr />");
+    expect(normalizeLegalHtml(written)).toBe(written);
+  });
+
   it("writes a link the way the server stores it", () => {
     expect(normalizeLegalHtml('<p><a href="https://example.com">site</a></p>')).toBe('<p><a href="https://example.com/">site</a></p>');
   });

@@ -16,7 +16,7 @@ export const SOURCE_CHECK_DELAY_MS = 400;
 /** What the last check of the source came back with: what was left out of it, and whether the editor drops more. */
 interface Checked {
   removed: LegalHtmlLossDto[];
-  /** The editor has no italics, quotes, small headings or rules: what the server keeps of them is plain text here. */
+  /** The editor shows less than the server keeps (a line break): the text it holds is the shorter one. */
   editorDropsMore: boolean;
 }
 
@@ -123,7 +123,7 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
           )}
           {removedText !== "" && <Notice variant="warning">{`Removed: ${removedText}. The words inside them stay where there are any.`}</Notice>}
           {checked?.editorDropsMore && (
-            <Notice variant="info">The editor has no italics, quotes, small headings or rules, so they become plain text.</Notice>
+            <Notice variant="info">The editor cannot show everything the HTML had, such as line breaks, so they are left out.</Notice>
           )}
         </div>
       )}

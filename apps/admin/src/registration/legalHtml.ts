@@ -62,7 +62,7 @@ export function legalLinkFromInput(raw: string): { href: string } | { error: str
  * no script and loads no image), then written back: a link is written as the server stores it (`https://example.com`
  * becomes `https://example.com/`) or, when it is not an allowed link, loses the link and keeps its words, and a list
  * item that holds a single paragraph holds its words directly (`<li>one</li>`, the way the public page styles it,
- * where an editor writes `<li><p>one</p></li>`). Applying it to what it returned gives the same text.
+ * where an editor writes `<li><p>one</p></li>`), and a rule or a line break is written as the server writes it (`<hr />`). Applying it to what it returned gives the same text.
  */
 export function normalizeLegalHtml(html: string): string {
   const parsed = new DOMParser().parseFromString(html, "text/html");
@@ -76,7 +76,8 @@ export function normalizeLegalHtml(html: string): string {
     const [only] = paragraphs;
     if (paragraphs.length === 1 && only) only.replaceWith(...only.childNodes);
   }
-  return parsed.body.innerHTML;
+  // The server writes an empty element with a slash (`<hr />`); a browser writes it without.
+  return parsed.body.innerHTML.replace(/<(hr|br)>/g, "<$1 />");
 }
 
 /** The server's own test for text that says nothing a reader could read: nothing at all, or only spaces and invisible characters. */

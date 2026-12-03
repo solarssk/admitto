@@ -79,7 +79,7 @@ describe("the legal text editor and the server's cleaning", () => {
     expect(sanitizeLegalHtml(written)).toBe(written);
   });
 
-  it("keeps only the four things a legal text may have when a page is pasted into it", () => {
+  it("keeps only what a legal text may have when a page is pasted into it", () => {
     const editor = makeEditor("");
     const page =
       '<h1>Top</h1><h5>Small</h5><p style="color:red" class="x">A <b>bold</b>, <i>italic</i>, <u>under</u>, <s>strike</s> and <code>code</code> word, ' +
@@ -91,7 +91,7 @@ describe("the legal text editor and the server's cleaning", () => {
     const written = serializeLegalEditor(editor);
 
     expect(sanitizeLegalHtml(written)).toBe(written);
-    expect(written).not.toMatch(/<(?:h1|h4|h5|h6|em|i|b|u|s|code|blockquote|table|td|img|hr|script|iframe|br)\b/);
+    expect(written).not.toMatch(/<(?:h1|h5|h6|i|b|u|s|code|table|td|img|script|iframe|br)\b/);
     expect(written).not.toMatch(/\b(?:style|class|target|rel|title|onerror)=/);
     expect(written).not.toMatch(/javascript:|tel:/);
     expect(written).toContain("<strong>bold</strong>");
@@ -119,14 +119,14 @@ describe("the legal text editor and the server's cleaning", () => {
     expect(serializeLegalEditor(editor)).toBe("<ul><li>One</li><li>Two</li></ul>");
   });
 
-  it("drops what the editor cannot show when a stored text has it (italics, a quote, a rule, a line break)", () => {
+  it("drops what the editor cannot show when a stored text has it (a line break), and keeps italics, a quote, a rule and a small heading", () => {
     const stored = "<p>An <em>italic</em> word<br>and a break</p><blockquote><p>quote</p></blockquote><hr><h4>Deep</h4>";
     expect(sanitizeLegalHtml(stored)).toBe(stored.replace("<br>", "<br />").replace("<hr>", "<hr />"));
 
     const written = serializeLegalEditor(makeEditor(stored));
 
     expect(written).not.toBe(stored);
-    expect(written).not.toMatch(/<(?:em|br|hr|blockquote|h4)\b/);
-    expect(written).toContain("italic");
+    expect(written).not.toMatch(/<br\b/);
+    expect(written).toBe("<p>An <em>italic</em> word and a break</p><blockquote><p>quote</p></blockquote><hr /><h4>Deep</h4>");
   });
 });

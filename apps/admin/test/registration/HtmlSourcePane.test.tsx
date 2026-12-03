@@ -65,7 +65,7 @@ describe("HtmlSourcePane", () => {
     await rest();
 
     expect(screen.getByText("Removed: 2 tables. The words inside them stay where there are any.")).toBeTruthy();
-    expect(screen.getByText("The editor has no italics, quotes, small headings or rules, so they become plain text.")).toBeTruthy();
+    expect(screen.getByText("The editor cannot show everything the HTML had, such as line breaks, so they are left out.")).toBeTruthy();
     expect(field().getAttribute("aria-describedby")).toBeTruthy();
   });
 
