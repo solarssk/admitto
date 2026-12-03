@@ -333,7 +333,7 @@ describe("LegalHtmlEditor: Paste HTML", () => {
     fireEvent.click(button("Paste HTML"));
     fireEvent.click(button("Cancel"));
 
-    expect(onHtml.mock.calls.length).toBe(before);
+    expect(onHtml.mock.calls).toHaveLength(before);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
