@@ -48,14 +48,14 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
   const { event } = useOutletContext<{ event: EventDto }>();
   const { reportApiError } = useConnectionState();
   const { addToast } = useToast();
-  const [open, setOpenState] = useState<OpenText | null>(null);
+  const [open, setOpen] = useState<OpenText | null>(null);
   // The text that is open is in the address (`?text=privacy-notice`), so a reload or a link comes back to it and Back leaves it.
   // A consent that is not written yet has no name to put there, so it stays in the state alone.
   const [searchParams, setSearchParams] = useSearchParams();
   const askedRef = searchParams.get(OPEN_TEXT_PARAM);
-  const setOpen = useCallback(
+  const showText = useCallback(
     (next: OpenText | null) => {
-      setOpenState(next);
+      setOpen(next);
       setSearchParams(
         (current) => {
           const params = new URLSearchParams(current);
@@ -119,9 +119,9 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
   // The address leads: a text it names is opened, and Back (an address without one) closes the editor.
   const askedRow = askedRef === null ? undefined : legalTextRows(items).find((row) => row.target.ref === askedRef);
   if (askedRow && open?.target.ref !== askedRow.target.ref) {
-    setOpenState({ target: askedRow.target, exists: askedRow.document !== null, newConsent: false });
+    setOpen({ target: askedRow.target, exists: askedRow.document !== null, newConsent: false });
   } else if (askedRef === null && open && !open.newConsent) {
-    setOpenState(null);
+    setOpen(null);
   }
 
   if (open) {
@@ -137,10 +137,10 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
           newConsent={open.newConsent}
           usedKeys={new Set(items.flatMap((item) => (item.key === null ? [] : [item.key])))}
           limits={limits}
-          onBack={() => setOpen(null)}
+          onBack={() => showText(null)}
           onChanged={() => void list.reload()}
           onDeleted={() => {
-            setOpen(null);
+            showText(null);
             void list.reload();
           }}
         />
@@ -149,7 +149,7 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
   }
 
   function openRow(row: LegalTextRow) {
-    setOpen({ target: row.target, exists: row.document !== null, newConsent: false });
+    showText({ target: row.target, exists: row.document !== null, newConsent: false });
   }
 
   return (
@@ -171,7 +171,7 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
           rows={legalTextRows(items)}
           missingNames={missing.map((entry) => missingTextName(entry, items))}
           limits={limits}
-          onAddConsent={() => setOpen(NEW_CONSENT)}
+          onAddConsent={() => showText(NEW_CONSENT)}
           onCopy={() => setCopyOpen(true)}
         />
       </RefetchRegion>

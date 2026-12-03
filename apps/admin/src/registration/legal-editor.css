@@ -10,6 +10,7 @@
 .legal-toolbar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-1);
   margin: 0;
   padding: 0;
@@ -150,10 +151,6 @@
 /* The switch's own bottom margin is for a switch that stands above other content: here it would lift it off the buttons' line. */
 .seg-control.legal-editor-views {
   margin-bottom: 0;
-}
-
-.legal-toolbar {
-  align-items: center;
 }
 
 .legal-toolbar__rule {
