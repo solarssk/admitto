@@ -169,13 +169,7 @@ export function RegistrationStatusBadge({ status }: Readonly<{ status: Registrat
   let badge;
   if (status.kind === "open") badge = <Badge variant="ok" dot>Open</Badge>;
   else if (status.kind === "closed") badge = <Badge variant="neutral" dot>Closed</Badge>;
-  else {
-    badge = (
-      <Badge variant="warn" dot>
-        Not ready: {status.open} {status.open === 1 ? "step" : "steps"} open
-      </Badge>
-    );
-  }
+  else badge = <Badge variant="warn" dot>Not ready</Badge>;
   return <span className="registration-status">{badge}</span>;
 }
 
