@@ -174,9 +174,9 @@ export function AccessWayInCard({
           onChange={choose}
         />
         <Reveal open={method !== null}>{method !== null && <Notice variant="info">{methodNotice(method, botCheck)}</Notice>}</Reveal>
-        {method === "password" && (
+        <Reveal open={method === "password"}>
           <EventPasswordRow event={event} passwordSet={passwordSet} disabled={disabled} onSet={() => setSetOpen(true)} onRemove={() => setRemoveOpen(true)} />
-        )}
+        </Reveal>
         {extra}
       </div>
       <EventPasswordDialog

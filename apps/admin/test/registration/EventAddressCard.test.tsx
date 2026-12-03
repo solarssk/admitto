@@ -83,6 +83,10 @@ afterEach(() => {
 
 describe("the address card", () => {
   const stepsToggle = () => within(addressCard()).getByRole("button", { name: "Setup for your IT team" });
+  // The steps are in the DOM only while the panel is open (it slides shut and then takes them out), so a test that reads them opens it first.
+  const openSteps = () => {
+    if (stepsToggle().getAttribute("aria-expanded") === "false") fireEvent.click(stepsToggle());
+  };
   const stepsBody = () => document.getElementById(stepsToggle().getAttribute("aria-controls") ?? "none") as HTMLElement;
 
   it("has the field, and no status, check or remove while the event has no address", async () => {
@@ -111,18 +115,18 @@ describe("the address card", () => {
     await renderPanel(saved);
 
     expect(stepsToggle().getAttribute("aria-expanded")).toBe("false");
-    expect(stepsBody().hidden).toBe(true);
+    expect(stepsBody().querySelector("ol")).toBeNull();
   });
 
   it("opens and closes the setup with its heading, and keeps what the person chose when the address is saved", async () => {
     await renderPanel(settings({ own_address: own({ status: "ok", verified: true, check_result: "ok" }) }));
-    expect(stepsBody().hidden).toBe(true);
+    expect(stepsBody().querySelector("ol")).toBeNull();
 
     fireEvent.click(stepsToggle());
     expect(stepsToggle().getAttribute("aria-expanded")).toBe("true");
-    expect(stepsBody().hidden).toBe(false);
+    expect(stepsBody().querySelector("ol")).not.toBeNull();
     fireEvent.click(stepsToggle());
-    expect(stepsBody().hidden).toBe(true);
+    expect(stepsBody().querySelector("ol")).toBeNull();
   });
 
   const recordField = (label: string) => within(addressCard().querySelector(".access-dns") as HTMLElement).getByLabelText(label) as HTMLInputElement;
@@ -130,6 +134,7 @@ describe("the address card", () => {
 
   it("shows the DNS record as three grey read only fields: CNAME, the address and the host of the instance", async () => {
     await renderPanel(settings({ own_address: own() }));
+    openSteps();
 
     expect(["Type", "Name", "Target"].map((label) => recordField(label).value)).toEqual(["CNAME", DOMAIN, "admitto.example.com"]);
     for (const label of ["Type", "Name", "Target"]) {
@@ -168,6 +173,7 @@ describe("the address card", () => {
 
   it("follows what is typed when the server would take it, falls back to the saved address when it would not, and to the example when there is none", async () => {
     await renderPanel(settings());
+    openSteps();
     expect(nameBox().placeholder).toBe("events.example.com");
     expect(nameBox().value).toBe("");
 
@@ -180,6 +186,7 @@ describe("the address card", () => {
 
   it("keeps the saved address in the record while a mistyped one is in the field", async () => {
     await renderPanel(settings({ own_address: own() }));
+    openSteps();
 
     type("not an address");
 
@@ -197,7 +204,7 @@ describe("the address card", () => {
       "Report back when the address is ready.",
     ].join("\n");
 
-  const copyButton = () => within(addressCard()).getByRole("button", { name: "Copy instructions for an AI agent" });
+  const copyButton = () => within(addressCard()).getByRole("button", { name: "Copy instructions" });
 
   it("copies the instructions as plain text, whole in themselves, with the typed address and the host of the instance", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -221,7 +228,7 @@ describe("the address card", () => {
     expect(within(addressCard()).queryByText("Instructions as text")).toBeNull();
     expect(within(addressCard()).queryByRole("button", { name: "Copy" })).toBeNull();
     const head = addressCard().querySelector(".access-it__head") as HTMLElement;
-    expect(within(head).getAllByRole("button").map((control) => control.textContent)).toEqual(["Setup for your IT team", "Copy instructions for an AI agent"]);
+    expect(within(head).getAllByRole("button").map((control) => control.textContent)).toEqual(["Setup for your IT team", "Copy instructions"]);
     expect(css()).toMatch(/\.access-it__head \{[^}]*justify-content: space-between;/);
   });
 
@@ -265,6 +272,7 @@ describe("the address card", () => {
 
   it("lists the three steps in one numbered list, the record first", async () => {
     await renderPanel(settings({ own_address: own() }));
+    openSteps();
 
     const steps = Array.from(stepsBody().querySelectorAll("ol.access-steps > li"));
     expect(steps.map((step) => step.querySelector(".access-dns") !== null)).toEqual([true, false, false]);
@@ -297,6 +305,7 @@ describe("the address card", () => {
 
   it("keeps the end of the texts of the steps together, so that none wraps to a lone word", async () => {
     await renderPanel(settings({ own_address: own() }));
+    openSteps();
 
     const host = [...addressCard().querySelectorAll("ol.access-steps > li")].find((step) => step.textContent?.startsWith("Make sure the web server")) as HTMLElement;
     expect(host.textContent?.endsWith("front\u00A0of\u00A0it.")).toBe(true);
@@ -361,6 +370,7 @@ describe("the address card", () => {
 
   it("puts the setup for IT in a panel of its own, the steps under its heading", async () => {
     await renderPanel(settings());
+    openSteps();
 
     const panel = addressCard().querySelector("section.access-it") as HTMLElement;
     expect(panel.querySelector("ul")).toBeNull();

@@ -1,10 +1,11 @@
 import { useId, useState, type ReactNode } from "react";
 import { Button, useToast } from "@admitto/ui";
+import { Reveal } from "../components/Reveal.js";
 import "./registration-access.css";
 
 /**
- * The setup for the organisation's IT department, in a panel that opens and closes under its heading, with a button that copies all of it as
- * text for a person or an agent. It is shut until it is opened: it is a help, not a part of the form. The steps (an ordered list) are the children.
+ * The setup for the organisation's IT department, in a panel that slides open and shut under its heading, with a button that copies all of it as
+ * text. It is shut until it is opened: it is a help, not a part of the form. The steps (an ordered list) are the children.
  */
 export function ItPanel({ text, children }: Readonly<{ /** What the button copies: whole in itself. */ text: string; children: ReactNode }>) {
   const bodyId = useId();
@@ -36,11 +37,13 @@ export function ItPanel({ text, children }: Readonly<{ /** What the button copie
           Setup for your IT team
         </Button>
         <Button type="button" variant="secondary" size="sm" icon={<i className="ti ti-copy" aria-hidden="true" />} onClick={() => void copyAll()}>
-          Copy instructions for an AI agent
+          Copy instructions
         </Button>
       </div>
-      <div id={bodyId} className="access-it__body" hidden={!open}>
-        <ol className="access-steps">{children}</ol>
+      <div id={bodyId} className="access-it__body">
+        <Reveal open={open}>
+          <ol className="access-steps">{children}</ol>
+        </Reveal>
       </div>
     </section>
   );
