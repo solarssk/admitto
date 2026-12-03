@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import type { Editor } from "@tiptap/core";
+import { Editor } from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
 import Document from "@tiptap/extension-document";
 import Heading from "@tiptap/extension-heading";
@@ -10,6 +10,8 @@ import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
 import { Button, IconButton, Input, Tooltip } from "@admitto/ui";
+import type { LegalHtmlPreviewDto } from "../api/types.js";
+import { PasteHtmlDialog } from "./PasteHtmlDialog.js";
 import { legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
 import "./legal-editor.css";
 
@@ -67,6 +69,16 @@ export function serializeLegalEditor(editor: Editor): string {
   return normalizeLegalHtml(editor.getHTML());
 }
 
+/** The text in the form this editor holds it: what a text keeps once it is loaded into the editor (no italics, quotes, small headings or rules). */
+export function settleLegalHtml(html: string): string {
+  const scratch = new Editor({ extensions: createLegalEditorExtensions(), content: html });
+  try {
+    return serializeLegalEditor(scratch);
+  } finally {
+    scratch.destroy();
+  }
+}
+
 /** "edit": typing and the toolbar. "busy": a save is on its way, so nothing changes under it. "view": an archived event. */
 export type LegalEditorMode = "edit" | "busy" | "view";
 
@@ -79,6 +91,8 @@ export interface LegalHtmlEditorProps {
   mode: LegalEditorMode;
   /** Called once the editor is there, and after every change, with the text as it would be sent. */
   onHtml: (html: string) => void;
+  /** The server's cleaning of pasted HTML, for the Paste HTML window: it stores nothing. */
+  previewHtml: (html: string) => Promise<LegalHtmlPreviewDto>;
 }
 
 function ToolbarButton({
@@ -183,8 +197,13 @@ function LinkForm({ editor, onClose }: Readonly<{ editor: Editor; onClose: () =>
   );
 }
 
-function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: boolean }>) {
+function Toolbar({
+  editor,
+  disabled,
+  previewHtml,
+}: Readonly<{ editor: Editor; disabled: boolean; previewHtml: (html: string) => Promise<LegalHtmlPreviewDto> }>) {
   const [linkOpen, setLinkOpen] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -200,7 +219,10 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
   // While the editor is busy the toolbar is gone. The link field must not wait behind it and come back, taking the
   // focus from the button that was pressed, when the request is over.
   useEffect(() => {
-    if (disabled) setLinkOpen(false);
+    if (disabled) {
+      setLinkOpen(false);
+      setPasteOpen(false);
+    }
   }, [disabled]);
 
   function closeLink() {
@@ -253,7 +275,18 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
           disabled={disabled}
           onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))}
         />
+        <ToolbarButton label="Paste HTML" icon="code" pressed={pasteOpen} disabled={disabled} onClick={() => setPasteOpen(true)} />
       </fieldset>
+      <PasteHtmlDialog
+        open={pasteOpen && !disabled}
+        onClose={() => {
+          setPasteOpen(false);
+          editor.commands.focus();
+        }}
+        preview={previewHtml}
+        settle={settleLegalHtml}
+        onApply={(html) => editor.chain().setContent(html, { emitUpdate: true }).run()}
+      />
       {linkOpen && !disabled && <LinkForm editor={editor} onClose={closeLink} />}
     </>
   );
@@ -264,7 +297,7 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
  * LegalTextEditor.tsx): headings, bold, lists and links, and nothing else. The editing surface is a `textbox` that
  * is named by the visible label, and Tab leaves it.
  */
-export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, onHtml }: Readonly<LegalHtmlEditorProps>) {
+export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, onHtml, previewHtml }: Readonly<LegalHtmlEditorProps>) {
   const onHtmlRef = useRef(onHtml);
   useEffect(() => {
     onHtmlRef.current = onHtml;
@@ -300,7 +333,7 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
   if (!editor) return null;
   return (
     <div className="legal-editor-field">
-      {mode !== "view" && <Toolbar editor={editor} disabled={mode === "busy"} />}
+      {mode !== "view" && <Toolbar editor={editor} disabled={mode === "busy"} previewHtml={previewHtml} />}
       <div className="legal-editor-surface">
         <EditorContent editor={editor} />
       </div>

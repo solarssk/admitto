@@ -18,6 +18,7 @@ const saveLegalDocument = vi.fn();
 const publishLegalDocument = vi.fn();
 const unpublishLegalDocument = vi.fn();
 const deleteLegalDocument = vi.fn();
+const previewLegalHtml = vi.fn();
 
 vi.mock("../../src/api/client.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/api/client.js")>()),
@@ -26,6 +27,7 @@ vi.mock("../../src/api/client.js", async (importOriginal) => ({
   publishLegalDocument: (...args: unknown[]) => publishLegalDocument(...args),
   unpublishLegalDocument: (...args: unknown[]) => unpublishLegalDocument(...args),
   deleteLegalDocument: (...args: unknown[]) => deleteLegalDocument(...args),
+  previewLegalHtml: (...args: unknown[]) => previewLegalHtml(...args),
 }));
 
 vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: (...args: unknown[]) => goToLogin(...args) }));
@@ -806,5 +808,21 @@ describe("LegalTextEditor: an archived event", () => {
     // Reading goes on: the way back (the only thing in the footer), and the page guests read.
     expect(button("Back").closest(".settings-footer")?.querySelectorAll("button")).toHaveLength(1);
     expect(screen.getByRole("link", { name: /View as a guest/ })).toBeTruthy();
+  });
+});
+
+describe("LegalTextEditor: Paste HTML", () => {
+  it("checks the pasted source for this event and puts the cleaned text in the editor", async () => {
+    previewLegalHtml.mockResolvedValue({ content_html: "<p>Pasted words</p>", removed: [] });
+    renderEditor();
+    await textbox();
+
+    fireEvent.click(button("Paste HTML"));
+    fireEvent.change(screen.getByRole("textbox", { name: "HTML source" }), { target: { value: "<p>Pasted words</p>" } });
+    fireEvent.click(button("Check"));
+    fireEvent.click(await screen.findByRole("button", { name: "Replace the text" }));
+
+    expect(previewLegalHtml).toHaveBeenCalledWith("evt-1", "<p>Pasted words</p>");
+    expect((await tiptap()).getText()).toContain("Pasted words");
   });
 });

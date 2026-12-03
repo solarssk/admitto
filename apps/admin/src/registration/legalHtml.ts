@@ -8,6 +8,8 @@
  * No editor library is imported here: the list of texts uses it too, and must not load the editor.
  */
 
+import type { LegalHtmlLossDto, LegalHtmlLossKind } from "../api/types.js";
+
 /** The only schemes of a link, as the server allows them. */
 const ALLOWED_LINK_PROTOCOLS: ReadonlySet<string> = new Set(["http:", "https:", "mailto:"]);
 
@@ -80,4 +82,17 @@ export function normalizeLegalHtml(html: string): string {
 /** The server's own test for text that says nothing a reader could read: nothing at all, or only spaces and invisible characters. */
 export function legalTextIsBlank(text: string): boolean {
   return !/[^\p{White_Space}\p{Default_Ignorable_Code_Point}]/u.test(text);
+}
+
+const LOSS_WORDS: Readonly<Record<LegalHtmlLossKind, readonly [string, string]>> = {
+  tables: ["table", "tables"],
+  images: ["image", "images"],
+  embedded_content: ["script, frame or form", "scripts, frames or forms"],
+  formatting: ["colour, font or other formatting", "colours, fonts or other formatting"],
+  links: ["link without a web address", "links without a web address"],
+};
+
+/** What the cleaning took out of a pasted text, as one phrase an organiser reads: "2 tables, 1 image". Empty when nothing. */
+export function describeLegalHtmlRemoved(removed: readonly LegalHtmlLossDto[]): string {
+  return removed.map(({ kind, count }) => `${count} ${LOSS_WORDS[kind][count === 1 ? 0 : 1]}`).join(", ");
 }

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   LINK_NOT_ALLOWED_MESSAGE,
+  describeLegalHtmlRemoved,
   legalLinkFromInput,
   legalTextIsBlank,
   normalizeLegalHtml,
@@ -114,5 +115,31 @@ describe("legalTextIsBlank", () => {
 
   it.each(["a", " a ", "\u200bx", "0", "😀"])("treats %j as text", (text) => {
     expect(legalTextIsBlank(text)).toBe(false);
+  });
+});
+
+describe("describeLegalHtmlRemoved", () => {
+  it("is empty when nothing was removed", () => {
+    expect(describeLegalHtmlRemoved([])).toBe("");
+  });
+
+  it("writes a count and the word in the right number, in the order the server gave", () => {
+    expect(
+      describeLegalHtmlRemoved([
+        { kind: "tables", count: 1 },
+        { kind: "images", count: 2 },
+        { kind: "embedded_content", count: 1 },
+        { kind: "formatting", count: 3 },
+        { kind: "links", count: 2 },
+      ]),
+    ).toBe(
+      "1 table, 2 images, 1 script, frame or form, 3 colours, fonts or other formatting, 2 links without a web address",
+    );
+  });
+
+  it("uses the singular for a single link and a single piece of formatting", () => {
+    expect(describeLegalHtmlRemoved([{ kind: "formatting", count: 1 }, { kind: "links", count: 1 }])).toBe(
+      "1 colour, font or other formatting, 1 link without a web address",
+    );
   });
 });

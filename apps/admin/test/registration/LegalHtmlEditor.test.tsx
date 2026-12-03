@@ -13,9 +13,12 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  previewHtml.mockReset();
 });
 
 const INITIAL = "<h2>Title</h2><p>Some words to work with.</p>";
+
+const previewHtml = vi.fn();
 
 function renderEditor({ html = INITIAL, mode = "edit" }: { html?: string; mode?: LegalEditorMode } = {}) {
   const onHtml = vi.fn();
@@ -23,7 +26,7 @@ function renderEditor({ html = INITIAL, mode = "edit" }: { html?: string; mode?:
     <>
       <span id="label">Text</span>
       <p id="hint">A hint</p>
-      <LegalHtmlEditor initialHtml={html} labelledBy="label" describedBy="hint" mode={mode} onHtml={onHtml} />
+      <LegalHtmlEditor initialHtml={html} labelledBy="label" describedBy="hint" mode={mode} onHtml={onHtml} previewHtml={previewHtml} />
     </>,
   );
   return { onHtml };
@@ -91,6 +94,7 @@ describe("LegalHtmlEditor: the toolbar", () => {
       "Bulleted list",
       "Numbered list",
       "Link",
+      "Paste HTML",
     ]);
   });
 
@@ -155,7 +159,7 @@ describe("LegalHtmlEditor: the link field", () => {
 
   it("closes when the editor goes busy, so that it does not come back and take the focus from Save", () => {
     const element = (mode: LegalEditorMode) => (
-      <LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" describedBy="hint" mode={mode} onHtml={vi.fn()} />
+      <LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" describedBy="hint" mode={mode} onHtml={vi.fn()} previewHtml={previewHtml} />
     );
     const view = render(element("edit"));
     fireEvent.click(button("Link"));
@@ -297,12 +301,45 @@ describe("LegalHtmlEditor: the modes", () => {
   });
 
   it("is typed in again when the save is over", () => {
-    const { rerender } = render(<LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode="busy" onHtml={() => undefined} />);
+    const { rerender } = render(<LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode="busy" onHtml={() => undefined} previewHtml={previewHtml} />);
     expect(screen.getByRole("textbox").getAttribute("contenteditable")).toBe("false");
 
-    rerender(<LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode="edit" onHtml={() => undefined} />);
+    rerender(<LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode="edit" onHtml={() => undefined} previewHtml={previewHtml} />);
 
     expect(screen.getByRole("textbox").getAttribute("contenteditable")).toBe("true");
     expect(screen.getByRole("textbox").getAttribute("aria-readonly")).toBeNull();
+  });
+});
+
+describe("LegalHtmlEditor: Paste HTML", () => {
+  it("replaces the text with the cleaned source, in the form the editor holds it", async () => {
+    previewHtml.mockResolvedValue({ content_html: "<p>Clean <em>text</em></p>", removed: [] });
+    const { onHtml } = renderEditor();
+
+    fireEvent.click(button("Paste HTML"));
+    fireEvent.change(screen.getByRole("textbox", { name: "HTML source" }), { target: { value: "<p>Clean <em>text</em></p>" } });
+    fireEvent.click(button("Check"));
+    fireEvent.click(await screen.findByRole("button", { name: "Replace the text" }));
+
+    expect(previewHtml).toHaveBeenCalledWith("<p>Clean <em>text</em></p>");
+    expect(lastHtml(onHtml)).toBe("<p>Clean text</p>");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes without changing the text on Cancel", () => {
+    const { onHtml } = renderEditor();
+
+    const before = onHtml.mock.calls.length;
+    fireEvent.click(button("Paste HTML"));
+    fireEvent.click(button("Cancel"));
+
+    expect(onHtml.mock.calls.length).toBe(before);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("is off while a save is on its way", () => {
+    renderEditor({ mode: "busy" });
+
+    expect(isOff(button("Paste HTML"))).toBe(true);
   });
 });

@@ -5,6 +5,7 @@ import {
   ApiError,
   deleteLegalDocument,
   fetchLegalDocument,
+  previewLegalHtml,
   publishLegalDocument,
   saveLegalDocument,
   unpublishLegalDocument,
@@ -386,6 +387,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
                 describedBy={hintId}
                 mode={editorMode(archived, saving)}
                 onHtml={handleHtml}
+                previewHtml={(pasted) => previewLegalHtml(eventId, pasted)}
               />
             </Suspense>
             <p id={hintId} className="at-hint">
