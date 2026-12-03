@@ -82,14 +82,21 @@ export function planCopy(
   return { steps, consentsAfter, overLimit: consentsAfter > maxConsents };
 }
 
+/** The text without the hyphens at its end. A loop, not a pattern, so no input can make it slow. */
+function withoutTrailingHyphens(text: string): string {
+  let end = text.length;
+  while (end > 0 && text.charAt(end - 1) === "-") end--;
+  return text.slice(0, end);
+}
+
 /** The key a new consent is saved under, made from the label of its checkbox: `Photo consent` gives `photo-consent`, and a
  * second one with the same label gives `photo-consent-2`. Empty when the label has no letter or digit to make it from. */
 export function consentKeyFromTitle(title: string, usedKeys: ReadonlySet<string>): string {
-  const base = slugifyItemKey(title).replaceAll("_", "-").slice(0, CONSENT_KEY_MAX_CHARS).replace(/-+$/, "");
+  const base = withoutTrailingHyphens(slugifyItemKey(title).replaceAll("_", "-").slice(0, CONSENT_KEY_MAX_CHARS));
   if (base === "" || !usedKeys.has(base)) return base;
   for (let n = 2; n < 100; n++) {
     const suffix = `-${n}`;
-    const candidate = `${base.slice(0, CONSENT_KEY_MAX_CHARS - suffix.length).replace(/-+$/, "")}${suffix}`;
+    const candidate = `${withoutTrailingHyphens(base.slice(0, CONSENT_KEY_MAX_CHARS - suffix.length))}${suffix}`;
     if (!usedKeys.has(candidate)) return candidate;
   }
   return "";

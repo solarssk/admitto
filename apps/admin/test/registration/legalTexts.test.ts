@@ -140,6 +140,11 @@ describe("consentKeyFromTitle", () => {
     expect(consentKeyFromTitle(long, new Set(["a".repeat(40)]))).toBe(`${"a".repeat(38)}-2`);
   });
 
+  it("does not end a key with a hyphen where it is cut", () => {
+    expect(consentKeyFromTitle(`${"a".repeat(39)} b`, used)).toBe("a".repeat(39));
+    expect(consentKeyFromTitle(`${"a".repeat(37)} b`, new Set([`${"a".repeat(37)}-b`]))).toBe(`${"a".repeat(37)}-2`);
+  });
+
   it("gives up when a hundred keys are taken", () => {
     const taken = new Set(["photo", ...Array.from({ length: 98 }, (_, i) => `photo-${i + 2}`)]);
     expect(consentKeyFromTitle("photo", taken)).toBe("");
