@@ -99,6 +99,8 @@ async function seedRegistrationForm(organizationId: string): Promise<{ slug: str
   const fields = [
     ...SUGGESTED_EVENT_FIELDS.map((field) => ({ ...field, applies_to: "guest" })),
     { source_field: "badge", label: "Badge name", type: "text", applies_to: "companion", required: true },
+    // A phone question puts the list of countries on the form, the third floating panel besides the calendar and the time of the date and time.
+    { source_field: "phone", label: "Mobile phone", type: "phone", applies_to: "guest", required: false },
   ];
   for (const [index, field] of fields.entries()) {
     const data = {
