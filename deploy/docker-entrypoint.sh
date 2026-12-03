@@ -166,6 +166,62 @@ is_schema_up_to_date() {
   printf '%s' "$check_output" | grep -q 'Database schema is up to date'
 }
 
+# Schema migrations and backfills. Fail-fast: any step that fails exits the container nonzero, so
+# `app` never serves on a schema this image does not know. `serve` runs it before the server starts;
+# `migrate` runs it alone (a one-off `docker compose run --rm app migrate`, or an init container).
+run_migrations() {
+  set +e
+  status_out="$(migration_status_output)"
+  status_exit=$?
+  set -e
+
+  if is_connection_error "$status_out"; then
+    log "error: database unreachable — cannot check migration status or migrate"
+    log "$status_out"
+    exit 1
+  fi
+
+  if has_failed_migrations "$status_out"; then
+    log "error: failed migrations detected — resolve before restart (fail-closed)"
+    log "$status_out"
+    exit 1
+  fi
+
+  # has_pending_migrations / is_schema_up_to_date are the only two known-good states; anything else
+  # with a nonzero exit is an unrecognized `migrate status` output — fail-closed rather than deploy
+  # against a schema state we don't understand. Backup is the operator's responsibility (ADR 0043),
+  # not a step here — both branches proceed straight to `migrate deploy`.
+  if has_pending_migrations "$status_out" || is_schema_up_to_date "$status_out"; then
+    : # known state — proceed
+  elif [ "$status_exit" -ne 0 ]; then
+    log "error: prisma migrate status failed with unknown output — aborting (fail-closed)"
+    log "$status_out"
+    exit 1
+  fi
+
+  run_as_node_cmd node node_modules/prisma/build/index.js migrate deploy --schema "$SCHEMA" --config "$CONFIG"
+  log "running agency public_ref backfill with 120s timeout"
+  run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-public-ref.js
+  log "running event custom-field registry backfill with 120s timeout"
+  run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-event-custom-fields.js
+  log "running ticket-type catalog backfill with 120s timeout"
+  run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-ticket-types.js
+  log "running check-in session-id backfill with 120s timeout"
+  run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-checkin-session-id.js
+  log "running event actor-attribution backfill with 120s timeout"
+  run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-event-actor-attribution.js
+  log "running email delivery template-label-snapshot backfill with 120s timeout"
+  run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-email-delivery-template-label-snapshot.js
+  log "running email delivery had-wallet-cta backfill with 120s timeout"
+  run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-email-delivery-had-wallet-cta.js
+  log "running email delivery template-id-snapshot backfill with 120s timeout"
+  run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-email-delivery-template-id-snapshot.js
+  log "running JIT password-hash backfill with 120s timeout"
+  run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-jit-password-hash.js
+
+  log "migrate: startup tasks complete"
+}
+
 # docker compose run --rm app node packages/auth/dist/cli.js bootstrap-superadmin
 if [ "${1:-}" = "npm" ] || [ "${1:-}" = "npx" ]; then
   log "npm/npx are not available in the production image. Use: node <script> ..."
@@ -177,10 +233,11 @@ if [ "${1:-}" = "node" ]; then
   run_as_node "$@"
 fi
 
-# "serve": the app service — migration/backfill already ran to completion in the migrate service
-# (compose depends_on: condition: service_completed_successfully).
-# Retention runs only on the Admitto worker (ADR 0042), not on every app start.
+# "serve": the app service. It applies pending migrations and the idempotent backfills first, then
+# starts the server, so the image and the schema can never be out of step. Retention runs only on
+# the Admitto worker (ADR 0042), not on every app start.
 if [ "${1:-}" = "serve" ]; then
+  run_migrations
   maybe_refresh_geoip_from_maxmind
   exec node apps/web/dist/src/index.js
 fi
@@ -195,53 +252,4 @@ if [ "${1:-}" != "migrate" ]; then
   exit 64
 fi
 
-set +e
-status_out="$(migration_status_output)"
-status_exit=$?
-set -e
-
-if is_connection_error "$status_out"; then
-  log "error: database unreachable — cannot check migration status or migrate"
-  log "$status_out"
-  exit 1
-fi
-
-if has_failed_migrations "$status_out"; then
-  log "error: failed migrations detected — resolve before restart (fail-closed)"
-  log "$status_out"
-  exit 1
-fi
-
-# has_pending_migrations / is_schema_up_to_date are the only two known-good states; anything else
-# with a nonzero exit is an unrecognized `migrate status` output — fail-closed rather than deploy
-# against a schema state we don't understand. Backup is the operator's responsibility (ADR 0043),
-# not a step here — both branches proceed straight to `migrate deploy`.
-if has_pending_migrations "$status_out" || is_schema_up_to_date "$status_out"; then
-  : # known state — proceed
-elif [ "$status_exit" -ne 0 ]; then
-  log "error: prisma migrate status failed with unknown output — aborting (fail-closed)"
-  log "$status_out"
-  exit 1
-fi
-
-run_as_node_cmd node node_modules/prisma/build/index.js migrate deploy --schema "$SCHEMA" --config "$CONFIG"
-log "running agency public_ref backfill with 120s timeout"
-run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-public-ref.js
-log "running event custom-field registry backfill with 120s timeout"
-run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-event-custom-fields.js
-log "running ticket-type catalog backfill with 120s timeout"
-run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-ticket-types.js
-log "running check-in session-id backfill with 120s timeout"
-run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-checkin-session-id.js
-log "running event actor-attribution backfill with 120s timeout"
-run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-event-actor-attribution.js
-log "running email delivery template-label-snapshot backfill with 120s timeout"
-run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-email-delivery-template-label-snapshot.js
-log "running email delivery had-wallet-cta backfill with 120s timeout"
-run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-email-delivery-had-wallet-cta.js
-log "running email delivery template-id-snapshot backfill with 120s timeout"
-run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-email-delivery-template-id-snapshot.js
-log "running JIT password-hash backfill with 120s timeout"
-run_as_node_cmd timeout 120 node packages/db/dist/scripts/backfill-jit-password-hash.js
-
-log "migrate: startup tasks complete"
+run_migrations

@@ -47,7 +47,7 @@ What you get in `deploy/`:
 | Piece | Role |
 |-------|------|
 | root `Dockerfile` (repo root, one level above `deploy/`) | Builds the `app` image (Node monorepo → production runtime) |
-| `docker-compose.yml` | Orchestrates `app`, `worker`, Postgres, Redis, migrate, backups, and an internal nginx proxy |
+| `docker-compose.yml` | Orchestrates `app` (which also applies the migrations), `worker`, Postgres, Redis, backups, and an internal nginx proxy |
 | `.env` (from `.env.example`) | Secrets and config - never committed |
 | [`ENV.md`](./ENV.md) | Generated env dictionary (boot vs UI, who reads what) - regenerate with `npm run docs:env` |
 | [`env-catalog.json`](./env-catalog.json) | Human summaries for that dictionary (source of truth for descriptions) |
@@ -66,8 +66,8 @@ Without these, containers exit or Health stays red. **None of them are set from 
 | `BASE_URL` | `.env` / stack env | Public `https://...` origin (no trailing slash). Recommended in production: without it (and without an Instance URL in Settings → General) ticket and mail links fail, and the Setup checklist stays red. |
 | `ENCRYPTION_KEY` | `.env` | `openssl rand -base64 32`. Losing it loses encrypted mail/OIDC secrets. |
 | `POSTGRES_*` + `DATABASE_URL` | `.env` | Passwords must match. |
-| `REDIS_PASSWORD` | `.env` | Compose builds `REDIS_URL` for app, migrate and worker from this password. The `.env` URL is reference / smoke only. |
-| `/backups` on **db-backup** | volume | Nightly SQL dumps (`migration_backups`). Not mounted on `migrate` / `app`. |
+| `REDIS_PASSWORD` | `.env` | Compose builds `REDIS_URL` for app and worker from this password. The `.env` URL is reference / smoke only. |
+| `/backups` on **db-backup** | volume | Nightly SQL dumps (`migration_backups`). Not mounted on `app`. |
 | `/app/uploads` writable by uid **1000** | volume | Branding storage. Health → file storage `not_writable` if wrong ownership. |
 | `worker` service | compose | Mail drain, import/export, bounce, retention, wallet sync, event-wide wallet clean-up and wallet pass expiry. One replica. |
 
@@ -296,7 +296,7 @@ Measured with the official Node 24 image:
 2. Edit `.env`:
 
    - `POSTGRES_PASSWORD`: generate it with `openssl rand -hex 32`.
-   - `REDIS_PASSWORD`: generate it with `openssl rand -hex 32`. Compose sets `REDIS_URL` for app, migrate and worker.
+   - `REDIS_PASSWORD`: generate it with `openssl rand -hex 32`. Compose sets `REDIS_URL` for app and worker.
    - `ENCRYPTION_KEY`: generate it with `openssl rand -base64 32`.
    - `DATABASE_URL`: use the same password as `POSTGRES_PASSWORD`.
    - `BASE_URL`: `https://tickets.example.com` in production, `http://127.0.0.1:8080` for a local smoke test.
@@ -341,15 +341,16 @@ Before every upgrade, take a **manual database backup** (see [PostgreSQL backups
 ```bash
 cd deploy
 ./validate-env.sh
-docker compose pull app worker migrate   # or set ADMITTO_IMAGE to the new tag
+docker compose pull app worker           # or set ADMITTO_IMAGE to the new tag
 docker compose up -d
-docker compose logs migrate              # check what schema changes / backfills this upgrade applied
+docker compose logs app                  # check what schema changes / backfills this upgrade applied
 curl -sf http://127.0.0.1:8080/healthz
 ```
 
-Migrations apply in the one-shot `migrate` service. `docker compose up -d` blocks until `migrate` finishes (or fails), so its full log is already available by the time the command returns. Check that log every upgrade, not just when something looks wrong:
+Migrations apply in the `app` container, before it starts the web server. `docker compose up -d` waits until `app` is healthy (or fails), and `worker` starts only after that, so the migration log is already available by the time the command returns. Check it every upgrade, not just when something looks wrong:
 
-- `migrate` exits once done and its container shows as stopped, which some UIs (e.g. Portainer) collapse or hide by default - easy to miss unless you look.
+- `app` and `worker` are the only application containers. The image and the database schema always move together: a new `app` never serves on a schema its own migrations have not reached.
+- The migration step runs again on every start of `app`. When nothing is pending it does nothing, and it ends with `migrate: startup tasks complete`. A long upgrade can keep `app` in `starting` for a few minutes (`start_period` is 300 s).
 - There is **no** automatic pre-migration dump anymore; the nightly `db-backup` service is the automated baseline only, not a substitute for the manual backup above.
 - **Guest registration and a rollback.** The quick way to stop taking registrations is to turn the registration mode of each event off: the guest form then answers the one 404 and nothing is lost. A roll back to an older image is Case A of the [Rollback runbook](#rollback-runbook): the old app runs on the newer schema, but it has no guest form and does not read the registrations already taken. Going back to a backup (Case B) loses the registrations taken after it. Backups hold registrations, also of guests who were never accepted, like any other attendee data.
 - If the log says `failed migrations detected`, a migration stopped halfway. See [After a P3009 error](#after-a-p3009-error).
@@ -363,19 +364,19 @@ Migrations apply in the one-shot `migrate` service. `docker compose up -d` block
 
 Two more things to know:
 
-- A missing, passwordless or stale reference `REDIS_URL` produces a warning, because Compose overrides it from `REDIS_PASSWORD` for app, migrate and worker.
+- A missing, passwordless or stale reference `REDIS_URL` produces a warning, because Compose overrides it from `REDIS_PASSWORD` for app and worker.
 - The app container also fails fast at boot if `REDIS_URL`, `ENCRYPTION_KEY`, or `BASE_URL` are misconfigured.
 
 ### After a P3009 error
 
-Prisma is the tool that changes the database in each release. It records every migration in the `_prisma_migrations` table. If a migration stops halfway, Prisma keeps it as unfinished and refuses to run anything else. Then `migrate` fails, and `app` is not started or updated.
+Prisma is the tool that changes the database in each release. It records every migration in the `_prisma_migrations` table. If a migration stops halfway, Prisma keeps it as unfinished and refuses to run anything else. Then the migration step in `app` fails, and `app` exits and restarts in a loop without serving; `worker` is not started.
 
 **What you see**
 
-- `docker compose logs migrate` says `failed migrations detected` and lists the migration (`Following migration have failed`).
+- `docker compose logs app` says `failed migrations detected` and lists the migration (`Following migration have failed`).
 - Running `prisma migrate deploy` by hand prints the error code **P3009**.
 
-One way to get here is to run more than one `migrate` at the same moment (see [Container startup](#container-startup-entrypoint)).
+One way to get here is to run more than one migration at the same moment, for example a second `app` on the same database (see [Container startup](#container-startup-entrypoint)).
 
 **Use the steps below only in this case**
 
@@ -386,7 +387,7 @@ This is the one case seen in a lab test. The steps worked once there. The automa
 
 ```mermaid
 flowchart TD
-    A["migrate stops with<br/>'failed migrations detected'"] --> B{"Is the failed migration<br/>20260807110000?"}
+    A["app stops with<br/>'failed migrations detected'"] --> B{"Is the failed migration<br/>20260807110000?"}
     B -- no --> R["Do not use these steps.<br/>Go back to your backup<br/>and the previous image"]
     B -- yes --> C{"Does step 1 list<br/>an invalid index?"}
     C -- no --> R
@@ -399,7 +400,7 @@ If you are not in this case, go back to your backup and the previous image inste
 
    ```bash
    cd deploy
-   docker compose logs migrate | tail -n 40
+   docker compose logs app | tail -n 40
    docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
    SELECT c.relname AS invalid_index
    FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
@@ -420,16 +421,16 @@ If you are not in this case, go back to your backup and the previous image inste
 3. **Tell Prisma that the migration is done.**
 
    ```bash
-   docker compose run --rm migrate node node_modules/prisma/build/index.js migrate resolve \
+   docker compose run --rm --no-deps app node node_modules/prisma/build/index.js migrate resolve \
      --applied 20260807110000_add_webauthn_credential_columns \
      --schema packages/db/prisma/schema.prisma --config packages/db/prisma.config.ts
    ```
 
-4. **Run `migrate` again.** It applies the migrations that are still pending, and `app` starts when it succeeds. The log ends with `migrate: startup tasks complete`.
+4. **Start `app` again.** It applies the migrations that are still pending and then serves. The log shows `migrate: startup tasks complete`.
 
    ```bash
    docker compose up -d
-   docker compose logs migrate | tail -n 5
+   docker compose logs app | tail -n 5
    ```
 
 ## Self-hosted SMTP on a private address
@@ -499,27 +500,26 @@ docker compose up -d
 
 ## Container startup (entrypoint)
 
-Migration and serving are two separate compose services, both running `deploy/docker-entrypoint.sh` (same image, different `command:`).
+`app` applies the migrations itself, then serves. `worker` runs the same image (`deploy/docker-entrypoint.sh`, different `command:`) and starts only once `app` is healthy, so it never runs on an old schema.
 
-- **`app` only starts once `migrate` exits 0** (`depends_on: condition: service_completed_successfully`).
-- So the web server never runs migration logic itself.
+**Run one `app` at a time.**
 
-**Run one `migrate` at a time.**
+The compose file has one `app` service, and that is the supported setup. Every start of `app` runs the migration step.
 
-The compose file has one `migrate` service, and `app` waits for it. This is the supported setup.
+Do not start several `app` containers, or any other container that runs the migration step, on the same database at the same moment. Examples:
 
-Do not start several `migrate` containers on the same database at the same moment. Examples:
-
-- an init container in every replica of an orchestrator
+- scaling `app` to more than one replica
 - two stacks that share one database
 - a CI step that runs twice
 
-In a lab test on a fresh database, this went wrong:
+In a lab test on a fresh database, running the migration step several times at once went wrong:
 
 - **2 at once:** one of them failed with a deadlock. The database was still complete.
-- **3 at once:** migration `20260807110000_add_webauthn_credential_columns` failed. It ends with `CREATE UNIQUE INDEX CONCURRENTLY`. Prisma kept it as unfinished and the index stayed invalid, so every later `migrate` stopped at that migration (Prisma error P3009).
+- **3 at once:** migration `20260807110000_add_webauthn_credential_columns` failed. It ends with `CREATE UNIQUE INDEX CONCURRENTLY`. Prisma kept it as unfinished and the index stayed invalid, so every later run stopped at that migration (Prisma error P3009).
 
 This comes from one lab test. The automated tests do not cover it. If it happens to you, see [After a P3009 error](#after-a-p3009-error).
+
+**Why the migrations run in `app`.** The image and the schema are one unit: a new `app` cannot start on a schema its own migrations have not reached, even when something replaces only the `app` container (an updater, a Portainer redeploy). The price is that `app` needs the database rights to change the schema, and that the stack supports one `app` replica. A setup that needs a separate, restricted database role for the web server, or several replicas, should run `docker compose run --rm --no-deps app migrate` as its own step before the rollout.
 
 **Every service runs as the unprivileged `node` user** (UID 1000 in the official Node image).
 
@@ -532,14 +532,14 @@ cd deploy
 # or manually: mkdir -p emergency-exports uploads geoip-data && chown 1000:1000 emergency-exports uploads geoip-data && chmod 700 emergency-exports
 ```
 
-**`migrate`** runs **fail-fast** (any step fails → exits nonzero, `app` never starts):
+**The migration step** runs **fail-fast** at the start of `app` (any step fails → `app` exits nonzero, restarts and never serves). The same steps run alone with `docker compose run --rm --no-deps app migrate`:
 
 1. `prisma migrate status` - detect pending migrations (text parse; connection errors abort with a clear log)
 2. `prisma migrate deploy` - idempotent schema migrations (automatic; operators never run this by hand)
 3. Idempotent backfills (safe to re-run; throw if DB/schema incompatible)
 
-- **`app`** execs `node apps/web/dist/src/index.js` only.
-  - It runs no migration logic and no retention on boot.
+- **`app`** runs the migration step above, then execs `node apps/web/dist/src/index.js`.
+  - It runs no retention on boot.
   - It has no filesystem access to backup dumps.
   - Before it execs, when `MAXMIND_LICENSE_KEY` is set, the entrypoint refreshes the GeoIP dataset (see [GeoIP dataset](#geoip-dataset-your-own-maxmind-license-key-optional)).
 - **`worker`** (same image, `command: ["worker"]` → `admitto worker`) runs:
@@ -585,7 +585,7 @@ services:
 
 **Not tried**
 
-- the `migrate` service
+- the migration step that `app` runs at start (the test was made before it moved there)
 - uploading a branding image (it uses the `sharp` library)
 - exports written to real volumes
 
@@ -608,8 +608,7 @@ Per-container stdout, by design (SECURITY-CONTROLS: logs are operational - no PI
 
 | Container | What its logs show |
 |-----------|--------------------|
-| `migrate` | Entrypoint boot steps (migration status, backfills) - a one-shot container, exits after logging `migrate: startup tasks complete` |
-| `app` | `Admitto web running at …`, then the JSON access log (see below), plus sparse JSON events (import, upload, `/readyz` auth failure, SPA client errors) |
+| `app` | The migration log first (ends with `migrate: startup tasks complete`), then `Admitto web running at …`, then the JSON access log (see below), plus sparse JSON events (import, upload, `/readyz` auth failure, SPA client errors) |
 | `worker` | `[worker:<job>] <timestamp> …` lines for heartbeat, mail drain, registration mail (`registration_mail`, counts only), import/export jobs, bounce ingest, and retention (boot + ~24h) |
 | `proxy` | Nginx access/error log (image default) - includes client IPs; rotate/limit via Docker logging options if kept long-term |
 | `db-backup` | `[db-backup] …` prefixed lines per nightly dump |
@@ -921,7 +920,7 @@ Test a restore on a non-production database before the first large event.
 
 `prisma migrate deploy` is forward-only - the database always rolls **forward**.
 App rollback is a separate operation and covers the vast majority of incidents.
-If `migrate` itself stopped with a failed migration, see [After a P3009 error](#after-a-p3009-error).
+If the migration step in `app` stopped with a failed migration, see [After a P3009 error](#after-a-p3009-error).
 
 ### Case A - bad app code, schema is fine (the common case)
 
