@@ -1,9 +1,11 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@admitto/db";
 import { createTestPrismaClient } from "@admitto/db/testing";
 import { hashPassword } from "@admitto/auth";
+import { handlePreviewLegalHtml } from "../../src/admin/legal-documents-routes.js";
 import { MAX_CONSENT_DOCUMENTS_PER_EVENT, MAX_LEGAL_CONTENT_CHARS, MAX_LEGAL_TITLE_CHARS } from "../../src/legal/legal-documents.js";
 import { acquireEventLegalDocumentsLock } from "../../src/legal/registration-gate.js";
 import { buildTestApp } from "../helpers/build-test-app.js";
@@ -691,5 +693,16 @@ describe("POST preview", () => {
     const res = await request(previewUrl(EVENT_A), { method: "POST", body: { content_html: "x".repeat(600 * 1024) } });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "request too large" });
+  });
+
+  it("answers 400 when the eventId route param is missing", async () => {
+    // The real route always has :eventId, so mount the handler on an optional-param route to reach requireEventId's guard.
+    const miniApp = new Hono();
+    miniApp.post("/preview/:eventId?", (c) => handlePreviewLegalHtml(c, prisma));
+
+    const res = await miniApp.request("/preview", { method: "POST" });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "eventId required" });
   });
 });
