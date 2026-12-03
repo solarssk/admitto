@@ -2,6 +2,7 @@
 import type { Editor } from "@tiptap/core";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { SOURCE_CHECK_DELAY_MS } from "../../src/registration/HtmlSourcePane.js";
 import { LegalHtmlEditor, type LegalEditorMode } from "../../src/registration/LegalHtmlEditor.js";
 import { LINK_NOT_ALLOWED_MESSAGE } from "../../src/registration/legalHtml.js";
 import { isOff } from "../test-utils.js";
@@ -30,6 +31,17 @@ function renderEditor({ html = INITIAL, mode = "edit" }: { html?: string; mode?:
     </>,
   );
   return { onHtml };
+}
+
+function renderEditorWithRerender(initial: LegalEditorMode) {
+  const ui = (mode: LegalEditorMode) => (
+    <>
+      <span id="label">Text</span>
+      <LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode={mode} onHtml={vi.fn()} previewHtml={previewHtml} />
+    </>
+  );
+  const view = render(ui(initial));
+  return { rerender: (mode: LegalEditorMode) => view.rerender(ui(mode)) };
 }
 
 /** The editor behind the editing surface (Tiptap keeps it on the element). */
@@ -94,7 +106,6 @@ describe("LegalHtmlEditor: the toolbar", () => {
       "Bulleted list",
       "Numbered list",
       "Link",
-      "Paste HTML",
     ]);
   });
 
@@ -311,35 +322,46 @@ describe("LegalHtmlEditor: the modes", () => {
   });
 });
 
-describe("LegalHtmlEditor: Paste HTML", () => {
-  it("replaces the text with the cleaned source, in the form the editor holds it", async () => {
+describe("LegalHtmlEditor: the HTML view", () => {
+  const views = () => screen.getByRole("radiogroup", { name: "Text view" });
+  const source = () => screen.getByRole("textbox", { name: "Text" }) as HTMLTextAreaElement;
+  const showHtml = () => fireEvent.click(within(views()).getByRole("radio", { name: "HTML" }));
+
+  it("shows the text as HTML, and goes back to the editor with what the editor holds", () => {
+    renderEditor();
+
+    showHtml();
+
+    expect(source().value).toBe(INITIAL);
+    expect(screen.queryByRole("button", { name: "Bold" })).toBeNull();
+
+    fireEvent.click(within(views()).getByRole("radio", { name: "Editor" }));
+
+    expect(button("Bold")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Text" }).textContent).toContain("Some words to work with.");
+  });
+
+  it("puts what is typed in the source into the editor once the server has cleaned it", async () => {
+    vi.useFakeTimers();
     previewHtml.mockResolvedValue({ content_html: "<p>Clean <em>text</em></p>", removed: [] });
     const { onHtml } = renderEditor();
+    showHtml();
 
-    fireEvent.click(button("Paste HTML"));
-    fireEvent.change(screen.getByRole("textbox", { name: "HTML source" }), { target: { value: "<p>Clean <em>text</em></p>" } });
-    fireEvent.click(button("Check"));
-    fireEvent.click(await screen.findByRole("button", { name: "Replace the text" }));
+    fireEvent.change(source(), { target: { value: "<p>Clean <em>text</em></p>" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS);
+    });
 
     expect(previewHtml).toHaveBeenCalledWith("<p>Clean <em>text</em></p>");
     expect(lastHtml(onHtml)).toBe("<p>Clean text</p>");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    vi.useRealTimers();
   });
 
-  it("closes without changing the text on Cancel", () => {
-    const { onHtml } = renderEditor();
-
-    const before = onHtml.mock.calls.length;
-    fireEvent.click(button("Paste HTML"));
-    fireEvent.click(button("Cancel"));
-
-    expect(onHtml.mock.calls).toHaveLength(before);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("is off while a save is on its way", () => {
-    renderEditor({ mode: "busy" });
-
-    expect(isOff(button("Paste HTML"))).toBe(true);
+  it("is read-only in the view mode, and off while a save is on its way", () => {
+    const { rerender } = renderEditorWithRerender("view");
+    showHtml();
+    expect(source().readOnly).toBe(true);
+    rerender("busy");
+    expect(isOff(within(views()).getByRole("radio", { name: "Editor" }))).toBe(true);
   });
 });

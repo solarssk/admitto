@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../src/api/client.js";
+import type { LegalHtmlPreviewDto } from "../../src/api/types.js";
+import { HtmlSourcePane, SOURCE_CHECK_DELAY_MS } from "../../src/registration/HtmlSourcePane.js";
+
+const goToLogin = vi.fn();
+vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: (...args: unknown[]) => goToLogin(...args) }));
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  goToLogin.mockReset();
+});
+
+function setup(preview: (html: string) => Promise<LegalHtmlPreviewDto>, settle: (html: string) => string = (html) => html) {
+  vi.useFakeTimers();
+  const previewMock = vi.fn(preview);
+  const onApply = vi.fn();
+  const view = render(
+    <>
+      <span id="label">Text</span>
+      <HtmlSourcePane initialSource="<p>a</p>" readOnly={false} labelledBy="label" preview={previewMock} settle={settle} onApply={onApply} />
+    </>,
+  );
+  return { previewMock, onApply, view };
+}
+
+const field = () => screen.getByRole("textbox", { name: "Text" }) as HTMLTextAreaElement;
+const type = (html: string) => fireEvent.change(field(), { target: { value: html } });
+const rest = () => act(async () => void (await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS)));
+
+describe("HtmlSourcePane", () => {
+  it("starts with the source it was given and checks nothing until typing", async () => {
+    const { previewMock } = setup(async () => ({ content_html: "", removed: [] }));
+
+    expect(field().value).toBe("<p>a</p>");
+    await rest();
+
+    expect(previewMock).not.toHaveBeenCalled();
+  });
+
+  it("checks once typing rests, applies the cleaned text and keeps the typed source as it is", async () => {
+    const { previewMock, onApply } = setup(async () => ({ content_html: "<p>b</p>", removed: [] }));
+
+    type("<p>b");
+    type("<p>b</p>");
+    await rest();
+
+    expect(previewMock).toHaveBeenCalledTimes(1);
+    expect(previewMock).toHaveBeenCalledWith("<p>b</p>");
+    expect(onApply).toHaveBeenCalledWith("<p>b</p>");
+    expect(field().value).toBe("<p>b</p>");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says what was removed, and what the editor itself turns to plain text", async () => {
+    setup(async () => ({ content_html: "<p><em>b</em></p>", removed: [{ kind: "tables", count: 2 }] }), () => "<p>b</p>");
+
+    type("<table></table>");
+    await rest();
+
+    expect(screen.getByText("Removed: 2 tables. The words inside them stay where there are any.")).toBeTruthy();
+    expect(screen.getByText("The editor has no italics, quotes, small headings or rules, so they become plain text.")).toBeTruthy();
+    expect(field().getAttribute("aria-describedby")).toBeTruthy();
+  });
+
+  it("shows the plain message of a refusal, never the server's text, and leaves the editor as it was", async () => {
+    const { onApply } = setup(async () => Promise.reject(new ApiError(422, "raw server text", "legal_document_unsupported")));
+
+    type("<p>x</p>");
+    await rest();
+
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("cannot be saved safely");
+    expect(alert.textContent).not.toContain("raw server text");
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it("clears a refusal and the notes when a later check is clean", async () => {
+    const preview = vi
+      .fn<(html: string) => Promise<LegalHtmlPreviewDto>>()
+      .mockRejectedValueOnce(new ApiError(422, "x", "legal_document_unsupported"))
+      .mockResolvedValueOnce({ content_html: "<p>ok</p>", removed: [] });
+    setup(preview);
+
+    type("<p>x</p>");
+    await rest();
+    type("<p>ok</p>");
+    await rest();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("sends a session that has ended to the sign-in and shows no message", async () => {
+    setup(async () => Promise.reject(new ApiError(401, "no session", "unauthorized")));
+
+    type("<p>x</p>");
+    await rest();
+
+    expect(goToLogin).toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ignores the answer of a check that a later one has overtaken", async () => {
+    const resolvers: Array<(value: LegalHtmlPreviewDto) => void> = [];
+    const { onApply } = setup(() => new Promise((resolve) => resolvers.push(resolve)));
+
+    type("<p>1</p>");
+    await rest();
+    type("<p>2</p>");
+    await rest();
+    await act(async () => resolvers[1]?.({ content_html: "<p>2</p>", removed: [] }));
+    await act(async () => resolvers[0]?.({ content_html: "<p>1</p>", removed: [] }));
+
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenCalledWith("<p>2</p>");
+  });
+
+  it("ignores a refusal that a later check has overtaken", async () => {
+    const rejecters: Array<(reason: unknown) => void> = [];
+    const resolvers: Array<(value: LegalHtmlPreviewDto) => void> = [];
+    setup(() => new Promise((resolve, reject) => (resolvers.push(resolve), rejecters.push(reject))));
+
+    type("<p>1</p>");
+    await rest();
+    type("<p>2</p>");
+    await rest();
+    await act(async () => resolvers[1]?.({ content_html: "<p>2</p>", removed: [] }));
+    await act(async () => rejecters[0]?.(new ApiError(422, "x", "legal_document_unsupported")));
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("checks what was typed in the last moment when the view is left", async () => {
+    const { previewMock, onApply, view } = setup(async () => ({ content_html: "<p>z</p>", removed: [] }));
+
+    type("<p>z</p>");
+    view.unmount();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+
+    expect(previewMock).toHaveBeenCalledWith("<p>z</p>");
+    expect(onApply).toHaveBeenCalledWith("<p>z</p>");
+  });
+
+  it("leaves nothing to check when the view is left with no typing", () => {
+    const { previewMock, view } = setup(async () => ({ content_html: "", removed: [] }));
+
+    view.unmount();
+
+    expect(previewMock).not.toHaveBeenCalled();
+  });
+});

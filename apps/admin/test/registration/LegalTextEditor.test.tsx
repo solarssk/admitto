@@ -811,18 +811,17 @@ describe("LegalTextEditor: an archived event", () => {
   });
 });
 
-describe("LegalTextEditor: Paste HTML", () => {
-  it("checks the pasted source for this event and puts the cleaned text in the editor", async () => {
+describe("LegalTextEditor: the HTML view", () => {
+  it("checks the source for this event and puts the cleaned text in the editor", async () => {
     previewLegalHtml.mockResolvedValue({ content_html: "<p>Pasted words</p>", removed: [] });
     renderEditor();
     await textbox();
 
-    fireEvent.click(button("Paste HTML"));
-    fireEvent.change(screen.getByRole("textbox", { name: "HTML source" }), { target: { value: "<p>Pasted words</p>" } });
-    fireEvent.click(button("Check"));
-    fireEvent.click(await screen.findByRole("button", { name: "Replace the text" }));
+    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "<p>Pasted words</p>" } });
+    await waitFor(() => expect(previewLegalHtml).toHaveBeenCalledWith("evt-1", "<p>Pasted words</p>"));
+    fireEvent.click(screen.getByRole("radio", { name: "Editor" }));
 
-    expect(previewLegalHtml).toHaveBeenCalledWith("evt-1", "<p>Pasted words</p>");
     expect((await tiptap()).getText()).toContain("Pasted words");
   });
 });

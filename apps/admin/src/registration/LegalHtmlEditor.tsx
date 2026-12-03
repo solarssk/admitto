@@ -11,7 +11,8 @@ import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
 import { Button, IconButton, Input, Tooltip } from "@admitto/ui";
 import type { LegalHtmlPreviewDto } from "../api/types.js";
-import { PasteHtmlDialog } from "./PasteHtmlDialog.js";
+import { Segmented, type SegmentedOption } from "../components/Segmented.js";
+import { HtmlSourcePane } from "./HtmlSourcePane.js";
 import { legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
 import "./legal-editor.css";
 
@@ -91,7 +92,7 @@ export interface LegalHtmlEditorProps {
   mode: LegalEditorMode;
   /** Called once the editor is there, and after every change, with the text as it would be sent. */
   onHtml: (html: string) => void;
-  /** The server's cleaning of pasted HTML, for the Paste HTML window: it stores nothing. */
+  /** The server's cleaning of HTML typed in the source view: it stores nothing. */
   previewHtml: (html: string) => Promise<LegalHtmlPreviewDto>;
 }
 
@@ -197,13 +198,8 @@ function LinkForm({ editor, onClose }: Readonly<{ editor: Editor; onClose: () =>
   );
 }
 
-function Toolbar({
-  editor,
-  disabled,
-  previewHtml,
-}: Readonly<{ editor: Editor; disabled: boolean; previewHtml: (html: string) => Promise<LegalHtmlPreviewDto> }>) {
+function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: boolean }>) {
   const [linkOpen, setLinkOpen] = useState(false);
-  const [pasteOpen, setPasteOpen] = useState(false);
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -221,7 +217,6 @@ function Toolbar({
   useEffect(() => {
     if (disabled) {
       setLinkOpen(false);
-      setPasteOpen(false);
     }
   }, [disabled]);
 
@@ -275,18 +270,7 @@ function Toolbar({
           disabled={disabled}
           onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))}
         />
-        <ToolbarButton label="Paste HTML" icon="code" pressed={pasteOpen} disabled={disabled} onClick={() => setPasteOpen(true)} />
       </fieldset>
-      <PasteHtmlDialog
-        open={pasteOpen && !disabled}
-        onClose={() => {
-          setPasteOpen(false);
-          editor.commands.focus();
-        }}
-        preview={previewHtml}
-        settle={settleLegalHtml}
-        onApply={(html) => editor.chain().setContent(html, { emitUpdate: true }).run()}
-      />
       {linkOpen && !disabled && <LinkForm editor={editor} onClose={closeLink} />}
     </>
   );
@@ -297,7 +281,15 @@ function Toolbar({
  * LegalTextEditor.tsx): headings, bold, lists and links, and nothing else. The editing surface is a `textbox` that
  * is named by the visible label, and Tab leaves it.
  */
+type EditorView = "editor" | "html";
+
+const VIEW_OPTIONS: ReadonlyArray<SegmentedOption<EditorView>> = [
+  { value: "editor", label: "Editor" },
+  { value: "html", label: "HTML" },
+];
+
 export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, onHtml, previewHtml }: Readonly<LegalHtmlEditorProps>) {
+  const [view, setView] = useState<EditorView>("editor");
   const onHtmlRef = useRef(onHtml);
   useEffect(() => {
     onHtmlRef.current = onHtml;
@@ -333,10 +325,24 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
   if (!editor) return null;
   return (
     <div className="legal-editor-field">
-      {mode !== "view" && <Toolbar editor={editor} disabled={mode === "busy"} previewHtml={previewHtml} />}
-      <div className="legal-editor-surface">
-        <EditorContent editor={editor} />
-      </div>
+      <Segmented ariaLabel="Text view" className="legal-editor-views" disabled={mode === "busy"} value={view} onChange={setView} options={VIEW_OPTIONS} />
+      {view === "html" ? (
+        <HtmlSourcePane
+          initialSource={serializeLegalEditor(editor)}
+          readOnly={mode !== "edit"}
+          labelledBy={labelledBy}
+          preview={previewHtml}
+          settle={settleLegalHtml}
+          onApply={(html) => editor.chain().setContent(html, { emitUpdate: true }).run()}
+        />
+      ) : (
+        <>
+          {mode !== "view" && <Toolbar editor={editor} disabled={mode === "busy"} />}
+          <div className="legal-editor-surface">
+            <EditorContent editor={editor} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -136,3 +136,28 @@
   text-underline-offset: 2px;
   cursor: text;
 }
+
+/* The choice between the editor and the HTML source sits at the right end, above the toolbar. */
+.legal-editor-views {
+  align-self: flex-end;
+}
+
+.legal-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.legal-source__field {
+  min-height: 16rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  /* One tag on a line stays on its line: a long line scrolls sideways. */
+  white-space: pre;
+}
+
+.legal-source__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
