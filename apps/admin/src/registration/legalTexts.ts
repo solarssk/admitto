@@ -82,14 +82,14 @@ export function planCopy(
   return { steps, consentsAfter, overLimit: consentsAfter > maxConsents };
 }
 
-/** The key a new consent is saved under, made from the label of its checkbox: `Photo consent` gives `photo_consent`, and a
- * second one with the same label gives `photo_consent_2`. Empty when the label has no letter or digit to make it from. */
+/** The key a new consent is saved under, made from the label of its checkbox: `Photo consent` gives `photo-consent`, and a
+ * second one with the same label gives `photo-consent-2`. Empty when the label has no letter or digit to make it from. */
 export function consentKeyFromTitle(title: string, usedKeys: ReadonlySet<string>): string {
-  const base = slugifyItemKey(title).slice(0, CONSENT_KEY_MAX_CHARS).replace(/_+$/, "");
+  const base = slugifyItemKey(title).replaceAll("_", "-").slice(0, CONSENT_KEY_MAX_CHARS).replace(/-+$/, "");
   if (base === "" || !usedKeys.has(base)) return base;
   for (let n = 2; n < 100; n++) {
-    const suffix = `_${n}`;
-    const candidate = `${base.slice(0, CONSENT_KEY_MAX_CHARS - suffix.length).replace(/_+$/, "")}${suffix}`;
+    const suffix = `-${n}`;
+    const candidate = `${base.slice(0, CONSENT_KEY_MAX_CHARS - suffix.length).replace(/-+$/, "")}${suffix}`;
     if (!usedKeys.has(candidate)) return candidate;
   }
   return "";

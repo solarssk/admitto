@@ -120,7 +120,7 @@ describe("consentKeyFromTitle", () => {
   const used = new Set(["photo"]);
 
   it("makes the key from the label", () => {
-    expect(consentKeyFromTitle("  Photos & Video! ", used)).toBe("photos_video");
+    expect(consentKeyFromTitle("  Photos & Video! ", used)).toBe("photos-video");
     expect(consentKeyFromTitle("Zdjęcia", used)).toBe("zdjecia");
   });
 
@@ -130,18 +130,18 @@ describe("consentKeyFromTitle", () => {
   });
 
   it("adds a number when the event has a consent with the key", () => {
-    expect(consentKeyFromTitle("Photo", used)).toBe("photo_2");
-    expect(consentKeyFromTitle("Photo", new Set(["photo", "photo_2"]))).toBe("photo_3");
+    expect(consentKeyFromTitle("Photo", used)).toBe("photo-2");
+    expect(consentKeyFromTitle("Photo", new Set(["photo", "photo-2"]))).toBe("photo-3");
   });
 
   it("keeps to 40 characters, with or without the number", () => {
     const long = "a".repeat(60);
     expect(consentKeyFromTitle(long, used)).toBe("a".repeat(40));
-    expect(consentKeyFromTitle(long, new Set(["a".repeat(40)]))).toBe(`${"a".repeat(38)}_2`);
+    expect(consentKeyFromTitle(long, new Set(["a".repeat(40)]))).toBe(`${"a".repeat(38)}-2`);
   });
 
   it("gives up when a hundred keys are taken", () => {
-    const taken = new Set(["photo", ...Array.from({ length: 98 }, (_, i) => `photo_${i + 2}`)]);
+    const taken = new Set(["photo", ...Array.from({ length: 98 }, (_, i) => `photo-${i + 2}`)]);
     expect(consentKeyFromTitle("photo", taken)).toBe("");
   });
 });

@@ -392,7 +392,7 @@ describe("RegistrationLegalTab: opening a text", () => {
 
     fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "Photo" } });
 
-    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo_2");
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo-2");
   });
 
   it("reads the list again after a save, and shows the new state when the person goes back", async () => {

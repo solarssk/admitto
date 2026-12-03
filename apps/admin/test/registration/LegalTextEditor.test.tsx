@@ -488,7 +488,7 @@ describe("LegalTextEditor: a new extra consent", () => {
     expect(isOff(button("Save"))).toBe(true);
 
     fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Photo" } });
-    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo_2");
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo-2");
   });
 
   it("cannot be saved when the name has nothing to make an address from", async () => {
