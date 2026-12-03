@@ -226,7 +226,7 @@ describe("RegistrationLegalTab: the list", () => {
     expect(within(consentRow!).getAllByText("Draft").length).toBeGreaterThan(0);
     expect(noticeRow!.textContent).toContain("Tells guests how their data is used. Linked from the form.");
     expect(termsRow!.textContent).toContain("Not written yet. Registration cannot open without it.");
-    expect(consentRow!.textContent).toContain("Key: photo");
+    expect(consentRow!.textContent).toContain("ID: photo");
   });
 
   it("has one visible action in a row, Edit or Write, and the vertical kebab", async () => {
@@ -373,26 +373,26 @@ describe("RegistrationLegalTab: opening a text", () => {
     expect(fetchLegalDocument).not.toHaveBeenCalled();
   });
 
-  it("opens a new consent with a key to fill in", async () => {
+  it("opens a new consent with the label to fill in and its ID", async () => {
     renderTab();
     await listLoaded();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
 
-    expect(await screen.findByRole("textbox", { name: "Key" })).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Checkbox label" })).toBeTruthy();
+    expect(await screen.findByRole("textbox", { name: "Checkbox label" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "ID" }) as HTMLInputElement).readOnly).toBe(true);
     expect(screen.getByText("Extra consent")).toBeTruthy();
   });
 
-  it("refuses a key the event already has", async () => {
+  it("numbers the ID when the event already has one like it", async () => {
     fetchLegalDocuments.mockResolvedValue(answer([privacy, photo]));
     renderTab();
     await listLoaded();
     fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
 
-    fireEvent.change(await screen.findByRole("textbox", { name: "Key" }), { target: { value: "photo" } });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Checkbox label" }), { target: { value: "Photo" } });
 
-    expect(screen.getByText("This event already has a consent with this key.")).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "ID" }) as HTMLInputElement).value).toBe("photo_2");
   });
 
   it("reads the list again after a save, and shows the new state when the person goes back", async () => {

@@ -27,9 +27,8 @@ import { assertPresent } from "../utils/assert-present.js";
 import { SLOW_NOTICE_MS } from "../utils/loading-timing.js";
 import { normalizeLegalHtml } from "./legalHtml.js";
 import {
-  CONSENT_KEY_MAX_CHARS,
   KIND_LABEL,
-  consentKeyProblem,
+  consentKeyFromTitle,
   consentTarget,
   defaultTitle,
   legalFormState,
@@ -102,56 +101,51 @@ function FormNotices({ changed, lossy }: Readonly<{ changed: boolean; lossy: boo
 
 interface FormFieldsProps {
   kind: LegalTextTarget["kind"];
-  /** The key of a consent that is already saved. */
-  savedKey: string | null;
-  isNewConsent: boolean;
-  keyText: string;
-  keyProblem: string | undefined;
+  /** The ID of a consent: made from the label while it is new, the saved one after. */
+  idText: string;
+  /** True when a new consent's label has nothing an ID can be made from. */
+  idMissing: boolean;
   title: string;
   titleMax: number;
   /** A save is on its way: the fields cannot be typed in. */
   saving: boolean;
   /** An archived event: nothing can be changed. */
   archived: boolean;
-  onKey: (value: string) => void;
   onTitle: (value: string) => void;
 }
 
-/** The key (a consent that is being added, or the key of one that is saved) and the title of the text. */
-function FormFields({ kind, savedKey, isNewConsent, keyText, keyProblem, title, titleMax, saving, archived, onKey, onTitle }: Readonly<FormFieldsProps>) {
+/** The title of the text and, for a consent, its ID: made from the label while the consent is new, then fixed. */
+function FormFields({ kind, idText, idMissing, title, titleMax, saving, archived, onTitle }: Readonly<FormFieldsProps>) {
   const isConsent = kind === "consent";
+  const labelProblem = idMissing ? "Use at least one letter or digit, so the consent can get an ID." : undefined;
   return (
-    <>
-      {isNewConsent && (
-        <Input
-          label="Key"
-          value={keyText}
-          maxLength={CONSENT_KEY_MAX_CHARS}
-          autoComplete="off"
-          placeholder="photo-consent"
-          hint="Part of the page address, and what a guest's consent is recorded under. It cannot be changed later."
-          error={keyProblem}
-          readOnly={saving}
-          disabled={archived}
-          onChange={(event) => onKey(event.target.value)}
-        />
-      )}
-      {isConsent && !isNewConsent && <p className="at-hint">Key: {savedKey}</p>}
+    <div className={isConsent ? "legal-consent-row" : undefined}>
       <Input
         label={isConsent ? "Checkbox label" : "Title"}
         value={title}
         maxLength={titleMax}
         autoComplete="off"
+        placeholder={isConsent ? "Photo consent" : undefined}
         hint={
           isConsent
             ? "Guests read this next to the checkbox. It is also the title of the page the checkbox links to."
             : "The title of the page guests read, and its tab when the event has more than one text."
         }
+        error={labelProblem}
         readOnly={saving}
         disabled={archived}
         onChange={(event) => onTitle(event.target.value)}
       />
-    </>
+      {isConsent && (
+        <Input
+          label="ID"
+          value={idText}
+          readOnly
+          disabled={archived}
+          hint="Made from the label. It cannot be changed later."
+        />
+      )}
+    </div>
   );
 }
 
@@ -240,7 +234,6 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   const hintId = useId();
   const [saved, setSaved] = useState<LegalDocumentWithContentDto | null>(initial);
   const [title, setTitle] = useState(initial?.title ?? defaultTitle(target.kind));
-  const [keyText, setKeyText] = useState("");
   // The text as the editor reports it ("" for none), and what it reported when this text was loaded: the difference is the edit.
   const [html, setHtml] = useState<string | null>(null);
   const [baseline, setBaseline] = useState<string | null>(null);
@@ -258,7 +251,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   const [discardOpen, setDiscardOpen] = useState(false);
 
   const isNewConsent = newConsent && saved === null;
-  const keyProblem = isNewConsent ? consentKeyProblem(keyText, usedKeys) : undefined;
+  const keyText = isNewConsent ? consentKeyFromTitle(title, usedKeys) : "";
   const { dirty, empty, tooLong, canSave } = legalFormState({
     title,
     savedTitle: saved?.title ?? defaultTitle(target.kind),
@@ -267,7 +260,6 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     contentLimit: limits.content_chars,
     isNewConsent,
     keyText,
-    keyProblem,
   });
   const busy = saving || publishing || deleting;
 
@@ -364,15 +356,12 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
           <FormNotices changed={changed} lossy={lossy} />
           <FormFields
             kind={target.kind}
-            savedKey={saved?.key ?? target.key}
-            isNewConsent={isNewConsent}
-            keyText={keyText}
-            keyProblem={keyProblem}
+            idText={isNewConsent ? keyText : (saved?.key ?? target.key ?? "")}
+            idMissing={isNewConsent && title.trim() !== "" && keyText === ""}
             title={title}
             titleMax={limits.title_chars}
             saving={saving}
             archived={archived}
-            onKey={setKeyText}
             onTitle={setTitle}
           />
           <div className="at-field">

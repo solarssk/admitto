@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { LegalDocumentDto } from "../../src/api/types.js";
 import {
   CONSENT_KEY_PATTERN,
-  consentKeyProblem,
+  consentKeyFromTitle,
   consentTarget,
   defaultTitle,
   legalFormState,
@@ -116,20 +116,33 @@ describe("planCopy", () => {
   });
 });
 
-describe("consentKeyProblem", () => {
+describe("consentKeyFromTitle", () => {
   const used = new Set(["photo"]);
 
-  it("says nothing about a key that is not typed yet, or one that is fine", () => {
-    expect(consentKeyProblem("", used)).toBeUndefined();
-    expect(consentKeyProblem("video", used)).toBeUndefined();
+  it("makes the key from the label", () => {
+    expect(consentKeyFromTitle("  Photos & Video! ", used)).toBe("photos_video");
+    expect(consentKeyFromTitle("Zdjęcia", used)).toBe("zdjecia");
   });
 
-  it.each(["Photo", "-photo", "photo consent", "a".repeat(41)])("says what the rule is for %j", (key) => {
-    expect(consentKeyProblem(key, used)).toMatch(/^Use lowercase letters, digits, hyphens and underscores, up to 40 characters/);
+  it("gives nothing for a label with no letter or digit", () => {
+    expect(consentKeyFromTitle("", used)).toBe("");
+    expect(consentKeyFromTitle("!!!", used)).toBe("");
   });
 
-  it("says when the event has a consent with the key", () => {
-    expect(consentKeyProblem("photo", used)).toBe("This event already has a consent with this key.");
+  it("adds a number when the event has a consent with the key", () => {
+    expect(consentKeyFromTitle("Photo", used)).toBe("photo_2");
+    expect(consentKeyFromTitle("Photo", new Set(["photo", "photo_2"]))).toBe("photo_3");
+  });
+
+  it("keeps to 40 characters, with or without the number", () => {
+    const long = "a".repeat(60);
+    expect(consentKeyFromTitle(long, used)).toBe("a".repeat(40));
+    expect(consentKeyFromTitle(long, new Set(["a".repeat(40)]))).toBe(`${"a".repeat(38)}_2`);
+  });
+
+  it("gives up when a hundred keys are taken", () => {
+    const taken = new Set(["photo", ...Array.from({ length: 98 }, (_, i) => `photo_${i + 2}`)]);
+    expect(consentKeyFromTitle("photo", taken)).toBe("");
   });
 });
 
@@ -142,7 +155,6 @@ describe("legalFormState", () => {
     contentLimit: 100,
     isNewConsent: false,
     keyText: "",
-    keyProblem: undefined,
   };
   const state = (input: Partial<LegalFormInput>) => legalFormState({ ...base, ...input });
 
@@ -150,11 +162,9 @@ describe("legalFormState", () => {
     expect(state({})).toEqual({ dirty: false, empty: false, tooLong: false, canSave: false });
   });
 
-  it("is changed by the title, by the words, and (for a new consent) by the key", () => {
+  it("is changed by the title and by the words", () => {
     expect(state({ title: "How we use your data" }).dirty).toBe(true);
     expect(state({ html: "<p>More words</p>" }).dirty).toBe(true);
-    expect(state({ isNewConsent: true, keyText: "p" }).dirty).toBe(true);
-    expect(state({ keyText: "p" }).dirty).toBe(false);
   });
 
   it("is not changed before the editor has reported, however the title compares", () => {
@@ -171,13 +181,12 @@ describe("legalFormState", () => {
     ["no words", { html: "", baseline: "<p>Words</p>" }],
     ["too many characters", { html: "x".repeat(101), baseline: "<p>Words</p>" }],
     ["a title that is only spaces", { title: "   " }],
-    ["a new consent with no key", { isNewConsent: true, title: "Photos", html: "<p>I agree</p>", baseline: "", keyText: "" }],
-    ["a new consent with a key that is refused", { isNewConsent: true, title: "Photos", html: "<p>I agree</p>", baseline: "", keyText: "Photo", keyProblem: "no" }],
+    ["a new consent with no ID", { isNewConsent: true, title: "Photos", html: "<p>I agree</p>", baseline: "", keyText: "" }],
   ])("cannot be saved with %s", (_name, input) => {
     expect(state(input).canSave).toBe(false);
   });
 
-  it("can save a new consent with a key that is accepted", () => {
+  it("can save a new consent with an ID", () => {
     expect(state({ isNewConsent: true, title: "Photos", html: "<p>I agree</p>", baseline: "", keyText: "photo" }).canSave).toBe(true);
   });
 

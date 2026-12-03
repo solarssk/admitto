@@ -189,3 +189,17 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* A consent: the label of the checkbox and the ID made from it share a line, the label taking the room. They stack on a phone. */
+.legal-consent-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 640px) {
+  .legal-consent-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
