@@ -36,7 +36,7 @@ own database, secrets, and operator access.
 | **PostgreSQL** | Primary data store (not exposed to the public internet) |
 | **Redis** (required, password-protected) | Rate limiting, live-update pub/sub between worker and application, caches, shared PassCreator call pacing. Sessions are stored in PostgreSQL, not Redis. What the keys and messages contain: [DATA-PROTECTION.md](../../DATA-PROTECTION.md#redis) |
 | **Worker container** | Same image as the application, exactly one replica, no listening port. Sends queued mail, runs imports/exports, bounce ingest, wallet jobs and scheduled retention purges |
-| **Migration job** | One-shot `migrate` service that applies schema changes before the application starts. Run only one at a time per database, see [Container startup](../../deploy/README.md#container-startup-entrypoint) |
+| **Migration step** | Runs inside the `app` container and applies schema changes before the web server starts. Run only one `app` per database, see [Container startup](../../deploy/README.md#container-startup-entrypoint) |
 | **Internal reverse proxy** | Bundled in compose; publishes loopback port to the host |
 | **Edge TLS / public routing** | Customer reverse proxy, load balancer, or CDN |
 | **DNS** | Customer-controlled |
@@ -129,7 +129,7 @@ Checklist for IT: [An event's own address for guests](../../deploy/README.md#an-
 1. Take a manual database backup (see `deploy/README.md`).
 2. Pull the new container image tag.
 3. Update compose image reference.
-4. Restart stack - the one-shot `migrate` service applies schema changes; there is no automatic pre-migration dump.
+4. Restart stack - the `app` container applies schema changes when it starts; there is no automatic pre-migration dump.
 5. Verify health endpoints.
 
 Rollback: previous image tag (no schema change) or database restore from your pre-upgrade backup or a nightly dump.

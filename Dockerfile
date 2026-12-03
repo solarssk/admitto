@@ -157,7 +157,7 @@ COPY --chown=node:node --from=builder /app/apps/web/scripts/prefetch-geo-db.mjs 
 
 COPY --chmod=755 deploy/docker-entrypoint.sh ./deploy/docker-entrypoint.sh
 
-# Non-root always — no compose service (app, migrate, or worker) runs as root (ADR 0043).
+# Non-root always — no compose service (app or worker) runs as root (ADR 0043).
 USER node
 
 ENV NODE_ENV=production

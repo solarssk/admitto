@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { checkFixHint } from "../../src/pages/wizard/checkFixHints.js";
 
 describe("checkFixHint", () => {
-  it("does not claim migrations run on app container start (they run in the separate migrate service)", () => {
+  it("does not claim migrations run on app container start (the app container applies them when it starts, before it serves)", () => {
     const hint = checkFixHint("database");
     expect(hint).not.toMatch(/migrations run automatically on app container start/);
-    expect(hint).toMatch(/migrate service/);
+    expect(hint).toMatch(/app container applies migrations when it starts/);
   });
 
   it("does not offer Settings as an equal alternative to BASE_URL, or claim boot enforcement", () => {

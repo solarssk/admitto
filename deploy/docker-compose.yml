@@ -1,36 +1,8 @@
 services:
-  # One-shot: migration status check, `migrate deploy`, and backfills - steps that must complete
-  # before the web server accepts traffic. The `app` service below only starts once this exits 0.
-  # Runs as the same non-root `node` user as `app`/`worker` (ADR 0043 - backup is the operator's
-  # responsibility, not a step here; see the `db-backup` service and deploy/README.md for the
-  # nightly/pre-upgrade backup runbook). Retention runs on the Admitto worker (ADR 0042).
-  migrate:
-    image: ${ADMITTO_IMAGE:-ghcr.io/solarssk/admitto:local}
-    build:
-      context: ..
-      dockerfile: Dockerfile
-    command: ["migrate"]
-    # Disables the image's inherited HEALTHCHECK (a port-3000 HTTP probe meant for `app`'s server) -
-    # this container never listens on anything, so that probe can only ever report false-unhealthy
-    # while a slow backfill is still legitimately running.
-    healthcheck:
-      disable: true
-    env_file: .env
-    environment:
-      NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
-      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379
-      EMERGENCY_EXPORT_DIR: /app/emergency-exports
-    volumes:
-      - ./emergency-exports:/app/emergency-exports
-    depends_on:
-      db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - internal
-
+  # `app` applies pending migrations and the idempotent backfills before it starts the web server
+  # (deploy/docker-entrypoint.sh, `serve`), so the image and the database schema cannot get out of
+  # step. Backup is the operator's responsibility (ADR 0043; see the `db-backup` service and
+  # deploy/README.md for the nightly/pre-upgrade backup runbook). Run exactly ONE `app` replica.
   app:
     image: ${ADMITTO_IMAGE:-ghcr.io/solarssk/admitto:local}
     build:
@@ -59,8 +31,6 @@ services:
       # either way.
       - ./geoip-data:/app/data/geoip-custom
     depends_on:
-      migrate:
-        condition: service_completed_successfully
       db:
         condition: service_healthy
       redis:
@@ -70,7 +40,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 90s
+      # Migrations and backfills run before the server listens; a slow upgrade must not count as unhealthy.
+      start_period: 300s
     restart: unless-stopped
     networks:
       - internal
@@ -149,8 +120,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      # Healthy only after `app` has applied the migrations, so the worker never runs on an old schema.
       app:
-        condition: service_started
+        condition: service_healthy
     deploy:
       replicas: 1
     networks:
@@ -184,6 +156,6 @@ networks:
 
 volumes:
   postgres_data:
-  # Name predates ADR 0043; only `db-backup`'s nightly dumps write here now (`migrate` no longer
-  # backs up before applying a schema change - see the `migrate` service comment above).
+  # Name predates ADR 0043; only `db-backup`'s nightly dumps write here now (`app` does not
+  # back up before applying a schema change - see the comment above the `app` service).
   migration_backups:

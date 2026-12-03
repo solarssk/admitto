@@ -720,7 +720,7 @@ These are separate from rate limits.
 
 **Residual risk.**
 
-- The default deploy topology pins `TRUSTED_PROXY_CIDRS` to the whole `internal` compose network subnet, not just the `proxy` container's individual address. So a compromise of another container on that same network (`db`, `redis`, `migrate`, `worker`) could still inject these headers.
+- The default deploy topology pins `TRUSTED_PROXY_CIDRS` to the whole `internal` compose network subnet, not just the `proxy` container's individual address. So a compromise of another container on that same network (`db`, `redis`, `worker`) could still inject these headers.
 - Narrowing to a single pinned container IP was judged not worth the added operational fragility (static IPs in Compose).
 - This subnet-level allowlist is still a materially smaller trust boundary than "any direct connection."
 
@@ -840,8 +840,8 @@ Separately, event-level dedicated mail transport also requires superadmin (match
   - `EMAIL_DELIVERY_SNAPSHOT_RETENTION_DAYS` overrides that window for the worker, `admitto retention run` and the standalone `nullify-delivery-snapshots` command alike.
   - Preview with `docker compose exec app node packages/mail-delivery/dist/cli.js nullify-delivery-snapshots --dry-run`.
 - **Container privilege:**
-  - The production image runs as the unprivileged `node` user (UID 1000) for `migrate`, `app`, and `worker`.
-  - Schema migration is a one-shot `migrate` compose service; database dumps are **not** written during migrate.
+  - The production image runs as the unprivileged `node` user (UID 1000) for `app` and `worker`.
+  - Schema migration runs in the `app` container before it serves; database dumps are **not** written during migration.
   - Operators take a pre-upgrade dump, and the nightly `db-backup` service writes scheduled dumps to a volume that `app` does not mount. So a compromised application process cannot read or tamper with those dumps.
 
 ---

@@ -40,7 +40,7 @@ function databaseGuidance(check: HealthCheckRowDto): HealthCheckGuidance | null 
         cause: "A new version was installed, but its database update has not run yet.",
         impact: "The database has not been updated for this version of Admitto.",
         nextStep:
-          "Run the pending database update. In Docker Compose that is the migrate service, so start it and read its log.",
+          "Run the pending database update. In Docker Compose the app container applies it when it starts, so restart it and read its log.",
       };
     }
     return null;

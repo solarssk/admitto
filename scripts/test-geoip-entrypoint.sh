@@ -86,6 +86,13 @@ assert_eq "$(cat "$data_dir/.maxmind-key-sha256")" "$(printf '%s' key-a | sha256
 assert_eq "$(cat "$data_dir/fake-dataset-fields")" "$IMAGE_FIELDS" "scenario A: the fetch asks for the field list the image reads"
 assert_eq "$(cat "$data_dir/.maxmind-fields")" "$IMAGE_FIELDS" "scenario A: fields marker records that list"
 assert_eq "$(grep -c "$PREFETCH_SCRIPT" "$calls")" "1" "scenario A: prefetch called once"
+deploy_line="$(grep -n "migrate deploy" "$calls" | head -1 | cut -d: -f1)"
+serve_line="$(grep -n "apps/web/dist/src/index.js" "$calls" | head -1 | cut -d: -f1)"
+if [[ -z "$deploy_line" || -z "$serve_line" || "$deploy_line" -ge "$serve_line" ]]; then
+  echo "FAIL: scenario A: migrations must run before the server starts (deploy line [$deploy_line], server line [$serve_line])" >&2
+  exit 1
+fi
+echo "ok: scenario A: migrations run before the server starts"
 assert_file_missing "$tmpdir/a.staging" "scenario A: staging dir cleaned up"
 assert_eq "$(cat "$data_dir/fake-dataset-tmp-dir")" "$tmpdir/a.download" "scenario A: the fetch keeps its download files next to the staging dir, not in node_modules"
 assert_eq "$(cat "$data_dir/fake-dataset-download-type")" "false" "scenario A: the library is told to delete its download files"
