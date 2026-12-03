@@ -182,7 +182,7 @@ function CheckInStreamBanners({
   streamStatus: StreamStatus;
 }>) {
   return (
-    <div className="at-flow">
+    <div className="at-flow at-flow--end">
       {canAct && streamStatus === "auth_error" && (
         <Notice variant="warning" as="output">
           Live updates unavailable. Check access
