@@ -5,6 +5,7 @@ import {
   LEGAL_HTML_ALLOWED_TAGS,
   LEGAL_HTML_FOLDED_TAGS,
   cleanUntilStable,
+  describeLegalHtmlLoss,
   legalHtmlHasVisibleText,
   sanitizeLegalHtml as sanitizeOrRefuse,
 } from "../../src/legal/sanitize-legal-html.js";
@@ -803,5 +804,43 @@ describe("sanitizeLegalHtml returns", () => {
     expect(sanitizeOrRefuse("<p>x</p>")).toBe("<p>x</p>");
     expect(sanitizeOrRefuse("")).toBe("");
     expect(sanitizeOrRefuse("<script>alert(1)</script>")).toBe("");
+  });
+});
+
+describe("describeLegalHtmlLoss", () => {
+  it("says nothing about a text that is already inside the allowlist", () => {
+    expect(describeLegalHtmlLoss('<h2>Title</h2><p>Hi <strong>there</strong> <a href="https://example.com/a">link</a></p><ul><li>one</li></ul>')).toEqual([]);
+  });
+
+  it("counts a table once, however many cells it has, and an image per image", () => {
+    const html = "<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table><table><tr><td>e</td></tr></table>" +
+      '<p><img src="data:image/png;base64,AAAA"><img src="https://example.com/a.png"></p>';
+    expect(describeLegalHtmlLoss(html)).toEqual([
+      { kind: "tables", count: 2 },
+      { kind: "images", count: 2 },
+    ]);
+  });
+
+  it("counts embedded content: scripts, frames, objects and forms", () => {
+    const html = '<script>x()</script><iframe src="https://evil.example"></iframe><object data="x"></object><embed src="x"><form><input></form>';
+    expect(describeLegalHtmlLoss(html)).toEqual([{ kind: "embedded_content", count: 5 }]);
+  });
+
+  it("counts style attributes and styling elements as formatting", () => {
+    const html = '<p style="color:red">a</p><span style="font-size:20px">b</span><font color="red">c</font><u>d</u>';
+    expect(describeLegalHtmlLoss(html)).toEqual([{ kind: "formatting", count: 4 }]);
+  });
+
+  it("counts a link that keeps no safe address, but not a safe one", () => {
+    const html = '<a href="https://example.com/ok">ok</a><a href="tel:+48123456789">call</a><a name="x">anchor</a><a href="https://trusted.example@evil.example">x</a>';
+    expect(describeLegalHtmlLoss(html)).toEqual([{ kind: "links", count: 3 }]);
+  });
+
+  it("does not list elements that only wrap text, since their text stays", () => {
+    expect(describeLegalHtmlLoss("<div><span>Hello</span></div>")).toEqual([]);
+  });
+
+  it("reads input the way a save does, so control characters do not hide an element", () => {
+    expect(describeLegalHtmlLoss("<p>a</p><ta\u0001ble><tr><td>b</td></tr></table>")).toEqual([{ kind: "tables", count: 1 }]);
   });
 });

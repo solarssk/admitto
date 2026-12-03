@@ -630,3 +630,66 @@ describe("DELETE", () => {
     });
   });
 });
+
+describe("POST preview", () => {
+  const previewUrl = (eventId: string) => `/api/admin/events/${eventId}/legal-html/preview`;
+  const preview = (eventId: string, body: unknown, cookie?: string) =>
+    request(previewUrl(eventId), { method: "POST", body, ...(cookie === undefined ? {} : { cookie }) });
+
+  it("answers the cleaned HTML and what was taken out, and stores nothing", async () => {
+    const res = await preview(EVENT_A, {
+      content_html: '<h1>Title</h1><table><tr><td>a</td></tr></table><p style="color:red">Hi <b>there</b></p><script>alert(1)</script>',
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      content_html: "<h2>Title</h2>a<p>Hi <strong>there</strong></p>",
+      removed: [
+        { kind: "tables", count: 1 },
+        { kind: "embedded_content", count: 1 },
+        { kind: "formatting", count: 1 },
+      ],
+    });
+    expect(await prisma.legalDocument.count({ where: { event_id: EVENT_A } })).toBe(0);
+  });
+
+  it("gives back exactly what a save would store for the same HTML", async () => {
+    const html = '<p onclick="x()">Hi <a href="javascript:alert(1)">bad</a> <a href="https://example.com/ok">ok</a></p>';
+    const previewed = (await (await preview(EVENT_A, { content_html: html })).json()) as { content_html: string };
+    const saved = (await (await save(EVENT_A, "privacy-notice", { title: "Notice", content_html: html })).json()) as Dto;
+    expect(previewed.content_html).toBe(saved.content_html);
+  });
+
+  it("lists nothing removed for a text that is already clean, and allows an empty result", async () => {
+    expect(await (await preview(EVENT_A, { content_html: "<p>Fine</p>" })).json()).toEqual({ content_html: "<p>Fine</p>", removed: [] });
+    expect(await (await preview(EVENT_A, { content_html: "<script>x()</script>" })).json()).toEqual({
+      content_html: "",
+      removed: [{ kind: "embedded_content", count: 1 }],
+    });
+  });
+
+  it("is open to an organisation admin and a superadmin, and to an archived event, since it writes nothing", async () => {
+    expect((await preview(EVENT_A, { content_html: "<p>x</p>" }, cookies.superadmin)).status).toBe(200);
+    expect((await preview(EVENT_ARCHIVED, { content_html: "<p>x</p>" })).status).toBe(200);
+  });
+
+  it("refuses an unauthenticated caller, an operator, another organisation and another site", async () => {
+    expect((await preview(EVENT_A, { content_html: "<p>x</p>" }, "")).status).toBe(401);
+    expect((await preview(EVENT_A, { content_html: "<p>x</p>" }, cookies.operator)).status).toBe(403);
+    expect((await preview(EVENT_A, { content_html: "<p>x</p>" }, cookies.adminB)).status).toBe(403);
+    const res = await request(previewUrl(EVENT_A), { method: "POST", body: { content_html: "<p>x</p>" }, headers: { Origin: "https://evil.example" } });
+    expect(res.status).toBe(403);
+  });
+
+  it("answers 400 for JSON it cannot read and for a body of the wrong shape", async () => {
+    expect((await request(previewUrl(EVENT_A), { method: "POST", body: "{not json" })).status).toBe(400);
+    expect((await preview(EVENT_A, {})).status).toBe(400);
+    expect((await preview(EVENT_A, { content_html: 5 })).status).toBe(400);
+    expect((await preview(EVENT_A, { content_html: "<p>x</p>", extra: true })).status).toBe(400);
+  });
+
+  it("caps the body like a save does", async () => {
+    const res = await request(previewUrl(EVENT_A), { method: "POST", body: { content_html: "x".repeat(600 * 1024) } });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "request too large" });
+  });
+});

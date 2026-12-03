@@ -273,6 +273,7 @@ import {
   handlePublishLegalDocument,
   handleUnpublishLegalDocument,
   handleDeleteLegalDocument,
+  handlePreviewLegalHtml,
 } from "./admin/legal-documents-routes.js";
 import {
   handleCountEventRegistrations,
@@ -2150,6 +2151,9 @@ export function createApp(options: CreateAppOptions = {}) {
     jsonPostCsrf,
     staffAdminGate,
     guardArchivedEvent((c) => handleDeleteEventCustomField(c, db)),
+  );
+  app.post("/api/admin/events/:eventId/legal-html/preview", jsonPostCsrf, staffAdminGate, legalDocumentBodyLimit, (c) =>
+    handlePreviewLegalHtml(c, db),
   );
   app.get("/api/admin/events/:eventId/legal-documents", staffAdminGate, (c) => handleListLegalDocuments(c, db));
   app.get("/api/admin/events/:eventId/legal-documents/:ref", staffAdminGate, (c) => handleGetLegalDocument(c, db));
