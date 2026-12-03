@@ -206,10 +206,6 @@
   color: var(--text-primary);
 }
 
-.account-warn-block {
-  margin-bottom: var(--space-3, 0.75rem);
-}
-
 .account-auth-backup {
   background: var(--status-warn-tint);
   border: 1px solid var(--status-warn);

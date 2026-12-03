@@ -93,7 +93,7 @@ export function EventPasswordDialog({
     <dialog className="add-attendee-modal" open aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div className="add-attendee-modal__panel add-attendee-modal__panel--w560" ref={panelRef}>
-        <form className="add-attendee-modal__scroll at-scroll" onSubmit={(event) => void submit(event)}>
+        <form className="add-attendee-modal__scroll at-flow at-scroll" onSubmit={(event) => void submit(event)}>
           <h2 className="add-attendee-modal__title" id={titleId}>
             {hasPassword ? "Change the event password" : "Set the event password"}
           </h2>

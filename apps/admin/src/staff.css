@@ -1374,15 +1374,6 @@ html:not(.icons-ready) .ti {
 }
 
 /* Check-in v2 layout */
-/* Notice's own base rule (components.css) resets `margin: 0` at the same specificity (one
- * class) as this - which one wins was down to CSS bundle order, and lost here (PO report: the
- * warning-styled stream banner had no bottom gap, while .ck-connection below - a plain div, not
- * a Notice, so nothing to fight - correctly had its own). Combining both classes in the selector
- * guarantees this wins regardless of bundle order. */
-.at-notice.check-in__offline-banner {
-  margin-bottom: var(--space-3);
-}
-
 .ck-layout {
   display: grid;
   grid-template-columns: 1fr 400px;
@@ -6062,17 +6053,6 @@ output.mail-field-hint {
   flex: 1 1 12rem;
 }
 
-/* Live-refresh degraded banner (Audit/Security "Live" toggle) - same warning treatment as
-   SystemLogsPanel's own .system-log-panel__poll-warning, just scoped under audit-log-* since
-   it sits inside AuditLogPanel's own toolbar/list stack instead of System's console shell.
-   Now the shared Notice component (@admitto/ui, warning variant), which owns the border/
-   background/color/icon. Only the bottom spacing to the list/table below survives here, since
-   Notice itself is margin: 0 (its layout contract expects a flex/grid gap parent, which this
-   plain block stack doesn't provide). */
-.audit-log-poll-warning {
-  margin-bottom: var(--space-2);
-}
-
 .audit-log-filter--search {
   position: relative;
   flex: 1 1 18rem;
@@ -6608,19 +6588,6 @@ output.mail-field-hint {
   max-width: none;
 }
 
-/* Shown when the live poll has failed several times in a row (endpoint down, lost superadmin
-   role, network outage) - a caution (amber), not danger (red) banner, since the console below
-   still shows genuinely real, just possibly stale, lines - this isn't a hard failure the way the
-   console's own error state is. Now the shared Notice component (@admitto/ui, warning variant),
-   which owns the border/background/color/icon. Only the bottom spacing to the console below
-   survives here, since Notice itself is margin: 0 (its layout contract expects a flex/grid gap
-   parent, which this plain block stack doesn't provide). */
-/* Compound selector - same reasoning as .at-notice.system-log-panel__retention-notice below:
-   a bare single-class selector ties with .at-notice's own `margin: 0` on specificity and loses
-   unpredictably depending on lazy-CSS-chunk load order. */
-.at-notice.system-log-panel__poll-warning {
-  margin-bottom: var(--space-2);
-}
 
 .system-log-panel__console {
   /* Scales with the viewport instead of a fixed 22rem - stayed a fixed size regardless of
@@ -6784,6 +6751,7 @@ output.mail-field-hint {
   justify-content: space-between;
   gap: var(--space-3);
   margin-top: var(--space-3);
+  margin-bottom: var(--space-3);
   font-size: var(--fs-sm);
   color: var(--text-muted);
 }
@@ -6793,13 +6761,6 @@ output.mail-field-hint {
   gap: var(--space-2);
 }
 
-/* Compound selector (not just .system-log-panel__retention-notice) so this reliably beats
-   .at-notice's own `margin: 0` regardless of which lazy-loaded CSS chunk happens to land later
-   in the page's stylesheet order - equal-specificity single-class selectors were losing that
-   race unpredictably (PO review, confirmed live via document.styleSheets order). */
-.at-notice.system-log-panel__retention-notice {
-  margin-top: var(--space-5);
-}
 
 /* Event archiving panel */
 .archiving-status {

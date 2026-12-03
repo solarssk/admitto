@@ -253,10 +253,12 @@ function PlaceholderChips({
         </div>
       ))}
       {showWalletNotice && (
-        <Notice variant="info" className="communication-wallet-notice">
-          Wallet chips insert an Add to Wallet badge button. Apple and Google Wallet links are not
-          generated yet, so do not use these badges in messages you send to attendees.
-        </Notice>
+        <div className="at-flow at-flow--end">
+          <Notice variant="info">
+            Wallet chips insert an Add to Wallet badge button. Apple and Google Wallet links are not
+            generated yet, so do not use these badges in messages you send to attendees.
+          </Notice>
+        </div>
       )}
     </>
   );
@@ -431,9 +433,11 @@ export function TemplateEditorCard({
       }
     >
       {systemTemplateName && (
-        <Notice variant="info" className="communication-system-notice">
-          {systemTemplateDescription(systemTemplateName)} {SYSTEM_TEMPLATE_COMMON_NOTE}
-        </Notice>
+        <div className="at-flow at-flow--end">
+          <Notice variant="info">
+            {systemTemplateDescription(systemTemplateName)} {SYSTEM_TEMPLATE_COMMON_NOTE}
+          </Notice>
+        </div>
       )}
 
       {!archived && (
@@ -539,19 +543,22 @@ export function TemplateEditorCard({
         </div>
       </Tooltip>
 
-      {validationErrors.length === 1 && (
-        <Notice variant="error" role="alert" className="communication-errors">
-          {validationErrors[0]}
-        </Notice>
-      )}
-      {validationErrors.length > 1 && (
-        <Notice variant="error" role="alert" className="communication-errors">
-          <ul>
-            {validationErrors.map((msg) => (
-              <li key={msg}>{msg}</li>
-            ))}
-          </ul>
-        </Notice>
+      {validationErrors.length > 0 && (
+        <div className="at-flow at-flow--start at-flow--end">
+          {validationErrors.length === 1 ? (
+            <Notice variant="error" role="alert" className="communication-errors">
+              {validationErrors[0]}
+            </Notice>
+          ) : (
+            <Notice variant="error" role="alert" className="communication-errors">
+              <ul>
+                {validationErrors.map((msg) => (
+                  <li key={msg}>{msg}</li>
+                ))}
+              </ul>
+            </Notice>
+          )}
+        </div>
       )}
 
       <div className="communication-actions">

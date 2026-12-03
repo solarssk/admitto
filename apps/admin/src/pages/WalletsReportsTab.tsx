@@ -907,14 +907,16 @@ export function WalletsReport({ data, walletPlatforms, isActive, onEmptyChange }
           </div>
         </Card>
         <Card title="Provider state">
-          <p className="wallets-description">
-            Every issued pass, grouped by whether it&rsquo;s still managed at the wallet service or removed. History stays here either way.
-          </p>
-          {data.pending_removal > 0 && (
-            <Notice variant="info" className="wallets-pending-removal-notice">
-              {pendingRemovalNote(data.pending_removal)}
-            </Notice>
-          )}
+          <div className="at-flow at-flow--end">
+            <p className="wallets-description">
+              Every issued pass, grouped by whether it&rsquo;s still managed at the wallet service or removed. History stays here either way.
+            </p>
+            {data.pending_removal > 0 && (
+              <Notice variant="info">
+                {pendingRemovalNote(data.pending_removal)}
+              </Notice>
+            )}
+          </div>
           <div className="wallets-adoption">
             <ProviderStateDonut state={data.provider_state} gotPass={data.adoption.got_pass} isActive={isActive} />
             <div className="wallets-adoption__breakdown">

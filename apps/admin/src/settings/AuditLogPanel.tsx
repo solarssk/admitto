@@ -1673,9 +1673,11 @@ function LogView({
       </div>
 
       {pollDegraded && (
-        <PollDegradedNotice className="audit-log-poll-warning" busy={retryBusy} onRetry={() => void retryNow()}>
-          Live updates stopped coming through - the rows below may be out of date.
-        </PollDegradedNotice>
+        <div className="at-flow at-flow--end">
+          <PollDegradedNotice busy={retryBusy} onRetry={() => void retryNow()}>
+            Live updates stopped coming through - the rows below may be out of date.
+          </PollDegradedNotice>
+        </div>
       )}
 
       {listContent}

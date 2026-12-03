@@ -661,10 +661,6 @@
   width: 100%;
 }
 
-.attendee-form__warn {
-  margin-bottom: var(--space-3);
-}
-
 .attendee-restore-force {
   display: flex;
   align-items: center;
@@ -1732,14 +1728,6 @@
 
 .attendees-table-v2__sort-btn--active i {
   color: var(--primary);
-}
-
-/* Notes tab (attendee detail) - now rendered via the shared Notice component (@admitto/ui,
-   info variant), which owns the border/background/color/icon. Only the bottom spacing to the
-   note-composer form below survives here, since Notice itself is margin: 0 (its layout
-   contract expects a flex/grid gap parent, which .at-card__body doesn't provide). */
-.at-notes-hint {
-  margin-bottom: var(--space-3);
 }
 
 .at-notes-form {

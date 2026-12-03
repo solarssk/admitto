@@ -194,7 +194,3 @@
   font-size: var(--fs-xs);
 }
 
-/* Outcome line under Overview (green success or red failure). */
-.delivery-modal-status-notice {
-  margin-top: var(--space-3);
-}

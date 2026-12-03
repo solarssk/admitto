@@ -528,7 +528,6 @@ function LocationSettingsPanelBody({
             <Notice
               variant="warning"
               role="alert"
-              className="location-contact-notice"
               action={
                 isSa && (
                   <Button

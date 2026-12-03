@@ -580,6 +580,21 @@
   }
 }
 
+/* ---------------- Notice spacing in block flow ---------------- */
+/* A Notice has no margin of its own: in a flex or grid parent the parent's gap spaces it, and a margin would double with that gap. A
+   parent that is plain block flow (any element given `at-flow`, never a Card body, which a screen may make a flex column; the last notice takes none, the parent's own padding follows it, unless the parent also has `at-flow--end`, for a run of notices with a block after it) has no gap, so this is the one rule that gives the
+   notice its step to what follows, instead of every screen writing its own margin. Not for a parent that already has a gap. */
+.at-flow > .at-notice:not(:last-child),
+.at-flow--end > .at-notice:last-child {
+  margin-bottom: var(--space-3);
+}
+/* The same step above a notice that follows other content: `at-flow--top` for a parent that holds the content too (the notice comes after a
+   sibling that is not a notice), `at-flow--start` for a wrapper that holds only the notices, the first of which comes after content outside it. */
+.at-flow--top > :not(.at-notice) + .at-notice,
+.at-flow--start > .at-notice:first-child {
+  margin-top: var(--space-3);
+}
+
 /* ---------------- Notice ---------------- */
 .at-notice {
   display: flex;
