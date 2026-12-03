@@ -319,10 +319,6 @@
   margin-top: 0.125rem;
 }
 
-.setup-wizard__check-error-banner {
-  margin-top: 0.75rem;
-}
-
 /* Keep the error action's colour above the shared secondary button, including hover. */
 .at-btn.setup-wizard__check-retry,
 .at-btn.setup-wizard__check-retry:hover:not(:disabled, [aria-disabled="true"]) {

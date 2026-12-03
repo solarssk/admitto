@@ -1,11 +1,5 @@
 /* Event Settings - Location tab. LocationSettingsPanel.tsx + MapPicker.tsx. */
 
-/* Warning banner spacing comes from .settings-field-stack / .settings-card-stack now that
-   Address has a card intro above the fields. */
-.location-contact-notice {
-  margin-top: 0;
-}
-
 /* Leaflet needs an explicit pixel height on its container - it measures the container at mount
    and renders nothing (a grey box) if it is 0px, which it would be with only `width: 100%` and
    no height. ResizeObserver (MapPicker.tsx) keeps it correctly sized after that, including when

@@ -313,10 +313,6 @@ fieldset:disabled .import-dropzone {
   color: var(--text-muted);
 }
 
-.import-warn {
-  margin-bottom: var(--space-4);
-}
-
 /* Neutral framed box, same margin as Invalid/Skipped rows below it — stacking this right under
  * the amber "no valid rows" banner in the same amber tone read as two copies of the same
  * message instead of two distinct things (PO feedback: reusing .import-warn's color here was

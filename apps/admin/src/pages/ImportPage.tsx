@@ -415,7 +415,7 @@ function CapacityBlockedBanner({
   onForceCapacityChange,
 }: Readonly<CapacityBlockedBannerProps>) {
   return (
-    <Notice variant="warning" role="alert" className="import-warn">
+    <Notice variant="warning" role="alert">
       <p>
         Event is at capacity ({capacityBlocked.current}/{capacityBlocked.capacity}).
         {capacityBlocked.incoming != null && (
@@ -532,9 +532,11 @@ function ValidationSummaryCard({
       </div>
 
       {preview.parse.validCount === 0 && (
-        <Notice variant="warning" className="import-warn">
-          No valid rows to import. Fix the file or choose a different file before committing.
-        </Notice>
+        <div className="at-flow at-flow--end">
+          <Notice variant="warning">
+            No valid rows to import. Fix the file or choose a different file before committing.
+          </Notice>
+        </div>
       )}
 
       {preview.parse.warnings.length > 0 && (

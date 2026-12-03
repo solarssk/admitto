@@ -555,10 +555,6 @@
   background-color: transparent;
 }
 
-.communication-errors {
-  margin-top: var(--space-3);
-}
-
 .communication-errors ul {
   margin: 0;
   padding-left: var(--space-4);

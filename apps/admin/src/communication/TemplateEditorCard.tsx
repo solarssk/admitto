@@ -543,19 +543,22 @@ export function TemplateEditorCard({
         </div>
       </Tooltip>
 
-      {validationErrors.length === 1 && (
-        <Notice variant="error" role="alert" className="communication-errors">
-          {validationErrors[0]}
-        </Notice>
-      )}
-      {validationErrors.length > 1 && (
-        <Notice variant="error" role="alert" className="communication-errors">
-          <ul>
-            {validationErrors.map((msg) => (
-              <li key={msg}>{msg}</li>
-            ))}
-          </ul>
-        </Notice>
+      {validationErrors.length > 0 && (
+        <div className="at-flow at-flow--start at-flow--end">
+          {validationErrors.length === 1 ? (
+            <Notice variant="error" role="alert" className="communication-errors">
+              {validationErrors[0]}
+            </Notice>
+          ) : (
+            <Notice variant="error" role="alert" className="communication-errors">
+              <ul>
+                {validationErrors.map((msg) => (
+                  <li key={msg}>{msg}</li>
+                ))}
+              </ul>
+            </Notice>
+          )}
+        </div>
       )}
 
       <div className="communication-actions">

@@ -1538,9 +1538,11 @@ function AttendeeNotesTab({
   const pageCount = Math.max(1, Math.ceil(notesTotal / notesPageSize));
   return (
     <Card padded>
-      <Notice variant="info" className="at-notes-hint">
-        Internal notes are visible to staff only and are never shown to the attendee.
-      </Notice>
+      <div className="at-flow at-flow--end">
+        <Notice variant="info" className="at-notes-hint">
+          Internal notes are visible to staff only and are never shown to the attendee.
+        </Notice>
+      </div>
       <div className="at-notes-form">
         <textarea
           id="attendee-new-note"
@@ -2898,7 +2900,7 @@ export function AttendeeDetailPage() {
   }
 
   return (
-    <section ref={pageRef} key="page" className="attendee-detail-page screen at-fade-in" aria-label="Attendee">
+    <section ref={pageRef} key="page" className="attendee-detail-page screen at-fade-in at-flow" aria-label="Attendee">
       <PageHeader
         title={
           <span className="attendee-detail-title">
@@ -3011,7 +3013,7 @@ export function AttendeeDetailPage() {
           itself instead, otherwise it's stuck behind the modal's opaque backdrop, invisible
           (bot review), and duplicated in the DOM behind it if left unconditional here. */}
       {error && !editMode && <Notice variant="error" role="alert">{error}</Notice>}
-      {itemsWarning && <Notice variant="warning" className="attendee-form__warn">{itemsWarning}</Notice>}
+      {itemsWarning && <Notice variant="warning">{itemsWarning}</Notice>}
 
       <AttendeeStatusStrip
         detail={detail}
@@ -3100,7 +3102,7 @@ export function AttendeeDetailPage() {
       {editMode && (
         <dialog className="attendee-edit-modal" open aria-modal="true" aria-labelledby={editTitleId}>
           <ModalBackdrop />
-          <form ref={editPanelRef} className="attendee-edit-modal__panel" onSubmit={(e) => void handleSave(e)}>
+          <form ref={editPanelRef} className="attendee-edit-modal__panel at-flow" onSubmit={(e) => void handleSave(e)}>
             <h2 id={editTitleId} className="attendee-edit-modal__title">
               <i className="ti ti-pencil" aria-hidden="true" /> Edit attendee
             </h2>
@@ -3117,7 +3119,6 @@ export function AttendeeDetailPage() {
                 variant="warning"
                 role="alert"
                 actionBusy={reloading}
-                className="attendee-form__warn"
                 action={
                   <Button
                     type="button"
@@ -3135,7 +3136,7 @@ export function AttendeeDetailPage() {
               </Notice>
             )}
             {walletPushNoticeVisible && (
-              <Notice variant="info" className="attendee-form__warn">
+              <Notice variant="info">
                 This will also update their installed wallet pass.
               </Notice>
             )}
@@ -3211,7 +3212,7 @@ export function AttendeeDetailPage() {
                     />
                   </div>
                   {emailChanged && (
-                    <Notice variant="warning" className="attendee-form__warn">
+                    <Notice variant="warning">
                       This changes the attendee&apos;s primary address. To send a ticket elsewhere, use Resend ticket.
                     </Notice>
                   )}

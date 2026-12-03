@@ -8,14 +8,8 @@
 }
 
 .attendee-fields-grid > .attendee-fields-grid__full,
-.attendee-fields-grid > .attendee-form__warn,
 .attendee-fields-grid > .custom-data-field--wide {
   grid-column: 1 / -1;
-}
-
-/* A notice in the grid is spaced by the grid's gap. */
-.attendee-fields-grid > .attendee-form__warn {
-  margin-bottom: 0;
 }
 
 @media (max-width: 640px) {

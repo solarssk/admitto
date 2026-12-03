@@ -588,6 +588,12 @@
 .at-flow--end > .at-notice:last-child {
   margin-bottom: var(--space-3);
 }
+/* The same step above a notice that follows other content: `at-flow--top` for a parent that holds the content too (the notice comes after a
+   sibling that is not a notice), `at-flow--start` for a wrapper that holds only the notices, the first of which comes after content outside it. */
+.at-flow--top > :not(.at-notice) + .at-notice,
+.at-flow--start > .at-notice:first-child {
+  margin-top: var(--space-3);
+}
 
 /* ---------------- Notice ---------------- */
 .at-notice {

@@ -6053,17 +6053,6 @@ output.mail-field-hint {
   flex: 1 1 12rem;
 }
 
-/* Live-refresh degraded banner (Audit/Security "Live" toggle) - same warning treatment as
-   SystemLogsPanel's own .system-log-panel__poll-warning, just scoped under audit-log-* since
-   it sits inside AuditLogPanel's own toolbar/list stack instead of System's console shell.
-   Now the shared Notice component (@admitto/ui, warning variant), which owns the border/
-   background/color/icon. Only the bottom spacing to the list/table below survives here, since
-   Notice itself is margin: 0 (its layout contract expects a flex/grid gap parent, which this
-   plain block stack doesn't provide). */
-.audit-log-poll-warning {
-  margin-bottom: var(--space-2);
-}
-
 .audit-log-filter--search {
   position: relative;
   flex: 1 1 18rem;

@@ -1552,9 +1552,11 @@ export function AccountPage({ activeTab = "profile" }: Readonly<{ activeTab?: Ac
       ) : (
         <>
           {account.must_change_password && (
-            <Notice variant="warning" role="alert" className="account-warn-block">
-              You are required to change your password.
-            </Notice>
+            <div className="at-flow at-flow--end">
+              <Notice variant="warning" role="alert">
+                You are required to change your password.
+              </Notice>
+            </div>
           )}
           <form
             className="account-password-form"
@@ -2468,14 +2470,13 @@ export function AccountPage({ activeTab = "profile" }: Readonly<{ activeTab?: Ac
   }
 
   return (
-    <div ref={pageRef}>
+    <div ref={pageRef} className="at-flow">
       {/* Outside the cards (which are busy, and one inert): what a screen reader is told about the pause. */}
       <output className="sr-only">{refreshStatusText(accountRefetch.showIndicator, sessionsRefetch.showIndicator)}</output>
       {refreshError && (
         <Notice
           variant="warning"
           role="alert"
-          className="account-warn-block"
           actionBusy={refreshRetrying}
           action={
             <Button type="button" variant="secondary" size="sm" loading={refreshRetrying} onClick={retryRefresh}>
@@ -2487,7 +2488,7 @@ export function AccountPage({ activeTab = "profile" }: Readonly<{ activeTab?: Ac
         </Notice>
       )}
       {!account.roles.some(isUsableRoleAssignment) && (
-        <Notice variant="warning" role="alert" className="account-warn-block">
+        <Notice variant="warning" role="alert">
           Your account doesn't have any role assigned yet, so there's nothing to access yet. You can still update your password and two-factor settings in the Password tab. Contact an administrator to request access.
         </Notice>
       )}
