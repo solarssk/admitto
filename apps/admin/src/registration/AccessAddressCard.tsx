@@ -6,6 +6,7 @@ import { Button, Card, Notice } from "@admitto/ui";
 import type { CustomDomainDto, RegistrationOwnAddressDto } from "../api/types.js";
 import { ArchivedGuard, type ArchivedGuardEvent } from "../components/ArchivedGuard.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import { Reveal } from "../components/Reveal.js";
 import { formatUtcDateTime } from "../utils/event-dates.js";
 import { addressStatusLine, judgeAddressInput, type AddressTone } from "./ownAddress.js";
 import { useOwnAddress } from "./useOwnAddress.js";
@@ -170,11 +171,13 @@ function AddressControls({
           </div>
         </div>
       </div>
-      {own.error !== null && (
-        <Notice variant="error" role="alert">
-          {own.error}
-        </Notice>
-      )}
+      <Reveal open={own.error !== null}>
+        {own.error !== null && (
+          <Notice variant="error" role="alert">
+            {own.error}
+          </Notice>
+        )}
+      </Reveal>
       <ConfirmDialog
         open={confirmOpen}
         title="Remove the event's own address?"

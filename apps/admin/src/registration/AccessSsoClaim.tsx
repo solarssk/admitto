@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { SSO_CLAIM_NAME_MAX, SSO_CLAIM_VALUE_MAX, SSO_CLAIM_VALUES_MAX } from "@admitto/shared";
 import { Input, Notice } from "@admitto/ui";
+import { Reveal } from "../components/Reveal.js";
 import { keepLastWords } from "../utils/keep-last-words.js";
 import { NO_AUTOFILL_PROPS } from "../utils/no-autofill.js";
 import type { AccessDraft, ClaimErrors } from "./accessSettings.js";
@@ -42,7 +43,7 @@ export function AccessSsoClaim({
   return (
     <div className="access-claim">
       <p className="settings-card-intro">{keepLastWords(INTRO)}</p>
-      {note !== undefined && <Notice variant="info">{keepLastWords(note)}</Notice>}
+      <Reveal open={note !== undefined}>{note !== undefined && <Notice variant="info">{keepLastWords(note)}</Notice>}</Reveal>
       <div className="mail-transport-section">
         {providerField}
         <Input

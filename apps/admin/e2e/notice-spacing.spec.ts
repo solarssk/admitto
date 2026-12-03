@@ -28,12 +28,14 @@ async function measureNotices(page: Page): Promise<Measured[]> {
         return box.width > 0 && box.height > 0;
       };
       return [...document.querySelectorAll(".at-notice")].filter(visible).map((notice) => {
-        const parent = notice.parentElement!;
+        // A notice that a Reveal opens and closes sits in the Reveal's own box: that box is what the stack spaces.
+        const block = notice.parentElement?.hasAttribute("data-reveal") ? notice.parentElement : notice;
+        const parent = block.parentElement!;
         const siblings = [...parent.children];
-        const index = siblings.indexOf(notice);
+        const index = siblings.indexOf(block);
         const before = siblings.slice(0, index).reverse().find(visible);
         const after = siblings.slice(index + 1).find(visible);
-        const box = notice.getBoundingClientRect();
+        const box = block.getBoundingClientRect();
         const style = getComputedStyle(notice);
         return {
           text: (notice.textContent ?? "").trim().slice(0, 40),

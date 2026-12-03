@@ -82,7 +82,8 @@ describe("the bot protection card of an event, in Event settings", () => {
     const stack = botCard().querySelector(".settings-card-stack") as HTMLElement;
     const children = [...stack.children];
     expect(children.at(-1)).toBe(botArea());
-    expect(children.findIndex((child) => child.classList.contains("at-notice"))).toBeLessThan(children.indexOf(botArea()));
+    expect(children.findIndex((child) => child.querySelector(":scope > .at-notice") !== null)).toBeLessThan(children.indexOf(botArea()));
+    expect(children.findIndex((child) => child.querySelector(":scope > .at-notice") !== null)).toBeGreaterThanOrEqual(0);
   });
 
   it("is there, On by default, with what the check does, while the organisation's switch is on", async () => {
@@ -157,7 +158,7 @@ describe("the bot protection card of an event, in Event settings", () => {
 
   it("stops saying that a bot check protects the form, in the notice of the method, as soon as the event's switch is Off, and says it again when On", async () => {
     await renderPanel(settings());
-    const methodNotice = () => botCard().querySelector(".settings-card-stack > .at-notice")?.textContent ?? "";
+    const methodNotice = () => botCard().querySelector(".settings-card-stack > [data-reveal] > .at-notice")?.textContent ?? "";
     expect(methodNotice()).toBe("Anyone who has the link can ask to join. A bot check protects the form.");
 
     fireEvent.click(botSwitch());
@@ -170,11 +171,11 @@ describe("the bot protection card of an event, in Event settings", () => {
 
   it("does not say it for an event that is saved with the switch Off, nor while the organisation's switch is off", async () => {
     await renderPanel(settings({ bot_protection_enabled: false }));
-    expect(botCard().querySelector(".settings-card-stack > .at-notice")?.textContent).toBe("Anyone who has the link can ask to join.");
+    expect(botCard().querySelector(".settings-card-stack > [data-reveal] > .at-notice")?.textContent).toBe("Anyone who has the link can ask to join.");
     cleanup();
 
     await renderPanel(settings({ bot_protection: "not_used" }));
-    expect(botCard().querySelector(".settings-card-stack > .at-notice")?.textContent).toBe("Anyone who has the link can ask to join.");
+    expect(botCard().querySelector(".settings-card-stack > [data-reveal] > .at-notice")?.textContent).toBe("Anyone who has the link can ask to join.");
   });
 
   it("is greyed for an event that uses Company SSO, with one sentence that says why, and keeps its value", async () => {

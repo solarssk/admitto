@@ -184,7 +184,10 @@ describe("the Company SSO card", () => {
     expect(plain(notice.textContent)).toBe("This event does not use Company SSO, so these fields are off. To use it, choose Company SSO under Access method, above.");
     // The explanation comes first, then the notice, then the fields.
     const parts = [...(ssoCard().querySelector(".access-claim") as HTMLElement).children];
-    expect(parts.map((part) => part.className.split(" ")[0])).toEqual(["settings-card-intro", "at-notice", "mail-transport-section"]);
+    // The notice sits in the box of its Reveal, which is the block the card's stack spaces.
+    expect(parts.map((part) => part.className.split(" ")[0])).toEqual(["settings-card-intro", "", "mail-transport-section"]);
+    expect(parts[1]?.hasAttribute("data-reveal")).toBe(true);
+    expect(parts[1]?.firstElementChild).toBe(notice);
   });
 
   it("does not react to typing in the grey fields, and says nothing of the way for an event that uses the company SSO", async () => {

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import "./reveal.css";
 
 /** How long a block takes to open or close. */
 const REVEAL_MS = 180;
@@ -49,5 +50,5 @@ export function Reveal({ open, children }: Readonly<{ open: boolean; children: R
   }, [open]);
 
   if (!mounted) return null;
-  return <div ref={ref} inert={!open}>{open ? children : kept.current}</div>;
+  return <div ref={ref} data-reveal="" inert={!open}>{open ? children : kept.current}</div>;
 }
