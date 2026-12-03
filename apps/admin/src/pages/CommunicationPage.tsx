@@ -2178,7 +2178,7 @@ function CommunicationPageBody({
   const activeSystem = activeSystemName(activeKey, templates);
 
   return (
-    <div ref={pageRef} className="screen">
+    <div ref={pageRef} className="screen at-flow">
       <CommunicationHeader
         tab={tab}
         onTabChange={setTab}

@@ -253,10 +253,12 @@ function PlaceholderChips({
         </div>
       ))}
       {showWalletNotice && (
-        <Notice variant="info">
-          Wallet chips insert an Add to Wallet badge button. Apple and Google Wallet links are not
-          generated yet, so do not use these badges in messages you send to attendees.
-        </Notice>
+        <div className="at-flow at-flow--end">
+          <Notice variant="info">
+            Wallet chips insert an Add to Wallet badge button. Apple and Google Wallet links are not
+            generated yet, so do not use these badges in messages you send to attendees.
+          </Notice>
+        </div>
       )}
     </>
   );
@@ -431,9 +433,11 @@ export function TemplateEditorCard({
       }
     >
       {systemTemplateName && (
-        <Notice variant="info">
-          {systemTemplateDescription(systemTemplateName)} {SYSTEM_TEMPLATE_COMMON_NOTE}
-        </Notice>
+        <div className="at-flow at-flow--end">
+          <Notice variant="info">
+            {systemTemplateDescription(systemTemplateName)} {SYSTEM_TEMPLATE_COMMON_NOTE}
+          </Notice>
+        </div>
       )}
 
       {!archived && (
