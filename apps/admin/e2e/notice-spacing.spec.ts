@@ -77,8 +77,11 @@ test("notices sit one standard distance from their neighbours", async ({ page, b
     for (const screen of SCREENS) {
       await page.goto(screen.path(ids[screen.event]));
       await page.locator(".at-notice").first().waitFor();
-      // The notice slides in (450 ms): measure after every animation on the page has finished.
-      await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
+      // The notice slides in (450 ms): measure after the animation of every notice has finished
+      // (not of the whole page: a spinner or a skeleton elsewhere can run for ever).
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll(".at-notice")].every((notice) => notice.getAnimations().every((animation) => animation.playState !== "running")),
+      );
       const notices = await measureNotices(page);
       expect(notices.length, `${screen.name} at ${width} px shows a notice`).toBeGreaterThan(0);
       for (const notice of notices) {
