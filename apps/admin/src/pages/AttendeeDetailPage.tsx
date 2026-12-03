@@ -2900,7 +2900,7 @@ export function AttendeeDetailPage() {
   }
 
   return (
-    <section ref={pageRef} key="page" className="attendee-detail-page screen at-fade-in at-flow" aria-label="Attendee">
+    <section ref={pageRef} key="page" className="attendee-detail-page screen at-fade-in" aria-label="Attendee">
       <PageHeader
         title={
           <span className="attendee-detail-title">
