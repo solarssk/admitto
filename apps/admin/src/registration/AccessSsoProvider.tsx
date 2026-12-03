@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { Notice } from "@admitto/ui";
 import type { EventSsoProviderDto, RegistrationSettingsDto } from "../api/types.js";
+import { Reveal } from "../components/Reveal.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { IDENTITY_PROVIDERS_ROUTE } from "../identity/routes.js";
 import { keepLastWords } from "../utils/keep-last-words.js";
@@ -55,11 +56,13 @@ export function AccessSsoProvider({
           {NO_PROVIDER} <Link to={IDENTITY_PROVIDERS_ROUTE}>{ADD_PROVIDER}</Link>
         </p>
       )}
-      {showNotice && notice !== null && (
-        <Notice variant={notice.variant} id="access-sso-provider-note">
-          {keepLastWords(notice.text)}
-        </Notice>
-      )}
+      <Reveal open={showNotice && notice !== null}>
+        {notice !== null && (
+          <Notice variant={notice.variant} id="access-sso-provider-note">
+            {keepLastWords(notice.text)}
+          </Notice>
+        )}
+      </Reveal>
     </div>
   );
 }

@@ -73,17 +73,22 @@ afterEach(() => {
 
 const panel = () => card("Company SSO").querySelector("section.access-it") as HTMLElement;
 const toggle = () => within(panel()).getByRole("button", { name: "Setup for your IT team" });
-const steps = () => [...panel().querySelectorAll("ol.access-steps > li")] as HTMLElement[];
-const field = (label: string) => within(panel()).getByLabelText(label) as HTMLInputElement;
-const fields = () => panel().querySelectorAll(".access-dns input");
-const copyButton = () => within(panel()).getByRole("button", { name: "Copy instructions for an AI agent" });
+// The steps are in the DOM only while the panel is open (it slides shut and then takes them out), so what reads them opens it first.
+const opened = () => {
+  if (toggle().getAttribute("aria-expanded") === "false") fireEvent.click(toggle());
+  return panel();
+};
+const steps = () => [...opened().querySelectorAll("ol.access-steps > li")] as HTMLElement[];
+const field = (label: string) => within(opened()).getByLabelText(label) as HTMLInputElement;
+const fields = () => opened().querySelectorAll(".access-dns input");
+const copyButton = () => within(panel()).getByRole("button", { name: "Copy instructions" });
 
 describe("the setup for IT in the Company SSO card", () => {
   it("is a panel like the one of the address, with the toggle and the copy button in the heading, and shut", async () => {
     await renderPanel(ssoSettings());
 
     const head = panel().querySelector(".access-it__head") as HTMLElement;
-    expect(within(head).getAllByRole("button").map((control) => control.textContent)).toEqual(["Setup for your IT team", "Copy instructions for an AI agent"]);
+    expect(within(head).getAllByRole("button").map((control) => control.textContent)).toEqual(["Setup for your IT team", "Copy instructions"]);
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     expect(panel().querySelector("ul")).toBeNull();
   });

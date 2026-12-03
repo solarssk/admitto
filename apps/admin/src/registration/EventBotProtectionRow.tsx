@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { HintLabel, Notice, Switch, Tooltip } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import { Reveal } from "../components/Reveal.js";
 import "./registration-access.css";
 
 const HINT = "Keeps bots out of the registration form of this event. The organisation's keys and switch are in Organisation settings, External services.";
@@ -67,8 +68,12 @@ export function EventBotProtectionRow({
           </Tooltip>
         )}
       </div>
-      {organisationOn && usesSso && <Notice variant="info">{SSO_NOTE}</Notice>}
-      {organisationOn && !enabled && !usesSso && <Notice variant="warning">{OFF_NOTICE}</Notice>}
+      <Reveal open={organisationOn && usesSso}>
+        <Notice variant="info">{SSO_NOTE}</Notice>
+      </Reveal>
+      <Reveal open={organisationOn && !enabled && !usesSso}>
+        <Notice variant="warning">{OFF_NOTICE}</Notice>
+      </Reveal>
       <ConfirmDialog
         open={confirming}
         icon={<i className="ti ti-shield-off" />}

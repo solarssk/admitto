@@ -84,7 +84,7 @@ span.access-check__remedy {
 .access-claim {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -138,15 +138,13 @@ span.access-check__remedy {
   background: var(--surface-card, #fff);
 }
 
+/* The box that `aria-controls` points at; the steps in it are a Reveal, which is what the panel spaces. */
 .access-it__body {
-  padding: var(--space-2) 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  display: contents;
 }
 
-.access-it__body[hidden] {
-  display: none;
+.access-it__body .access-steps {
+  padding: var(--space-2) 0;
 }
 
 .access-it__head {

@@ -4,6 +4,7 @@ import { ApiError, clearRegistrationPassword } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import { ArchivedGuard, type ArchivedGuardEvent } from "../components/ArchivedGuard.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import { Reveal } from "../components/Reveal.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
 import { redirectToLogin } from "../identity/loginRedirect.js";
 import type { AccessMethod } from "./accessSettings.js";
@@ -172,10 +173,10 @@ export function AccessWayInCard({
           disabled={disabled}
           onChange={choose}
         />
-        {method !== null && <Notice variant="info">{methodNotice(method, botCheck)}</Notice>}
-        {method === "password" && (
+        <Reveal open={method !== null}>{method !== null && <Notice variant="info">{methodNotice(method, botCheck)}</Notice>}</Reveal>
+        <Reveal open={method === "password"}>
           <EventPasswordRow event={event} passwordSet={passwordSet} disabled={disabled} onSet={() => setSetOpen(true)} onRemove={() => setRemoveOpen(true)} />
-        )}
+        </Reveal>
         {extra}
       </div>
       <EventPasswordDialog
