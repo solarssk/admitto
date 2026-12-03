@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import CodeMirror from "@uiw/react-codemirror";
 import { html } from "@codemirror/lang-html";
 import { EditorView } from "@codemirror/view";
 import { Notice } from "@admitto/ui";
 import type { LegalHtmlLossDto, LegalHtmlPreviewDto } from "../api/types.js";
+import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import { describeLegalHtmlRemoved } from "./legalHtml.js";
 import { handedToSignIn } from "./useLegalTextActions.js";
@@ -77,7 +78,8 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
     [],
   );
 
-  function change(html: string) {
+  // One function for the life of the editor: a new one reconfigures it (see CODE_EDITOR_BASIC_SETUP).
+  const change = useCallback((html: string) => {
     setSource(html);
     if (pending.current) clearTimeout(pending.current.timer);
     const timer = setTimeout(() => {
@@ -85,7 +87,7 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
       void run.current(html);
     }, SOURCE_CHECK_DELAY_MS);
     pending.current = { timer, html };
-  }
+  }, []);
 
   const removedText = checked === null ? "" : describeLegalHtmlRemoved(checked.removed);
   const notes = Boolean(error) || removedText !== "" || checked?.editorDropsMore === true;
@@ -95,20 +97,27 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({
         "aria-labelledby": labelledBy,
-        ...(notes ? { "aria-describedby": noteId } : {}),
         ...(readOnly ? { inputmode: "none" } : {}),
       }),
     ],
-    [labelledBy, noteId, notes, readOnly],
+    [labelledBy, readOnly],
   );
+  // The notes are named on the field by hand: putting them in the extensions would reconfigure the editor each time a check
+  // answers, and close the search panel with it.
+  const wrapper = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const content = wrapper.current?.querySelector(".cm-content");
+    if (notes) content?.setAttribute("aria-describedby", noteId);
+    else content?.removeAttribute("aria-describedby");
+  }, [notes, noteId]);
 
   return (
-    <div className="legal-source">
+    <div className="legal-source" ref={wrapper}>
       <CodeMirror
         className={`communication-code-editor legal-source__field${readOnly ? " communication-code-editor--disabled" : ""}`}
         value={source}
         theme="light"
-        basicSetup={{ autocompletion: false }}
+        basicSetup={CODE_EDITOR_BASIC_SETUP}
         extensions={extensions}
         readOnly={readOnly}
         indentWithTab={false}

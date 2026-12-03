@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { openSearchPanel } from "@codemirror/search";
 import { EditorView } from "@codemirror/view";
 import { ApiError } from "../../src/api/client.js";
 import type { LegalHtmlPreviewDto } from "../../src/api/types.js";
@@ -8,6 +9,10 @@ import HtmlSourcePane, { SOURCE_CHECK_DELAY_MS } from "../../src/registration/Ht
 
 const goToLogin = vi.fn();
 vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: (...args: unknown[]) => goToLogin(...args) }));
+
+// jsdom has no layout: CodeMirror asks a text range where it is drawn.
+Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect = () => new DOMRect();
 
 afterEach(() => {
   cleanup();
@@ -153,5 +158,26 @@ describe("HtmlSourcePane", () => {
     rendered.unmount();
 
     expect(previewMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the search panel open when the view renders again, and names the notes on the field", async () => {
+    const { view: rendered, previewMock } = setup(async () => ({ content_html: "<p>x</p>", removed: [{ kind: "images", count: 1 }] }));
+
+    act(() => void openSearchPanel(view()));
+    expect(document.querySelector(".cm-search")).not.toBeNull();
+    rendered.rerender(
+      <>
+        <span id="label">Text</span>
+        <HtmlSourcePane initialSource="<p>a</p>" readOnly={false} labelledBy="label" preview={previewMock} settle={(html) => html} onApply={vi.fn()} />
+      </>,
+    );
+    expect(document.querySelector(".cm-search")).not.toBeNull();
+
+    type("<img>");
+    await rest();
+
+    expect(document.querySelector(".cm-search")).not.toBeNull();
+    expect(field().getAttribute("aria-describedby")).toBeTruthy();
+    type("<p>y</p>");
   });
 });

@@ -20,6 +20,7 @@ import { Button, Card, Input, Notice, Tooltip } from "@admitto/ui";
 import type { SystemTemplateName } from "@admitto/mail-templates/systemTemplates";
 import type { EventDto } from "../api/types.js";
 import { ARCHIVED_ACTION_TOOLTIP, ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
+import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
 import "./communication.css";
 import { SYSTEM_TEMPLATE_COMMON_NOTE, systemTemplateDescription } from "./systemTemplates.js";
@@ -531,7 +532,7 @@ export function TemplateEditorCard({
               // tags/attributes, not MJML's custom <mj-*> elements, so wrong/noisy here.
               // createPlaceholderAutocomplete (in bodyExtensions above) brings autocompletion back
               // as its own separate instance, scoped to only ever suggest {{placeholder}} tokens.
-              basicSetup={{ autocompletion: false }}
+              basicSetup={CODE_EDITOR_BASIC_SETUP}
               extensions={bodyExtensions}
               editable={!editorSnapshotMissing}
               readOnly={isEventArchived(event)}

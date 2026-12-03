@@ -67,6 +67,8 @@
 /* A button in the header of a card is small: the slot sets it, so that a call site does not repeat size="sm" and the next screen cannot forget it.
    The look (primary, secondary) is still the call site's. A header that needs the large button passes size="lg". */
 .at-card__actions .at-btn:not(.at-btn--lg) { height: var(--control-h-sm); font-size: var(--fs-sm); padding: 0 var(--space-2); }
+/* A state badge in the header of a card is as tall and as square as the buttons beside it (Published beside View as a guest). */
+.at-card__actions .at-badge { height: var(--control-h-sm); padding: 0 var(--space-3); font-size: var(--fs-sm); border-radius: var(--radius); }
 .at-btn--block { display: flex; width: 100%; }
 
 .at-btn--primary { background: var(--primary); color: var(--text-on-primary); }
