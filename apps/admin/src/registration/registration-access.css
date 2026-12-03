@@ -84,7 +84,7 @@ span.access-check__remedy {
 .access-claim {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 

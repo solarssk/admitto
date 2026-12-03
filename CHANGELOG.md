@@ -129,6 +129,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the Wallet push history in the standard boxed table, with the three counts under the scope below 1180 px and cards below 1024 px ([#2002](https://github.com/solarssk/admitto/pull/2002))
 
 ### Fixed
+- Space the notice in the Access method claim card of Event settings > Registration like every other notice, and check the distance around notices in a browser test ([#PR](https://github.com/solarssk/admitto/pull/PR))
 - Stop the Edit field window from flashing when its changes are discarded ([#2025](https://github.com/solarssk/admitto/pull/2025))
 
 - Find a big city such as Las Vegas or Miami in the Event timezone search, and fill the timezone from the venue you pick ([#2020](https://github.com/solarssk/admitto/pull/2020))
