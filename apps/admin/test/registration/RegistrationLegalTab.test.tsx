@@ -331,6 +331,22 @@ describe("RegistrationLegalTab: opening a text", () => {
     expect(rowTitles()).toEqual(["Privacy notice", "Event terms"]);
   });
 
+  it("fades the editor in and the list back in: each is a new element, so the fade plays again", async () => {
+    renderTab();
+    await listLoaded();
+    const fade = () => document.body.querySelector(".at-fade-in");
+    const list = fade();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    const editor = fade();
+    expect(editor).not.toBe(list);
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Required texts");
+    expect(fade()).not.toBe(editor);
+  });
+
   it("names the open text in the address, and Back leaves it", async () => {
     const { router } = renderTab();
     await listLoaded();

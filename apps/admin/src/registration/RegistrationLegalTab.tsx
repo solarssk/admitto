@@ -126,7 +126,8 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
 
   if (open) {
     return (
-      <div className="at-fade-in">
+      // Its own key: the list is a div in the same place, and a div that React keeps would not play the fade again.
+      <div key="editor" className="at-fade-in">
         <LegalTextEditor
           // A text is its own editor: another one never starts from the previous one's words.
           key={open.target.ref}
@@ -153,8 +154,8 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
   }
 
   return (
-    // What replaces the placeholder fades in.
-    <div className="at-fade-in">
+    // What replaces the placeholder, or the editor, fades in.
+    <div key="list" className="at-fade-in">
       {list.refreshError && <RefreshWarning message={list.refreshError} onRetry={list.reload} />}
       <RefetchRegion refreshing={list.refreshing} label="Refreshing legal texts">
         <LegalTextsList
