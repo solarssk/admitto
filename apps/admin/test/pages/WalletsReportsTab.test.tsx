@@ -553,7 +553,7 @@ describe("WalletsReportsTab", () => {
     // No truncation notice for this (default) fixture.
     expect(document.querySelector(".wallets-truncated-notice")).toBeNull();
     // No pending-removal notice either - fixture's pending_removal defaults to 0.
-    expect(document.querySelector(".wallets-pending-removal-notice")).toBeNull();
+    expect(within(providerCard).queryByText(/not eligible to remove yet/)).toBeNull();
   });
 
   it.each([
