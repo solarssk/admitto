@@ -575,7 +575,7 @@ describe("WalletsReportsTab", () => {
 
     const providerCard = cardByTitle("Provider state");
     const notice = within(providerCard).getByText(expectedText);
-    expect(notice.closest(".wallets-pending-removal-notice")).not.toBeNull();
+    expect(notice.closest(".at-notice")).not.toBeNull();
   });
 
   it("renders a nonzero Failed (unexpected) count in Pass validity instead of hiding it or folding it into another status", async () => {

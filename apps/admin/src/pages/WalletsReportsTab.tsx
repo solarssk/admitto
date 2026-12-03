@@ -911,7 +911,7 @@ export function WalletsReport({ data, walletPlatforms, isActive, onEmptyChange }
             Every issued pass, grouped by whether it&rsquo;s still managed at the wallet service or removed. History stays here either way.
           </p>
           {data.pending_removal > 0 && (
-            <Notice variant="info" className="wallets-pending-removal-notice">
+            <Notice variant="info">
               {pendingRemovalNote(data.pending_removal)}
             </Notice>
           )}

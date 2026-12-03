@@ -182,23 +182,23 @@ function CheckInStreamBanners({
   streamStatus: StreamStatus;
 }>) {
   return (
-    <>
+    <div className="at-flow">
       {canAct && streamStatus === "auth_error" && (
-        <Notice variant="warning" as="output" className="check-in__offline-banner">
+        <Notice variant="warning" as="output">
           Live updates unavailable. Check access
         </Notice>
       )}
       {canAct && streamStatus === "reconnecting" && (
-        <Notice variant="warning" as="output" className="check-in__offline-banner">
+        <Notice variant="warning" as="output">
           Reconnecting live updates…
         </Notice>
       )}
       {canAct && streamStatus === "rate_limited" && (
-        <Notice variant="warning" as="output" className="check-in__offline-banner">
+        <Notice variant="warning" as="output">
           Live updates paused briefly (too many reconnects) - retrying automatically
         </Notice>
       )}
-    </>
+    </div>
   );
 }
 

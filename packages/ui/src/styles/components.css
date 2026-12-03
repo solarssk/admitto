@@ -580,6 +580,15 @@
   }
 }
 
+/* ---------------- Notice spacing in block flow ---------------- */
+/* A Notice has no margin of its own: in a flex or grid parent the parent's gap spaces it, and a margin would double with that gap. A
+   parent that is plain block flow (a Card body, or any element given `at-flow`; the last notice of a Card body takes none, the card's own padding follows it) has no gap, so this is the one rule that gives the
+   notice its step to what follows, instead of every screen writing its own margin. Not for a parent that already has a gap. */
+.at-flow > .at-notice,
+.at-card__body > .at-notice:not(:last-child) {
+  margin-bottom: var(--space-3);
+}
+
 /* ---------------- Notice ---------------- */
 .at-notice {
   display: flex;

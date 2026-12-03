@@ -289,7 +289,7 @@ export function AddAttendeeModal({ eventId, eventTimeZone, open, onClose, onCrea
     <dialog className="add-attendee-modal" open aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel add-attendee-modal__panel--w720">
-      <div ref={scrollRef} className="add-attendee-modal__scroll at-scroll">
+      <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
         <h2 className="add-attendee-modal__title" id={titleId}>
           <i className="ti ti-user-plus" aria-hidden="true" /> Add attendee
         </h2>

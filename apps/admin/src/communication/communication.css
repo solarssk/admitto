@@ -328,15 +328,6 @@
   visibility: visible;
 }
 
-/* .at-notice carries no margin of its own (packages/ui) - it normally relies on a flex/grid
-   parent's gap, but here it sits directly between the placeholder chips and the Subject field
-   below (the wallet notice), or above the format hint (the note on a registration email),
-   neither of which is a gap container, so it would otherwise touch its neighbour with zero
-   breathing room. */
-.communication-wallet-notice,
-.communication-system-notice {
-  margin-bottom: var(--space-3);
-}
 
 .communication-format-hint {
   margin: 0 0 var(--space-3);

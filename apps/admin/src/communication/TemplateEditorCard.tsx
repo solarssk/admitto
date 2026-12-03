@@ -253,7 +253,7 @@ function PlaceholderChips({
         </div>
       ))}
       {showWalletNotice && (
-        <Notice variant="info" className="communication-wallet-notice">
+        <Notice variant="info">
           Wallet chips insert an Add to Wallet badge button. Apple and Google Wallet links are not
           generated yet, so do not use these badges in messages you send to attendees.
         </Notice>
@@ -431,7 +431,7 @@ export function TemplateEditorCard({
       }
     >
       {systemTemplateName && (
-        <Notice variant="info" className="communication-system-notice">
+        <Notice variant="info">
           {systemTemplateDescription(systemTemplateName)} {SYSTEM_TEMPLATE_COMMON_NOTE}
         </Notice>
       )}

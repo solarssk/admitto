@@ -445,7 +445,7 @@ export function FontFamilyModal({ open, onClose, onSaved, initialFamily = null }
     <dialog className="add-attendee-modal" open aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel add-attendee-modal__panel--w640">
-      <div ref={scrollRef} className="add-attendee-modal__scroll at-scroll">
+      <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
         <h2 className="add-attendee-modal__title" id={titleId}>
           <i className="ti ti-typography" aria-hidden="true" />
           {initialFamily ? `Edit "${initialFamily.name}"` : "Create font family"}

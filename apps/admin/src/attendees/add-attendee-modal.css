@@ -195,13 +195,6 @@
   }
 }
 
-/* .at-notice carries no margin of its own (packages/ui) - it normally relies on a flex/grid
- * parent's `gap`, but here it sits directly in the scroll wrapper between the title and the
- * fields block below, neither of which is a gap container, so it would otherwise touch the
- * fields with zero breathing room. */
-.add-attendee-modal__scroll > .at-notice {
-  margin-bottom: var(--space-4);
-}
 
 .add-attendee-modal__error {
   margin: 0 0 12px;
