@@ -229,7 +229,7 @@ describe("RegistrationLegalTab: the list", () => {
     expect(consentRow!.textContent).toContain("Page address: photo");
   });
 
-  it("has one visible action in a row, Edit or Write, and the vertical kebab", async () => {
+  it("has one visible action in a row, Edit, and the vertical kebab", async () => {
     fetchLegalDocuments.mockResolvedValue(answer([privacy, photo]));
     renderTab();
     await listLoaded();
@@ -237,11 +237,11 @@ describe("RegistrationLegalTab: the list", () => {
     const [noticeRow, termsRow] = rows();
     const visible = (row: HTMLElement) => within(row).getAllByRole("button").map((control) => control.textContent?.trim()).filter(Boolean);
     expect(visible(noticeRow!)).toEqual(["Edit"]);
-    expect(visible(termsRow!)).toEqual(["Write"]);
+    expect(visible(termsRow!)).toEqual(["Edit"]);
     expect(within(noticeRow!).getByRole("button", { name: "Edit Privacy notice" }).className).toContain("at-btn--secondary");
     expect(within(noticeRow!).getByRole("button", { name: "More actions for Privacy notice" }).querySelector(".ti-dots-vertical")).not.toBeNull();
-    // A text that is not written has nothing to publish or delete: no menu.
-    expect(within(termsRow!).queryByRole("button", { name: /More actions/ })).toBeNull();
+    // A text that is not written has the menu too, with nothing to publish or delete.
+    expect(within(termsRow!).getByRole("button", { name: "More actions for Event terms" })).toBeTruthy();
   });
 
   it("says what registration still needs published, by the names the list shows, and says nothing when nothing is missing", async () => {
@@ -335,7 +335,7 @@ describe("RegistrationLegalTab: opening a text", () => {
     const { router } = renderTab();
     await listLoaded();
 
-    fireEvent.click(screen.getByRole("button", { name: "Write Event terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
     await screen.findByRole("textbox", { name: "Text" });
     expect(router.state.location.search).toBe("?tab=legal&text=event-terms");
 
@@ -366,7 +366,7 @@ describe("RegistrationLegalTab: opening a text", () => {
     renderTab();
     await listLoaded();
 
-    fireEvent.click(screen.getByRole("button", { name: "Write Event terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
 
     expect(await screen.findByRole("textbox", { name: "Text" })).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Event terms");
@@ -402,7 +402,7 @@ describe("RegistrationLegalTab: opening a text", () => {
     }));
     renderTab();
     await listLoaded();
-    fireEvent.click(screen.getByRole("button", { name: "Write Event terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
     const box = await screen.findByRole("textbox", { name: "Text" });
     fetchLegalDocuments.mockResolvedValue(answer([privacy, doc("event-terms")], []));
     act(() => {
@@ -439,7 +439,7 @@ describe("RegistrationLegalTab: opening a text", () => {
   it("keeps the editor on screen, and asks before another tab is opened, when there are unsaved changes", async () => {
     const { router } = renderTab();
     await listLoaded();
-    fireEvent.click(screen.getByRole("button", { name: "Write Event terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
     await screen.findByRole("textbox", { name: "Text" });
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Rules of the event" } });
 

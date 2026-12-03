@@ -144,6 +144,8 @@ export const LOCKED_CONSENT_REASON = "The form asks for it. Switch off Asked fir
 export const PUBLISH_FIRST_REASON = "Publish it first.";
 export const LOCKED_UNKNOWN_REASON = "Checking whether registration is on.";
 export const BUSY_REASON = "Another change is on its way.";
+/** Why publishing and deleting are off for a text that is not written yet. */
+export const NOT_WRITTEN_REASON = "Nothing is written yet.";
 
 /**
  * Why a text cannot be unpublished or deleted now, or null when it can (`registrationOn` null: not known yet, so a text it may need waits): registration needs the privacy notice and the terms while it
