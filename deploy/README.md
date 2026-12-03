@@ -248,6 +248,14 @@ We have not tested or documented Synology ARM vs Intel paths separately - pick t
 
 Two sizes are quoted for the image, and they are not the same thing. **On disk** (`docker image inspect`, the unpacked size) is what the image takes on the host. **Pulled** (compressed) is what a `docker pull` transfers, and Docker does not pull a layer the host already has, so an upgrade usually transfers far less than the full image. The two platforms (`linux/amd64`, `linux/arm64`) are measured on their own and are never compared with each other. Each release build prints both sizes of both platforms in the job summary of `publish-container.yml`, and refuses an image that still holds the GeoIP download files.
 
+### Why the Prisma tooling stays in the one image
+
+`app` and `worker` run the same image on purpose, and `app` applies the migrations itself. The migration step needs the Prisma CLI (`node_modules/prisma`, about 41 MiB), its schema engine (`@prisma/engines`, 24 MiB) and two packages the CLI loads at start (`@prisma/dev`, 19 MiB, and `@prisma/studio-core`, 43 MiB). Together with the packages only those pull in, the CLI side is about 160 MiB of the 1.6 GB on disk.
+
+A separate migration image would save that in the app image, but every host would pull a second image of the same size and the two tags would have to stay in step at each upgrade. The migration and the app would no longer be one tested unit. Measured on a release image, that costs more than it saves, so the split is not made.
+
+Only three packages can go without breaking `migrate status` and `migrate deploy`: `@electric-sql/pglite`, `@prisma/streams-local` and `@prisma/query-plan-executor`, about 34 MiB in all (checked on a fresh database). They are not removed, because deleting folders from `node_modules` breaks silently when a Prisma update starts to load one of them. `@prisma/dev` and `@prisma/studio-core` cannot go: the CLI fails to start without them. Revisit this when Prisma makes them optional.
+
 ## Memory for the app container
 
 **Give `app` at least 1 GB of memory. 2 GB is comfortable, and worth it if you import big attendee files.**
