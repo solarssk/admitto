@@ -101,9 +101,9 @@ function FormNotices({ changed, lossy }: Readonly<{ changed: boolean; lossy: boo
 
 interface FormFieldsProps {
   kind: LegalTextTarget["kind"];
-  /** The ID of a consent: made from the label while it is new, the saved one after. */
+  /** The page address of a consent: made from the name while it is new, the saved one after. */
   idText: string;
-  /** True when a new consent's label has nothing an ID can be made from. */
+  /** True when a new consent's name has nothing an address can be made from. */
   idMissing: boolean;
   title: string;
   titleMax: number;
@@ -114,14 +114,14 @@ interface FormFieldsProps {
   onTitle: (value: string) => void;
 }
 
-/** The title of the text and, for a consent, its ID: made from the label while the consent is new, then fixed. */
+/** The title of the text and, for a consent, its page address: made from the name while the consent is new, then fixed. */
 function FormFields({ kind, idText, idMissing, title, titleMax, saving, archived, onTitle }: Readonly<FormFieldsProps>) {
   const isConsent = kind === "consent";
-  const labelProblem = idMissing ? "Use at least one letter or digit, so the consent can get an ID." : undefined;
+  const labelProblem = idMissing ? "Use at least one letter or digit, so the page can get an address." : undefined;
   return (
     <div className={isConsent ? "legal-consent-row" : undefined}>
       <Input
-        label={isConsent ? "Checkbox label" : "Title"}
+        label={isConsent ? "Name" : "Title"}
         value={title}
         maxLength={titleMax}
         autoComplete="off"
@@ -138,11 +138,11 @@ function FormFields({ kind, idText, idMissing, title, titleMax, saving, archived
       />
       {isConsent && (
         <Input
-          label="ID"
+          label="Page address"
           value={idText}
           readOnly
           disabled={archived}
-          hint="Made from the label. It cannot be changed later."
+          hint="Made from the name. It cannot be changed later."
         />
       )}
     </div>

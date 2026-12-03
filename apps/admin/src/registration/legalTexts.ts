@@ -129,13 +129,13 @@ export function legalFormState(input: LegalFormInput): LegalFormState {
   return { dirty, empty, tooLong, canSave: dirty && !empty && !tooLong && title.trim() !== "" && keyReady };
 }
 
-/** What a row says under its title: what the text is for. A consent has no fixed purpose, so it says the ID it is recorded under. */
+/** What a row says under its title: what the text is for. A consent has no fixed purpose, so it says the page address it is recorded under. */
 export function textDescription(row: LegalTextRow): string {
   const { target, document } = row;
   if (document === null) return "Not written yet. Registration cannot open without it.";
   if (target.kind === "privacy_notice") return "Tells guests how their data is used. Linked from the form.";
   if (target.kind === "event_terms") return "The rules guests agree to when they come.";
-  return `ID: ${target.key ?? ""}`;
+  return `Page address: ${target.key ?? ""}`;
 }
 
 /** Why a text cannot be unpublished or deleted now, and why a consent cannot be switched on yet. */

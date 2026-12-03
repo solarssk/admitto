@@ -181,12 +181,12 @@ describe("legalFormState", () => {
     ["no words", { html: "", baseline: "<p>Words</p>" }],
     ["too many characters", { html: "x".repeat(101), baseline: "<p>Words</p>" }],
     ["a title that is only spaces", { title: "   " }],
-    ["a new consent with no ID", { isNewConsent: true, title: "Photos", html: "<p>I agree</p>", baseline: "", keyText: "" }],
+    ["a new consent with no page address", { isNewConsent: true, title: "Photos", html: "<p>I agree</p>", baseline: "", keyText: "" }],
   ])("cannot be saved with %s", (_name, input) => {
     expect(state(input).canSave).toBe(false);
   });
 
-  it("can save a new consent with an ID", () => {
+  it("can save a new consent with a page address", () => {
     expect(state({ isNewConsent: true, title: "Photos", html: "<p>I agree</p>", baseline: "", keyText: "photo" }).canSave).toBe(true);
   });
 

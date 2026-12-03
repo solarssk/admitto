@@ -41,11 +41,11 @@ describe("LegalTextTable: a consent row that has no stored text", () => {
 });
 
 describe("textDescription", () => {
-  it("says the ID of a consent, and nothing odd for one without a key", () => {
+  it("says the page address of a consent, and nothing odd for one without a key", () => {
     const row = (key: string | null) => ({ target: { ref: "consent-x", kind: "consent" as const, key }, document: legalDoc("consent-x") });
 
-    expect(textDescription(row("x"))).toBe("ID: x");
-    expect(textDescription(row(null))).toBe("ID: ");
+    expect(textDescription(row("x"))).toBe("Page address: x");
+    expect(textDescription(row(null))).toBe("Page address: ");
   });
 });
 

@@ -190,10 +190,10 @@
   overflow-wrap: anywhere;
 }
 
-/* A consent: the label of the checkbox and the ID made from it share a line, the label taking the room. They stack on a phone. */
+/* A consent: the name and the page address made from it share a line, half each. They stack on a phone. */
 .legal-consent-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
   align-items: start;
 }

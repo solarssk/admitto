@@ -226,7 +226,7 @@ describe("RegistrationLegalTab: the list", () => {
     expect(within(consentRow!).getAllByText("Draft").length).toBeGreaterThan(0);
     expect(noticeRow!.textContent).toContain("Tells guests how their data is used. Linked from the form.");
     expect(termsRow!.textContent).toContain("Not written yet. Registration cannot open without it.");
-    expect(consentRow!.textContent).toContain("ID: photo");
+    expect(consentRow!.textContent).toContain("Page address: photo");
   });
 
   it("has one visible action in a row, Edit or Write, and the vertical kebab", async () => {
@@ -373,26 +373,26 @@ describe("RegistrationLegalTab: opening a text", () => {
     expect(fetchLegalDocument).not.toHaveBeenCalled();
   });
 
-  it("opens a new consent with the label to fill in and its ID", async () => {
+  it("opens a new consent with the name to fill in and its page address", async () => {
     renderTab();
     await listLoaded();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
 
-    expect(await screen.findByRole("textbox", { name: "Checkbox label" })).toBeTruthy();
-    expect((screen.getByRole("textbox", { name: "ID" }) as HTMLInputElement).readOnly).toBe(true);
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).readOnly).toBe(true);
     expect(screen.getByText("Extra consent")).toBeTruthy();
   });
 
-  it("numbers the ID when the event already has one like it", async () => {
+  it("numbers the page address when the event already has one like it", async () => {
     fetchLegalDocuments.mockResolvedValue(answer([privacy, photo]));
     renderTab();
     await listLoaded();
     fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
 
-    fireEvent.change(await screen.findByRole("textbox", { name: "Checkbox label" }), { target: { value: "Photo" } });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "Photo" } });
 
-    expect((screen.getByRole("textbox", { name: "ID" }) as HTMLInputElement).value).toBe("photo_2");
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo_2");
   });
 
   it("reads the list again after a save, and shows the new state when the person goes back", async () => {
@@ -762,7 +762,7 @@ describe("RegistrationLegalTab: what a row does", () => {
     openMenu("News");
     fireEvent.click(item("Edit"));
 
-    expect(await screen.findByRole("textbox", { name: "Checkbox label" })).toBeTruthy();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeTruthy();
   });
 
   it("shows what was saved even when the read that follows fails, and builds the next write from it", async () => {

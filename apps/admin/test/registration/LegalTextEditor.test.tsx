@@ -206,14 +206,14 @@ describe("LegalTextEditor: a text that is loaded", () => {
     expect(button("Unpublish")).toBeTruthy();
   });
 
-  it("shows the ID of a consent, which cannot be changed", async () => {
+  it("shows the page address of a consent, which cannot be changed", async () => {
     const photo = stored({ ref: "consent-photo", kind: "consent", key: "photo", title: "Photos", required: false });
     fetchLegalDocument.mockResolvedValue(photo);
     renderEditor({ target: consentTarget("photo") });
     await textbox();
 
-    expect((screen.getByRole("textbox", { name: "ID" }) as HTMLInputElement).value).toBe("photo");
-    expect(screen.getByRole("textbox", { name: "Checkbox label" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo");
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeTruthy();
     expect(screen.getByText("Extra consent")).toBeTruthy();
   });
 
@@ -478,25 +478,25 @@ describe("LegalTextEditor: a text that has not been written", () => {
 describe("LegalTextEditor: a new extra consent", () => {
   const props = { target: { ref: "", kind: "consent" as const, key: null }, exists: false, newConsent: true, usedKeys: new Set(["photo"]) };
 
-  it("asks for a checkbox label and shows the ID made from it", async () => {
+  it("asks for a name and shows the page address made from it", async () => {
     renderEditor(props);
 
     await textbox();
-    expect((screen.getByRole("textbox", { name: "ID" }) as HTMLInputElement).value).toBe("");
-    expect((screen.getByRole("textbox", { name: "Checkbox label" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("");
     expect(screen.getByText(/cannot be changed later/)).toBeTruthy();
     expect(isOff(button("Save"))).toBe(true);
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Checkbox label" }), { target: { value: "Photo" } });
-    expect((screen.getByRole("textbox", { name: "ID" }) as HTMLInputElement).value).toBe("photo_2");
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Photo" } });
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo_2");
   });
 
-  it("cannot be saved when the label has nothing to make an ID from", async () => {
+  it("cannot be saved when the name has nothing to make an address from", async () => {
     renderEditor(props);
     await textbox();
     await write("I agree.");
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Checkbox label" }), { target: { value: "!!!" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "!!!" } });
 
     expect(screen.getByText(/at least one letter or digit/)).toBeTruthy();
     expect(isOff(button("Save"))).toBe(true);
@@ -508,7 +508,7 @@ describe("LegalTextEditor: a new extra consent", () => {
     );
     renderEditor(props);
     await textbox();
-    fireEvent.change(screen.getByRole("textbox", { name: "Checkbox label" }), { target: { value: "  Video  " } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "  Video  " } });
     await write("I agree to be filmed.");
 
     fireEvent.click(button("Save"));
@@ -516,7 +516,7 @@ describe("LegalTextEditor: a new extra consent", () => {
     await waitFor(() => expect(saveLegalDocument).toHaveBeenCalledWith("evt-1", "consent-video", { title: "Video", content_html: "<p>I agree to be filmed.</p>" }));
     // Once written it is a consent with a key that cannot be changed, and the key shown is the one that was saved.
     await waitFor(() => expect(screen.getByText("Draft")).toBeTruthy());
-    expect((screen.getByRole("textbox", { name: "ID" }) as HTMLInputElement).value).toBe("video");
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("video");
   });
 });
 
