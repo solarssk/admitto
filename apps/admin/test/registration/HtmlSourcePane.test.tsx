@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EditorView } from "@codemirror/view";
 import { ApiError } from "../../src/api/client.js";
 import type { LegalHtmlPreviewDto } from "../../src/api/types.js";
-import { HtmlSourcePane, SOURCE_CHECK_DELAY_MS } from "../../src/registration/HtmlSourcePane.js";
+import HtmlSourcePane, { SOURCE_CHECK_DELAY_MS } from "../../src/registration/HtmlSourcePane.js";
 
 const goToLogin = vi.fn();
 vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: (...args: unknown[]) => goToLogin(...args) }));
@@ -27,15 +28,17 @@ function setup(preview: (html: string) => Promise<LegalHtmlPreviewDto>, settle: 
   return { previewMock, onApply, view };
 }
 
-const field = () => screen.getByRole("textbox", { name: "Text" }) as HTMLTextAreaElement;
-const type = (html: string) => fireEvent.change(field(), { target: { value: html } });
+const field = () => screen.getByRole("textbox", { name: "Text" });
+const view = () => EditorView.findFromDOM(field().closest(".cm-editor") as HTMLElement) as EditorView;
+const value = () => view().state.doc.toString();
+const type = (html: string) => act(() => view().dispatch({ changes: { from: 0, to: view().state.doc.length, insert: html } }));
 const rest = () => act(async () => void (await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS)));
 
 describe("HtmlSourcePane", () => {
   it("starts with the source it was given and checks nothing until typing", async () => {
     const { previewMock } = setup(async () => ({ content_html: "", removed: [] }));
 
-    expect(field().value).toBe("<p>a</p>");
+    expect(value()).toBe("<p>a</p>");
     await rest();
 
     expect(previewMock).not.toHaveBeenCalled();
@@ -51,7 +54,7 @@ describe("HtmlSourcePane", () => {
     expect(previewMock).toHaveBeenCalledTimes(1);
     expect(previewMock).toHaveBeenCalledWith("<p>b</p>");
     expect(onApply).toHaveBeenCalledWith("<p>b</p>");
-    expect(field().value).toBe("<p>b</p>");
+    expect(value()).toBe("<p>b</p>");
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -134,10 +137,10 @@ describe("HtmlSourcePane", () => {
   });
 
   it("checks what was typed in the last moment when the view is left", async () => {
-    const { previewMock, onApply, view } = setup(async () => ({ content_html: "<p>z</p>", removed: [] }));
+    const { previewMock, onApply, view: rendered } = setup(async () => ({ content_html: "<p>z</p>", removed: [] }));
 
     type("<p>z</p>");
-    view.unmount();
+    rendered.unmount();
     await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 
     expect(previewMock).toHaveBeenCalledWith("<p>z</p>");
@@ -145,9 +148,9 @@ describe("HtmlSourcePane", () => {
   });
 
   it("leaves nothing to check when the view is left with no typing", () => {
-    const { previewMock, view } = setup(async () => ({ content_html: "", removed: [] }));
+    const { previewMock, view: rendered } = setup(async () => ({ content_html: "", removed: [] }));
 
-    view.unmount();
+    rendered.unmount();
 
     expect(previewMock).not.toHaveBeenCalled();
   });

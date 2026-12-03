@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Editor } from "@tiptap/core";
+import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -818,7 +819,9 @@ describe("LegalTextEditor: the HTML view", () => {
     await textbox();
 
     fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Text" }), { target: { value: "<p>Pasted words</p>" } });
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+    const view = EditorView.findFromDOM(document.querySelector(".cm-editor") as HTMLElement) as EditorView;
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<p>Pasted words</p>" } }));
     await waitFor(() => expect(previewLegalHtml).toHaveBeenCalledWith("evt-1", "<p>Pasted words</p>"));
     fireEvent.click(screen.getByRole("radio", { name: "Editor" }));
 

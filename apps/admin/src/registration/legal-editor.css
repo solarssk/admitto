@@ -137,23 +137,23 @@
   cursor: text;
 }
 
-/* The choice between the editor and the HTML source sits at the right end, above the toolbar. */
-.legal-editor-views {
-  align-self: flex-end;
+/* The bar above the text: the choice between the editor and the HTML source at the left, the formatting buttons beside it. */
+.legal-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.legal-editor-bar .legal-toolbar {
+  padding-inline-start: var(--space-4);
+  border-inline-start: 1px solid var(--border);
 }
 
 .legal-source {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-.legal-source__field {
-  min-height: 16rem;
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  /* One tag on a line stays on its line: a long line scrolls sideways. */
-  white-space: pre;
 }
 
 .legal-source__notes {

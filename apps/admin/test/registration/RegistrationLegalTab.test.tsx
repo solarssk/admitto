@@ -331,6 +331,37 @@ describe("RegistrationLegalTab: opening a text", () => {
     expect(rowTitles()).toEqual(["Privacy notice", "Event terms"]);
   });
 
+  it("names the open text in the address, and Back leaves it", async () => {
+    const { router } = renderTab();
+    await listLoaded();
+
+    fireEvent.click(screen.getByRole("button", { name: "Write Event terms" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    expect(router.state.location.search).toBe("?tab=legal&text=event-terms");
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+    expect(router.state.location.search).toBe("?tab=legal");
+  });
+
+  it("opens the text the address names, and closes it with the Back button of the page", async () => {
+    const { router } = renderTab({ path: "/admin/events/evt-1/registration?tab=legal&text=event-terms" });
+
+    expect(await screen.findByRole("textbox", { name: "Text" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+    expect(router.state.location.search).toBe("?tab=legal");
+  });
+
+  it("shows the list when the address names a text that is not there", async () => {
+    renderTab({ path: "/admin/events/evt-1/registration?tab=legal&text=consent-gone" });
+
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+  });
+
   it("opens a text that has not been written empty, without reading anything", async () => {
     renderTab();
     await listLoaded();
@@ -415,7 +446,7 @@ describe("RegistrationLegalTab: opening a text", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Checklist" }));
 
     expect(await screen.findByRole("dialog", { name: "Discard unsaved changes?" })).toBeTruthy();
-    expect(router.state.location.search).toBe("?tab=legal");
+    expect(router.state.location.search).toBe("?tab=legal&text=event-terms");
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     await waitFor(() => expect(router.state.location.search).toBe("?tab=checklist"));
   });

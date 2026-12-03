@@ -1,9 +1,14 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import CodeMirror from "@uiw/react-codemirror";
+import { html } from "@codemirror/lang-html";
+import { EditorView } from "@codemirror/view";
 import { Notice } from "@admitto/ui";
 import type { LegalHtmlLossDto, LegalHtmlPreviewDto } from "../api/types.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import { describeLegalHtmlRemoved } from "./legalHtml.js";
 import { handedToSignIn } from "./useLegalTextActions.js";
+import "../communication/communication.css";
+import "./legal-editor.css";
 
 /** How long typing rests before the source is checked and put in the editor. */
 export const SOURCE_CHECK_DELAY_MS = 400;
@@ -31,9 +36,10 @@ export interface HtmlSourcePaneProps {
 /**
  * The HTML source of a legal text. What is typed here goes through the server's cleaner, the one a save uses, a moment after
  * typing stops, and the result is put in the editor: the editor, and so a save, always hold what this view shows once it
- * has been cleaned. The view says what the cleaner removed. It holds no copy of the cleaner's rules.
+ * has been cleaned. The view says what the cleaner removed. It holds no copy of the cleaner's rules. It is the code editor of the
+ * mail templates (CodeMirror), so it is loaded only when the view is opened (`React.lazy` in LegalHtmlEditor.tsx).
  */
-export function HtmlSourcePane({ initialSource, readOnly, labelledBy, preview, settle, onApply }: Readonly<HtmlSourcePaneProps>) {
+export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, preview, settle, onApply }: Readonly<HtmlSourcePaneProps>) {
   const noteId = useId();
   const [source, setSource] = useState(initialSource);
   const [checked, setChecked] = useState<Checked | null>(null);
@@ -83,17 +89,30 @@ export function HtmlSourcePane({ initialSource, readOnly, labelledBy, preview, s
 
   const removedText = checked === null ? "" : describeLegalHtmlRemoved(checked.removed);
   const notes = Boolean(error) || removedText !== "" || checked?.editorDropsMore === true;
+  const extensions = useMemo(
+    () => [
+      html(),
+      EditorView.lineWrapping,
+      EditorView.contentAttributes.of({
+        "aria-labelledby": labelledBy,
+        ...(notes ? { "aria-describedby": noteId } : {}),
+        ...(readOnly ? { inputmode: "none" } : {}),
+      }),
+    ],
+    [labelledBy, noteId, notes, readOnly],
+  );
 
   return (
     <div className="legal-source">
-      <textarea
-        className="at-textarea legal-source__field"
-        aria-labelledby={labelledBy}
-        aria-describedby={notes ? noteId : undefined}
+      <CodeMirror
+        className={`communication-code-editor legal-source__field${readOnly ? " communication-code-editor--disabled" : ""}`}
         value={source}
-        spellCheck={false}
+        theme="light"
+        basicSetup={{ autocompletion: false }}
+        extensions={extensions}
         readOnly={readOnly}
-        onChange={(event) => change(event.target.value)}
+        indentWithTab={false}
+        onChange={change}
       />
       {notes && (
         <div id={noteId} className="legal-source__notes">

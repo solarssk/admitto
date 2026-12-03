@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { Editor } from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
@@ -9,10 +9,9 @@ import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
-import { Button, IconButton, Input, Tooltip } from "@admitto/ui";
+import { Button, IconButton, Input, SectionLoader, Tooltip } from "@admitto/ui";
 import type { LegalHtmlPreviewDto } from "../api/types.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
-import { HtmlSourcePane } from "./HtmlSourcePane.js";
 import { legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
 import "./legal-editor.css";
 
@@ -198,7 +197,7 @@ function LinkForm({ editor, onClose }: Readonly<{ editor: Editor; onClose: () =>
   );
 }
 
-function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: boolean }>) {
+function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled: boolean; lead: ReactNode }>) {
   const [linkOpen, setLinkOpen] = useState(false);
   const active = useEditorState({
     editor,
@@ -227,6 +226,8 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
 
   return (
     <>
+      <div className="legal-editor-bar">
+      {lead}
       <fieldset aria-label="Text formatting" className="legal-toolbar">
         <ToolbarButton
           label="Heading"
@@ -271,6 +272,7 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
           onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))}
         />
       </fieldset>
+      </div>
       {linkOpen && !disabled && <LinkForm editor={editor} onClose={closeLink} />}
     </>
   );
@@ -282,6 +284,9 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
  * is named by the visible label, and Tab leaves it.
  */
 type EditorView = "editor" | "html";
+
+// The code editor of the HTML view is the heavy part (CodeMirror): it is fetched when the view is first opened.
+const HtmlSourcePane = lazy(() => import("./HtmlSourcePane.js"));
 
 const VIEW_OPTIONS: ReadonlyArray<SegmentedOption<EditorView>> = [
   { value: "editor", label: "Editor" },
@@ -323,21 +328,28 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
   }, [editor, labelledBy, describedBy, editable]);
 
   if (!editor) return null;
+  const switcher = (
+    <Segmented ariaLabel="Text view" className="legal-editor-views" disabled={mode === "busy"} value={view} onChange={setView} options={VIEW_OPTIONS} />
+  );
   return (
     <div className="legal-editor-field">
-      <Segmented ariaLabel="Text view" className="legal-editor-views" disabled={mode === "busy"} value={view} onChange={setView} options={VIEW_OPTIONS} />
       {view === "html" ? (
-        <HtmlSourcePane
-          initialSource={serializeLegalEditor(editor)}
-          readOnly={mode !== "edit"}
-          labelledBy={labelledBy}
-          preview={previewHtml}
-          settle={settleLegalHtml}
-          onApply={(html) => editor.chain().setContent(html, { emitUpdate: true }).run()}
-        />
+        <>
+          <div className="legal-editor-bar">{switcher}</div>
+          <Suspense fallback={<SectionLoader label="Loading the HTML view" minHeight="16rem" />}>
+            <HtmlSourcePane
+              initialSource={serializeLegalEditor(editor)}
+              readOnly={mode !== "edit"}
+              labelledBy={labelledBy}
+              preview={previewHtml}
+              settle={settleLegalHtml}
+              onApply={(html) => editor.chain().setContent(html, { emitUpdate: true }).run()}
+            />
+          </Suspense>
+        </>
       ) : (
         <>
-          {mode !== "view" && <Toolbar editor={editor} disabled={mode === "busy"} />}
+          {mode === "view" ? <div className="legal-editor-bar">{switcher}</div> : <Toolbar editor={editor} disabled={mode === "busy"} lead={switcher} />}
           <div className="legal-editor-surface">
             <EditorContent editor={editor} />
           </div>

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useOutletContext, useParams } from "react-router";
+import { useCallback, useMemo, useState } from "react";
+import { useOutletContext, useParams, useSearchParams } from "react-router";
 import { useToast } from "@admitto/ui";
 import { ApiError, fetchLegalDocuments } from "../api/client.js";
 import type { EventDto } from "../api/types.js";
@@ -24,6 +24,9 @@ import { useAfterFirstAnswer } from "./useAfterFirstAnswer.js";
 /** The text open in the editor: one the event has, one it has not written yet, or a consent that is about to be added. */
 type OpenText = { target: LegalTextTarget; exists: boolean; newConsent: boolean };
 
+/** The query parameter that names the open text. */
+const OPEN_TEXT_PARAM = "text";
+
 const NEW_CONSENT: OpenText = { target: { ref: "", kind: "consent", key: null }, exists: false, newConsent: true };
 
 /** One event, one tab: a different `:eventId` is a fresh tab (its own read and editor), never the previous one's. */
@@ -45,7 +48,26 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
   const { event } = useOutletContext<{ event: EventDto }>();
   const { reportApiError } = useConnectionState();
   const { addToast } = useToast();
-  const [open, setOpen] = useState<OpenText | null>(null);
+  const [open, setOpenState] = useState<OpenText | null>(null);
+  // The text that is open is in the address (`?text=privacy-notice`), so a reload or a link comes back to it and Back leaves it.
+  // A consent that is not written yet has no name to put there, so it stays in the state alone.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const askedRef = searchParams.get(OPEN_TEXT_PARAM);
+  const setOpen = useCallback(
+    (next: OpenText | null) => {
+      setOpenState(next);
+      setSearchParams(
+        (current) => {
+          const params = new URLSearchParams(current);
+          if (next && !next.newConsent) params.set(OPEN_TEXT_PARAM, next.target.ref);
+          else params.delete(OPEN_TEXT_PARAM);
+          return params;
+        },
+        { replace: next === null },
+      );
+    },
+    [setSearchParams],
+  );
   const [copyOpen, setCopyOpen] = useState(false);
   // A failure is told to the connection state when the answer is in, never when a Retry starts, so the wording of the error on
   // screen does not change while a Retry runs; a 401 hands the browser to the login page instead, and no error flashes up first.
@@ -93,6 +115,14 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
   }
   assertPresent(list.data);
   const { items, missing, limits } = list.data;
+
+  // The address leads: a text it names is opened, and Back (an address without one) closes the editor.
+  const askedRow = askedRef === null ? undefined : legalTextRows(items).find((row) => row.target.ref === askedRef);
+  if (askedRow && open?.target.ref !== askedRow.target.ref) {
+    setOpenState({ target: askedRow.target, exists: askedRow.document !== null, newConsent: false });
+  } else if (askedRef === null && open && !open.newConsent) {
+    setOpenState(null);
+  }
 
   if (open) {
     return (

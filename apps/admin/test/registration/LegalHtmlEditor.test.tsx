@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { Editor } from "@tiptap/core";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { SOURCE_CHECK_DELAY_MS } from "../../src/registration/HtmlSourcePane.js";
 import { LegalHtmlEditor, type LegalEditorMode } from "../../src/registration/LegalHtmlEditor.js";
@@ -14,6 +15,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   previewHtml.mockReset();
 });
 
@@ -324,15 +326,19 @@ describe("LegalHtmlEditor: the modes", () => {
 
 describe("LegalHtmlEditor: the HTML view", () => {
   const views = () => screen.getByRole("radiogroup", { name: "Text view" });
-  const source = () => screen.getByRole("textbox", { name: "Text" }) as HTMLTextAreaElement;
-  const showHtml = () => fireEvent.click(within(views()).getByRole("radio", { name: "HTML" }));
+  const cm = () => EditorView.findFromDOM(screen.getByRole("textbox", { name: "Text" }).closest(".cm-editor") as HTMLElement) as EditorView;
+  const showHtml = async () => {
+    fireEvent.click(within(views()).getByRole("radio", { name: "HTML" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+  };
 
-  it("shows the text as HTML, and goes back to the editor with what the editor holds", () => {
+  it("shows the text as HTML, and goes back to the editor with what the editor holds", async () => {
     renderEditor();
 
-    showHtml();
+    await showHtml();
 
-    expect(source().value).toBe(INITIAL);
+    expect(cm().state.doc.toString()).toBe(INITIAL);
     expect(screen.queryByRole("button", { name: "Bold" })).toBeNull();
 
     fireEvent.click(within(views()).getByRole("radio", { name: "Editor" }));
@@ -342,12 +348,12 @@ describe("LegalHtmlEditor: the HTML view", () => {
   });
 
   it("puts what is typed in the source into the editor once the server has cleaned it", async () => {
-    vi.useFakeTimers();
     previewHtml.mockResolvedValue({ content_html: "<p>Clean <em>text</em></p>", removed: [] });
     const { onHtml } = renderEditor();
-    showHtml();
+    await showHtml();
+    vi.useFakeTimers();
 
-    fireEvent.change(source(), { target: { value: "<p>Clean <em>text</em></p>" } });
+    act(() => cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: "<p>Clean <em>text</em></p>" } }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS);
     });
@@ -357,10 +363,10 @@ describe("LegalHtmlEditor: the HTML view", () => {
     vi.useRealTimers();
   });
 
-  it("is read-only in the view mode, and off while a save is on its way", () => {
+  it("is read-only in the view mode, and off while a save is on its way", async () => {
     const { rerender } = renderEditorWithRerender("view");
-    showHtml();
-    expect(source().readOnly).toBe(true);
+    await showHtml();
+    expect(screen.getByRole("textbox", { name: "Text" }).closest(".communication-code-editor")?.className).toContain("--disabled");
     rerender("busy");
     expect(isOff(within(views()).getByRole("radio", { name: "Editor" }))).toBe(true);
   });
