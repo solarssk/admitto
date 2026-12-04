@@ -104,6 +104,8 @@ describe("LegalHtmlEditor: the toolbar", () => {
 
     const group = screen.getByRole("group", { name: "Text formatting" });
     expect(within(group).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Undo",
+      "Redo",
       "Heading",
       "Subheading",
       "Small heading",
@@ -147,6 +149,8 @@ describe("LegalHtmlEditor: the toolbar", () => {
 
     const bar = screen.getByRole("group", { name: "Text formatting" });
     expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Undo",
+      "Redo",
       "Heading",
       "Subheading",
       "Small heading",
@@ -170,6 +174,69 @@ describe("LegalHtmlEditor: the toolbar", () => {
     fireEvent.click(within(bar).getByRole("button", { name: "Delete table" }));
 
     expect(screen.queryByRole("button", { name: "Delete table" })).toBeNull();
+  });
+
+  it("undoes and redoes what was typed, and has nothing to undo before that", () => {
+    const { onHtml } = renderEditor();
+    expect(isOff(button("Undo"))).toBe(true);
+    expect(isOff(button("Redo"))).toBe(true);
+
+    fireEvent.click(button("Bulleted list"));
+    expect(isOff(button("Undo"))).toBe(false);
+    expect(lastHtml(onHtml)).toContain("<ul>");
+
+    fireEvent.click(button("Undo"));
+    expect(lastHtml(onHtml)).not.toContain("<ul>");
+    expect(isOff(button("Redo"))).toBe(false);
+
+    fireEvent.click(button("Redo"));
+    expect(lastHtml(onHtml)).toContain("<ul>");
+  });
+
+  it("says what the cleaning takes out of a page pasted into the editor, and no more once the text is changed", async () => {
+    previewHtml.mockResolvedValue({ content_html: "<p>x</p>", removed: [{ kind: "images", count: 2 }] });
+    renderEditor();
+    const clipboardData = { getData: (type: string) => (type === "text/html" ? '<p>x</p><img src="a.png"><img src="b.png">' : "x"), types: ["text/html", "text/plain"] };
+
+    fireEvent.paste(screen.getByRole("textbox"), { clipboardData });
+
+    expect(await screen.findByText("Pasted text: removed 2 images. The words inside them stay where there are any.")).toBeTruthy();
+    expect(previewHtml).toHaveBeenCalledWith('<p>x</p><img src="a.png"><img src="b.png">', expect.any(AbortSignal));
+
+    fireEvent.click(button("Bulleted list"));
+    expect(screen.queryByText(/Pasted text: removed/)).toBeNull();
+  });
+
+  it("says nothing about a paste that loses nothing, a paste of plain text, or a check that fails", async () => {
+    previewHtml.mockResolvedValueOnce({ content_html: "<p>x</p>", removed: [] });
+    renderEditor();
+    const html = (value: string) => ({ getData: (type: string) => (type === "text/html" ? value : ""), types: ["text/html"] });
+
+    fireEvent.paste(screen.getByRole("textbox"), { clipboardData: html("<p>x</p>") });
+    await waitFor(() => expect(previewHtml).toHaveBeenCalledTimes(1));
+    fireEvent.paste(screen.getByRole("textbox"), { clipboardData: html("") });
+    expect(previewHtml).toHaveBeenCalledTimes(1);
+    previewHtml.mockRejectedValueOnce(new Error("down"));
+    fireEvent.paste(screen.getByRole("textbox"), { clipboardData: html("<p>y</p>") });
+    await waitFor(() => expect(previewHtml).toHaveBeenCalledTimes(2));
+
+    expect(screen.queryByText(/Pasted text: removed/)).toBeNull();
+  });
+
+  it("ignores the answer of an older paste check when a newer paste came after it", async () => {
+    let answerFirst: (value: unknown) => void = () => undefined;
+    previewHtml.mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)));
+    previewHtml.mockResolvedValueOnce({ content_html: "<p>y</p>", removed: [] });
+    renderEditor();
+    const html = (value: string) => ({ getData: (type: string) => (type === "text/html" ? value : ""), types: ["text/html"] });
+
+    fireEvent.paste(screen.getByRole("textbox"), { clipboardData: html("<p>x</p>") });
+    fireEvent.paste(screen.getByRole("textbox"), { clipboardData: html("<p>y</p>") });
+    await waitFor(() => expect(previewHtml).toHaveBeenCalledTimes(2));
+    answerFirst({ content_html: "<p>x</p>", removed: [{ kind: "images", count: 1 }] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.queryByText(/Pasted text: removed/)).toBeNull();
   });
 
   it("marks the buttons that are on: the heading the caret is in", () => {

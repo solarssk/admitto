@@ -99,7 +99,7 @@ function FormNotices({ changed, lossy }: Readonly<{ changed: boolean; lossy: boo
 
 interface FormFieldsProps {
   kind: LegalTextTarget["kind"];
-  /** The page address of a consent: made from the name while it is new, the saved one after. */
+  /** The page address of the text: made from the name while a consent is new, the saved one after, and fixed for the privacy notice and the terms. */
   idText: string;
   /** True when a new consent's name has nothing an address can be made from. */
   idMissing: boolean;
@@ -112,12 +112,12 @@ interface FormFieldsProps {
   onTitle: (value: string) => void;
 }
 
-/** The title of the text and, for a consent, its page address: made from the name while the consent is new, then fixed. */
+/** The title of the text and its page address: made from the name while a consent is new, then fixed. */
 function FormFields({ kind, idText, idMissing, title, titleMax, saving, archived, onTitle }: Readonly<FormFieldsProps>) {
   const isConsent = kind === "consent";
   const labelProblem = idMissing ? "Too many consents have this name. Change it a little." : undefined;
   return (
-    <div className={isConsent ? "legal-consent-row" : undefined}>
+    <div className="legal-consent-row">
       <Input
         label={isConsent ? "Name" : "Title"}
         value={title}
@@ -134,15 +134,13 @@ function FormFields({ kind, idText, idMissing, title, titleMax, saving, archived
         disabled={archived}
         onChange={(event) => onTitle(event.target.value)}
       />
-      {isConsent && (
-        <Input
-          label="Page address"
-          value={idText}
-          readOnly
-          disabled={archived}
-          hint="Made from the name. It cannot be changed later."
-        />
-      )}
+      <Input
+        label="Page address"
+        value={idText}
+        readOnly
+        disabled={archived}
+        hint={isConsent ? "Made from the name. It cannot be changed later." : "It cannot be changed."}
+      />
     </div>
   );
 }
@@ -372,7 +370,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
           <FormNotices changed={changed} lossy={lossy} />
           <FormFields
             kind={target.kind}
-            idText={isNewConsent ? keyText : (saved?.key ?? target.key ?? "")}
+            idText={isNewConsent ? keyText : (saved?.key ?? target.key ?? target.ref)}
             idMissing={isNewConsent && title.trim() !== "" && keyText === ""}
             title={title}
             titleMax={limits.title_chars}

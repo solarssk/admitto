@@ -428,6 +428,19 @@ describe("LegalTextEditor: saving", () => {
 });
 
 describe("LegalTextEditor: a text that has not been written", () => {
+  it("shows the fixed page address of the privacy notice and of the terms, greyed, beside the title", async () => {
+    renderEditor();
+    await textbox();
+    const notice = screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement;
+    expect(notice.value).toBe("privacy-notice");
+    expect(notice.readOnly).toBe(true);
+    cleanup();
+
+    renderEditor({ target: EVENT_TERMS_TARGET, exists: false });
+    await textbox();
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("event-terms");
+  });
+
   it("starts with the name of its kind and no words, says it is not saved, and does not read anything", async () => {
     renderEditor({ target: EVENT_TERMS_TARGET, exists: false });
 

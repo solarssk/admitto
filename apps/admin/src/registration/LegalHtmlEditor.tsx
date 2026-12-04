@@ -11,12 +11,12 @@ import Text from "@tiptap/extension-text";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { isInTable, selectedRect } from "@tiptap/pm/tables";
 import { Gapcursor, UndoRedo } from "@tiptap/extensions";
-import { Button, IconButton, Input, SectionLoader, Tooltip } from "@admitto/ui";
+import { Button, IconButton, Input, Notice, SectionLoader, Tooltip } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import type { SourceState } from "./HtmlSourcePane.js";
 import type { LegalHtmlPreviewDto } from "../api/types.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
-import { legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
+import { describeLegalHtmlRemoved, legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
 import "./legal-editor.css";
 
 /**
@@ -327,6 +327,8 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
       ordered: current.isActive("orderedList"),
       link: current.isActive("link"),
       table: current.isActive("table"),
+      canUndo: current.can().undo(),
+      canRedo: current.can().redo(),
       rowBlocked: current.isActive("table") && addWouldPassSpanLimit(current, "row"),
       columnBlocked: current.isActive("table") && addWouldPassSpanLimit(current, "column"),
     }),
@@ -350,6 +352,9 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
       <div className="legal-editor-bar">
       {lead}
       <fieldset aria-label="Text formatting" className="legal-toolbar">
+        <ToolbarButton label="Undo" icon="arrow-back-up" pressed={false} disabled={disabled || !active.canUndo} onClick={() => editor.chain().focus().undo().run()} />
+        <ToolbarButton label="Redo" icon="arrow-forward-up" pressed={false} disabled={disabled || !active.canRedo} onClick={() => editor.chain().focus().redo().run()} />
+        <span className="legal-toolbar__rule" aria-hidden="true" />
         <ToolbarButton
           label="Heading"
           icon="h-2"
@@ -488,13 +493,41 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
     setView("editor");
   }
   const editable = mode === "edit";
+  const previewRef = useRef(previewHtml);
+  useEffect(() => {
+    previewRef.current = previewHtml;
+  });
+  // What the server's cleaning takes out of a page pasted into the editor: told after the paste, which itself goes on at once.
+  const [pasteNotice, setPasteNotice] = useState("");
+  const pasteTurn = useRef(0);
+  const pasteCheck = useRef<AbortController | null>(null);
+  function checkPaste(html: string) {
+    pasteCheck.current?.abort();
+    const controller = new AbortController();
+    pasteCheck.current = controller;
+    pasteTurn.current += 1;
+    const turn = pasteTurn.current;
+    previewRef
+      .current(html, controller.signal)
+      .then((cleaned) => {
+        if (turn !== pasteTurn.current) return;
+        const removed = describeLegalHtmlRemoved(cleaned.removed);
+        setPasteNotice(removed === "" ? "" : `Pasted text: removed ${removed}. The words inside them stay where there are any.`);
+      })
+      // Only a note about the paste: when the check cannot be made the paste is what it is.
+      .catch(() => undefined);
+  }
+  useEffect(() => () => pasteCheck.current?.abort(), []);
   const extensions = useMemo(createLegalEditorExtensions, []);
   const editor = useEditor({
     extensions,
     content: initialHtml,
     editable,
     onCreate: ({ editor: created }) => onHtmlRef.current(serializeLegalEditor(created)),
-    onUpdate: ({ editor: changed }) => onHtmlRef.current(serializeLegalEditor(changed)),
+    onUpdate: ({ editor: changed }) => {
+      onHtmlRef.current(serializeLegalEditor(changed));
+      setPasteNotice("");
+    },
   });
 
   useEffect(() => {
@@ -505,6 +538,11 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
     // The attributes that name the field, and say that it cannot be typed in while it is read-only.
     editor?.setOptions({
       editorProps: {
+        handlePaste: (_view, event) => {
+          const pasted = event.clipboardData?.getData("text/html");
+          if (pasted) checkPaste(pasted);
+          return false;
+        },
         attributes: {
           "aria-labelledby": labelledBy,
           "aria-multiline": "true",
@@ -542,6 +580,7 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
           <div className="legal-editor-surface">
             <EditorContent editor={editor} />
           </div>
+          {pasteNotice !== "" && <Notice variant="warning">{pasteNotice}</Notice>}
         </>
       )}
       <ConfirmDialog
