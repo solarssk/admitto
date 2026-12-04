@@ -24,6 +24,16 @@ Write, publish and copy the texts that guests read before they register for an e
 6. Select **Save**.
 7. Select **Publish** when the text is ready. Select **View as a guest** to see what guests see.
 
+**Autosave while you write**
+
+The editor keeps your unsaved changes on the server, two seconds after you stop typing. A closed tab or a different computer does not lose them. Guests never see this copy, and it is not the text until you select **Save**.
+
+1. Open the text again. If an autosaved version is waiting, a message shows who wrote it and when (in UTC).
+2. Select **Restore it** to put it back in the editor, or **Discard it** to delete it.
+3. Select **Save** to make it the text. Saving removes the autosaved version.
+
+An autosaved version is removed when you save or delete the text, when you give up the changes with **Back** and **Discard**, and after 30 days without a change. It is shared by everyone who manages the event, and the newest change wins. A new extra consent has no autosave until it is saved once.
+
 **Add an extra consent**
 
 1. Select **Add consent**.
@@ -85,6 +95,7 @@ The tab has two cards. **Required texts** holds the privacy notice and the event
 | Problem | What to do |
 |---|---|
 | **Publish** is grey | The text has unsaved changes. Save it first. |
+| "Could not autosave. Your changes are only in this tab until you save." | Select **Save** to keep the text, or check the connection and keep writing. |
 | The **Asked** switch is grey | The consent is a draft. Publish it first. |
 | **Unpublish** or **Delete** in the menu is grey | The line under it says why: registration is on, or the form asks for the consent. |
 | "There is no text left to save once unsupported formatting is removed" | Write some words before you save. |

@@ -9,6 +9,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 ## [Unreleased]
 
 ### Added
+- Autosave a legal text on the server while it is written, and offer to restore it when the text is opened again after a closed tab or on another computer
 - Show the fixed page address of the Privacy notice and Event terms beside the title, say what pasting HTML into the legal text editor removed, and add Undo and Redo buttons ([#2041](https://github.com/solarssk/admitto/pull/2041))
 - Add tables to the legal text editor and the public legal page: a Table button, row and column buttons, and a check that keeps only well built tables ([#2040](https://github.com/solarssk/admitto/pull/2040))
 - Add an Editor / HTML switch to the legal text editor: the HTML view is cleaned as you type and says what was removed ([#2037](https://github.com/solarssk/admitto/pull/2037))
