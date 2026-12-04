@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 // The one place where the editor (this app) and the server's cleaning (apps/web) meet: a test may read the server's source, the
 // bundle of this app never does. Both are pure functions of their input.
 import { sanitizeLegalHtml } from "../../../web/src/legal/sanitize-legal-html.js";
-import { createLegalEditorExtensions, serializeLegalEditor } from "../../src/registration/LegalHtmlEditor.js";
+import { addWouldPassSpanLimit, createLegalEditorExtensions, serializeLegalEditor } from "../../src/registration/LegalHtmlEditor.js";
 import { stubProseMirrorLayout } from "./proseMirrorJsdom.js";
 
 /** Texts as the server stores them: every one is what `sanitizeLegalHtml` returns for itself. */
@@ -146,6 +146,63 @@ describe("the legal text editor and the server's cleaning", () => {
 
     expect(handled).toBeFalsy();
     expect(serializeLegalEditor(editor)).toBe("<ul><li>One</li><li>Two</li></ul>");
+  });
+
+  it("shows no table inside a table, so the server never flattens the other tables of the text", () => {
+    const nested = "<table><tbody><tr><td><p>a</p><table><tbody><tr><td><p>inner</p></td></tr></tbody></table></td></tr></tbody></table>";
+    const other = "<table><tbody><tr><td><p>b</p></td></tr></tbody></table>";
+
+    const written = serializeLegalEditor(makeEditor(nested + other));
+
+    // The editor takes the inner table out of the cell, as a table of its own, and keeps its words.
+    expect(written.match(/<table>/g)).toHaveLength(3);
+    expect(written).toContain("inner");
+    expect(written).not.toMatch(/<td>(?:(?!<\/td>).)*<table>/);
+    expect(sanitizeLegalHtml(written)).toBe(written);
+
+    const editor = makeEditor("<p></p>");
+    editor.view.pasteHTML(nested);
+    const pasted = serializeLegalEditor(editor);
+    expect(pasted.match(/<table>/g)).toHaveLength(2);
+    expect(sanitizeLegalHtml(pasted)).toBe(pasted);
+  });
+
+  it("says when a row or a column cannot be added without a span the server would drop", () => {
+    const rows = (span: number) =>
+      `<table><tbody><tr><td rowspan="${span}"><p>a</p></td><td><p>first</p></td></tr>` +
+      Array.from({ length: span - 1 }, (_, n) => `<tr><td><p>r${n + 2}</p></td></tr>`).join("") +
+      "</tbody></table>";
+    const caretIn = (editor: Editor, text: string) => {
+      let found = -1;
+      editor.state.doc.descendants((node, pos) => {
+        if (node.isText && node.text === text) found = pos + 1;
+      });
+      editor.commands.setTextSelection(found);
+    };
+
+    const full = makeEditor(rows(20));
+    caretIn(full, "first");
+    // The new row would cut across the cell that spans 20 rows.
+    expect(addWouldPassSpanLimit(full, "row")).toBe(true);
+    // Under the last row nothing spans across it.
+    caretIn(full, "r20");
+    expect(addWouldPassSpanLimit(full, "row")).toBe(false);
+    // The span of 19 can still grow to 20.
+    const nearly = makeEditor(rows(19));
+    caretIn(nearly, "first");
+    expect(addWouldPassSpanLimit(nearly, "row")).toBe(false);
+    // A column is added beside a cell that spans rows, not across it.
+    caretIn(full, "first");
+    expect(addWouldPassSpanLimit(full, "column")).toBe(false);
+
+    const wide = makeEditor(
+      `<table><tbody><tr><td colspan="20"><p>top</p></td></tr><tr>${Array.from({ length: 20 }, (_, n) => `<td><p>c${n + 1}</p></td>`).join("")}</tr></tbody></table>`,
+    );
+    caretIn(wide, "c3");
+    // The new column would cut across the cell that spans 20 columns.
+    expect(addWouldPassSpanLimit(wide, "column")).toBe(true);
+    caretIn(wide, "c20");
+    expect(addWouldPassSpanLimit(wide, "column")).toBe(false);
   });
 
   it("does not take Tab or Shift+Tab inside a table for a move between cells, which would add rows and keep the keyboard in the editor", () => {

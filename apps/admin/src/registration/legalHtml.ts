@@ -76,6 +76,13 @@ export function normalizeLegalHtml(html: string): string {
     const [only] = paragraphs;
     if (paragraphs.length === 1 && only) only.replaceWith(...only.childNodes);
   }
+  // A table inside a table is not kept by the server, and it would flatten every other table of the text with it: the inner one
+  // gives up its table and keeps its content, innermost first.
+  const tables = [...parsed.body.querySelectorAll("table")].filter((table) => table.parentElement?.closest("table"));
+  for (const table of tables.reverse()) {
+    const content = [...table.querySelectorAll(":scope > * > tr > *, :scope > tr > *")].flatMap((cell) => [...cell.childNodes]);
+    table.replaceWith(...content);
+  }
   // The server writes an empty element with a slash (`<hr />`); a browser writes it without.
   return parsed.body.innerHTML.replace(/<(hr|br)>/g, "<$1 />");
 }

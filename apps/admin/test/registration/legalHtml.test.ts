@@ -115,6 +115,24 @@ describe("normalizeLegalHtml", () => {
   });
 });
 
+describe("normalizeLegalHtml and a table inside a table", () => {
+  it("gives the inner table up and keeps its words, innermost first, and leaves other tables alone", () => {
+    const inner = "<table><tbody><tr><td><p>deep</p></td></tr></tbody></table>";
+    const middle = `<table><tbody><tr><td><p>mid</p>${inner}</td><td><p>side</p></td></tr></tbody></table>`;
+    const other = "<table><tbody><tr><th><p>b</p></th></tr></tbody></table>";
+
+    expect(normalizeLegalHtml(`<table><tbody><tr><td><p>out</p>${middle}</td></tr></tbody></table>${other}`)).toBe(
+      `<table><tbody><tr><td><p>out</p><p>mid</p><p>deep</p><p>side</p></td></tr></tbody></table>${other}`,
+    );
+  });
+
+  it("reads a table written without a body the same way", () => {
+    expect(normalizeLegalHtml("<table><tr><td>a<table><tr><td>b</td></tr></table></td></tr></table>")).toBe(
+      "<table><tbody><tr><td>ab</td></tr></tbody></table>",
+    );
+  });
+});
+
 describe("legalTextIsBlank", () => {
   it.each(["", "   ", "\n\t", "\u00a0", "\u200b\u2060\ufeff", " \u200d "])("treats %j as no text", (text) => {
     expect(legalTextIsBlank(text)).toBe(true);

@@ -9,6 +9,7 @@ import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { TableMap } from "@tiptap/pm/tables";
 import { Gapcursor, UndoRedo } from "@tiptap/extensions";
 import { Button, IconButton, Input, SectionLoader, Tooltip } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
@@ -65,12 +66,51 @@ const LegalTable = Table.extend({
     return Object.fromEntries(Object.entries(this.parent?.() ?? {}).filter(([key]) => key !== "Tab" && key !== "Shift-Tab"));
   },
 }).configure({ resizable: false });
+// A cell holds text, headings and lists, and no table directly: the server keeps no table inside a table (see normalizeLegalHtml,
+// which flattens one that gets in through a list or a pasted page) and flattens every other table of the text with it.
+const CELL_CONTENT = "(paragraph | heading | bulletList | orderedList)+";
 const LegalTableCell = TableCell.extend({
+  content: CELL_CONTENT,
   addAttributes: () => ({ colspan: spanAttribute("colspan"), rowspan: spanAttribute("rowspan") }),
 });
 const LegalTableHeader = TableHeader.extend({
+  content: CELL_CONTENT,
   addAttributes: () => ({ colspan: spanAttribute("colspan"), rowspan: spanAttribute("rowspan") }),
 });
+
+/** The most columns or rows a cell may span: what the server keeps (apps/web/src/legal/sanitize-legal-html.ts). */
+const MAX_CELL_SPAN = 20;
+
+/**
+ * Whether adding a row below, or a column after, the cell the caret is in would stretch a cell that spans across the new
+ * line past the span the server keeps: the saved text would then lose that span and the table its shape.
+ */
+export function addWouldPassSpanLimit(editor: Editor, axis: "row" | "column"): boolean {
+  const { $from } = editor.state.selection;
+  for (let depth = $from.depth; depth > 0; depth -= 1) {
+    if ($from.node(depth).type.name !== "table") continue;
+    const table = $from.node(depth);
+    const start = $from.start(depth);
+    const map = TableMap.get(table);
+    let cellDepth = depth;
+    while (cellDepth < $from.depth && !["tableCell", "tableHeader"].includes($from.node(cellDepth + 1).type.name)) cellDepth += 1;
+    if (cellDepth === $from.depth) return false;
+    const cell = map.findCell($from.before(cellDepth + 1) - start);
+    const line = axis === "row" ? cell.bottom : cell.right;
+    const lines = axis === "row" ? map.height : map.width;
+    if (line <= 0 || line >= lines) return false;
+    const across = axis === "row" ? map.width : map.height;
+    const name = axis === "row" ? "rowspan" : "colspan";
+    for (let at = 0; at < across; at += 1) {
+      const index = axis === "row" ? line * map.width + at : at * map.width + line;
+      const before = axis === "row" ? index - map.width : index - 1;
+      if (map.map[index] !== map.map[before]) continue;
+      if (Number(table.nodeAt(map.map[index]!)?.attrs[name]) >= MAX_CELL_SPAN) return true;
+    }
+    return false;
+  }
+  return false;
+}
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -297,6 +337,8 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
       ordered: current.isActive("orderedList"),
       link: current.isActive("link"),
       table: current.isActive("table"),
+      rowBlocked: current.isActive("table") && addWouldPassSpanLimit(current, "row"),
+      columnBlocked: current.isActive("table") && addWouldPassSpanLimit(current, "column"),
     }),
   });
 
@@ -395,8 +437,8 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
         {active.table && !disabled && (
           <>
             <span className="legal-toolbar__rule" aria-hidden="true" />
-            <ToolbarButton label="Add row below" icon="row-insert-bottom" pressed={false} disabled={false} onClick={() => editor.chain().focus().addRowAfter().run()} />
-            <ToolbarButton label="Add column after" icon="column-insert-right" pressed={false} disabled={false} onClick={() => editor.chain().focus().addColumnAfter().run()} />
+            <ToolbarButton label="Add row below" icon="row-insert-bottom" pressed={false} disabled={active.rowBlocked} onClick={() => editor.chain().focus().addRowAfter().run()} />
+            <ToolbarButton label="Add column after" icon="column-insert-right" pressed={false} disabled={active.columnBlocked} onClick={() => editor.chain().focus().addColumnAfter().run()} />
             <ToolbarButton label="Delete row" icon="row-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteRow().run()} />
             <ToolbarButton label="Delete column" icon="column-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteColumn().run()} />
             <ToolbarButton label="Delete table" icon="table-off" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteTable().run()} />
