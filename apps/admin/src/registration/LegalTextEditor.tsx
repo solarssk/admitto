@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router";
-import { Badge, Button, Card, Input, Notice, useToast } from "@admitto/ui";
+import { Badge, Button, Card, Input, Notice, Tooltip, useToast } from "@admitto/ui";
 import {
   ApiError,
   deleteLegalDocument,
@@ -192,9 +192,11 @@ function FormFooter({ saved, onBack, dirty, canSave, saving, publishing, deletin
             {saved.published ? "Unpublish" : "Publish"}
           </Button>
         )}
-        <Button className="settings-footer__save" loading={saving} aria-disabled={!canSave || publishing || deleting} onClick={onSave}>
-          Save
-        </Button>
+        <Tooltip content={dirty ? "Unsaved changes" : null}>
+          <Button className="settings-footer__save" loading={saving} aria-disabled={!canSave || publishing || deleting} onClick={onSave}>
+            Save
+          </Button>
+        </Tooltip>
       </div>
     </div>
   );

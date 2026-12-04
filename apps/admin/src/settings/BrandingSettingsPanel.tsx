@@ -7,6 +7,7 @@ import {
   HintLabel,
   IconButton,
   Input,
+  Tooltip,
   useToast,
 } from "@admitto/ui";
 import { fetchOrgBranding, fetchStaffTheme, patchOrgBranding, saveStaffTheme, deleteUploadedFile } from "../api/client.js";
@@ -1144,9 +1145,11 @@ export function BrandingSettingsPanel() {
           <Button variant="secondary" aria-disabled={footerOff} onClick={handleReset}>
             Reset to saved
           </Button>
-          <Button className="settings-footer__save" variant="primary" loading={saving} aria-disabled={footerOff} onClick={() => void handleSave()}>
-            Save
-          </Button>
+          <Tooltip content={hasUnsavedChanges ? "Unsaved changes" : null}>
+            <Button className="settings-footer__save" variant="primary" loading={saving} aria-disabled={footerOff} onClick={() => void handleSave()}>
+              Save
+            </Button>
+          </Tooltip>
         </div>
       </div>
     </div>
