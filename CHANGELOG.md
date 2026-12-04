@@ -9,6 +9,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 ## [Unreleased]
 
 ### Added
+- Add an Editor / HTML switch to the legal text editor: the HTML view is cleaned as you type and says what was removed ([#2037](https://github.com/solarssk/admitto/pull/2037))
 - Add a "Both" choice to a new question: it asks the guest and the companion, and the Add field window gets sections and slides blocks in and out ([#2024](https://github.com/solarssk/admitto/pull/2024))
 
 - Add a Checklist tab to the Registration page that splits what registration still needs into steps for you and steps that wait for a superadmin, with the number of open steps on the tab, and drop the card of questions from the registration settings (the Checklist row says how many are on the form) ([#1949](https://github.com/solarssk/admitto/pull/1949))

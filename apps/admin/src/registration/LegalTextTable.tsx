@@ -3,7 +3,7 @@ import type { EventDto } from "../api/types.js";
 import { ARCHIVED_ACTION_TOOLTIP, ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
 import { MoreActionsMenuItem } from "../components/MoreActionsMenuItem.js";
 import { useDropdownMenu } from "../components/useDropdownMenu.js";
-import { BUSY_REASON, KIND_LABEL, PUBLISH_FIRST_REASON, lockReason, textDescription, type LegalTextRow } from "./legalTexts.js";
+import { BUSY_REASON, KIND_LABEL, NOT_WRITTEN_REASON, PUBLISH_FIRST_REASON, lockReason, textDescription, type LegalTextRow } from "./legalTexts.js";
 import "../components/item-table.css";
 import "../requirements/requirements.css";
 import "./legal-texts.css";
@@ -30,9 +30,8 @@ export interface LegalRowControls {
   onDelete: (row: LegalTextRow) => void;
 }
 
-function openLabel(row: LegalTextRow, archived: boolean): "View" | "Edit" | "Write" {
-  if (archived) return "View";
-  return row.document === null ? "Write" : "Edit";
+function openLabel(archived: boolean): "View" | "Edit" {
+  return archived ? "View" : "Edit";
 }
 
 function TextStatus({ row }: Readonly<{ row: LegalTextRow }>) {
@@ -69,11 +68,12 @@ function AskedSwitch({ row, controls }: Readonly<{ row: LegalTextRow; controls: 
   );
 }
 
-/** The kebab of a written text: the open action (for the screen on which the button has gone), publishing, the page guests read, delete. */
+/** The kebab of a text: the open action (for the screen on which the button has gone), publishing, the page guests read, delete. A text
+ * that is not written yet has the same menu with publishing and delete off, since there is nothing to publish or delete. */
 function RowMenu({ row, controls }: Readonly<{ row: LegalTextRow; controls: LegalRowControls }>) {
   const { open, setOpen, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({ align: "end" });
   const { document } = row;
-  if (document === null) return null;
+  const title = document?.title ?? KIND_LABEL[row.target.kind];
   const archived = isEventArchived(controls.event);
   const locked = lockReason(row, controls.registrationOn);
   // The reason is told twice: as the tooltip, and as the line under the name of the item, because a phone has no hover.
@@ -81,8 +81,10 @@ function RowMenu({ row, controls }: Readonly<{ row: LegalTextRow; controls: Lega
   // While a request runs, every mutation of every row waits, with the reason.
   const busyReason = controls.pending === null ? null : BUSY_REASON;
   const withdrawReason = archivedReason ?? locked ?? busyReason;
-  const unpublishing = document.published;
-  const publishWhy = unpublishing ? withdrawReason : (archivedReason ?? busyReason);
+  const unpublishing = document?.published === true;
+  const writtenPublishWhy = unpublishing ? withdrawReason : (archivedReason ?? busyReason);
+  const publishWhy = document === null ? NOT_WRITTEN_REASON : writtenPublishWhy;
+  const deleteWhy = document === null ? NOT_WRITTEN_REASON : withdrawReason;
   return (
     <div className="more-actions-menu" ref={rootRef}>
       <button
@@ -91,7 +93,7 @@ function RowMenu({ row, controls }: Readonly<{ row: LegalTextRow; controls: Lega
         className="at-iconbtn at-iconbtn--sm"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`More actions for ${document.title}`}
+        aria-label={`More actions for ${title}`}
         onClick={() => setOpen((current) => !current)}
       >
         <i className="ti ti-dots-vertical" aria-hidden="true" />
@@ -101,7 +103,7 @@ function RowMenu({ row, controls }: Readonly<{ row: LegalTextRow; controls: Lega
           <MoreActionsMenuItem
             className="legal-menu-narrow-only"
             icon={archived ? "eye" : "pencil"}
-            label={openLabel(row, archived)}
+            label={openLabel(archived)}
             hint="Open the text"
             onClick={() => {
               setOpen(false);
@@ -122,7 +124,7 @@ function RowMenu({ row, controls }: Readonly<{ row: LegalTextRow; controls: Lega
               } else void controls.onPublish(row).finally(() => setOpen(false));
             }}
           />
-          {document.published && (
+          {document?.published && (
             <MoreActionsMenuItem
               icon="external-link"
               label="View as a guest"
@@ -137,9 +139,9 @@ function RowMenu({ row, controls }: Readonly<{ row: LegalTextRow; controls: Lega
             icon="trash"
             variant="danger"
             label="Delete"
-            hint={withdrawReason ?? (row.target.kind === "consent" ? "Removes the text and its page" : "Back to Not written")}
-            disabled={withdrawReason !== null}
-            tooltip={withdrawReason}
+            hint={deleteWhy ?? (row.target.kind === "consent" ? "Removes the text and its page" : "Back to Not written")}
+            disabled={deleteWhy !== null}
+            tooltip={deleteWhy}
             onClick={() => {
               setOpen(false);
               controls.onDelete(row);
@@ -154,7 +156,7 @@ function RowMenu({ row, controls }: Readonly<{ row: LegalTextRow; controls: Lega
 function TextRowView({ row, showAsked, controls }: Readonly<{ row: LegalTextRow; showAsked: boolean; controls: LegalRowControls }>) {
   const { target, document } = row;
   const title = document?.title ?? KIND_LABEL[target.kind];
-  const label = openLabel(row, isEventArchived(controls.event));
+  const label = openLabel(isEventArchived(controls.event));
   return (
     <tr>
       <td>
@@ -183,8 +185,8 @@ function TextRowView({ row, showAsked, controls }: Readonly<{ row: LegalTextRow;
       )}
       <td className="requirements-item-actions legal-actions-col">
         <div className="requirements-item-actions__wrap">
-          {/* A written text has its Edit in the menu too, for the screen on which the button has gone. */}
-          <span className={document === null ? undefined : "legal-open-button"}>
+          {/* Edit is in the menu too, for the screen on which the button has gone. */}
+          <span className="legal-open-button">
             <Button size="sm" variant="secondary" aria-label={`${label} ${title}`} onClick={() => controls.onOpen(row)}>
               {label}
             </Button>

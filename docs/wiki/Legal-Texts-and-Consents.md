@@ -17,7 +17,7 @@ Write, publish and copy the texts that guests read before they register for an e
 **Write the privacy notice or the event terms**
 
 1. Open the event, then **Registration**, then the **Legal** tab.
-2. Select **Write** next to **Privacy notice** or **Event terms**. Select **Edit** for a text that already exists.
+2. Select **Edit** next to **Privacy notice** or **Event terms**, whether the text is written yet or not.
 3. Check the title. It is the heading of the page that guests read.
 4. Write the text. The toolbar has a heading, a subheading, bold, a bulleted list, a numbered list and a link.
 5. To add a link, select the words, choose the link button, type the address and select **Apply**. A link can be a web address (`https://example.com`) or an email address.
@@ -41,7 +41,7 @@ Write, publish and copy the texts that guests read before they register for an e
 
 ## Expected result
 
-The tab has two cards. **Required texts** holds the privacy notice and the event terms, which the form always shows. **Extra consents** holds your own checkboxes. Each row shows whether the text is **Published**, a **Draft** or **Not written**, with **Edit** (or **Write**) and a menu (⋮). The menu has **Publish** or **Unpublish**, **View as a guest** (published texts only) and **Delete**. In the editor, **Back** is in the footer next to **Save**, and **View as a guest** is in the card header.
+The tab has two cards. **Required texts** holds the privacy notice and the event terms, which the form always shows. **Extra consents** holds your own checkboxes. Each row shows whether the text is **Published**, a **Draft** or **Not written**, with **Edit** and a menu (⋮). The menu has **Publish** or **Unpublish**, **View as a guest** (published texts only) and **Delete**; for a text that is not written yet, **Publish** and **Delete** are grey. In the editor, **Back** is in the footer next to **Save**, and **View as a guest** is in the card header.
 
 ## Important decisions
 

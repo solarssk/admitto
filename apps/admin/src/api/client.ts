@@ -98,6 +98,7 @@ import type {
   LegalDocumentDto,
   LegalDocumentsListResponse,
   LegalDocumentWithContentDto,
+  LegalHtmlPreviewDto,
   SaveLegalDocumentBody,
   AcceptRegistrationsDto,
   DeleteRegistrationsByFilterBody,
@@ -2656,6 +2657,12 @@ export async function saveLegalDocument(
 ): Promise<LegalDocumentWithContentDto> {
   const res = await fetch(legalDocumentsUrl(eventId, ref), jsonPutInit(body));
   return parseJson<LegalDocumentWithContentDto>(res);
+}
+
+/** Cleans pasted HTML with the server's cleaner, as a save does, and says what was removed. Stores nothing. */
+export async function previewLegalHtml(eventId: string, contentHtml: string, signal?: AbortSignal): Promise<LegalHtmlPreviewDto> {
+  const res = await fetch(`/api/admin/events/${encodeURIComponent(eventId)}/legal-html/preview`, { ...jsonPostInit({ content_html: contentHtml }), signal });
+  return parseJson<LegalHtmlPreviewDto>(res);
 }
 
 /** Makes the saved text readable on its public page. Idempotent. */

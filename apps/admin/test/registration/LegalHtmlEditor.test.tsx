@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import type { Editor } from "@tiptap/core";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../../src/api/client.js";
+import { SOURCE_CHECK_DELAY_MS } from "../../src/registration/HtmlSourcePane.js";
 import { LegalHtmlEditor, type LegalEditorMode } from "../../src/registration/LegalHtmlEditor.js";
 import { LINK_NOT_ALLOWED_MESSAGE } from "../../src/registration/legalHtml.js";
 import { isOff } from "../test-utils.js";
@@ -13,20 +16,36 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  previewHtml.mockReset();
 });
 
 const INITIAL = "<h2>Title</h2><p>Some words to work with.</p>";
 
+const previewHtml = vi.fn();
+
 function renderEditor({ html = INITIAL, mode = "edit" }: { html?: string; mode?: LegalEditorMode } = {}) {
   const onHtml = vi.fn();
-  render(
+  const onSourcePending = vi.fn();
+  const view = render(
     <>
       <span id="label">Text</span>
       <p id="hint">A hint</p>
-      <LegalHtmlEditor initialHtml={html} labelledBy="label" describedBy="hint" mode={mode} onHtml={onHtml} />
+      <LegalHtmlEditor initialHtml={html} labelledBy="label" describedBy="hint" mode={mode} onHtml={onHtml} previewHtml={previewHtml} onSourcePending={onSourcePending} />
     </>,
   );
-  return { onHtml };
+  return { onHtml, onSourcePending, view };
+}
+
+function renderEditorWithRerender(initial: LegalEditorMode) {
+  const ui = (mode: LegalEditorMode) => (
+    <>
+      <span id="label">Text</span>
+      <LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode={mode} onHtml={vi.fn()} previewHtml={previewHtml} onSourcePending={vi.fn()} />
+    </>
+  );
+  const view = render(ui(initial));
+  return { rerender: (mode: LegalEditorMode) => view.rerender(ui(mode)) };
 }
 
 /** The editor behind the editing surface (Tiptap keeps it on the element). */
@@ -80,16 +99,20 @@ describe("LegalHtmlEditor: the editing surface", () => {
 });
 
 describe("LegalHtmlEditor: the toolbar", () => {
-  it("is a group named for what it does, with a button for each of the four things", () => {
+  it("is a group named for what it does, with a button for each thing a text can have", () => {
     renderEditor();
 
     const group = screen.getByRole("group", { name: "Text formatting" });
     expect(within(group).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
       "Heading",
       "Subheading",
+      "Small heading",
       "Bold",
+      "Italic",
       "Bulleted list",
       "Numbered list",
+      "Quote",
+      "Divider",
       "Link",
     ]);
   });
@@ -155,7 +178,7 @@ describe("LegalHtmlEditor: the link field", () => {
 
   it("closes when the editor goes busy, so that it does not come back and take the focus from Save", () => {
     const element = (mode: LegalEditorMode) => (
-      <LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" describedBy="hint" mode={mode} onHtml={vi.fn()} />
+      <LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" describedBy="hint" mode={mode} onHtml={vi.fn()} previewHtml={previewHtml} onSourcePending={vi.fn()} />
     );
     const view = render(element("edit"));
     fireEvent.click(button("Link"));
@@ -297,12 +320,149 @@ describe("LegalHtmlEditor: the modes", () => {
   });
 
   it("is typed in again when the save is over", () => {
-    const { rerender } = render(<LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode="busy" onHtml={() => undefined} />);
+    const { rerender } = render(<LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode="busy" onHtml={() => undefined} previewHtml={previewHtml} onSourcePending={vi.fn()} />);
     expect(screen.getByRole("textbox").getAttribute("contenteditable")).toBe("false");
 
-    rerender(<LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode="edit" onHtml={() => undefined} />);
+    rerender(<LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" mode="edit" onHtml={() => undefined} previewHtml={previewHtml} onSourcePending={vi.fn()} />);
 
     expect(screen.getByRole("textbox").getAttribute("contenteditable")).toBe("true");
     expect(screen.getByRole("textbox").getAttribute("aria-readonly")).toBeNull();
+  });
+});
+
+describe("LegalHtmlEditor: the HTML view", () => {
+  const views = () => screen.getByRole("radiogroup", { name: "Text view" });
+  const cm = () => EditorView.findFromDOM(screen.getByRole("textbox", { name: "Text" }).closest(".cm-editor") as HTMLElement) as EditorView;
+  const showHtml = async () => {
+    fireEvent.click(within(views()).getByRole("radio", { name: "HTML" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+  };
+
+  it("shows the text as HTML, and goes back to the editor with what the editor holds", async () => {
+    renderEditor();
+
+    await showHtml();
+
+    expect(cm().state.doc.toString()).toBe(INITIAL);
+    expect(screen.queryByRole("button", { name: "Bold" })).toBeNull();
+
+    fireEvent.click(within(views()).getByRole("radio", { name: "Editor" }));
+
+    expect(button("Bold")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Text" }).textContent).toContain("Some words to work with.");
+  });
+
+  it("puts what is typed in the source into the editor once the server has cleaned it", async () => {
+    previewHtml.mockResolvedValue({ content_html: "<p>Clean <em>text</em></p>", removed: [] });
+    const { onHtml } = renderEditor();
+    await showHtml();
+    vi.useFakeTimers();
+
+    act(() => cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: "<p>Clean <em>text</em></p>" } }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS);
+    });
+
+    expect(previewHtml).toHaveBeenCalledWith("<p>Clean <em>text</em></p>", expect.any(AbortSignal));
+    expect(lastHtml(onHtml)).toBe("<p>Clean <em>text</em></p>");
+    vi.useRealTimers();
+  });
+
+  it("says the source is pending from the first key, holds the view switch until it is in the editor, and then lets go", async () => {
+    let answer: (value: { content_html: string; removed: [] }) => void = () => undefined;
+    previewHtml.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const { onSourcePending } = renderEditor();
+    await showHtml();
+    vi.useFakeTimers();
+
+    act(() => cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: "<p>New</p>" } }));
+    expect(onSourcePending).toHaveBeenLastCalledWith(true);
+    expect(isOff(within(views()).getByRole("radio", { name: "Editor" }))).toBe(true);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS)));
+    await act(async () => answer({ content_html: "<p>New</p>", removed: [] }));
+
+    expect(onSourcePending).toHaveBeenLastCalledWith(false);
+    expect(isOff(within(views()).getByRole("radio", { name: "Editor" }))).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("stays pending after a refusal, and asks before the person goes back to the editor and drops the refused HTML", async () => {
+    previewHtml.mockRejectedValue(new ApiError(422, "x", "legal_document_unsupported"));
+    const { onSourcePending } = renderEditor();
+    await showHtml();
+    vi.useFakeTimers();
+
+    act(() => cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: "<p>x</p>" } }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS)));
+    vi.useRealTimers();
+
+    expect(onSourcePending).toHaveBeenLastCalledWith(true);
+    // The view that is shown is not a way out: clicking it changes nothing.
+    fireEvent.click(within(views()).getByRole("radio", { name: "HTML" }));
+    expect(onSourcePending).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(within(views()).getByRole("radio", { name: "Editor" }));
+    const dialog = await screen.findByRole("dialog", { name: "Leave the HTML view?" });
+    expect(onSourcePending).toHaveBeenLastCalledWith(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(onSourcePending).toHaveBeenLastCalledWith(true);
+    fireEvent.click(within(views()).getByRole("radio", { name: "Editor" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard HTML" }));
+
+    await waitFor(() => expect(onSourcePending).toHaveBeenLastCalledWith(false));
+    expect(button("Bold")).toBeTruthy();
+  });
+
+  it("says nothing is pending when the editor goes away with the source still open", async () => {
+    const { onSourcePending, view } = renderEditor();
+    await showHtml();
+    act(() => cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: "<p>x</p>" } }));
+
+    view.unmount();
+
+    expect(onSourcePending).toHaveBeenLastCalledWith(false);
+  });
+
+  it("writes italics, a quote and a divider from the toolbar", async () => {
+    const { onHtml } = renderEditor({ html: "<p>Some words to work with.</p>" });
+    selectWords(tiptap());
+
+    fireEvent.click(button("Italic"));
+    expect(button("Italic").getAttribute("aria-pressed")).toBe("true");
+    expect(lastHtml(onHtml)).toContain("<em>Some words</em>");
+    fireEvent.click(button("Quote"));
+    expect(lastHtml(onHtml)).toContain("<blockquote>");
+    fireEvent.click(button("Divider"));
+    expect(lastHtml(onHtml)).toContain("<hr />");
+  });
+
+  it("makes the selected words italic with Ctrl+I", () => {
+    const { onHtml } = renderEditor({ html: "<p>Some words to work with.</p>" });
+    const editor = tiptap();
+    selectWords(editor);
+
+    const handled = editor.view.someProp("handleKeyDown", (handle) => handle(editor.view, new KeyboardEvent("keydown", { key: "i", ctrlKey: true, cancelable: true })));
+
+    expect(handled).toBe(true);
+    expect(lastHtml(onHtml)).toContain("<em>Some words</em>");
+  });
+
+  it("makes a small heading", () => {
+    const { onHtml } = renderEditor({ html: "<p>Some words to work with.</p>" });
+    selectWords(tiptap());
+
+    fireEvent.click(button("Small heading"));
+
+    expect(lastHtml(onHtml)).toBe("<h4>Some words to work with.</h4>");
+  });
+
+  it("is read-only in the view mode, and off while a save is on its way", async () => {
+    const { rerender } = renderEditorWithRerender("view");
+    await showHtml();
+    expect(screen.getByRole("textbox", { name: "Text" }).closest(".communication-code-editor")?.className).toContain("--disabled");
+    rerender("busy");
+    expect(isOff(within(views()).getByRole("radio", { name: "Editor" }))).toBe(true);
   });
 });

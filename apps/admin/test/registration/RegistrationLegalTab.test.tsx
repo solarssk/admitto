@@ -199,7 +199,7 @@ describe("RegistrationLegalTab: the list", () => {
       expect(section.querySelector(".attendees-table-wrap > table.table")).not.toBeNull();
     }
     expect(screen.getByText("Always on the form. Both must be published before registration can be turned on.")).toBeTruthy();
-    expect(screen.getByText("Optional checkboxes the form asks guests to tick.")).toBeTruthy();
+    expect(screen.getByText(/Extra checkboxes guests tick on the form/)).toBeTruthy();
   });
 
   it("names the columns Text and Status, and Asked for the consents only, with the rule behind an info hint", async () => {
@@ -226,10 +226,10 @@ describe("RegistrationLegalTab: the list", () => {
     expect(within(consentRow!).getAllByText("Draft").length).toBeGreaterThan(0);
     expect(noticeRow!.textContent).toContain("Tells guests how their data is used. Linked from the form.");
     expect(termsRow!.textContent).toContain("Not written yet. Registration cannot open without it.");
-    expect(consentRow!.textContent).toContain("Key: photo");
+    expect(consentRow!.textContent).toContain("Page address: photo");
   });
 
-  it("has one visible action in a row, Edit or Write, and the vertical kebab", async () => {
+  it("has one visible action in a row, Edit, and the vertical kebab", async () => {
     fetchLegalDocuments.mockResolvedValue(answer([privacy, photo]));
     renderTab();
     await listLoaded();
@@ -237,11 +237,11 @@ describe("RegistrationLegalTab: the list", () => {
     const [noticeRow, termsRow] = rows();
     const visible = (row: HTMLElement) => within(row).getAllByRole("button").map((control) => control.textContent?.trim()).filter(Boolean);
     expect(visible(noticeRow!)).toEqual(["Edit"]);
-    expect(visible(termsRow!)).toEqual(["Write"]);
+    expect(visible(termsRow!)).toEqual(["Edit"]);
     expect(within(noticeRow!).getByRole("button", { name: "Edit Privacy notice" }).className).toContain("at-btn--secondary");
     expect(within(noticeRow!).getByRole("button", { name: "More actions for Privacy notice" }).querySelector(".ti-dots-vertical")).not.toBeNull();
-    // A text that is not written has nothing to publish or delete: no menu.
-    expect(within(termsRow!).queryByRole("button", { name: /More actions/ })).toBeNull();
+    // A text that is not written has the menu too, with nothing to publish or delete.
+    expect(within(termsRow!).getByRole("button", { name: "More actions for Event terms" })).toBeTruthy();
   });
 
   it("says what registration still needs published, by the names the list shows, and says nothing when nothing is missing", async () => {
@@ -260,27 +260,24 @@ describe("RegistrationLegalTab: the list", () => {
     expect(screen.queryByText(/Registration cannot be turned on/)).toBeNull();
   });
 
-  it("puts Copy from another event in the first card and Add consent in the second, both small (by the slot of the card) and secondary, as on the Fields tab (#1883)", async () => {
+  it("puts Copy from another event in the first card and Add consent in the second, both small (by the slot of the card) and secondary, as on the Fields tab (#1883), with no second Add consent in the empty state", async () => {
     renderTab();
     await listLoaded();
 
     const [requiredCard, consentsCard] = Array.from(legalPanel().querySelectorAll<HTMLElement>(".at-card"));
     expect(within(requiredCard!).getByRole("button", { name: "Copy from another event" })).toBeTruthy();
-    // No consents yet: the empty state has its own button, and the header keeps its own.
-    expect(within(consentsCard!).getAllByRole("button", { name: "Add consent" })).toHaveLength(2);
+    // No consents yet: the empty state says so and has no button of its own, since the header has the one.
+    expect(within(consentsCard!).getAllByRole("button", { name: "Add consent" })).toHaveLength(1);
     const copy = screen.getByRole("button", { name: "Copy from another event" });
-    const [addInHeader, addInEmptyState] = screen.getAllByRole("button", { name: "Add consent" });
+    const addInHeader = screen.getByRole("button", { name: "Add consent" });
     // Both header buttons stand in the actions of a card, where the slot makes a button small.
-    for (const control of [copy, addInHeader!]) {
+    for (const control of [copy, addInHeader]) {
       expect(control.closest(".at-card__actions")).not.toBeNull();
       expect(control.className).toContain("at-btn--secondary");
       expect(control.className).not.toContain("at-btn--lg");
     }
-    // The copy button has no size of its own: the slot sets it. The empty state is no header: its button has its own size, and the same
-    // builder gives it to the one in the header.
+    // The button has no size of its own: the slot sets it.
     expect(copy.className).not.toContain("at-btn--sm");
-    expect(addInEmptyState!.closest(".at-card__actions")).toBeNull();
-    expect(addInEmptyState!.className).toContain("at-btn--sm");
   });
 
   it("says in the second card that there is no consent yet, with an Add consent inside the card, and no table", async () => {
@@ -331,37 +328,106 @@ describe("RegistrationLegalTab: opening a text", () => {
     expect(rowTitles()).toEqual(["Privacy notice", "Event terms"]);
   });
 
+  it("fades the editor in and the list back in: each is a new element, so the fade plays again", async () => {
+    renderTab();
+    await listLoaded();
+    const fade = () => document.body.querySelector(".at-fade-in");
+    const list = fade();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    const editor = fade();
+    expect(editor).not.toBe(list);
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByText("Required texts");
+    expect(fade()).not.toBe(editor);
+  });
+
+  it("names the open text in the address, and Back leaves it", async () => {
+    const { router } = renderTab();
+    await listLoaded();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    expect(router.state.location.search).toBe("?tab=legal&text=event-terms");
+
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+    expect(router.state.location.search).toBe("?tab=legal");
+  });
+
+  it("opens the text the address names, and closes it with the Back button of the page", async () => {
+    const { router } = renderTab({ path: "/admin/events/evt-1/registration?tab=legal&text=event-terms" });
+
+    expect(await screen.findByRole("textbox", { name: "Text" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+    expect(router.state.location.search).toBe("?tab=legal");
+  });
+
+  it("shows the list when the address names a text that is not there", async () => {
+    renderTab({ path: "/admin/events/evt-1/registration?tab=legal&text=consent-gone" });
+
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+  });
+
   it("opens a text that has not been written empty, without reading anything", async () => {
     renderTab();
     await listLoaded();
 
-    fireEvent.click(screen.getByRole("button", { name: "Write Event terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
 
     expect(await screen.findByRole("textbox", { name: "Text" })).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Event terms");
     expect(fetchLegalDocument).not.toHaveBeenCalled();
   });
 
-  it("opens a new consent with a key to fill in", async () => {
+  it("puts a consent that is being added in the address, so the Legal tab leaves it like any text", async () => {
+    const { router } = renderTab();
+    await listLoaded();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
+    await screen.findByRole("textbox", { name: "Name" });
+    expect(router.state.location.search).toBe("?tab=legal&text=new");
+
+    // The Legal tab is the address without the text.
+    await act(async () => {
+      await router.navigate("/admin/events/evt-1/registration?tab=legal");
+    });
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+  });
+
+  it("opens the form of a new consent from the address", async () => {
+    renderTab({ path: "/admin/events/evt-1/registration?tab=legal&text=new" });
+
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeTruthy();
+  });
+
+  it("opens a new consent with the name to fill in and its page address", async () => {
     renderTab();
     await listLoaded();
 
     fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
 
-    expect(await screen.findByRole("textbox", { name: "Key" })).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Checkbox label" })).toBeTruthy();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).readOnly).toBe(true);
     expect(screen.getByText("Extra consent")).toBeTruthy();
   });
 
-  it("refuses a key the event already has", async () => {
+  it("numbers the page address when the event already has one like it", async () => {
     fetchLegalDocuments.mockResolvedValue(answer([privacy, photo]));
     renderTab();
     await listLoaded();
     fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
 
-    fireEvent.change(await screen.findByRole("textbox", { name: "Key" }), { target: { value: "photo" } });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Name" }), { target: { value: "Photo" } });
 
-    expect(screen.getByText("This event already has a consent with this key.")).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo-2");
   });
 
   it("reads the list again after a save, and shows the new state when the person goes back", async () => {
@@ -371,7 +437,7 @@ describe("RegistrationLegalTab: opening a text", () => {
     }));
     renderTab();
     await listLoaded();
-    fireEvent.click(screen.getByRole("button", { name: "Write Event terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
     const box = await screen.findByRole("textbox", { name: "Text" });
     fetchLegalDocuments.mockResolvedValue(answer([privacy, doc("event-terms")], []));
     act(() => {
@@ -387,6 +453,58 @@ describe("RegistrationLegalTab: opening a text", () => {
     await screen.findByText("Required texts");
     expect(within(rows()[1]!).getAllByText("Draft")[0]).toBeTruthy();
     expect(screen.queryByText(/Registration cannot be turned on/)).toBeNull();
+  });
+
+  it("puts the saved text in the address after the first save of a new consent", async () => {
+    saveLegalDocument.mockImplementation(async (_event: string, ref: string, body: { title: string; content_html: string }) => ({
+      ...doc(ref, { title: body.title }),
+      content_html: body.content_html,
+    }));
+    fetchLegalDocument.mockImplementation(async (_event: string, ref: string) => withContent(doc(ref, { title: "Video" })));
+    const { router } = renderTab();
+    await listLoaded();
+    fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
+    const box = await screen.findByRole("textbox", { name: "Text" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Video" } });
+    act(() => {
+      (box as HTMLElement & { editor: { commands: { setContent: (html: string, options: { emitUpdate: boolean }) => void } } }).editor.commands.setContent("<p>I agree.</p>", { emitUpdate: true });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(saveLegalDocument).toHaveBeenCalled());
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=legal&text=consent-video"));
+  });
+
+  it("closes the text when Discard is chosen from Back, and takes the text out of the address", async () => {
+    const { router } = renderTab();
+    await listLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Rules of the event" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=legal"));
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+  });
+
+  it("goes back to the list after a delete even when the text has unsaved changes, without asking to discard", async () => {
+    deleteLegalDocument.mockResolvedValue(undefined);
+    const { router } = renderTab();
+    await listLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Privacy notice" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Changed, then deleted" } });
+    fetchLegalDocuments.mockResolvedValue(answer([], [{ ref: "privacy-notice", kind: "privacy_notice", key: null }]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=legal"));
+    expect(screen.queryByRole("dialog", { name: "Discard unsaved changes?" })).toBeNull();
+    expect(await screen.findByText("Required texts")).toBeTruthy();
   });
 
   it("goes back to the list when the text is deleted, and reads the list again", async () => {
@@ -408,14 +526,14 @@ describe("RegistrationLegalTab: opening a text", () => {
   it("keeps the editor on screen, and asks before another tab is opened, when there are unsaved changes", async () => {
     const { router } = renderTab();
     await listLoaded();
-    fireEvent.click(screen.getByRole("button", { name: "Write Event terms" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
     await screen.findByRole("textbox", { name: "Text" });
     fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Rules of the event" } });
 
     fireEvent.click(screen.getByRole("tab", { name: "Checklist" }));
 
     expect(await screen.findByRole("dialog", { name: "Discard unsaved changes?" })).toBeTruthy();
-    expect(router.state.location.search).toBe("?tab=legal");
+    expect(router.state.location.search).toBe("?tab=legal&text=event-terms");
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     await waitFor(() => expect(router.state.location.search).toBe("?tab=checklist"));
   });
@@ -731,7 +849,7 @@ describe("RegistrationLegalTab: what a row does", () => {
     openMenu("News");
     fireEvent.click(item("Edit"));
 
-    expect(await screen.findByRole("textbox", { name: "Checkbox label" })).toBeTruthy();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeTruthy();
   });
 
   it("shows what was saved even when the read that follows fails, and builds the next write from it", async () => {
