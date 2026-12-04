@@ -119,6 +119,8 @@
 /* The way back, the state, then the buttons; on a phone the state goes under the others. */
 .legal-editor__footer {
   flex-wrap: wrap;
+  /* On the line of the words, not the middle of the boxes: the state is smaller than the Back and Save labels beside it. */
+  align-items: baseline;
 }
 
 .legal-editor__footer .settings-footer__status {
