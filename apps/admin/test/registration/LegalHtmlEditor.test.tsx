@@ -113,8 +113,63 @@ describe("LegalHtmlEditor: the toolbar", () => {
       "Numbered list",
       "Quote",
       "Divider",
+      "Table",
       "Link",
     ]);
+  });
+
+  it("adds and deletes the rows and columns of the table the caret is in", () => {
+    const { onHtml } = renderEditor({ html: "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr></tbody></table>" });
+    tiptap().commands.setTextSelection(4);
+    const cells = () => (lastHtml(onHtml).match(/<td>/g) ?? []).length;
+    const rows = () => (lastHtml(onHtml).match(/<tr>/g) ?? []).length;
+
+    fireEvent.click(button("Add row below"));
+    expect([rows(), cells()]).toEqual([2, 4]);
+
+    fireEvent.click(button("Add column after"));
+    expect([rows(), cells()]).toEqual([2, 6]);
+
+    fireEvent.click(button("Delete column"));
+    expect([rows(), cells()]).toEqual([2, 4]);
+
+    fireEvent.click(button("Delete row"));
+    // The row with the words is gone, and a table of empty cells has no words to save.
+    expect(tiptap().state.doc.firstChild?.childCount).toBe(1);
+    expect(lastHtml(onHtml)).toBe("");
+  });
+
+  it("offers the table's own buttons only while the caret is in a table, and Table makes one", () => {
+    renderEditor();
+    expect(screen.queryByRole("button", { name: "Delete table" })).toBeNull();
+
+    fireEvent.click(button("Table"));
+
+    const bar = screen.getByRole("group", { name: "Text formatting" });
+    expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Heading",
+      "Subheading",
+      "Small heading",
+      "Bold",
+      "Italic",
+      "Bulleted list",
+      "Numbered list",
+      "Quote",
+      "Divider",
+      "Table",
+      "Link",
+      "Add row below",
+      "Add column after",
+      "Delete row",
+      "Delete column",
+      "Delete table",
+    ]);
+    expect(isOff(button("Table"))).toBe(true);
+    expect(isOff(button("Divider"))).toBe(true);
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Delete table" }));
+
+    expect(screen.queryByRole("button", { name: "Delete table" })).toBeNull();
   });
 
   it("marks the buttons that are on: the heading the caret is in", () => {

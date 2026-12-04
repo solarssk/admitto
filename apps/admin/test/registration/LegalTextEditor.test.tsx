@@ -182,7 +182,8 @@ describe("LegalTextEditor: a text that is loaded", () => {
     expect(await textbox()).toBeTruthy();
     expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Privacy notice");
     expect(screen.getByText("Draft")).toBeTruthy();
-    expect(screen.getByText("Draft. Guests cannot read it until you publish it.")).toBeTruthy();
+    // The badge says it is a draft: there is no second sentence under the editor.
+    expect(screen.queryByText(/Guests cannot read it/)).toBeNull();
     expect(screen.queryByText("Unsaved changes")).toBeNull();
     expect(isOff(button("Save"))).toBe(true);
     expect(isOff(button("Publish"))).toBe(false);
@@ -434,8 +435,8 @@ describe("LegalTextEditor: a text that has not been written", () => {
     expect(fetchLegalDocument).not.toHaveBeenCalled();
     expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Event terms");
     expect(screen.getByText("Not saved")).toBeTruthy();
-    // It says once that nothing is saved yet: under the editor, with what to do next. The footer and the editor have no second sentence.
-    expect(screen.getByText("Not saved yet. Save it first, then publish it for guests to read.")).toBeTruthy();
+    // The badge says it once: there is no second sentence under the editor.
+    expect(screen.queryByText(/Not saved yet/)).toBeNull();
     expect(screen.queryByText("Write some text before saving.")).toBeNull();
     expect(screen.queryByText("Unsaved changes")).toBeNull();
     expect(isOff(button("Save"))).toBe(true);
@@ -463,8 +464,8 @@ describe("LegalTextEditor: a text that has not been written", () => {
     renderEditor({ target: EVENT_TERMS_TARGET, exists: false });
     await textbox();
     await write("Bring your ticket.");
-    // Typed, and still not saved: the footer does not say it again.
-    expect(screen.queryByText("Unsaved changes")).toBeNull();
+    // Typed, and not saved: the footer says so, as it does for a saved text that was changed.
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
 
     fireEvent.click(button("Save"));
 

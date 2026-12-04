@@ -644,9 +644,8 @@ describe("POST preview", () => {
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      content_html: "<h2>Title</h2>a<p>Hi <strong>there</strong></p>",
+      content_html: "<h2>Title</h2><table><tr><td>a</td></tr></table><p>Hi <strong>there</strong></p>",
       removed: [
-        { kind: "tables", count: 1 },
         { kind: "embedded_content", count: 1 },
         { kind: "formatting", count: 1 },
       ],

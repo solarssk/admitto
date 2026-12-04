@@ -8,7 +8,9 @@ import Link from "@tiptap/extension-link";
 import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
-import { UndoRedo } from "@tiptap/extensions";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { isInTable, selectedRect } from "@tiptap/pm/tables";
+import { Gapcursor, UndoRedo } from "@tiptap/extensions";
 import { Button, IconButton, Input, SectionLoader, Tooltip } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import type { SourceState } from "./HtmlSourcePane.js";
@@ -43,6 +45,62 @@ const LegalLink = Link.extend({
   HTMLAttributes: { target: null, rel: null, class: null },
   isAllowedUri: (url) => safeLegalHref(url) !== null,
 });
+
+/** What a cell spans, written only when it is more than one (the server keeps nothing else about a cell). */
+function spanAttribute(name: "colspan" | "rowspan") {
+  return {
+    default: 1,
+    parseHTML: (element: HTMLElement) => {
+      const value = Number(element.getAttribute(name));
+      return Number.isInteger(value) && value >= 2 && value <= 20 ? value : 1;
+    },
+    renderHTML: (attributes: Record<string, unknown>) => (Number(attributes[name]) > 1 ? { [name]: attributes[name] } : {}),
+  };
+}
+
+// A table as the server keeps it: no width, no column group and no style, and a cell with only its spans.
+// Tab leaves the editor here as everywhere else: the table's own Tab moves between cells and adds a row after the last one.
+const LegalTable = Table.extend({
+  renderHTML: ({ HTMLAttributes }) => ["table", mergeAttributes(HTMLAttributes), ["tbody", 0]],
+  addKeyboardShortcuts() {
+    return Object.fromEntries(Object.entries({ ...this.parent?.() }).filter(([key]) => key !== "Tab" && key !== "Shift-Tab"));
+  },
+}).configure({ resizable: false });
+// A cell holds text, headings and lists, and no table directly: the server keeps no table inside a table (see normalizeLegalHtml,
+// which flattens one that gets in through a list or a pasted page) and flattens every other table of the text with it.
+const CELL_CONTENT = "(paragraph | heading | bulletList | orderedList)+";
+const LegalTableCell = TableCell.extend({
+  content: CELL_CONTENT,
+  addAttributes: () => ({ colspan: spanAttribute("colspan"), rowspan: spanAttribute("rowspan") }),
+});
+const LegalTableHeader = TableHeader.extend({
+  content: CELL_CONTENT,
+  addAttributes: () => ({ colspan: spanAttribute("colspan"), rowspan: spanAttribute("rowspan") }),
+});
+
+/** The most columns or rows a cell may span: what the server keeps (apps/web/src/legal/sanitize-legal-html.ts). */
+const MAX_CELL_SPAN = 20;
+
+/**
+ * Whether adding a row below, or a column after, the cell the caret is in would stretch a cell that spans across the new
+ * line past the span the server keeps: the saved text would then lose that span and the table its shape.
+ */
+export function addWouldPassSpanLimit(editor: Editor, axis: "row" | "column"): boolean {
+  if (!isInTable(editor.state)) return false;
+  // The rectangle of the selection, as the commands read it: they add after its bottom edge or its right edge.
+  const { map, table, bottom, right } = selectedRect(editor.state);
+  const line = axis === "row" ? bottom : right;
+  const lines = axis === "row" ? map.height : map.width;
+  if (line <= 0 || line >= lines) return false;
+  const across = axis === "row" ? map.width : map.height;
+  const name = axis === "row" ? "rowspan" : "colspan";
+  for (let at = 0; at < across; at += 1) {
+    const index = axis === "row" ? line * map.width + at : at * map.width + line;
+    const before = axis === "row" ? index - map.width : index - 1;
+    if (map.map[index] === map.map[before] && Number(table.nodeAt(map.map[index]!)?.attrs[name]) >= MAX_CELL_SPAN) return true;
+  }
+  return false;
+}
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
@@ -84,14 +142,15 @@ const LegalRule = Node.create({
   parseHTML: () => [{ tag: "hr" }],
   renderHTML: ({ HTMLAttributes }) => ["hr", mergeAttributes(HTMLAttributes)],
   addCommands() {
-    return { setRule: () => ({ commands }) => commands.insertContent({ type: this.name }) };
+    // A paragraph goes with the rule: after a rule at the end of the text there would be nowhere to click and type.
+    return { setRule: () => ({ commands }) => commands.insertContent([{ type: this.name }, { type: "paragraph" }]) };
   },
 });
 
 /**
  * What a legal text may be made of: paragraphs, three levels of heading, bold and italics, bulleted and numbered lists,
- * quotes, rules and links (http, https and mailto). Nothing else exists in this editor, so nothing else can be pasted into
- * it: a pasted page keeps its words and loses its tables and images. The server's list is wider
+ * quotes, rules, tables and links (http, https and mailto). Nothing else exists in this editor, so nothing else can be pasted into
+ * it: a pasted page keeps its words and its tables and loses its images. The server's list is wider
  * (apps/web/src/legal/sanitize-legal-html.ts: it also keeps a line break); everything the editor writes is on it.
  */
 export function createLegalEditorExtensions() {
@@ -107,6 +166,11 @@ export function createLegalEditorExtensions() {
     BulletList,
     OrderedList,
     LegalListItem,
+    LegalTable,
+    TableRow,
+    LegalTableCell,
+    LegalTableHeader,
+    Gapcursor,
     UndoRedo,
     LegalLink,
   ];
@@ -262,6 +326,9 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
       bullet: current.isActive("bulletList"),
       ordered: current.isActive("orderedList"),
       link: current.isActive("link"),
+      table: current.isActive("table"),
+      rowBlocked: current.isActive("table") && addWouldPassSpanLimit(current, "row"),
+      columnBlocked: current.isActive("table") && addWouldPassSpanLimit(current, "column"),
     }),
   });
 
@@ -341,7 +408,14 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
         />
-        <ToolbarButton label="Divider" icon="separator-horizontal" pressed={false} disabled={disabled} onClick={() => editor.chain().focus().setRule().run()} />
+        <ToolbarButton label="Divider" icon="separator-horizontal" pressed={false} disabled={disabled || active.table} onClick={() => editor.chain().focus().setRule().run()} />
+        <ToolbarButton
+          label="Table"
+          icon="table"
+          pressed={active.table}
+          disabled={disabled || active.table}
+          onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+        />
         <span className="legal-toolbar__rule" aria-hidden="true" />
         <ToolbarButton
           label="Link"
@@ -350,6 +424,16 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           disabled={disabled}
           onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))}
         />
+        {active.table && !disabled && (
+          <>
+            <span className="legal-toolbar__rule" aria-hidden="true" />
+            <ToolbarButton label="Add row below" icon="row-insert-bottom" pressed={false} disabled={active.rowBlocked} onClick={() => editor.chain().focus().addRowAfter().run()} />
+            <ToolbarButton label="Add column after" icon="column-insert-right" pressed={false} disabled={active.columnBlocked} onClick={() => editor.chain().focus().addColumnAfter().run()} />
+            <ToolbarButton label="Delete row" icon="row-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteRow().run()} />
+            <ToolbarButton label="Delete column" icon="column-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteColumn().run()} />
+            <ToolbarButton label="Delete table" icon="table-off" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteTable().run()} />
+          </>
+        )}
       </fieldset>
       </div>
       {linkOpen && !disabled && <LinkForm editor={editor} onClose={closeLink} />}

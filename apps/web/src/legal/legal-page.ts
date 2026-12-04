@@ -138,6 +138,10 @@ body.ticket-page--legal { align-items: start; padding-top: 48px; }
 .legal__content li { margin: 0.25em 0; }
 .legal__content li > ul, .legal__content li > ol { margin: 0.25em 0 0; }
 .legal__content blockquote { padding-left: 1em; border-left: 3px solid var(--border, #e6e7e9); color: var(--text-secondary, #475569); }
+.legal__content table { display: block; max-width: 100%; margin: 0 0 1em; overflow-x: auto; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.45; }
+.legal__content th, .legal__content td { min-width: 6em; padding: 8px 12px; border: 1px solid var(--border, #e6e7e9); text-align: left; vertical-align: top; }
+.legal__content th { background: var(--bg-muted, #f6f8fb); font-weight: 600; }
+.legal__content td > :last-child, .legal__content th > :last-child { margin-bottom: 0; }
 .legal__content hr { margin: 2em 0; border: 0; border-top: 1px solid var(--border, #e6e7e9); }
 .legal__content a { color: var(--primary, #066fd1); text-underline-offset: 2px; }
 @media (max-width: 480px) {

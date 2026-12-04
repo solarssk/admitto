@@ -53,11 +53,9 @@ function editorMode(archived: boolean, saving: boolean): LegalEditorMode {
   return saving ? "busy" : "edit";
 }
 
-/** What a text says about who can read it, under the editor. */
-function editorHint(saved: LegalDocumentWithContentDto | null): string {
-  if (saved === null) return "Not saved yet. Save it first, then publish it for guests to read.";
-  if (saved.published) return "Published. Saving changes what guests read at once.";
-  return "Draft. Guests cannot read it until you publish it.";
+/** What saving does to a text guests can read, under the editor. The badge in the header already says a text is a draft or not saved. */
+function editorHint(saved: LegalDocumentWithContentDto | null): string | null {
+  return saved?.published ? "Published. Saving changes what guests read at once." : null;
 }
 
 function stateBadge(saved: LegalDocumentWithContentDto | null) {
@@ -179,8 +177,7 @@ function FormFooter({ saved, onBack, dirty, canSave, saving, publishing, deletin
     <div className="settings-footer legal-editor__footer">
       <BackButton busy={busy} onBack={onBack} />
       <div className="settings-footer__status">
-        {/* A text that is not saved says so under the editor, once: only a saved text that was changed says it here. */}
-        {dirty && saved !== null && (
+        {dirty && (
           <span className="settings-footer__save-state">
             <i className="ti ti-alert-triangle" aria-hidden="true" /> Unsaved changes
           </span>
@@ -366,6 +363,8 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     }
   }
 
+  const hint = editorHint(saved);
+
   return (
     <div className="legal-editor">
       <Card title={KIND_LABEL[target.kind]} actions={<HeaderActions saved={saved} />}>
@@ -390,16 +389,18 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
                 key={editorVersion}
                 initialHtml={saved?.content_html ?? ""}
                 labelledBy={labelId}
-                describedBy={hintId}
+                describedBy={hint === null ? undefined : hintId}
                 mode={editorMode(archived, saving)}
                 onHtml={handleHtml}
                 previewHtml={(pasted, signal) => previewLegalHtml(eventId, pasted, signal)}
                 onSourcePending={setSourcePending}
               />
             </Suspense>
-            <p id={hintId} className="at-hint">
-              {editorHint(saved)}
-            </p>
+            {hint !== null && (
+              <p id={hintId} className="at-hint">
+                {hint}
+              </p>
+            )}
             {empty && saved !== null && !archived && html !== null && <p className="at-hint">Write some text before saving.</p>}
             {tooLong && (
               <p className="at-hint at-hint--error" role="alert">
