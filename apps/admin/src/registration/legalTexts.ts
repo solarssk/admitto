@@ -1,5 +1,6 @@
 import type { LegalDocumentKind } from "@admitto/db/status";
 import type { LegalDocumentDto, LegalDocumentMissingDto } from "../api/types.js";
+import { slugifyItemKey } from "../requirements/itemKey.js";
 
 /** The key of an extra consent: it ends up in the address of its page and in what a guest accepted. The same rule as
  * `LEGAL_CONSENT_KEY_PATTERN` in apps/web/src/legal/legal-documents.ts (a test compares the two). */
@@ -18,8 +19,11 @@ export type LegalTextTarget = { ref: string; kind: LegalDocumentKind; key: strin
 export const PRIVACY_NOTICE_TARGET: LegalTextTarget = { ref: "privacy-notice", kind: "privacy_notice", key: null };
 export const EVENT_TERMS_TARGET: LegalTextTarget = { ref: "event-terms", kind: "event_terms", key: null };
 
+/** What a consent's name starts with: the name of the text is this and its key. */
+export const CONSENT_REF_PREFIX = "consent-";
+
 export function consentTarget(key: string): LegalTextTarget {
-  return { ref: `consent-${key}`, kind: "consent", key };
+  return { ref: `${CONSENT_REF_PREFIX}${key}`, kind: "consent", key };
 }
 
 /** What a new text is called until the organiser renames it. A consent has none: its title is the label of its checkbox. */
@@ -81,13 +85,29 @@ export function planCopy(
   return { steps, consentsAfter, overLimit: consentsAfter > maxConsents };
 }
 
-/** What is wrong with a consent key the person has typed, or undefined: nothing, or nothing typed yet. */
-export function consentKeyProblem(key: string, usedKeys: ReadonlySet<string>): string | undefined {
-  if (key === "") return undefined;
-  if (!CONSENT_KEY_PATTERN.test(key)) {
-    return `Use lowercase letters, digits, hyphens and underscores, up to ${CONSENT_KEY_MAX_CHARS} characters, starting with a letter or a digit.`;
+/** The text without the hyphens at its end. A loop, not a pattern, so no input can make it slow. */
+function withoutTrailingHyphens(text: string): string {
+  let end = text.length;
+  while (end > 0 && text.charAt(end - 1) === "-") end--;
+  return text.slice(0, end);
+}
+
+/** What a name with no letter or digit a key can be made of (written in another alphabet, or only signs) is called in the address. */
+const FALLBACK_CONSENT_KEY = "consent";
+
+/** The key a new consent is saved under, made from the label of its checkbox: `Photo consent` gives `photo-consent`, and a
+ * second one with the same label gives `photo-consent-2`. A name with nothing to make it from (Japanese, say) gives `consent`,
+ * numbered the same way. Empty for no name, and when 99 keys (the plain one and the numbers 2 to 99) are taken. */
+export function consentKeyFromTitle(title: string, usedKeys: ReadonlySet<string>): string {
+  const made = withoutTrailingHyphens(slugifyItemKey(title).replaceAll("_", "-").slice(0, CONSENT_KEY_MAX_CHARS));
+  const base = made === "" && title.trim() !== "" ? FALLBACK_CONSENT_KEY : made;
+  if (base === "" || !usedKeys.has(base)) return base;
+  for (let n = 2; n < 100; n++) {
+    const suffix = `-${n}`;
+    const candidate = `${withoutTrailingHyphens(base.slice(0, CONSENT_KEY_MAX_CHARS - suffix.length))}${suffix}`;
+    if (!usedKeys.has(candidate)) return candidate;
   }
-  return usedKeys.has(key) ? "This event already has a consent with this key." : undefined;
+  return "";
 }
 
 export type LegalFormInput = {
@@ -102,7 +122,6 @@ export type LegalFormInput = {
   /** A consent that has not been saved: its key is typed too. */
   isNewConsent: boolean;
   keyText: string;
-  keyProblem: string | undefined;
 };
 
 export type LegalFormState = {
@@ -116,22 +135,22 @@ export type LegalFormState = {
 
 /** What the form can say about itself: whether there is anything to save, and whether it can be saved. */
 export function legalFormState(input: LegalFormInput): LegalFormState {
-  const { title, savedTitle, html, baseline, contentLimit, isNewConsent, keyText, keyProblem } = input;
+  const { title, savedTitle, html, baseline, contentLimit, isNewConsent, keyText } = input;
   const edited = html !== null && baseline !== null && html !== baseline;
-  const dirty = title !== savedTitle || edited || (isNewConsent && keyText !== "");
+  const dirty = title !== savedTitle || edited;
   const empty = html === null || html === "";
   const tooLong = html !== null && html.length > contentLimit;
-  const keyReady = !isNewConsent || (keyText !== "" && keyProblem === undefined);
+  const keyReady = !isNewConsent || keyText !== "";
   return { dirty, empty, tooLong, canSave: dirty && !empty && !tooLong && title.trim() !== "" && keyReady };
 }
 
-/** What a row says under its title: what the text is for. A consent has no fixed purpose, so it says the key it is recorded under. */
+/** What a row says under its title: what the text is for. A consent has no fixed purpose, so it says the page address it is recorded under. */
 export function textDescription(row: LegalTextRow): string {
   const { target, document } = row;
   if (document === null) return "Not written yet. Registration cannot open without it.";
   if (target.kind === "privacy_notice") return "Tells guests how their data is used. Linked from the form.";
   if (target.kind === "event_terms") return "The rules guests agree to when they come.";
-  return `Key: ${target.key ?? ""}`;
+  return `Page address: ${target.key ?? ""}`;
 }
 
 /** Why a text cannot be unpublished or deleted now, and why a consent cannot be switched on yet. */
@@ -140,6 +159,8 @@ export const LOCKED_CONSENT_REASON = "The form asks for it. Switch off Asked fir
 export const PUBLISH_FIRST_REASON = "Publish it first.";
 export const LOCKED_UNKNOWN_REASON = "Checking whether registration is on.";
 export const BUSY_REASON = "Another change is on its way.";
+/** Why publishing and deleting are off for a text that is not written yet. */
+export const NOT_WRITTEN_REASON = "Nothing is written yet.";
 
 /**
  * Why a text cannot be unpublished or deleted now, or null when it can (`registrationOn` null: not known yet, so a text it may need waits): registration needs the privacy notice and the terms while it

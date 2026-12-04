@@ -1550,6 +1550,20 @@ export interface LegalDocumentsListResponse {
 }
 
 /** PUT /api/admin/events/:eventId/legal-documents/:ref */
+/** What cleaning takes out of a pasted text, per kind; the server's `describeLegalHtmlLoss`. */
+export type LegalHtmlLossKind = "tables" | "images" | "embedded_content" | "formatting" | "links";
+
+export interface LegalHtmlLossDto {
+  kind: LegalHtmlLossKind;
+  count: number;
+}
+
+/** The cleaned HTML of a pasted text and what was removed from it; nothing is stored. */
+export interface LegalHtmlPreviewDto {
+  content_html: string;
+  removed: LegalHtmlLossDto[];
+}
+
 export interface SaveLegalDocumentBody {
   title: string;
   content_html: string;

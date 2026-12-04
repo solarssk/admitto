@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
-import type { Editor } from "@tiptap/core";
+import { Editor, mergeAttributes, Mark, Node } from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
 import Document from "@tiptap/extension-document";
 import Heading from "@tiptap/extension-heading";
@@ -9,7 +9,11 @@ import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
-import { Button, IconButton, Input, Tooltip } from "@admitto/ui";
+import { Button, IconButton, Input, SectionLoader, Tooltip } from "@admitto/ui";
+import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import type { SourceState } from "./HtmlSourcePane.js";
+import type { LegalHtmlPreviewDto } from "../api/types.js";
+import { Segmented, type SegmentedOption } from "../components/Segmented.js";
 import { legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
 import "./legal-editor.css";
 
@@ -40,19 +44,66 @@ const LegalLink = Link.extend({
   isAllowedUri: (url) => safeLegalHref(url) !== null,
 });
 
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    legalItalic: { toggleItalic: () => ReturnType };
+    legalBlockquote: { toggleBlockquote: () => ReturnType };
+    legalRule: { setRule: () => ReturnType };
+  }
+}
+
+// Italics, a quote and a rule are three small pieces of the server's list (em, blockquote, hr), written here and not taken
+// from a package: each is a tag and a command, and the editor then holds exactly what the server keeps.
+const LegalItalic = Mark.create({
+  name: "italic",
+  parseHTML: () => [{ tag: "em" }, { tag: "i" }],
+  renderHTML: ({ HTMLAttributes }) => ["em", mergeAttributes(HTMLAttributes), 0],
+  addCommands() {
+    return { toggleItalic: () => ({ commands }) => commands.toggleMark(this.name) };
+  },
+  addKeyboardShortcuts() {
+    return { "Mod-i": () => this.editor.commands.toggleItalic() };
+  },
+});
+
+const LegalBlockquote = Node.create({
+  name: "blockquote",
+  group: "block",
+  content: "block+",
+  defining: true,
+  parseHTML: () => [{ tag: "blockquote" }],
+  renderHTML: ({ HTMLAttributes }) => ["blockquote", mergeAttributes(HTMLAttributes), 0],
+  addCommands() {
+    return { toggleBlockquote: () => ({ commands }) => commands.toggleWrap(this.name) };
+  },
+});
+
+const LegalRule = Node.create({
+  name: "horizontalRule",
+  group: "block",
+  parseHTML: () => [{ tag: "hr" }],
+  renderHTML: ({ HTMLAttributes }) => ["hr", mergeAttributes(HTMLAttributes)],
+  addCommands() {
+    return { setRule: () => ({ commands }) => commands.insertContent({ type: this.name }) };
+  },
+});
+
 /**
- * What a legal text may be made of: paragraphs, two levels of heading, bold, bulleted and numbered lists and links
- * (http, https and mailto). Nothing else exists in this editor, so nothing else can be pasted into it: a pasted page keeps
- * its words and loses its italics, tables and images. The server's list is wider (apps/web/src/legal/sanitize-legal-html.ts);
- * everything the editor writes is on it.
+ * What a legal text may be made of: paragraphs, three levels of heading, bold and italics, bulleted and numbered lists,
+ * quotes, rules and links (http, https and mailto). Nothing else exists in this editor, so nothing else can be pasted into
+ * it: a pasted page keeps its words and loses its tables and images. The server's list is wider
+ * (apps/web/src/legal/sanitize-legal-html.ts: it also keeps a line break); everything the editor writes is on it.
  */
 export function createLegalEditorExtensions() {
   return [
     Document,
     Paragraph,
     Text,
-    Heading.configure({ levels: [2, 3] }),
+    Heading.configure({ levels: [2, 3, 4] }),
     Bold,
+    LegalItalic,
+    LegalBlockquote,
+    LegalRule,
     BulletList,
     OrderedList,
     LegalListItem,
@@ -67,6 +118,16 @@ export function serializeLegalEditor(editor: Editor): string {
   return normalizeLegalHtml(editor.getHTML());
 }
 
+/** The text in the form this editor holds it: what a text keeps once it is loaded into the editor (no line breaks, and nothing the server removes). */
+export function settleLegalHtml(html: string): string {
+  const scratch = new Editor({ extensions: createLegalEditorExtensions(), content: html });
+  try {
+    return serializeLegalEditor(scratch);
+  } finally {
+    scratch.destroy();
+  }
+}
+
 /** "edit": typing and the toolbar. "busy": a save is on its way, so nothing changes under it. "view": an archived event. */
 export type LegalEditorMode = "edit" | "busy" | "view";
 
@@ -79,6 +140,10 @@ export interface LegalHtmlEditorProps {
   mode: LegalEditorMode;
   /** Called once the editor is there, and after every change, with the text as it would be sent. */
   onHtml: (html: string) => void;
+  /** The server's cleaning of HTML typed in the source view: it stores nothing. */
+  previewHtml: (html: string, signal: AbortSignal) => Promise<LegalHtmlPreviewDto>;
+  /** True while what is typed in the HTML view is not in the editor (being checked, or refused): a save would leave it out. */
+  onSourcePending: (pending: boolean) => void;
 }
 
 function ToolbarButton({
@@ -183,14 +248,17 @@ function LinkForm({ editor, onClose }: Readonly<{ editor: Editor; onClose: () =>
   );
 }
 
-function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: boolean }>) {
+function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled: boolean; lead: ReactNode }>) {
   const [linkOpen, setLinkOpen] = useState(false);
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
       heading: current.isActive("heading", { level: 2 }),
       subheading: current.isActive("heading", { level: 3 }),
+      small: current.isActive("heading", { level: 4 }),
       bold: current.isActive("bold"),
+      italic: current.isActive("italic"),
+      quote: current.isActive("blockquote"),
       bullet: current.isActive("bulletList"),
       ordered: current.isActive("orderedList"),
       link: current.isActive("link"),
@@ -200,7 +268,9 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
   // While the editor is busy the toolbar is gone. The link field must not wait behind it and come back, taking the
   // focus from the button that was pressed, when the request is over.
   useEffect(() => {
-    if (disabled) setLinkOpen(false);
+    if (disabled) {
+      setLinkOpen(false);
+    }
   }, [disabled]);
 
   function closeLink() {
@@ -210,6 +280,8 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
 
   return (
     <>
+      <div className="legal-editor-bar">
+      {lead}
       <fieldset aria-label="Text formatting" className="legal-toolbar">
         <ToolbarButton
           label="Heading"
@@ -226,12 +298,28 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
           onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
         />
         <ToolbarButton
+          label="Small heading"
+          icon="h-4"
+          pressed={active.small}
+          disabled={disabled}
+          onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}
+        />
+        <span className="legal-toolbar__rule" aria-hidden="true" />
+        <ToolbarButton
           label="Bold"
           icon="bold"
           pressed={active.bold}
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleBold().run()}
         />
+        <ToolbarButton
+          label="Italic"
+          icon="italic"
+          pressed={active.italic}
+          disabled={disabled}
+          onClick={() => editor.chain().focus().toggleItalic().run()}
+        />
+        <span className="legal-toolbar__rule" aria-hidden="true" />
         <ToolbarButton
           label="Bulleted list"
           icon="list"
@@ -247,6 +335,15 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         />
         <ToolbarButton
+          label="Quote"
+          icon="blockquote"
+          pressed={active.quote}
+          disabled={disabled}
+          onClick={() => editor.chain().focus().toggleBlockquote().run()}
+        />
+        <ToolbarButton label="Divider" icon="separator-horizontal" pressed={false} disabled={disabled} onClick={() => editor.chain().focus().setRule().run()} />
+        <span className="legal-toolbar__rule" aria-hidden="true" />
+        <ToolbarButton
           label="Link"
           icon="link"
           pressed={active.link || linkOpen}
@@ -254,6 +351,7 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
           onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))}
         />
       </fieldset>
+      </div>
       {linkOpen && !disabled && <LinkForm editor={editor} onClose={closeLink} />}
     </>
   );
@@ -264,11 +362,47 @@ function Toolbar({ editor, disabled }: Readonly<{ editor: Editor; disabled: bool
  * LegalTextEditor.tsx): headings, bold, lists and links, and nothing else. The editing surface is a `textbox` that
  * is named by the visible label, and Tab leaves it.
  */
-export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, onHtml }: Readonly<LegalHtmlEditorProps>) {
+type EditorView = "editor" | "html";
+
+// The code editor of the HTML view is the heavy part (CodeMirror): it is fetched when the view is first opened.
+const HtmlSourcePane = lazy(() => import("./HtmlSourcePane.js"));
+
+const VIEW_OPTIONS: ReadonlyArray<SegmentedOption<EditorView>> = [
+  { value: "editor", label: "Editor" },
+  { value: "html", label: "HTML" },
+];
+
+export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, onHtml, previewHtml, onSourcePending }: Readonly<LegalHtmlEditorProps>) {
+  const [view, setView] = useState<EditorView>("editor");
+  const [sourceState, setSourceState] = useState<SourceState>("idle");
   const onHtmlRef = useRef(onHtml);
+  const onSourcePendingRef = useRef(onSourcePending);
   useEffect(() => {
     onHtmlRef.current = onHtml;
+    onSourcePendingRef.current = onSourcePending;
   });
+  useEffect(() => {
+    onSourcePendingRef.current(sourceState !== "idle");
+  }, [sourceState]);
+  // A new editor (or none) has no typed source behind it.
+  useEffect(() => () => onSourcePendingRef.current(false), []);
+  const [leaveAsked, setLeaveAsked] = useState(false);
+  function showView(next: EditorView) {
+    // The view that is already shown stays as it is, with what was typed in it.
+    if (next === view) return;
+    // HTML that the check refused is not in the editor: going back to it is the person's word that it can go.
+    if (view === "html" && sourceState === "failed") {
+      setLeaveAsked(true);
+      return;
+    }
+    setSourceState("idle");
+    setView(next);
+  }
+  function leaveSource() {
+    setLeaveAsked(false);
+    setSourceState("idle");
+    setView("editor");
+  }
   const editable = mode === "edit";
   const extensions = useMemo(createLegalEditorExtensions, []);
   const editor = useEditor({
@@ -298,12 +432,42 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
   }, [editor, labelledBy, describedBy, editable]);
 
   if (!editor) return null;
+  const switcher = (
+    <Segmented ariaLabel="Text view" className="legal-editor-views" disabled={mode === "busy" || (view === "html" && sourceState === "checking")} value={view} onChange={showView} options={VIEW_OPTIONS} />
+  );
   return (
     <div className="legal-editor-field">
-      {mode !== "view" && <Toolbar editor={editor} disabled={mode === "busy"} />}
-      <div className="legal-editor-surface">
-        <EditorContent editor={editor} />
-      </div>
+      {view === "html" ? (
+        <>
+          <div className="legal-editor-bar">{switcher}</div>
+          <Suspense fallback={<SectionLoader label="Loading the HTML view" minHeight="16rem" />}>
+            <HtmlSourcePane
+              initialSource={serializeLegalEditor(editor)}
+              readOnly={mode !== "edit"}
+              labelledBy={labelledBy}
+              preview={previewHtml}
+              settle={settleLegalHtml}
+              onApply={(html) => editor.chain().setContent(html, { emitUpdate: true }).run()}
+              onState={setSourceState}
+            />
+          </Suspense>
+        </>
+      ) : (
+        <>
+          {mode === "view" ? <div className="legal-editor-bar">{switcher}</div> : <Toolbar editor={editor} disabled={mode === "busy"} lead={switcher} />}
+          <div className="legal-editor-surface">
+            <EditorContent editor={editor} />
+          </div>
+        </>
+      )}
+      <ConfirmDialog
+        open={leaveAsked}
+        title="Leave the HTML view?"
+        message="The HTML you typed was not accepted, so it is not in the editor. Going back to the editor drops it."
+        confirmLabel="Discard HTML"
+        onConfirm={leaveSource}
+        onCancel={() => setLeaveAsked(false)}
+      />
     </div>
   );
 }

@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { Badge, Button, Card, Input, Notice, useToast } from "@admitto/ui";
 import {
   ApiError,
   deleteLegalDocument,
   fetchLegalDocument,
+  previewLegalHtml,
   publishLegalDocument,
   saveLegalDocument,
   unpublishLegalDocument,
@@ -26,9 +27,8 @@ import { assertPresent } from "../utils/assert-present.js";
 import { SLOW_NOTICE_MS } from "../utils/loading-timing.js";
 import { normalizeLegalHtml } from "./legalHtml.js";
 import {
-  CONSENT_KEY_MAX_CHARS,
   KIND_LABEL,
-  consentKeyProblem,
+  consentKeyFromTitle,
   consentTarget,
   defaultTitle,
   legalFormState,
@@ -61,8 +61,8 @@ function editorHint(saved: LegalDocumentWithContentDto | null): string {
 }
 
 function stateBadge(saved: LegalDocumentWithContentDto | null) {
-  if (saved === null) return <Badge variant="neutral">Not saved</Badge>;
-  return <Badge variant={saved.published ? "ok" : "warn"}>{saved.published ? "Published" : "Draft"}</Badge>;
+  if (saved === null) return <Badge variant="neutral" dot>Not saved</Badge>;
+  return <Badge variant={saved.published ? "ok" : "warn"} dot>{saved.published ? "Published" : "Draft"}</Badge>;
 }
 
 /** The header of the card: the page guests read (for a published text) and the state of the text. */
@@ -92,7 +92,7 @@ function FormNotices({ changed, lossy }: Readonly<{ changed: boolean; lossy: boo
       )}
       {lossy && (
         <Notice variant="warning" role="status">
-          This text has formatting the editor cannot show, such as italics, quotes or line breaks. It is shown without it, and saving removes it.
+          This text has formatting the editor cannot show, such as line breaks. It is shown without it, and saving removes it.
         </Notice>
       )}
     </>
@@ -101,56 +101,51 @@ function FormNotices({ changed, lossy }: Readonly<{ changed: boolean; lossy: boo
 
 interface FormFieldsProps {
   kind: LegalTextTarget["kind"];
-  /** The key of a consent that is already saved. */
-  savedKey: string | null;
-  isNewConsent: boolean;
-  keyText: string;
-  keyProblem: string | undefined;
+  /** The page address of a consent: made from the name while it is new, the saved one after. */
+  idText: string;
+  /** True when a new consent's name has nothing an address can be made from. */
+  idMissing: boolean;
   title: string;
   titleMax: number;
   /** A save is on its way: the fields cannot be typed in. */
   saving: boolean;
   /** An archived event: nothing can be changed. */
   archived: boolean;
-  onKey: (value: string) => void;
   onTitle: (value: string) => void;
 }
 
-/** The key (a consent that is being added, or the key of one that is saved) and the title of the text. */
-function FormFields({ kind, savedKey, isNewConsent, keyText, keyProblem, title, titleMax, saving, archived, onKey, onTitle }: Readonly<FormFieldsProps>) {
+/** The title of the text and, for a consent, its page address: made from the name while the consent is new, then fixed. */
+function FormFields({ kind, idText, idMissing, title, titleMax, saving, archived, onTitle }: Readonly<FormFieldsProps>) {
   const isConsent = kind === "consent";
+  const labelProblem = idMissing ? "Too many consents have this name. Change it a little." : undefined;
   return (
-    <>
-      {isNewConsent && (
-        <Input
-          label="Key"
-          value={keyText}
-          maxLength={CONSENT_KEY_MAX_CHARS}
-          autoComplete="off"
-          placeholder="photo-consent"
-          hint="Part of the page address, and what a guest's consent is recorded under. It cannot be changed later."
-          error={keyProblem}
-          readOnly={saving}
-          disabled={archived}
-          onChange={(event) => onKey(event.target.value)}
-        />
-      )}
-      {isConsent && !isNewConsent && <p className="at-hint">Key: {savedKey}</p>}
+    <div className={isConsent ? "legal-consent-row" : undefined}>
       <Input
-        label={isConsent ? "Checkbox label" : "Title"}
+        label={isConsent ? "Name" : "Title"}
         value={title}
         maxLength={titleMax}
         autoComplete="off"
+        placeholder={isConsent ? "Photo consent" : undefined}
         hint={
           isConsent
             ? "Guests read this next to the checkbox. It is also the title of the page the checkbox links to."
             : "The title of the page guests read, and its tab when the event has more than one text."
         }
+        error={labelProblem}
         readOnly={saving}
         disabled={archived}
         onChange={(event) => onTitle(event.target.value)}
       />
-    </>
+      {isConsent && (
+        <Input
+          label="Page address"
+          value={idText}
+          readOnly
+          disabled={archived}
+          hint="Made from the name. It cannot be changed later."
+        />
+      )}
+    </div>
   );
 }
 
@@ -222,7 +217,8 @@ export interface LegalTextFormProps {
   limits: LegalDocumentLimitsDto;
   onBack: () => void;
   /** Something was saved, published, unpublished or deleted: the list behind this reads again. */
-  onChanged: () => void;
+  /** Something was saved, published or unpublished; the ref is the one the text is stored under. */
+  onChanged: (ref: string) => void;
   onDeleted: () => void;
 }
 
@@ -239,11 +235,10 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   const hintId = useId();
   const [saved, setSaved] = useState<LegalDocumentWithContentDto | null>(initial);
   const [title, setTitle] = useState(initial?.title ?? defaultTitle(target.kind));
-  const [keyText, setKeyText] = useState("");
   // The text as the editor reports it ("" for none), and what it reported when this text was loaded: the difference is the edit.
   const [html, setHtml] = useState<string | null>(null);
   const [baseline, setBaseline] = useState<string | null>(null);
-  // True when what was stored has things the editor cannot show (italics, quotes, line breaks): it is shown without them.
+  // True when what was stored has things the editor cannot show (line breaks): it is shown without them.
   const [lossy, setLossy] = useState(false);
   // True after a save whose answer was not what was sent.
   const [changed, setChanged] = useState(false);
@@ -257,8 +252,10 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   const [discardOpen, setDiscardOpen] = useState(false);
 
   const isNewConsent = newConsent && saved === null;
-  const keyProblem = isNewConsent ? consentKeyProblem(keyText, usedKeys) : undefined;
-  const { dirty, empty, tooLong, canSave } = legalFormState({
+  const keyText = isNewConsent ? consentKeyFromTitle(title, usedKeys) : "";
+  // True while HTML typed in the source view is not in the editor yet: it is not saved, and leaving would lose it.
+  const [sourcePending, setSourcePending] = useState(false);
+  const formState = legalFormState({
     title,
     savedTitle: saved?.title ?? defaultTitle(target.kind),
     html,
@@ -266,13 +263,17 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     contentLimit: limits.content_chars,
     isNewConsent,
     keyText,
-    keyProblem,
   });
+  const { empty, tooLong } = formState;
+  const dirty = formState.dirty || sourcePending;
+  const canSave = formState.canSave && !sourcePending;
   const busy = saving || publishing || deleting;
 
+  // Set while the form itself moves the address (Discard, and the first save of a new consent): the guard does not stop that.
+  const leaving = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
+      !leaving.current && dirty && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
   );
   useEffect(() => {
     if (!dirty) return undefined;
@@ -312,9 +313,16 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     setSaving(true);
     setChanged(false);
     try {
-      takeSaved(await saveLegalDocument(eventId, ref, { title: title.trim(), content_html: html }), html);
+      const answer = await saveLegalDocument(eventId, ref, { title: title.trim(), content_html: html });
+      takeSaved(answer, html);
       addToast("Text saved.", "success");
-      onChanged();
+      // What was just saved is not unsaved, though the state that says so has not been drawn yet: the address may move to it.
+      leaving.current = true;
+      try {
+        onChanged(answer.ref);
+      } finally {
+        leaving.current = false;
+      }
     } catch (err) {
       if (handedToSignIn(err)) return;
       addToast(operatorApiErrorMessage(err, "Could not save this text."), "error");
@@ -330,7 +338,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
       const answer = saved.published ? await unpublishLegalDocument(eventId, saved.ref) : await publishLegalDocument(eventId, saved.ref);
       setSaved({ ...saved, ...answer });
       addToast(answer.published ? "Text published." : "Text unpublished. Guests can no longer read it.", "success");
-      onChanged();
+      onChanged(saved.ref);
     } catch (err) {
       if (handedToSignIn(err)) return;
       addToast(operatorApiErrorMessage(err, saved.published ? "Could not unpublish this text." : "Could not publish this text."), "error");
@@ -347,6 +355,8 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
       await deleteLegalDocument(eventId, saved.ref);
       setDeleteOpen(false);
       addToast("Text deleted.", "success");
+      // What is deleted has nothing left to save: the guard does not stop the way out.
+      leaving.current = true;
       onDeleted();
     } catch (err) {
       if (handedToSignIn(err)) return;
@@ -363,15 +373,12 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
           <FormNotices changed={changed} lossy={lossy} />
           <FormFields
             kind={target.kind}
-            savedKey={saved?.key ?? target.key}
-            isNewConsent={isNewConsent}
-            keyText={keyText}
-            keyProblem={keyProblem}
+            idText={isNewConsent ? keyText : (saved?.key ?? target.key ?? "")}
+            idMissing={isNewConsent && title.trim() !== "" && keyText === ""}
             title={title}
             titleMax={limits.title_chars}
             saving={saving}
             archived={archived}
-            onKey={setKeyText}
             onTitle={setTitle}
           />
           <div className="at-field">
@@ -386,6 +393,8 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
                 describedBy={hintId}
                 mode={editorMode(archived, saving)}
                 onHtml={handleHtml}
+                previewHtml={(pasted, signal) => previewLegalHtml(eventId, pasted, signal)}
+                onSourcePending={setSourcePending}
               />
             </Suspense>
             <p id={hintId} className="at-hint">
@@ -438,6 +447,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
         cancelDialogOpen={discardOpen}
         onCancelDialogConfirm={() => {
           setDiscardOpen(false);
+          leaving.current = true;
           onBack();
         }}
         onCancelDialogDismiss={() => setDiscardOpen(false)}

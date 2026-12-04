@@ -4,6 +4,7 @@ import {
   deleteLegalDocument,
   fetchLegalDocument,
   fetchLegalDocuments,
+  previewLegalHtml,
   publishLegalDocument,
   saveLegalDocument,
   unpublishLegalDocument,
@@ -62,6 +63,17 @@ describe("legal text calls (client)", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe(`/api/admin/events/evt-1/legal-documents/event-terms/${segment}`);
     expect(init).toMatchObject({ method: "POST", credentials: "same-origin" });
+  });
+
+  it("sends pasted HTML to the preview route with POST and returns what the server answers", async () => {
+    const answer = { content_html: "<p>x</p>", removed: [{ kind: "tables", count: 1 }] };
+    const fetchMock = stubFetch(answer);
+
+    await expect(previewLegalHtml("evt/1", "<table></table><p>x</p>")).resolves.toEqual(answer);
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/admin/events/evt%2F1/legal-html/preview");
+    expect(init).toMatchObject({ method: "POST", credentials: "same-origin", body: JSON.stringify({ content_html: "<table></table><p>x</p>" }) });
   });
 
   it("deletes a text with DELETE", async () => {

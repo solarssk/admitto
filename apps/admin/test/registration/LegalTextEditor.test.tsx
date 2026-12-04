@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { Editor } from "@tiptap/core";
+import { EditorView } from "@codemirror/view";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -18,6 +19,7 @@ const saveLegalDocument = vi.fn();
 const publishLegalDocument = vi.fn();
 const unpublishLegalDocument = vi.fn();
 const deleteLegalDocument = vi.fn();
+const previewLegalHtml = vi.fn();
 
 vi.mock("../../src/api/client.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/api/client.js")>()),
@@ -26,6 +28,7 @@ vi.mock("../../src/api/client.js", async (importOriginal) => ({
   publishLegalDocument: (...args: unknown[]) => publishLegalDocument(...args),
   unpublishLegalDocument: (...args: unknown[]) => unpublishLegalDocument(...args),
   deleteLegalDocument: (...args: unknown[]) => deleteLegalDocument(...args),
+  previewLegalHtml: (...args: unknown[]) => previewLegalHtml(...args),
 }));
 
 vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: (...args: unknown[]) => goToLogin(...args) }));
@@ -203,15 +206,14 @@ describe("LegalTextEditor: a text that is loaded", () => {
     expect(button("Unpublish")).toBeTruthy();
   });
 
-  it("calls the key of a consent, which cannot be changed", async () => {
+  it("shows the page address of a consent, which cannot be changed", async () => {
     const photo = stored({ ref: "consent-photo", kind: "consent", key: "photo", title: "Photos", required: false });
     fetchLegalDocument.mockResolvedValue(photo);
     renderEditor({ target: consentTarget("photo") });
     await textbox();
 
-    expect(screen.getByText("Key: photo")).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Checkbox label" })).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: "Key" })).toBeNull();
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo");
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeTruthy();
     expect(screen.getByText("Extra consent")).toBeTruthy();
   });
 
@@ -476,29 +478,39 @@ describe("LegalTextEditor: a text that has not been written", () => {
 describe("LegalTextEditor: a new extra consent", () => {
   const props = { target: { ref: "", kind: "consent" as const, key: null }, exists: false, newConsent: true, usedKeys: new Set(["photo"]) };
 
-  it("asks for a key and a checkbox label, which start empty", async () => {
+  it("asks for a name and shows the page address made from it", async () => {
     renderEditor(props);
 
     await textbox();
-    expect((screen.getByRole("textbox", { name: "Key" }) as HTMLInputElement).value).toBe("");
-    expect((screen.getByRole("textbox", { name: "Checkbox label" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("textbox", { name: "Name" }) as HTMLInputElement).value).toBe("");
     expect(screen.getByText(/cannot be changed later/)).toBeTruthy();
     expect(isOff(button("Save"))).toBe(true);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Photo" } });
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo-2");
   });
 
-  it.each([
-    ["Photo Consent", /Use lowercase letters, digits, hyphens and underscores, up to 40 characters/],
-    ["-photo", /Use lowercase letters/],
-    ["photo", /already has a consent with this key/],
-  ])("refuses the key %j with a message", async (key, message) => {
+  it("gives a name with nothing to make an address from the plain address, and can be saved", async () => {
     renderEditor(props);
     await textbox();
-    fireEvent.change(screen.getByRole("textbox", { name: "Checkbox label" }), { target: { value: "Photos" } });
     await write("I agree.");
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Key" }), { target: { value: key } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "写真への同意" } });
 
-    expect(screen.getByText(message)).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("consent");
+    expect(isOff(button("Save"))).toBe(false);
+  });
+
+  it("cannot be saved when 99 addresses with the name are taken", async () => {
+    const taken = new Set(["photo", ...Array.from({ length: 98 }, (_, i) => `photo-${i + 2}`)]);
+    renderEditor({ ...props, usedKeys: taken });
+    await textbox();
+    await write("I agree.");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "photo" } });
+
+    expect(screen.getByText(/Too many consents have this name/)).toBeTruthy();
     expect(isOff(button("Save"))).toBe(true);
   });
 
@@ -508,8 +520,7 @@ describe("LegalTextEditor: a new extra consent", () => {
     );
     renderEditor(props);
     await textbox();
-    fireEvent.change(screen.getByRole("textbox", { name: "Key" }), { target: { value: "video" } });
-    fireEvent.change(screen.getByRole("textbox", { name: "Checkbox label" }), { target: { value: "  Video  " } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "  Video  " } });
     await write("I agree to be filmed.");
 
     fireEvent.click(button("Save"));
@@ -517,8 +528,7 @@ describe("LegalTextEditor: a new extra consent", () => {
     await waitFor(() => expect(saveLegalDocument).toHaveBeenCalledWith("evt-1", "consent-video", { title: "Video", content_html: "<p>I agree to be filmed.</p>" }));
     // Once written it is a consent with a key that cannot be changed, and the key shown is the one that was saved.
     await waitFor(() => expect(screen.getByText("Draft")).toBeTruthy());
-    expect(screen.queryByRole("textbox", { name: "Key" })).toBeNull();
-    expect(screen.getByText("Key: video")).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("video");
   });
 });
 
@@ -806,5 +816,62 @@ describe("LegalTextEditor: an archived event", () => {
     // Reading goes on: the way back (the only thing in the footer), and the page guests read.
     expect(button("Back").closest(".settings-footer")?.querySelectorAll("button")).toHaveLength(1);
     expect(screen.getByRole("link", { name: /View as a guest/ })).toBeTruthy();
+  });
+});
+
+describe("LegalTextEditor: the HTML view", () => {
+  it("checks the source for this event and puts the cleaned text in the editor", async () => {
+    previewLegalHtml.mockResolvedValue({ content_html: "<p>Pasted words</p>", removed: [] });
+    renderEditor();
+    await textbox();
+
+    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+    const view = EditorView.findFromDOM(document.querySelector(".cm-editor") as HTMLElement) as EditorView;
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<p>Pasted words</p>" } }));
+    await waitFor(() => expect(previewLegalHtml).toHaveBeenCalledWith("evt-1", "<p>Pasted words</p>", expect.any(AbortSignal)));
+    fireEvent.click(screen.getByRole("radio", { name: "Editor" }));
+
+    expect((await tiptap()).getText()).toContain("Pasted words");
+  });
+
+  it("holds Save while typed source is not in the editor, and saves what it was cleaned to once it is", async () => {
+    let answer: (value: { content_html: string; removed: [] }) => void = () => undefined;
+    previewLegalHtml.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    saveLegalDocument.mockResolvedValue(stored({ content_html: "<p>Source words</p>" }));
+    renderEditor();
+    await textbox();
+    // An earlier change has already turned Save on.
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "How we use your data" } });
+    expect(isOff(button("Save"))).toBe(false);
+
+    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+    const view = EditorView.findFromDOM(document.querySelector(".cm-editor") as HTMLElement) as EditorView;
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<p>Source words</p>" } }));
+
+    expect(isOff(button("Save"))).toBe(true);
+    fireEvent.click(button("Save"));
+    expect(saveLegalDocument).not.toHaveBeenCalled();
+    await waitFor(() => expect(previewLegalHtml).toHaveBeenCalled());
+    await act(async () => answer({ content_html: "<p>Source words</p>", removed: [] }));
+    await waitFor(() => expect(isOff(button("Save"))).toBe(false));
+    fireEvent.click(button("Save"));
+
+    await waitFor(() => expect(saveLegalDocument).toHaveBeenCalledWith("evt-1", "privacy-notice", { title: "How we use your data", content_html: "<p>Source words</p>" }));
+  });
+
+  it("counts typed source that is not in the editor yet as an unsaved change", async () => {
+    previewLegalHtml.mockImplementation(() => new Promise(() => undefined));
+    renderEditor();
+    await textbox();
+
+    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+    const view = EditorView.findFromDOM(document.querySelector(".cm-editor") as HTMLElement) as EditorView;
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<p>Source words</p>" } }));
+
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
   });
 });
