@@ -209,17 +209,21 @@ export function tablesAreWellFormed(cleaned: string): boolean {
   const tokens = markupTokens(cleaned);
   if (tokens === null) return false;
   const open: string[] = [];
-  for (const token of tokens) {
-    if (token.kind === "close") {
-      open.pop();
-    } else if (token.kind === "text") {
-      const top = open.at(-1);
-      if (top !== undefined && TABLE_PARTS.has(top) && /\S/.test(token.text)) return false;
-    } else {
-      if (!openTagFitsTable(token.name, open)) return false;
-      if (token.name !== "br" && token.name !== "hr") open.push(token.name);
-    }
+  return tokens.every((token) => takeToken(token, open));
+}
+
+/** Reads one token against the elements that are open (and opens or closes one); false when it is not allowed where it stands. */
+function takeToken(token: MarkupToken, open: string[]): boolean {
+  if (token.kind === "close") {
+    open.pop();
+    return true;
   }
+  if (token.kind === "text") {
+    const top = open.at(-1);
+    return top === undefined || !TABLE_PARTS.has(top) || !/\S/.test(token.text);
+  }
+  if (!openTagFitsTable(token.name, open)) return false;
+  if (token.name !== "br" && token.name !== "hr") open.push(token.name);
   return true;
 }
 
