@@ -148,7 +148,7 @@ describe("consentKeyFromTitle", () => {
     expect(consentKeyFromTitle(`${"a".repeat(37)} b`, new Set([`${"a".repeat(37)}-b`]))).toBe(`${"a".repeat(37)}-2`);
   });
 
-  it("gives up when a hundred keys are taken", () => {
+  it("gives up when 99 keys are taken", () => {
     const taken = new Set(["photo", ...Array.from({ length: 98 }, (_, i) => `photo-${i + 2}`)]);
     expect(consentKeyFromTitle("photo", taken)).toBe("");
   });

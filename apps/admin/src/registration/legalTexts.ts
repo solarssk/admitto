@@ -97,7 +97,7 @@ const FALLBACK_CONSENT_KEY = "consent";
 
 /** The key a new consent is saved under, made from the label of its checkbox: `Photo consent` gives `photo-consent`, and a
  * second one with the same label gives `photo-consent-2`. A name with nothing to make it from (Japanese, say) gives `consent`,
- * numbered the same way. Empty for no name, and when a hundred keys are taken. */
+ * numbered the same way. Empty for no name, and when 99 keys (the plain one and the numbers 2 to 99) are taken. */
 export function consentKeyFromTitle(title: string, usedKeys: ReadonlySet<string>): string {
   const made = withoutTrailingHyphens(slugifyItemKey(title).replaceAll("_", "-").slice(0, CONSENT_KEY_MAX_CHARS));
   const base = made === "" && title.trim() !== "" ? FALLBACK_CONSENT_KEY : made;

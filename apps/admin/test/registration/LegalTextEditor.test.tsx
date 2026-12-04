@@ -502,7 +502,7 @@ describe("LegalTextEditor: a new extra consent", () => {
     expect(isOff(button("Save"))).toBe(false);
   });
 
-  it("cannot be saved when a hundred addresses with the name are taken", async () => {
+  it("cannot be saved when 99 addresses with the name are taken", async () => {
     const taken = new Set(["photo", ...Array.from({ length: 98 }, (_, i) => `photo-${i + 2}`)]);
     renderEditor({ ...props, usedKeys: taken });
     await textbox();
