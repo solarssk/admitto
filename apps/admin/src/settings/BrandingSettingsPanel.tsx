@@ -1144,7 +1144,7 @@ export function BrandingSettingsPanel() {
           <Button variant="secondary" aria-disabled={footerOff} onClick={handleReset}>
             Reset to saved
           </Button>
-          <Button variant="primary" loading={saving} aria-disabled={footerOff} onClick={() => void handleSave()}>
+          <Button className="settings-footer__save" variant="primary" loading={saving} aria-disabled={footerOff} onClick={() => void handleSave()}>
             Save
           </Button>
         </div>

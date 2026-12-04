@@ -192,7 +192,7 @@ function FormFooter({ saved, onBack, dirty, canSave, saving, publishing, deletin
             {saved.published ? "Unpublish" : "Publish"}
           </Button>
         )}
-        <Button loading={saving} aria-disabled={!canSave || publishing || deleting} onClick={onSave}>
+        <Button className="settings-footer__save" loading={saving} aria-disabled={!canSave || publishing || deleting} onClick={onSave}>
           Save
         </Button>
       </div>
