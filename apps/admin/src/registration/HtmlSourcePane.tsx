@@ -14,6 +14,9 @@ import "./legal-editor.css";
 /** How long typing rests before the source is checked and put in the editor. */
 export const SOURCE_CHECK_DELAY_MS = 400;
 
+/** Whether what is typed here is in the editor: "checking" from the first key until the server's answer is in, "failed" when the answer was a refusal or none. */
+export type SourceState = "idle" | "checking" | "failed";
+
 /** What the last check of the source came back with: what was left out of it, and whether the editor drops more. */
 interface Checked {
   removed: LegalHtmlLossDto[];
@@ -32,6 +35,8 @@ export interface HtmlSourcePaneProps {
   settle: (cleanedHtml: string) => string;
   /** The cleaned text, to put in the editor in place of what is there. */
   onApply: (html: string) => void;
+  /** Whether the typed source is in the editor yet: until it is, a save would leave it out. */
+  onState: (state: SourceState) => void;
 }
 
 /**
@@ -40,7 +45,7 @@ export interface HtmlSourcePaneProps {
  * has been cleaned. The view says what the cleaner removed. It holds no copy of the cleaner's rules. It is the code editor of the
  * mail templates (CodeMirror), so it is loaded only when the view is opened (`React.lazy` in LegalHtmlEditor.tsx).
  */
-export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, preview, settle, onApply }: Readonly<HtmlSourcePaneProps>) {
+export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, preview, settle, onApply, onState }: Readonly<HtmlSourcePaneProps>) {
   const noteId = useId();
   const [source, setSource] = useState(initialSource);
   const [checked, setChecked] = useState<Checked | null>(null);
@@ -57,8 +62,11 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
       setChecked({ removed: cleaned.removed, editorDropsMore: settled !== cleaned.content_html });
       setError(null);
       onApply(settled);
+      onState("idle");
     } catch (err) {
-      if (turn !== latest.current || handedToSignIn(err)) return;
+      if (turn !== latest.current) return;
+      onState("failed");
+      if (handedToSignIn(err)) return;
       setChecked(null);
       setError(operatorApiErrorMessage(err, "Could not check this text. Try again."));
     }
@@ -66,14 +74,16 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
   // The effect that runs on leaving the view reads this, so it checks with the latest props.
   const run = useRef(check);
   run.current = check;
+  const stateRef = useRef(onState);
+  stateRef.current = onState;
 
-  // Leaving the view (or the page) does not drop what was typed in the last moment: it is checked at once.
+  // The view cannot be left while a check is out (LegalHtmlEditor), so nothing is waiting when it goes. A check that is
+  // still out then (the form went away) must not put its answer in an editor that has moved on.
   useEffect(
     () => () => {
-      const waiting = pending.current;
-      if (!waiting) return;
-      clearTimeout(waiting.timer);
-      void run.current(waiting.html);
+      if (pending.current) clearTimeout(pending.current.timer);
+      pending.current = null;
+      latest.current += 1;
     },
     [],
   );
@@ -81,6 +91,7 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
   // One function for the life of the editor: a new one reconfigures it (see CODE_EDITOR_BASIC_SETUP).
   const change = useCallback((html: string) => {
     setSource(html);
+    stateRef.current("checking");
     if (pending.current) clearTimeout(pending.current.timer);
     const timer = setTimeout(() => {
       pending.current = null;

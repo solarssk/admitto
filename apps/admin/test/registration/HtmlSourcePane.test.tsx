@@ -24,13 +24,14 @@ function setup(preview: (html: string) => Promise<LegalHtmlPreviewDto>, settle: 
   vi.useFakeTimers();
   const previewMock = vi.fn(preview);
   const onApply = vi.fn();
+  const onState = vi.fn();
   const view = render(
     <>
       <span id="label">Text</span>
-      <HtmlSourcePane initialSource="<p>a</p>" readOnly={false} labelledBy="label" preview={previewMock} settle={settle} onApply={onApply} />
+      <HtmlSourcePane initialSource="<p>a</p>" readOnly={false} labelledBy="label" preview={previewMock} settle={settle} onApply={onApply} onState={onState} />
     </>,
   );
-  return { previewMock, onApply, view };
+  return { previewMock, onApply, onState, view };
 }
 
 const field = () => screen.getByRole("textbox", { name: "Text" });
@@ -141,23 +142,60 @@ describe("HtmlSourcePane", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("checks what was typed in the last moment when the view is left", async () => {
+  it("says it is checking from the first key, and idle once the cleaned text is in the editor", async () => {
+    const { onState } = setup(async () => ({ content_html: "<p>z</p>", removed: [] }));
+
+    type("<p>z</p>");
+    expect(onState).toHaveBeenLastCalledWith("checking");
+    await rest();
+
+    expect(onState.mock.calls.map((call) => call[0])).toEqual(["checking", "idle"]);
+  });
+
+  it("says it failed when the check is refused, and when the session has ended, and keeps saying checking while a later check is out", async () => {
+    const refused = setup(async () => Promise.reject(new ApiError(422, "x", "legal_document_unsupported")));
+    type("<p>x</p>");
+    await rest();
+    expect(refused.onState).toHaveBeenLastCalledWith("failed");
+    cleanup();
+
+    const ended = setup(async () => Promise.reject(new ApiError(401, "no session", "unauthorized")));
+    type("<p>x</p>");
+    await rest();
+    expect(ended.onState).toHaveBeenLastCalledWith("failed");
+    cleanup();
+
+    const resolvers: Array<(value: LegalHtmlPreviewDto) => void> = [];
+    const overtaken = setup(() => new Promise((resolve) => resolvers.push(resolve)));
+    type("<p>1</p>");
+    await rest();
+    type("<p>2</p>");
+    await rest();
+    await act(async () => resolvers[0]?.({ content_html: "<p>1</p>", removed: [] }));
+    expect(overtaken.onState).not.toHaveBeenCalledWith("idle");
+  });
+
+  it("does not check or apply anything typed in the last moment when the view goes", async () => {
     const { previewMock, onApply, view: rendered } = setup(async () => ({ content_html: "<p>z</p>", removed: [] }));
 
     type("<p>z</p>");
     rendered.unmount();
-    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
-
-    expect(previewMock).toHaveBeenCalledWith("<p>z</p>");
-    expect(onApply).toHaveBeenCalledWith("<p>z</p>");
-  });
-
-  it("leaves nothing to check when the view is left with no typing", () => {
-    const { previewMock, view: rendered } = setup(async () => ({ content_html: "", removed: [] }));
-
-    rendered.unmount();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS)));
 
     expect(previewMock).not.toHaveBeenCalled();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it("does not put the answer of a check that is still out in the editor once the view has gone", async () => {
+    let answer: (value: LegalHtmlPreviewDto) => void = () => undefined;
+    const { onApply, view: rendered } = setup(() => new Promise((resolve) => (answer = resolve)));
+
+    type("<p>z</p>");
+    await rest();
+    rendered.unmount();
+    await act(async () => answer({ content_html: "<p>z</p>", removed: [] }));
+
+    expect(onApply).not.toHaveBeenCalled();
   });
 
   it("keeps the search panel open when the view renders again, and names the notes on the field", async () => {
@@ -168,7 +206,7 @@ describe("HtmlSourcePane", () => {
     rendered.rerender(
       <>
         <span id="label">Text</span>
-        <HtmlSourcePane initialSource="<p>a</p>" readOnly={false} labelledBy="label" preview={previewMock} settle={(html) => html} onApply={vi.fn()} />
+        <HtmlSourcePane initialSource="<p>a</p>" readOnly={false} labelledBy="label" preview={previewMock} settle={(html) => html} onApply={vi.fn()} onState={vi.fn()} />
       </>,
     );
     expect(document.querySelector(".cm-search")).not.toBeNull();

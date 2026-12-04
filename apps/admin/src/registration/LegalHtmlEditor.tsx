@@ -10,6 +10,7 @@ import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
 import { Button, IconButton, Input, SectionLoader, Tooltip } from "@admitto/ui";
+import type { SourceState } from "./HtmlSourcePane.js";
 import type { LegalHtmlPreviewDto } from "../api/types.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
 import { legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
@@ -140,6 +141,8 @@ export interface LegalHtmlEditorProps {
   onHtml: (html: string) => void;
   /** The server's cleaning of HTML typed in the source view: it stores nothing. */
   previewHtml: (html: string) => Promise<LegalHtmlPreviewDto>;
+  /** True while what is typed in the HTML view is not in the editor (being checked, or refused): a save would leave it out. */
+  onSourcePending: (pending: boolean) => void;
 }
 
 function ToolbarButton({
@@ -368,12 +371,24 @@ const VIEW_OPTIONS: ReadonlyArray<SegmentedOption<EditorView>> = [
   { value: "html", label: "HTML" },
 ];
 
-export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, onHtml, previewHtml }: Readonly<LegalHtmlEditorProps>) {
+export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, onHtml, previewHtml, onSourcePending }: Readonly<LegalHtmlEditorProps>) {
   const [view, setView] = useState<EditorView>("editor");
+  const [sourceState, setSourceState] = useState<SourceState>("idle");
   const onHtmlRef = useRef(onHtml);
+  const onSourcePendingRef = useRef(onSourcePending);
   useEffect(() => {
     onHtmlRef.current = onHtml;
+    onSourcePendingRef.current = onSourcePending;
   });
+  useEffect(() => {
+    onSourcePendingRef.current(sourceState !== "idle");
+  }, [sourceState]);
+  // A new editor (or none) has no typed source behind it.
+  useEffect(() => () => onSourcePendingRef.current(false), []);
+  function showView(next: EditorView) {
+    setSourceState("idle");
+    setView(next);
+  }
   const editable = mode === "edit";
   const extensions = useMemo(createLegalEditorExtensions, []);
   const editor = useEditor({
@@ -404,7 +419,7 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
 
   if (!editor) return null;
   const switcher = (
-    <Segmented ariaLabel="Text view" className="legal-editor-views" disabled={mode === "busy"} value={view} onChange={setView} options={VIEW_OPTIONS} />
+    <Segmented ariaLabel="Text view" className="legal-editor-views" disabled={mode === "busy" || (view === "html" && sourceState === "checking")} value={view} onChange={showView} options={VIEW_OPTIONS} />
   );
   return (
     <div className="legal-editor-field">
@@ -419,6 +434,7 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
               preview={previewHtml}
               settle={settleLegalHtml}
               onApply={(html) => editor.chain().setContent(html, { emitUpdate: true }).run()}
+              onState={setSourceState}
             />
           </Suspense>
         </>

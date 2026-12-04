@@ -252,7 +252,9 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
 
   const isNewConsent = newConsent && saved === null;
   const keyText = isNewConsent ? consentKeyFromTitle(title, usedKeys) : "";
-  const { dirty, empty, tooLong, canSave } = legalFormState({
+  // True while HTML typed in the source view is not in the editor yet: it is not saved, and leaving would lose it.
+  const [sourcePending, setSourcePending] = useState(false);
+  const formState = legalFormState({
     title,
     savedTitle: saved?.title ?? defaultTitle(target.kind),
     html,
@@ -261,6 +263,9 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     isNewConsent,
     keyText,
   });
+  const { empty, tooLong } = formState;
+  const dirty = formState.dirty || sourcePending;
+  const canSave = formState.canSave && !sourcePending;
   const busy = saving || publishing || deleting;
 
   const blocker = useBlocker(
@@ -377,6 +382,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
                 mode={editorMode(archived, saving)}
                 onHtml={handleHtml}
                 previewHtml={(pasted) => previewLegalHtml(eventId, pasted)}
+                onSourcePending={setSourcePending}
               />
             </Suspense>
             <p id={hintId} className="at-hint">

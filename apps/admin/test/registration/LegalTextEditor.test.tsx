@@ -822,4 +822,44 @@ describe("LegalTextEditor: the HTML view", () => {
 
     expect((await tiptap()).getText()).toContain("Pasted words");
   });
+
+  it("holds Save while typed source is not in the editor, and saves what it was cleaned to once it is", async () => {
+    let answer: (value: { content_html: string; removed: [] }) => void = () => undefined;
+    previewLegalHtml.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    saveLegalDocument.mockResolvedValue(stored({ content_html: "<p>Source words</p>" }));
+    renderEditor();
+    await textbox();
+    // An earlier change has already turned Save on.
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "How we use your data" } });
+    expect(isOff(button("Save"))).toBe(false);
+
+    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+    const view = EditorView.findFromDOM(document.querySelector(".cm-editor") as HTMLElement) as EditorView;
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<p>Source words</p>" } }));
+
+    expect(isOff(button("Save"))).toBe(true);
+    fireEvent.click(button("Save"));
+    expect(saveLegalDocument).not.toHaveBeenCalled();
+    await waitFor(() => expect(previewLegalHtml).toHaveBeenCalled());
+    await act(async () => answer({ content_html: "<p>Source words</p>", removed: [] }));
+    await waitFor(() => expect(isOff(button("Save"))).toBe(false));
+    fireEvent.click(button("Save"));
+
+    await waitFor(() => expect(saveLegalDocument).toHaveBeenCalledWith("evt-1", "privacy-notice", { title: "How we use your data", content_html: "<p>Source words</p>" }));
+  });
+
+  it("counts typed source that is not in the editor yet as an unsaved change", async () => {
+    previewLegalHtml.mockImplementation(() => new Promise(() => undefined));
+    renderEditor();
+    await textbox();
+
+    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+    const view = EditorView.findFromDOM(document.querySelector(".cm-editor") as HTMLElement) as EditorView;
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<p>Source words</p>" } }));
+
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  });
 });
