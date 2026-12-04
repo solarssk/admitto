@@ -17,7 +17,7 @@ export const MAX_LEGAL_CONTENT_CHARS = 100_000;
 /** Extra consents one event may define. Each is a separate text of up to MAX_LEGAL_CONTENT_CHARS. */
 export const MAX_CONSENT_DOCUMENTS_PER_EVENT = 10;
 
-/** A draft nobody has changed for this many days is no longer served; the next write on the event purges it. */
+/** A draft nobody has changed for this many days is no longer served; the next draft write on the event purges it. */
 export const LEGAL_DRAFT_MAX_IDLE_DAYS = 30;
 
 /** Body cap of the save route. A text of MAX_LEGAL_CONTENT_CHARS is up to about 300 KB in UTF-8 and a

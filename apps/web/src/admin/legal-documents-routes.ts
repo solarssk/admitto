@@ -17,7 +17,7 @@
  * A text that is being written has a draft (`…/:ref/draft`): one per text, shared by the event's staff,
  * kept on the server so it survives a closed tab. A draft is not a text: it can be blank, it is never
  * published, and /legal/* never reads it. Saving or deleting the text removes the draft. A draft idle for
- * LEGAL_DRAFT_MAX_IDLE_DAYS days is no longer served and the next write on the event purges it. Draft
+ * LEGAL_DRAFT_MAX_IDLE_DAYS days is no longer served and the next draft write on the event purges it. Draft
  * writes are autosaves, so they leave no audit entry.
  */
 import type { Context } from "hono";
