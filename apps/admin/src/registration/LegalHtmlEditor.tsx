@@ -63,7 +63,7 @@ function spanAttribute(name: "colspan" | "rowspan") {
 const LegalTable = Table.extend({
   renderHTML: ({ HTMLAttributes }) => ["table", mergeAttributes(HTMLAttributes), ["tbody", 0]],
   addKeyboardShortcuts() {
-    return Object.fromEntries(Object.entries(this.parent?.() ?? {}).filter(([key]) => key !== "Tab" && key !== "Shift-Tab"));
+    return Object.fromEntries(Object.entries({ ...this.parent?.() }).filter(([key]) => key !== "Tab" && key !== "Shift-Tab"));
   },
 }).configure({ resizable: false });
 // A cell holds text, headings and lists, and no table directly: the server keeps no table inside a table (see normalizeLegalHtml,

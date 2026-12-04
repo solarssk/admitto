@@ -181,6 +181,11 @@ describe("the legal text editor and the server's cleaning", () => {
       editor.commands.setTextSelection(found);
     };
 
+    // Outside a table there is nothing to stretch.
+    const plain = makeEditor("<p>x</p>");
+    expect(addWouldPassSpanLimit(plain, "row")).toBe(false);
+    expect(addWouldPassSpanLimit(plain, "column")).toBe(false);
+
     const full = makeEditor(rows(20));
     caretIn(full, "first");
     // The new row would cut across the cell that spans 20 rows.
