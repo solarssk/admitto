@@ -389,6 +389,28 @@ describe("RegistrationLegalTab: opening a text", () => {
     expect(fetchLegalDocument).not.toHaveBeenCalled();
   });
 
+  it("puts a consent that is being added in the address, so the Legal tab leaves it like any text", async () => {
+    const { router } = renderTab();
+    await listLoaded();
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
+    await screen.findByRole("textbox", { name: "Name" });
+    expect(router.state.location.search).toBe("?tab=legal&text=new");
+
+    // The Legal tab is the address without the text.
+    await act(async () => {
+      await router.navigate("/admin/events/evt-1/registration?tab=legal");
+    });
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+  });
+
+  it("opens the form of a new consent from the address", async () => {
+    renderTab({ path: "/admin/events/evt-1/registration?tab=legal&text=new" });
+
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeTruthy();
+  });
+
   it("opens a new consent with the name to fill in and its page address", async () => {
     renderTab();
     await listLoaded();

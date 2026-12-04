@@ -26,6 +26,8 @@ type OpenText = { target: LegalTextTarget; exists: boolean; newConsent: boolean 
 
 /** The query parameter that names the open text. */
 const OPEN_TEXT_PARAM = "text";
+/** What the parameter says while a consent is being added. A saved consent's name is `consent-<key>`, so this is never one. */
+const NEW_CONSENT_PARAM = "new";
 
 const NEW_CONSENT: OpenText = { target: { ref: "", kind: "consent", key: null }, exists: false, newConsent: true };
 
@@ -50,7 +52,7 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
   const { addToast } = useToast();
   const [open, setOpen] = useState<OpenText | null>(null);
   // The text that is open is in the address (`?text=privacy-notice`), so a reload or a link comes back to it and Back leaves it.
-  // A consent that is not written yet has no name to put there, so it stays in the state alone.
+  // A consent that is being added is `?text=new`, so the Legal tab (an address without it) leaves the form like it leaves any text.
   const [searchParams, setSearchParams] = useSearchParams();
   const askedRef = searchParams.get(OPEN_TEXT_PARAM);
   const showText = useCallback(
@@ -59,7 +61,7 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
       setSearchParams(
         (current) => {
           const params = new URLSearchParams(current);
-          if (next && !next.newConsent) params.set(OPEN_TEXT_PARAM, next.target.ref);
+          if (next) params.set(OPEN_TEXT_PARAM, next.newConsent ? NEW_CONSENT_PARAM : next.target.ref);
           else params.delete(OPEN_TEXT_PARAM);
           return params;
         },
@@ -120,7 +122,9 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
   const askedRow = askedRef === null ? undefined : legalTextRows(items).find((row) => row.target.ref === askedRef);
   if (askedRow && open?.target.ref !== askedRow.target.ref) {
     setOpen({ target: askedRow.target, exists: askedRow.document !== null, newConsent: false });
-  } else if (askedRef === null && open && !open.newConsent) {
+  } else if (askedRef === NEW_CONSENT_PARAM && !open?.newConsent) {
+    setOpen(NEW_CONSENT);
+  } else if (askedRef === null && open) {
     setOpen(null);
   }
 
