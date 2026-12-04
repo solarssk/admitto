@@ -225,7 +225,7 @@ function DeliveryDetailsModalBody({
             )}
             {view === "ready" && detail && (
               <>
-                <div>
+                <div className="at-flow at-flow--top">
                   <h3 className="delivery-modal__section-title">Overview</h3>
                   <dl className="delivery-modal-kv">
                     <div>
@@ -282,12 +282,12 @@ function DeliveryDetailsModalBody({
                     </div>
                   </dl>
                   {errorNotice && (
-                    <Notice variant="error" role="alert" className="delivery-modal-status-notice">
+                    <Notice variant="error" role="alert">
                       {errorNotice}
                     </Notice>
                   )}
                   {successNotice && (
-                    <Notice variant="success" role="status" className="delivery-modal-status-notice">
+                    <Notice variant="success" role="status">
                       {successNotice}
                     </Notice>
                   )}

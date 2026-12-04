@@ -33,7 +33,7 @@
       "name": "NODE_ENV",
       "group": "boot",
       "boot": "required",
-      "consumers": ["app", "worker", "migrate"],
+      "consumers": ["app", "worker"],
       "secret": false,
       "ui": "none",
       "summary": "Use production for real deploys. Changes security defaults (HTTPS BASE_URL, private-mail lab flag ignored, etc.)."
@@ -51,7 +51,7 @@
       "name": "ENCRYPTION_KEY",
       "group": "boot",
       "boot": "required",
-      "consumers": ["app", "worker", "migrate"],
+      "consumers": ["app", "worker"],
       "secret": true,
       "ui": "none",
       "summary": "AES-256-GCM master key (openssl rand -base64 32). Required to decrypt mail/OIDC secrets at rest. Losing it loses encrypted config."
@@ -60,7 +60,7 @@
       "name": "DATABASE_URL",
       "group": "boot",
       "boot": "required",
-      "consumers": ["app", "worker", "migrate"],
+      "consumers": ["app", "worker"],
       "secret": true,
       "ui": "none",
       "summary": "Postgres URL. Password must match POSTGRES_PASSWORD when using compose db service."
@@ -69,10 +69,10 @@
       "name": "REDIS_URL",
       "group": "boot",
       "boot": "required",
-      "consumers": ["app", "worker", "migrate"],
+      "consumers": ["app", "worker"],
       "secret": true,
       "ui": "none",
-      "summary": "Redis URL including password. Compose builds it from REDIS_PASSWORD for app, migrate and worker; the .env URL is reference / smoke only."
+      "summary": "Redis URL including password. Compose builds it from REDIS_PASSWORD for app and worker; the .env URL is reference / smoke only."
     },
     {
       "name": "REDIS_PASSWORD",
@@ -81,7 +81,7 @@
       "consumers": ["redis", "compose"],
       "secret": true,
       "ui": "none",
-      "summary": "Redis requirepass. Generate with openssl rand -hex 32. Compose uses it to build REDIS_URL for app, migrate and worker."
+      "summary": "Redis requirepass. Generate with openssl rand -hex 32. Compose uses it to build REDIS_URL for app and worker."
     },
     {
       "name": "POSTGRES_USER",
@@ -177,7 +177,7 @@
       "name": "EMERGENCY_EXPORT_DIR",
       "group": "storage",
       "boot": "recommended",
-      "consumers": ["app", "migrate", "cli"],
+      "consumers": ["app", "cli"],
       "secret": false,
       "ui": "none",
       "summary": "Non-public bind mount for break-glass CSV exports. Never put this under UPLOAD_DIR (/uploads is unauthenticated)."
@@ -541,7 +541,7 @@
       "consumers": ["app"],
       "secret": false,
       "ui": "none",
-      "summary": "ip-location-api's own field selection, baked to country,city at image build time (selects the City edition over the lighter Country-only one). Not a runtime override for deployers: the published image only has country,city data actually baked in, so changing this alone in deploy/.env computes a different (unpopulated) data path and makes ip-location-api attempt a live download at every app start - which can hang or fail with no outbound network access. Only meaningful if also rebuilding the image with this value set in the Dockerfile."
+      "summary": "ip-location-api's own field selection, baked to country,region1_name,city at image build time (selects the City edition over the lighter Country-only one). Not a runtime override for deployers: the published image only has country,region1_name,city data actually baked in, so changing this alone in deploy/.env computes a different (unpopulated) data path and makes ip-location-api attempt a live download at every app start - which can hang or fail with no outbound network access. Only meaningful if also rebuilding the image with this value set in the Dockerfile."
     },
     {
       "name": "ILA_IP_LOCATION_DB",

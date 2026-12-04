@@ -8,6 +8,10 @@ Loaded in addition to the root [AGENTS.md](../../AGENTS.md), whose security, tes
 - Run the full admin suite and `npm run build -w @admitto/admin` before pushing. Vitest alone does not run `tsc`.
 - A time is the same text for every viewer: never format it in the viewer's own zone. Show the zone it happened in when it is stored, otherwise UTC. [time-display.md](../../standards/admin-spa/time-display.md)
 
+## Which control, where the words stand
+
+Segmented for two to four static options, Switch for one on/off, a dropdown for five or more; one sentence under the card header; the reason a control is off stands under it. Full rules: [patterns.md](../../standards/admin-spa/patterns.md).
+
 ## Which surface says it
 
 | Situation | Use |
@@ -45,6 +49,6 @@ Do not put `ApiError.message` into a toast or an inline string. Use `operatorApi
 
 - Never import the root of `@admitto/mail-templates`, `@admitto/tickets` or `@admitto/wallet`: they pull Prisma and Node-only server code into the browser bundle. Use the subpaths in [ui-gotchas.md](../../standards/admin-spa/ui-gotchas.md). Watch the `vite build` output for "externalized for browser compatibility".
 - Pages are lazy chunks: each component imports the CSS it uses itself.
-- Check `src/components/` (`SearchableSelect`, `MultiSelect`) before writing a dropdown.
+- Check `src/components/` (`SearchableSelect`, `MultiSelect`, `PhoneCountrySelect`, `CopyField`) before writing a dropdown, a phone field or a read only box with a copy button. A block of a form that comes and goes (by type, by a switch) goes in `<Reveal open>`, so it slides instead of jumping.
 - A `ConfirmDialog` opened over a modal must suspend the parent's focus trap. Test it with Escape.
 - Fonts bundled by the app are woff2 only. A `var(--token, #hex)` fallback must equal the token.

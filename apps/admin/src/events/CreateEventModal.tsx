@@ -1,17 +1,17 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Button, Input, ModalBackdrop, Notice } from "@admitto/ui";
 import { LOCATION_LIMITS } from "@admitto/location";
-import { ApiError, createEvent } from "../api/client.js";
+import { createEvent } from "../api/client.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventDto, GeocodingResultDto } from "../api/types.js";
 import { TimezoneSelect } from "../components/TimezoneSelect.js";
 import { DatePicker } from "../components/DatePicker.js";
 import { TimeInput } from "../components/TimeInput.js";
 import { VenueAutocomplete } from "../components/VenueAutocomplete.js";
-import { slugFromTitle } from "./slug.js";
 import { componentsFromResult } from "../settings/locationGeocode.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
+import { useTimezoneFromPin } from "../hooks/useTimezoneFromPin.js";
 import { NO_AUTOFILL_PROPS } from "../settings/mailTransportFormParts.js";
 import "../attendees/add-attendee-modal.css";
 
@@ -32,7 +32,6 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
   const scrollRef = useRef<HTMLDivElement>(null);
   useOverscrollBounceGuard(scrollRef, open);
   const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
   const [date, setDate] = useState("");
   const [eventHoursStart, setEventHoursStart] = useState("");
   const [eventHoursEnd, setEventHoursEnd] = useState("");
@@ -41,6 +40,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
   const eventHoursStartValidRef = useRef(true);
   const eventHoursEndValidRef = useRef(true);
   const [timezone, setTimezone] = useState(defaultBrowserTimezone);
+  const timezoneFromPin = useTimezoneFromPin(setTimezone);
   const [venueName, setVenueName] = useState("");
   // Only set right after picking a geocoding suggestion; free-typed text carries just
   // venue_name below, matching the Location tab's own venue_name vs. geocoded-fields split.
@@ -48,13 +48,8 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setSlug(slugFromTitle(title, 80));
-  }, [title]);
-
   const resetForm = () => {
     setTitle("");
-    setSlug("");
     setDate("");
     setEventHoursStart("");
     setEventHoursEnd("");
@@ -63,6 +58,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
     setEventHoursStartValid(true);
     setEventHoursEndValid(true);
     setTimezone(defaultBrowserTimezone());
+    timezoneFromPin.reset();
     setVenueName("");
     setVenueGeocode(null);
     setError(null);
@@ -76,7 +72,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
 
   useModalFocusTrap(panelRef, open, handleClose);
 
-  const canSubmit = Boolean(title.trim() && slug.trim() && date && timezone && eventHoursStartValid && eventHoursEndValid);
+  const canSubmit = Boolean(title.trim() && date && timezone && eventHoursStartValid && eventHoursEndValid);
 
   const updateEventHoursStartValidity = (valid: boolean) => {
     eventHoursStartValidRef.current = valid;
@@ -92,12 +88,12 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
     // Create is disabled while submitting or while the form is incomplete.
     // The refs make the just-blurred TimeInput authoritative even before React re-renders its button.
     if (!canSubmit || !eventHoursStartValidRef.current || !eventHoursEndValidRef.current) return;
+    timezoneFromPin.cancel();
     setSubmitting(true);
     setError(null);
     try {
       const event = await createEvent({
         title: title.trim(),
-        slug: slug.trim(),
         date,
         timezone,
         event_hours_start: eventHoursStart || undefined,
@@ -113,11 +109,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
       resetForm();
       onClose();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        setError("An event with a similar name already exists. Change the title slightly and try again.");
-      } else {
-        setError(operatorApiErrorMessage(err, "Failed to create event. Try again."));
-      }
+      setError(operatorApiErrorMessage(err, "Failed to create event. Try again."));
     } finally {
       setSubmitting(false);
     }
@@ -129,7 +121,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
     <dialog className="add-attendee-modal" open aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel">
-      <div ref={scrollRef} className="add-attendee-modal__scroll at-scroll">
+      <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
         <h2 className="add-attendee-modal__title" id={titleId}>
           <i className="ti ti-calendar-plus" aria-hidden="true" /> New event
         </h2>
@@ -189,7 +181,10 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
             <TimezoneSelect
               id={timezoneId}
               value={timezone}
-              onChange={setTimezone}
+              onChange={(tz) => {
+                timezoneFromPin.markChosen();
+                setTimezone(tz);
+              }}
               disabled={submitting}
               required
               hint="Search by city (for example Warsaw). Admitto saves the official region clock for that place (shown as Europe/Warsaw) so event times and reports stay correct."
@@ -207,10 +202,12 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
             onChange={(text) => {
               setVenueName(text);
               setVenueGeocode(null);
+              timezoneFromPin.cancel();
             }}
             onSelectResult={(result) => {
               setVenueName(result.name ?? result.formatted_address);
               setVenueGeocode(result);
+              timezoneFromPin.followPin(result);
             }}
           />
         </div>
