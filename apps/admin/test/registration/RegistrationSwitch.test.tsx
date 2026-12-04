@@ -30,7 +30,7 @@ vi.mock("@admitto/ui", async (importOriginal) => {
 const refusal = (status: number, code: string, blockers?: string[]) => new ApiError(status, code, code, undefined, undefined, undefined, undefined, blockers);
 
 const header = () => document.querySelector(".at-pageheader") as HTMLElement;
-/** What the badge next to the title says: Open, Closed, or Not ready with the number of steps. */
+/** What the badge next to the title says: Open, Closed, or Not ready (the number of steps is on the Checklist tab). */
 const status = () => header().querySelector(".registration-status")?.textContent ?? null;
 const headerButton = (name: string | RegExp) => within(header()).queryByRole("button", { name });
 const mainButton = (name: string | RegExp) => within(header()).getByRole("button", { name });
@@ -105,7 +105,7 @@ describe("the header of the Registration page: its states", { timeout: 30_000 },
   it("is Not ready while a check is not met: the main button goes to the Checklist, and turning on is greyed in the menu with the number of steps", async () => {
     await renderHeader(settings({ readiness: checks("legal_documents", "mail_provider") }));
 
-    expect(status()).toBe("Not ready: 2 steps open");
+    expect(status()).toBe("Not ready");
     expect(headerButton("Turn registration on")).toBeNull();
     openMenu();
     expect(menuNames()).toEqual(["Turn registration on", "Copy link"]);
@@ -120,7 +120,7 @@ describe("the header of the Registration page: its states", { timeout: 30_000 },
 
   it("says one step in the singular, and on the Checklist tab the main button is the greyed way on, with no way to the Checklist", async () => {
     await renderHeader(settings({ readiness: checks("legal_documents") }));
-    expect(status()).toBe("Not ready: 1 step open");
+    expect(status()).toBe("Not ready");
     cleanup();
 
     await renderOnChecklist(settings({ readiness: checks("legal_documents") }));
@@ -287,7 +287,7 @@ describe("the header of the Registration page: turning registration on", { timeo
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("This change needs something that is not set up yet.");
     expect(within(alert).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Publish the privacy notice, the terms and every consent you chose. Open the Legal tab."]);
-    await waitFor(() => expect(status()).toBe("Not ready: 1 step open"));
+    await waitFor(() => expect(status()).toBe("Not ready"));
     expect(addToast).not.toHaveBeenCalled();
   });
 

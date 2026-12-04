@@ -25,7 +25,7 @@ Registration is off for every event until you turn it on. Until then, the addres
 
 **Turn registration on**
 
-1. Open the event's **Registration** page. The badge next to the title says **Closed**, and the main button is **Turn registration on**. While the **Checklist** tab has a row that is not done, the badge says **Not ready** with the number of open steps, and the main button is **See the Checklist**.
+1. Open the event's **Registration** page. The badge next to the title says **Closed**, and the main button is **Turn registration on**. While the **Checklist** tab has a row that is not done, the badge says **Not ready**, and the main button is **See the Checklist**.
 2. Select **Turn registration on**. Registration starts with the mode that holds every request for you to accept or reject. To accept guests by themselves, go to **Event settings → Registration** and switch **Approve requests by hand** off, then select **Save**. That switch is grey while registration is off.
 3. Select **Copy link** in the header, and give the link to your guests. When registration is on, **Copy link** is the main button. **Open the form**, in **More actions**, opens the form in a new tab.
 
@@ -175,7 +175,7 @@ When you turn registration off, guests can no longer open the form, and confirma
 
 | Problem | What to do |
 |---|---|
-| The badge in the header says **Not ready**, and **Turn registration on** in **More actions** is grey | The **Checklist** tab has a row that is not done. The badge says how many. Select **See the Checklist**, put it right, and try again |
+| The badge in the header says **Not ready**, and **Turn registration on** in **More actions** is grey | The **Checklist** tab has a row that is not done. The **Checklist** tab shows how many are open. Select **See the Checklist**, put it right, and try again |
 | The page says "This change needs something that is not set up yet" | Nothing was saved. The rows it lists are what is missing. Put them right and select **Save** again |
 | An extra consent is not asked on the form | Switch on **Asked** in its row on the **Legal** tab. If the switch is grey and off, the consent is a draft: publish it first, then switch **Asked** on |
 | "One of the extra consents you chose is not published" | Someone took a text back meanwhile. Publish it again on the **Legal** tab, then switch **Asked** on or off as you want |
