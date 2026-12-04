@@ -846,6 +846,13 @@ describe("describeLegalHtmlLoss", () => {
     expect(describeLegalHtmlLoss('<a href="https://a.example/">one</a><a href="https://b.example/">two</a>')).toEqual([]);
   });
 
+  it("counts a safe link that the nesting limit drops, and not one that is nested within it", () => {
+    const nest = (depth: number) => `${"<blockquote>".repeat(depth)}<a href="https://example.com/">Notice</a>${"</blockquote>".repeat(depth)}`;
+
+    expect(describeLegalHtmlLoss(nest(13))).toEqual([{ kind: "links", count: 1 }]);
+    expect(describeLegalHtmlLoss(nest(3))).toEqual([]);
+  });
+
   it("counts a link that keeps no safe address, but not a safe one", () => {
     const html = '<a href="https://example.com/ok">ok</a><a href="tel:+48123456789">call</a><a name="x">anchor</a><a href="https://trusted.example@evil.example">x</a>';
     expect(describeLegalHtmlLoss(html)).toEqual([{ kind: "links", count: 3 }]);
