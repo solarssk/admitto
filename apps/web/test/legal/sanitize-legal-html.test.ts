@@ -831,6 +831,14 @@ describe("describeLegalHtmlLoss", () => {
     expect(describeLegalHtmlLoss(html)).toEqual([{ kind: "formatting", count: 4 }]);
   });
 
+  it("counts a style attribute on a link that keeps its address, and a link with neither a safe address nor a style once each", () => {
+    expect(describeLegalHtmlLoss('<a href="https://example.com/ok" style="color:red">Notice</a>')).toEqual([{ kind: "formatting", count: 1 }]);
+    expect(describeLegalHtmlLoss('<a href="tel:+48123456789" style="color:red">call</a>')).toEqual([
+      { kind: "formatting", count: 1 },
+      { kind: "links", count: 1 },
+    ]);
+  });
+
   it("counts a link that keeps no safe address, but not a safe one", () => {
     const html = '<a href="https://example.com/ok">ok</a><a href="tel:+48123456789">call</a><a name="x">anchor</a><a href="https://trusted.example@evil.example">x</a>';
     expect(describeLegalHtmlLoss(html)).toEqual([{ kind: "links", count: 3 }]);

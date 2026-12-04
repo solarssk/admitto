@@ -219,7 +219,7 @@ export function describeLegalHtmlLoss(raw: string): LegalHtmlLoss[] {
       else if (EMBEDDED_TAGS.has(name)) counts.embedded_content += 1;
       else if (FORMATTING_TAGS.has(name)) counts.formatting += 1;
       else if (name === "a" && safeHref(attribs["href"]) === null) counts.links += 1;
-      if (name !== "a" && attribs["style"] !== undefined) counts.formatting += 1;
+      if (attribs["style"] !== undefined) counts.formatting += 1;
     },
   });
   return LEGAL_HTML_LOSS_KINDS.filter((kind) => counts[kind] > 0).map((kind) => ({ kind, count: counts[kind] }));
