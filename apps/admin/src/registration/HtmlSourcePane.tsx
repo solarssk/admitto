@@ -82,8 +82,8 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
     const turn = ++latest.current;
     const controller = new AbortController();
     // A check that does not answer in time is an error with a Retry, never a wait without end.
+    // Every move of `latest` also drops the check and its timer, so when this fires the turn is still the current one.
     const timer = setTimeout(() => {
-      if (turn !== latest.current) return;
       latest.current += 1;
       drop();
       setChecked(null);
