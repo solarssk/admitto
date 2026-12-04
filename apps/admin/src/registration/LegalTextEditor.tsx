@@ -478,9 +478,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
               </p>
             )}
             {autosaveHint !== null && (
-              <p className="at-hint" role="status">
-                {autosaveHint}
-              </p>
+              <output className="at-hint">{autosaveHint}</output>
             )}
             {empty && saved !== null && !archived && html !== null && <p className="at-hint">Write some text before saving.</p>}
             {tooLong && (

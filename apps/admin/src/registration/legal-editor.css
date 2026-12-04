@@ -255,3 +255,8 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+/* The autosave line is an <output>, which is inline: it stands on its own line like the hints around it. */
+output.at-hint {
+  display: block;
+}
