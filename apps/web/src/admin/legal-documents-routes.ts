@@ -13,6 +13,12 @@
  * The HTML is cleaned here, on save (legal/sanitize-legal-html.ts), and the cleaned HTML is what
  * every answer returns, so an editor can show what was kept. Audit entries carry the event, the
  * kind and the key, never the text.
+ *
+ * A text that is being written has a draft (`…/:ref/draft`): one per text, shared by the event's staff,
+ * kept on the server so it survives a closed tab. A draft is not a text: it can be blank, it is never
+ * published, and /legal/* never reads it. Saving or deleting the text removes the draft. A draft idle for
+ * LEGAL_DRAFT_MAX_IDLE_DAYS days is no longer served and the next write on the event purges it. Draft
+ * writes are autosaves, so they leave no audit entry.
  */
 import type { Context } from "hono";
 import { z } from "zod";
@@ -23,6 +29,7 @@ import {
   MAX_CONSENT_DOCUMENTS_PER_EVENT,
   MAX_LEGAL_CONTENT_CHARS,
   MAX_LEGAL_TITLE_CHARS,
+  LEGAL_DRAFT_MAX_IDLE_DAYS,
   legalDocumentPath,
   legalDocumentRef,
   normalizeLegalTitle,
@@ -277,6 +284,7 @@ export async function handlePutLegalDocument(c: Context, db: PrismaClient): Prom
         },
         update: { title: body.title, content_html: body.contentHtml, updated_by: actor.operator },
       });
+      await tx.legalDocumentDraft.deleteMany({ where: { event_id: target.eventId, kind: target.doc.kind, key: target.doc.key } });
       await writeLegalAudit(tx, target, actor, AUDIT_ACTION.saved);
       return { kind: "saved", row, created: existing === null };
     });
@@ -344,6 +352,7 @@ export async function handleDeleteLegalDocument(c: Context, db: PrismaClient): P
     if (!existing) return "not_found" as const;
     if (await registrationNeedsLegalDocument(tx, target.eventId, target.doc)) return "in_use" as const;
     await tx.legalDocument.delete({ where: { id: existing.id } });
+    await tx.legalDocumentDraft.deleteMany({ where: { event_id: target.eventId, kind: target.doc.kind, key: target.doc.key } });
     await writeLegalAudit(tx, target, actor, AUDIT_ACTION.deleted);
     return "deleted" as const;
   });
@@ -375,4 +384,117 @@ export async function handlePreviewLegalHtml(c: Context, db: PrismaClient): Prom
   const contentHtml = sanitizeLegalHtml(parsed.data.content_html);
   if (contentHtml === null) return c.json({ error: "legal_document_unsupported" }, 422);
   return c.json({ content_html: contentHtml, removed: describeLegalHtmlLoss(parsed.data.content_html) });
+}
+
+const draftBodySchema = z
+  .object({
+    title: z.string().max(MAX_LEGAL_TITLE_CHARS),
+    content_html: z.string().max(MAX_LEGAL_CONTENT_CHARS),
+    /** `updated_at` of the saved text the draft was written over; null for a text not saved yet. */
+    base_updated_at: z.string().datetime().nullable(),
+  })
+  .strict();
+
+/** Admin API shape of the draft of one legal text. */
+export type LegalDocumentDraftDto = {
+  ref: string;
+  title: string;
+  /** The cleaned HTML; may be blank. */
+  content_html: string;
+  base_updated_at: string | null;
+  updated_at: string;
+  /** True when the caller wrote the last change; false when another member of the staff did. */
+  by_me: boolean;
+};
+
+type StoredDraft = { title: string; content_html: string; base_updated_at: Date | null; updated_at: Date; updated_by: string | null };
+
+function draftCutoff(): Date {
+  return new Date(Date.now() - LEGAL_DRAFT_MAX_IDLE_DAYS * 24 * 60 * 60 * 1000);
+}
+
+function serializeDraft(row: StoredDraft, doc: LegalDocumentRef, me: string): LegalDocumentDraftDto {
+  return {
+    ref: legalDocumentRef(doc),
+    title: row.title,
+    content_html: row.content_html,
+    base_updated_at: row.base_updated_at?.toISOString() ?? null,
+    updated_at: row.updated_at.toISOString(),
+    by_me: row.updated_by === me,
+  };
+}
+
+/** GET /api/admin/events/:eventId/legal-documents/:ref/draft
+ *  The draft of the text, or 404 when there is none (or it has been idle too long). Works for a text that is not saved yet. */
+export async function handleGetLegalDraft(c: Context, db: PrismaClient): Promise<Response> {
+  const write = await resolveWriteTarget(c, db);
+  if (write instanceof Response) return write;
+  const { target, actor } = write;
+  const row = await db.legalDocumentDraft.findUnique({ where: uniqueKey(target.eventId, target.doc) });
+  if (!row || row.updated_at < draftCutoff()) return c.json({ error: "not_found" }, 404);
+  return c.json(serializeDraft(row, target.doc, actor.operator));
+}
+
+/** PUT /api/admin/events/:eventId/legal-documents/:ref/draft
+ *  Body `{ title, content_html, base_updated_at }`. Creates or replaces the draft; the HTML is cleaned like a save, but a
+ *  blank title or body is allowed. Refused with 422 `legal_document_limit_reached` for a new extra consent past the cap. */
+export async function handlePutLegalDraft(c: Context, db: PrismaClient): Promise<Response> {
+  const write = await resolveWriteTarget(c, db);
+  if (write instanceof Response) return write;
+  const { target, actor } = write;
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "invalid_json" }, 400);
+  }
+  const parsed = draftBodySchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: "validation_failed" }, 400);
+  const contentHtml = sanitizeLegalHtml(parsed.data.content_html);
+  if (contentHtml === null) return c.json({ error: "legal_document_unsupported" }, 422);
+  const title = normalizeLegalTitle(parsed.data.title);
+  const baseUpdatedAt = parsed.data.base_updated_at === null ? null : new Date(parsed.data.base_updated_at);
+
+  try {
+    const row = await db.$transaction(async (tx) => {
+      await acquireEventLegalDocumentsLock(tx, target.eventId);
+      await tx.legalDocumentDraft.deleteMany({ where: { event_id: target.eventId, updated_at: { lt: draftCutoff() } } });
+      const existing = await tx.legalDocumentDraft.findUnique({ where: uniqueKey(target.eventId, target.doc) });
+      if (!existing && target.doc.kind === "consent") {
+        const drafts = await tx.legalDocumentDraft.count({ where: { event_id: target.eventId, kind: "consent" } });
+        if (drafts >= MAX_CONSENT_DOCUMENTS_PER_EVENT) return null;
+      }
+      return tx.legalDocumentDraft.upsert({
+        where: uniqueKey(target.eventId, target.doc),
+        create: {
+          event_id: target.eventId,
+          kind: target.doc.kind,
+          key: target.doc.key,
+          title,
+          content_html: contentHtml,
+          base_updated_at: baseUpdatedAt,
+          updated_by: actor.operator,
+        },
+        update: { title, content_html: contentHtml, base_updated_at: baseUpdatedAt, updated_by: actor.operator },
+      });
+    });
+    if (!row) return c.json({ error: "legal_document_limit_reached" }, 422);
+    return c.json(serializeDraft(row, target.doc, actor.operator));
+  } catch (err) {
+    // The event was deleted between the access check and the write.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2003") {
+      return c.json({ error: "not_found" }, 404);
+    }
+    throw err;
+  }
+}
+
+/** DELETE /api/admin/events/:eventId/legal-documents/:ref/draft
+ *  Idempotent: answers 200 whether or not there was a draft. */
+export async function handleDeleteLegalDraft(c: Context, db: PrismaClient): Promise<Response> {
+  const target = await resolveTarget(c, db);
+  if (target instanceof Response) return target;
+  await db.legalDocumentDraft.deleteMany({ where: { event_id: target.eventId, kind: target.doc.kind, key: target.doc.key } });
+  return c.json({ ok: true });
 }
