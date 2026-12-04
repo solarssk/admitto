@@ -7,17 +7,13 @@
   gap: var(--space-4);
 }
 
-/* The title and a button do not fit one line on a phone, and the header has a fixed height: it grows, with the title first and the
-   button under it, instead of the button hanging out of the card. */
+/* The title and the button share one line on a phone as long as they fit. The header has a fixed height, so it may grow, and only a
+   screen too narrow for both wraps the button under the title (and the button then takes the line, instead of hanging out of the card). */
 @media (max-width: 640px) {
   .legal-texts-card .at-card__header {
     flex-wrap: wrap;
     height: auto;
     padding-block: var(--space-3);
-  }
-
-  .legal-texts-card .at-card__actions {
-    flex: 1 1 100%;
   }
 }
 
@@ -116,7 +112,7 @@
   gap: var(--space-4);
 }
 
-/* The way back, the state, then the buttons; on a phone the state goes under the others. */
+/* The way back, the state, then the buttons; the state is a dot on Save (staff.css). */
 .legal-editor__footer {
   flex-wrap: wrap;
   /* On the line of the words, not the middle of the boxes: the state is smaller than the Back and Save labels beside it. */
@@ -126,13 +122,6 @@
 .legal-editor__footer .settings-footer__status {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-@media (max-width: 640px) {
-  .legal-editor__footer .settings-footer__status {
-    order: 2;
-    flex: 1 1 100%;
-  }
 }
 
 .legal-editor__header-actions {

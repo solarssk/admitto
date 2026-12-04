@@ -5450,17 +5450,36 @@ output.mail-field-hint {
   flex-wrap: wrap;
 }
 
-.settings-footer__save-state {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
 .settings-footer__buttons {
   display: flex;
   gap: var(--space-3);
+}
+
+/* The unsaved state is a dot on the Save button, at every width, not a line of text that would sit outside the row of buttons: the words stay for a screen reader. */
+.settings-footer__save-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.settings-footer:has(.settings-footer__save-state) .settings-footer__save {
+  position: relative;
+}
+
+.settings-footer:has(.settings-footer__save-state) .settings-footer__save::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--status-warn);
+  border: 2px solid var(--surface-page);
 }
 
 /* Segmented — exclusive-choice toggle (event Mail tab: Organization mail / Dedicated).

@@ -1364,9 +1364,11 @@ export function SettingsFooter({
         <Button type="button" variant="secondary" aria-disabled={resetDisabled} onClick={onReset}>
           Reset
         </Button>
-        <Button type="button" variant="primary" loading={saving} aria-disabled={!hasUnsavedChanges} onClick={onSave}>
-          Save
-        </Button>
+        <Tooltip content={validationErrors.length === 0 && hasUnsavedChanges ? "Unsaved changes" : null}>
+          <Button className="settings-footer__save" type="button" variant="primary" loading={saving} aria-disabled={!hasUnsavedChanges} onClick={onSave}>
+            Save
+          </Button>
+        </Tooltip>
       </div>
     </div>
   );
