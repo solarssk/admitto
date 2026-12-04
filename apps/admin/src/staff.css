@@ -5450,14 +5450,6 @@ output.mail-field-hint {
   flex-wrap: wrap;
 }
 
-.settings-footer__save-state {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
 .settings-footer__buttons {
   display: flex;
   gap: var(--space-3);
