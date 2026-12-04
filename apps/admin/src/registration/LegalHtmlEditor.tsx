@@ -58,8 +58,12 @@ function spanAttribute(name: "colspan" | "rowspan") {
 }
 
 // A table as the server keeps it: no width, no column group and no style, and a cell with only its spans.
+// Tab leaves the editor here as everywhere else: the table's own Tab moves between cells and adds a row after the last one.
 const LegalTable = Table.extend({
   renderHTML: ({ HTMLAttributes }) => ["table", mergeAttributes(HTMLAttributes), ["tbody", 0]],
+  addKeyboardShortcuts() {
+    return Object.fromEntries(Object.entries(this.parent?.() ?? {}).filter(([key]) => key !== "Tab" && key !== "Shift-Tab"));
+  },
 }).configure({ resizable: false });
 const LegalTableCell = TableCell.extend({
   addAttributes: () => ({ colspan: spanAttribute("colspan"), rowspan: spanAttribute("rowspan") }),

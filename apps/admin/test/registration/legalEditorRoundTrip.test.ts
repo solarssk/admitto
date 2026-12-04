@@ -148,6 +148,20 @@ describe("the legal text editor and the server's cleaning", () => {
     expect(serializeLegalEditor(editor)).toBe("<ul><li>One</li><li>Two</li></ul>");
   });
 
+  it("does not take Tab or Shift+Tab inside a table for a move between cells, which would add rows and keep the keyboard in the editor", () => {
+    const stored = "<table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr></tbody></table>";
+    const editor = makeEditor(stored);
+    editor.commands.setTextSelection(editor.state.doc.content.size - 4);
+
+    for (const shiftKey of [false, true]) {
+      const handled = editor.view.someProp("handleKeyDown", (handle) =>
+        handle(editor.view, new KeyboardEvent("keydown", { key: "Tab", shiftKey, cancelable: true })),
+      );
+      expect(handled, `shift ${shiftKey}`).toBeFalsy();
+    }
+    expect(serializeLegalEditor(editor)).toBe(stored);
+  });
+
   it("drops what the editor cannot show when a stored text has it (a line break), and keeps italics, a quote, a rule and a small heading", () => {
     const stored = "<p>An <em>italic</em> word<br>and a break</p><blockquote><p>quote</p></blockquote><hr><h4>Deep</h4>";
     expect(sanitizeLegalHtml(stored)).toBe(stored.replace("<br>", "<br />").replace("<hr>", "<hr />"));
