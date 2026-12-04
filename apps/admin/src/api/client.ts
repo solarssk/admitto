@@ -95,11 +95,13 @@ import type {
   RegistrationTurnstileDto,
   SaveRegistrationTurnstileBody,
   RegistrationReturnAddressesDto,
+  LegalDocumentDraftDto,
   LegalDocumentDto,
   LegalDocumentsListResponse,
   LegalDocumentWithContentDto,
   LegalHtmlPreviewDto,
   SaveLegalDocumentBody,
+  SaveLegalDraftBody,
   AcceptRegistrationsDto,
   DeleteRegistrationsByFilterBody,
   DeleteRegistrationsDto,
@@ -2657,6 +2659,33 @@ export async function saveLegalDocument(
 ): Promise<LegalDocumentWithContentDto> {
   const res = await fetch(legalDocumentsUrl(eventId, ref), jsonPutInit(body));
   return parseJson<LegalDocumentWithContentDto>(res);
+}
+
+/** The autosaved copy of a text, or null when there is none (404 `not_found`). Works for a text that is not saved yet. */
+export async function fetchLegalDraft(eventId: string, ref: string, signal?: AbortSignal): Promise<LegalDocumentDraftDto | null> {
+  const res = await fetch(`${legalDocumentsUrl(eventId, ref)}/draft`, { credentials: "same-origin", signal });
+  if (res.status === 404) return null;
+  return parseJson<LegalDocumentDraftDto>(res);
+}
+
+/** Creates or replaces the autosaved copy of a text. The HTML is cleaned like a save, but may be blank. */
+export async function saveLegalDraft(eventId: string, ref: string, body: SaveLegalDraftBody): Promise<LegalDocumentDraftDto> {
+  const res = await fetch(`${legalDocumentsUrl(eventId, ref)}/draft`, jsonPutInit(body));
+  return parseJson<LegalDocumentDraftDto>(res);
+}
+
+/**
+ * The same write, sent as the page is being left: `keepalive` lets it finish after the page is gone, and nothing waits for it. The browser
+ * allows about 64 KB for such a request, so a longer text is not sent and its copy keeps what the last autosave wrote.
+ */
+export function saveLegalDraftOnLeave(eventId: string, ref: string, body: SaveLegalDraftBody): void {
+  fetch(`${legalDocumentsUrl(eventId, ref)}/draft`, { ...jsonPutInit(body), keepalive: true }).catch(() => undefined);
+}
+
+/** Removes the autosaved copy of a text. Idempotent. */
+export async function deleteLegalDraft(eventId: string, ref: string): Promise<void> {
+  const res = await fetch(`${legalDocumentsUrl(eventId, ref)}/draft`, jsonDeleteInit());
+  await parseJson<{ ok: boolean }>(res);
 }
 
 /** Cleans pasted HTML with the server's cleaner, as a save does, and says what was removed. Stores nothing. */

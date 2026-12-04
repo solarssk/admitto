@@ -20,6 +20,10 @@ const publishLegalDocument = vi.fn();
 const unpublishLegalDocument = vi.fn();
 const deleteLegalDocument = vi.fn();
 const previewLegalHtml = vi.fn();
+// The autosaved copy has its own tests (LegalTextEditor.draft.test.tsx): here there is none, and writing one goes nowhere.
+const fetchLegalDraft = vi.fn(async () => null);
+const saveLegalDraft = vi.fn(async () => ({}));
+const deleteLegalDraft = vi.fn(async () => undefined);
 
 vi.mock("../../src/api/client.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/api/client.js")>()),
@@ -29,6 +33,9 @@ vi.mock("../../src/api/client.js", async (importOriginal) => ({
   unpublishLegalDocument: (...args: unknown[]) => unpublishLegalDocument(...args),
   deleteLegalDocument: (...args: unknown[]) => deleteLegalDocument(...args),
   previewLegalHtml: (...args: unknown[]) => previewLegalHtml(...args),
+  fetchLegalDraft: () => fetchLegalDraft(),
+  saveLegalDraft: () => saveLegalDraft(),
+  deleteLegalDraft: () => deleteLegalDraft(),
 }));
 
 vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: (...args: unknown[]) => goToLogin(...args) }));

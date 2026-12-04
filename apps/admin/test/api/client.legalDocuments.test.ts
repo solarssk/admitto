@@ -2,11 +2,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   deleteLegalDocument,
+  deleteLegalDraft,
   fetchLegalDocument,
+  fetchLegalDraft,
   fetchLegalDocuments,
   previewLegalHtml,
   publishLegalDocument,
   saveLegalDocument,
+  saveLegalDraft,
+  saveLegalDraftOnLeave,
   unpublishLegalDocument,
 } from "../../src/api/client.js";
 
@@ -88,5 +92,56 @@ describe("legal text calls (client)", () => {
     stubFetch({ error: "legal_document_in_use" }, { ok: false, status: 409 });
 
     await expect(unpublishLegalDocument("evt-1", "privacy-notice")).rejects.toMatchObject({ status: 409, code: "legal_document_in_use" });
+  });
+
+  it("reads the autosaved copy of a text, and takes a 404 for no copy", async () => {
+    const copy = { ref: "privacy-notice", title: "T", content_html: "<p>x</p>", base_content_at: null, updated_at: "2026-12-04T10:00:00.000Z", by_me: true, by_name: "Ada Admin", time_zone: null };
+    const fetchMock = stubFetch(copy);
+    const controller = new AbortController();
+
+    expect(await fetchLegalDraft("evt-1", "privacy-notice", controller.signal)).toEqual(copy);
+    expect(fetchMock).toHaveBeenCalledWith("/api/admin/events/evt-1/legal-documents/privacy-notice/draft", { credentials: "same-origin", signal: controller.signal });
+
+    stubFetch({ error: "not_found" }, { ok: false, status: 404 });
+    expect(await fetchLegalDraft("evt-1", "privacy-notice")).toBeNull();
+  });
+
+  it("does not take any other failure of the read of a copy for no copy", async () => {
+    stubFetch({ error: "boom" }, { ok: false, status: 500 });
+
+    await expect(fetchLegalDraft("evt-1", "privacy-notice")).rejects.toBeDefined();
+  });
+
+  it("writes the autosaved copy with PUT, the title, the HTML and what it was written over", async () => {
+    const fetchMock = stubFetch({ ref: "privacy-notice" });
+
+    await saveLegalDraft("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: "2026-10-20T09:00:00.000Z" });
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/admin/events/evt-1/legal-documents/privacy-notice/draft");
+    expect(init).toMatchObject({ method: "PUT", credentials: "same-origin" });
+    expect(JSON.parse((init as { body: string }).body)).toEqual({ title: "T", content_html: "<p>x</p>", base_content_at: "2026-10-20T09:00:00.000Z" });
+  });
+
+  it("writes the copy as the page is left with keepalive, and never rejects", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error("gone"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    saveLegalDraftOnLeave("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: null });
+    await Promise.resolve();
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/admin/events/evt-1/legal-documents/privacy-notice/draft");
+    expect(init).toMatchObject({ method: "PUT", keepalive: true });
+  });
+
+  it("removes the autosaved copy with DELETE", async () => {
+    const fetchMock = stubFetch({ ok: true });
+
+    await deleteLegalDraft("evt-1", "consent-photo");
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/admin/events/evt-1/legal-documents/consent-photo/draft");
+    expect(init).toMatchObject({ method: "DELETE", credentials: "same-origin" });
   });
 });

@@ -1517,6 +1517,8 @@ export interface LegalDocumentDto {
   published: boolean;
   published_at: string | null;
   updated_at: string;
+  /** When the title or the text last changed; publishing and withdrawing do not move it. A draft is compared with it. */
+  content_updated_at: string;
   /** The page a guest reads. It answers 404 until the text is published. */
   public_path: string;
   /** True for the privacy notice, the terms and a consent the event asks for. */
@@ -1567,6 +1569,27 @@ export interface LegalHtmlPreviewDto {
 export interface SaveLegalDocumentBody {
   title: string;
   content_html: string;
+}
+
+/** The autosaved copy of a text that is being written, kept on the server (`…/legal-documents/:ref/draft`). */
+export interface LegalDocumentDraftDto {
+  ref: string;
+  title: string;
+  /** The cleaned HTML; may be blank. */
+  content_html: string;
+  /** `content_updated_at` of the saved text the draft was written over; null for a text not saved yet. */
+  base_content_at: string | null;
+  updated_at: string;
+  /** True when the caller wrote the last change; false when another member of the staff did. */
+  by_me: boolean;
+  /** Who wrote the last change; null when that account is gone. */
+  by_name: string | null;
+  /** The IANA zone of the writer's browser, null when it was not sent. */
+  time_zone: string | null;
+}
+
+export interface SaveLegalDraftBody extends SaveLegalDocumentBody {
+  base_content_at: string | null;
 }
 
 /** The mail a request was last queued, as a row of the request list shows it (`last_mail`). */

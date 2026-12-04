@@ -105,7 +105,7 @@ function call(url: string, method: string, who: Who | "nobody" = "first", body?:
   });
 }
 
-const DRAFT = { title: "Privacy notice", content_html: "<p>Half a sentence</p>", base_updated_at: null };
+const DRAFT = { title: "Privacy notice", content_html: "<p>Half a sentence</p>", base_content_at: null };
 const put = (ref: string, body: unknown = DRAFT, who: Who = "first", eventId = EVENT) => call(path(eventId, ref), "PUT", who, body);
 
 describe("who may use the draft routes", () => {
@@ -147,25 +147,25 @@ describe("saving and reading a draft", () => {
     const res = await put("privacy-notice", { ...DRAFT, content_html: '<p onclick="x()">Half</p><script>1</script>' });
     expect(res.status).toBe(200);
     const saved = await res.json();
-    expect(saved).toMatchObject({ ref: "privacy-notice", title: "Privacy notice", content_html: "<p>Half</p>", base_updated_at: null, by_me: true });
+    expect(saved).toMatchObject({ ref: "privacy-notice", title: "Privacy notice", content_html: "<p>Half</p>", base_content_at: null, by_me: true });
 
     const read = await (await call(path(EVENT, "privacy-notice"), "GET")).json();
     expect(read).toEqual(saved);
   });
 
   it("allows a blank title and a blank body: a draft is not yet a text", async () => {
-    const res = await put("event-terms", { title: "  ", content_html: "", base_updated_at: null });
+    const res = await put("event-terms", { title: "  ", content_html: "", base_content_at: null });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ title: "", content_html: "" });
   });
 
   it("replaces the draft in place and keeps one row per text", async () => {
     await put("privacy-notice");
-    await put("privacy-notice", { ...DRAFT, title: "Privacy notice v2", base_updated_at: "2026-12-01T10:00:00.000Z" });
+    await put("privacy-notice", { ...DRAFT, title: "Privacy notice v2", base_content_at: "2026-12-01T10:00:00.000Z" });
     const rows = await prisma.legalDocumentDraft.findMany({ where: { event_id: EVENT } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ title: "Privacy notice v2", updated_by: userId.first });
-    expect(rows[0]!.base_updated_at?.toISOString()).toBe("2026-12-01T10:00:00.000Z");
+    expect(rows[0]!.base_content_at?.toISOString()).toBe("2026-12-01T10:00:00.000Z");
   });
 
   it("is shared by the staff of the event, and says whether the last change was the caller's", async () => {
@@ -174,6 +174,24 @@ describe("saving and reading a draft", () => {
     expect(read).toMatchObject({ title: "Privacy notice", by_me: false });
     await put("privacy-notice", { ...DRAFT, title: "By the second" }, "second");
     expect(await (await call(path(EVENT, "privacy-notice"), "GET", "first")).json()).toMatchObject({ title: "By the second", by_me: false });
+  });
+
+  it("says who wrote the last change and in which zone of the browser, and never takes a made up zone", async () => {
+    const write = (zone: string) =>
+      app.request(path(EVENT, "privacy-notice"), {
+        method: "PUT",
+        headers: { Cookie: cookie.first, Origin: "http://localhost", "Content-Type": "application/json", "x-client-timezone": zone },
+        body: JSON.stringify(DRAFT),
+      });
+    expect(await (await write("Europe/Warsaw")).json()).toMatchObject({ time_zone: "Europe/Warsaw", by_name: expect.any(String) });
+    expect(await (await call(path(EVENT, "privacy-notice"), "GET", "second")).json()).toMatchObject({ time_zone: "Europe/Warsaw", by_me: false });
+    expect(await (await write("Not/AZone")).json()).toMatchObject({ time_zone: null });
+  });
+
+  it("answers no name when the account that wrote the copy is gone", async () => {
+    await put("privacy-notice");
+    await prisma.legalDocumentDraft.updateMany({ where: { event_id: EVENT }, data: { updated_by: "gone-user" } });
+    expect(await (await call(path(EVENT, "privacy-notice"), "GET", "first")).json()).toMatchObject({ by_name: null, by_me: false });
   });
 
   it("keeps the drafts of two events and of two kinds apart", async () => {
@@ -189,7 +207,7 @@ describe("saving and reading a draft", () => {
   it("refuses an unknown field, a long title, a body past the cap, unsupported HTML and bad JSON", async () => {
     expect((await put("privacy-notice", { ...DRAFT, extra: 1 })).status).toBe(400);
     expect((await put("privacy-notice", { ...DRAFT, title: "x".repeat(201) })).status).toBe(400);
-    expect((await put("privacy-notice", { ...DRAFT, base_updated_at: "yesterday" })).status).toBe(400);
+    expect((await put("privacy-notice", { ...DRAFT, base_content_at: "yesterday" })).status).toBe(400);
     expect((await put("privacy-notice", { title: "x", content_html: "" })).status).toBe(400);
     const bad = await app.request(path(EVENT, "privacy-notice"), {
       method: "PUT",
@@ -249,6 +267,29 @@ describe("a draft and the text", () => {
     const res = await call(textUrl("privacy-notice"), "PUT", "first", { title: "Privacy notice", content_html: "<p>Done.</p>" });
     expect(res.status).toBe(201);
     expect(await prisma.legalDocumentDraft.count({ where: { event_id: EVENT } })).toBe(0);
+  });
+
+  it("moves the content stamp when the text is saved, not when it is published", async () => {
+    const save = (html: string) => call(textUrl("privacy-notice"), "PUT", "first", { title: "Privacy notice", content_html: html });
+    const first = (await (await save("<p>One.</p>")).json()) as { content_updated_at: string };
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const published = await call(`${textUrl("privacy-notice")}/publish`, "POST", "first");
+    expect(published.status).toBe(200);
+    expect(((await published.json()) as { content_updated_at: string }).content_updated_at).toBe(first.content_updated_at);
+
+    const again = (await (await save("<p>Two.</p>")).json()) as { content_updated_at: string };
+    expect(new Date(again.content_updated_at).getTime()).toBeGreaterThan(new Date(first.content_updated_at).getTime());
+  });
+
+  it("keeps the content stamp when a save changes nothing", async () => {
+    const save = () => call(textUrl("privacy-notice"), "PUT", "first", { title: "Privacy notice", content_html: "<p>Same.</p>" });
+    const first = (await (await save()).json()) as { content_updated_at: string };
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const again = (await (await save()).json()) as { content_updated_at: string };
+
+    expect(again.content_updated_at).toBe(first.content_updated_at);
   });
 
   it("stays when a save is refused", async () => {

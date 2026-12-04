@@ -36,6 +36,7 @@ const EXPECTED_POLICIES: Record<
   "admin:export-pii": { windowMs: [3_600_000], max: [5], checks: 1 },
   "admin:import-preview": { windowMs: [60_000], max: [10], checks: 1 },
   "admin:attendees-search": { windowMs: [60_000], max: [120], checks: 1 },
+  "admin:legal-draft": { windowMs: [60_000], max: [120], checks: 1 },
   "admin:geocoding-search": { windowMs: [60_000], max: [40], checks: 1 },
   "admin:geocoding-timezone": { windowMs: [60_000], max: [60], checks: 1 },
   "admin:import-commit": { windowMs: [60_000], max: [5], checks: 1 },

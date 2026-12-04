@@ -19,12 +19,13 @@ function fakeContext(body: unknown): Context {
     req: {
       param: (key: string) => ({ eventId: "evt-1", ref: "privacy-notice" })[key],
       json: async () => body,
+      header: () => undefined,
     },
     json: (payload: unknown, status?: number) => Response.json(payload, { status: status ?? 200 }),
   } as unknown as Context;
 }
 
-const body = { title: "Notice", content_html: "<p>Half</p>", base_updated_at: null };
+const body = { title: "Notice", content_html: "<p>Half</p>", base_content_at: null };
 
 function fakeDb(transaction: () => Promise<unknown>): PrismaClient {
   return {
