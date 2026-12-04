@@ -9,7 +9,7 @@ import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
-import { TableMap } from "@tiptap/pm/tables";
+import { isInTable, selectedRect } from "@tiptap/pm/tables";
 import { Gapcursor, UndoRedo } from "@tiptap/extensions";
 import { Button, IconButton, Input, SectionLoader, Tooltip } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
@@ -86,28 +86,18 @@ const MAX_CELL_SPAN = 20;
  * line past the span the server keeps: the saved text would then lose that span and the table its shape.
  */
 export function addWouldPassSpanLimit(editor: Editor, axis: "row" | "column"): boolean {
-  const { $from } = editor.state.selection;
-  for (let depth = $from.depth; depth > 0; depth -= 1) {
-    if ($from.node(depth).type.name !== "table") continue;
-    const table = $from.node(depth);
-    const start = $from.start(depth);
-    const map = TableMap.get(table);
-    let cellDepth = depth;
-    while (cellDepth < $from.depth && !["tableCell", "tableHeader"].includes($from.node(cellDepth + 1).type.name)) cellDepth += 1;
-    if (cellDepth === $from.depth) return false;
-    const cell = map.findCell($from.before(cellDepth + 1) - start);
-    const line = axis === "row" ? cell.bottom : cell.right;
-    const lines = axis === "row" ? map.height : map.width;
-    if (line <= 0 || line >= lines) return false;
-    const across = axis === "row" ? map.width : map.height;
-    const name = axis === "row" ? "rowspan" : "colspan";
-    for (let at = 0; at < across; at += 1) {
-      const index = axis === "row" ? line * map.width + at : at * map.width + line;
-      const before = axis === "row" ? index - map.width : index - 1;
-      if (map.map[index] !== map.map[before]) continue;
-      if (Number(table.nodeAt(map.map[index]!)?.attrs[name]) >= MAX_CELL_SPAN) return true;
-    }
-    return false;
+  if (!isInTable(editor.state)) return false;
+  // The rectangle of the selection, as the commands read it: they add after its bottom edge or its right edge.
+  const { map, table, bottom, right } = selectedRect(editor.state);
+  const line = axis === "row" ? bottom : right;
+  const lines = axis === "row" ? map.height : map.width;
+  if (line <= 0 || line >= lines) return false;
+  const across = axis === "row" ? map.width : map.height;
+  const name = axis === "row" ? "rowspan" : "colspan";
+  for (let at = 0; at < across; at += 1) {
+    const index = axis === "row" ? line * map.width + at : at * map.width + line;
+    const before = axis === "row" ? index - map.width : index - 1;
+    if (map.map[index] === map.map[before] && Number(table.nodeAt(map.map[index]!)?.attrs[name]) >= MAX_CELL_SPAN) return true;
   }
   return false;
 }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { Editor } from "@tiptap/core";
+import { CellSelection, cellAround } from "@tiptap/pm/tables";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 // The one place where the editor (this app) and the server's cleaning (apps/web) meet: a test may read the server's source, the
 // bundle of this app never does. Both are pure functions of their input.
@@ -194,6 +195,25 @@ describe("the legal text editor and the server's cleaning", () => {
     // A column is added beside a cell that spans rows, not across it.
     caretIn(full, "first");
     expect(addWouldPassSpanLimit(full, "column")).toBe(false);
+
+    // A selection of several cells is read by its bottom edge, whichever way it was dragged: here from row 10 up to row 1 of the
+    // second column, while the cell that spans 20 rows starts in row 2, so row 1 alone has nothing across its bottom.
+    const tall = makeEditor(
+      "<table><tbody><tr><td><p>x</p></td><td><p>top</p></td></tr>" +
+        '<tr><td rowspan="20"><p>span</p></td><td><p>r2</p></td></tr>' +
+        Array.from({ length: 19 }, (_, n) => `<tr><td><p>r${n + 3}</p></td></tr>`).join("") +
+        "</tbody></table>",
+    );
+    caretIn(tall, "top");
+    expect(addWouldPassSpanLimit(tall, "row")).toBe(false);
+    const cellOf = (text: string) => {
+      caretIn(tall, text);
+      return cellAround(tall.state.selection.$from)!.pos;
+    };
+    const [from, to] = [cellOf("r10"), cellOf("top")];
+    tall.view.dispatch(tall.state.tr.setSelection(CellSelection.create(tall.state.doc, from, to)));
+    expect(tall.state.selection).toBeInstanceOf(CellSelection);
+    expect(addWouldPassSpanLimit(tall, "row")).toBe(true);
 
     const wide = makeEditor(
       `<table><tbody><tr><td colspan="20"><p>top</p></td></tr><tr>${Array.from({ length: 20 }, (_, n) => `<td><p>c${n + 1}</p></td>`).join("")}</tr></tbody></table>`,
