@@ -343,7 +343,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     setTitle(copy.title);
     setStartHtml(copy.content_html);
     setEditorVersion((version) => version + 1);
-    draft.answerOffer(true);
+    draft.answerOffer(copy, true);
   }
 
   function takeSaved(answer: LegalDocumentWithContentDto, sent: string) {
@@ -439,7 +439,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
               draft={draft.offer}
               outdated={draft.offer.base_updated_at !== (saved?.updated_at ?? null)}
               onRestore={() => restoreDraft(draft.offer!)}
-              onDiscard={() => draft.answerOffer(false)}
+              onDiscard={() => draft.answerOffer(draft.offer!, false)}
             />
           )}
           <FormFields

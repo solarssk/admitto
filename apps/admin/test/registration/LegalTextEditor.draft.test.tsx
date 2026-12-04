@@ -149,6 +149,18 @@ describe("autosaving the text", () => {
     expect(screen.queryByText(/autosaved on the server/)).toBeNull();
   });
 
+  it("goes on when the copy cannot be removed", async () => {
+    deleteLegalDraft.mockRejectedValue(new Error("down"));
+    const editor = await openEditor();
+    await type(editor, "<p>Other.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    await type(editor, "<p>We keep your data.</p>");
+    await advanceTimers(0);
+
+    expect(deleteLegalDraft).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/autosaved on the server/)).toBeNull();
+  });
+
   it("does not touch the server for a text that has no changes", async () => {
     await openEditor();
     await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
@@ -182,6 +194,17 @@ describe("autosaving the text", () => {
 
     expect(fetchLegalDraft).not.toHaveBeenCalled();
     expect(saveLegalDraft).not.toHaveBeenCalled();
+  });
+
+  it("has no copy to remove when the changes to a new extra consent are given up", async () => {
+    const editor = await openEditorForNewConsent();
+    await type(editor, "<p>Words.</p>");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    await advanceTimers(0);
+
+    expect(deleteLegalDraft).not.toHaveBeenCalled();
   });
 
   async function openEditorForNewConsent() {
@@ -240,6 +263,27 @@ describe("a copy that is waiting", () => {
     expect(deleteLegalDraft).toHaveBeenCalledWith("evt-1", "privacy-notice");
     expect(screen.queryByText(/An autosaved version/)).toBeNull();
     expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Privacy notice");
+  });
+
+  it("goes on when a copy that was thrown away cannot be removed from the server", async () => {
+    deleteLegalDraft.mockRejectedValue(new Error("down"));
+    await openEditor();
+    await advanceTimers(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Discard it" }));
+    await advanceTimers(0);
+
+    expect(deleteLegalDraft).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/An autosaved version/)).toBeNull();
+  });
+
+  it("is offered for a text that is not saved yet, with nothing to say about a saved text that changed", async () => {
+    fetchLegalDraft.mockResolvedValue(copy({ base_updated_at: null }));
+    await openEditor({ exists: false });
+    await advanceTimers(0);
+
+    expect(screen.getByText(/An autosaved version of this text from/)).toBeTruthy();
+    expect(screen.queryByText(/The saved text has changed since\./)).toBeNull();
   });
 
   it("is only an offer: a copy that cannot be read is no reason to stop writing", async () => {

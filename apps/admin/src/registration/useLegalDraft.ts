@@ -88,18 +88,18 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     setStatus("idle");
   }, []);
 
-  /** The person's answer to the offer: the copy is taken (it stays on the server) or thrown away. */
+  /** The person's answer to the offered copy: it is taken (it stays on the server) or thrown away. */
   const answerOffer = useCallback(
-    (take: boolean) => {
+    (copy: LegalDocumentDraftDto, take: boolean) => {
       setOffer(null);
       if (take) {
         setStatus("saved");
         return;
       }
       stored.current = false;
-      if (textRef !== null) enqueue(() => deleteLegalDraft(eventId, textRef).catch(() => undefined));
+      enqueue(() => deleteLegalDraft(eventId, copy.ref).catch(() => undefined));
     },
-    [enqueue, eventId, textRef],
+    [enqueue, eventId],
   );
 
   /** The changes are given up: the copy goes too. */
