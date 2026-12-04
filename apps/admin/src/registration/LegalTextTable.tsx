@@ -82,7 +82,8 @@ function RowMenu({ row, controls }: Readonly<{ row: LegalTextRow; controls: Lega
   const busyReason = controls.pending === null ? null : BUSY_REASON;
   const withdrawReason = archivedReason ?? locked ?? busyReason;
   const unpublishing = document?.published === true;
-  const publishWhy = document === null ? NOT_WRITTEN_REASON : unpublishing ? withdrawReason : (archivedReason ?? busyReason);
+  const writtenPublishWhy = unpublishing ? withdrawReason : (archivedReason ?? busyReason);
+  const publishWhy = document === null ? NOT_WRITTEN_REASON : writtenPublishWhy;
   const deleteWhy = document === null ? NOT_WRITTEN_REASON : withdrawReason;
   return (
     <div className="more-actions-menu" ref={rootRef}>

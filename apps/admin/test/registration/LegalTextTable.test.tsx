@@ -41,7 +41,7 @@ describe("LegalTextTable: a consent row that has no stored text", () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions for Extra consent" }));
     expect(isOff(screen.getByRole("menuitem", { name: /^Publish/ }))).toBe(true);
     expect(isOff(screen.getByRole("menuitem", { name: /^Delete/ }))).toBe(true);
-    expect(screen.getAllByText("Nothing is written yet.").length).toBe(2);
+    expect(screen.getAllByText("Nothing is written yet.")).toHaveLength(2);
     expect(screen.queryByRole("menuitem", { name: /View as a guest/ })).toBeNull();
   });
 });
