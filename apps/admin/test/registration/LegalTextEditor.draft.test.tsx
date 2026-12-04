@@ -394,6 +394,42 @@ describe("saving and leaving", () => {
     expect(deleteLegalDraft).toHaveBeenCalledWith("evt-1", "privacy-notice");
   });
 
+  it("says the changes are autosaved only for the text that was written, not for what was typed since", async () => {
+    const editor = await openEditor();
+    await type(editor, "<p>A.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(screen.queryByText(/autosaved on the server/)).not.toBeNull();
+
+    await type(editor, "<p>A. B.</p>");
+
+    expect(screen.queryByText(/autosaved on the server/)).toBeNull();
+  });
+
+  it("leaves through Back without a question after a copy was restored and not changed", async () => {
+    fetchLegalDraft.mockResolvedValue(copy());
+    await openEditor();
+    await advanceTimers(0);
+    fireEvent.click(screen.getByRole("button", { name: "Restore it" }));
+    await advanceTimers(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+  });
+
+  it("takes back what it knew of the copy when the copy is deleted, so the same text typed again is sent as the page is left", async () => {
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    await type(editor, "<p>We keep your data.</p>");
+    await advanceTimers(0);
+    await type(editor, "<p>Words.</p>");
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(saveLegalDraftOnLeave).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves through Back without a question once the changes are on the server", async () => {
     const editor = await openEditor();
     await type(editor, "<p>Words.</p>");

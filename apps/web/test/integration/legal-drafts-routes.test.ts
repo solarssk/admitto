@@ -282,6 +282,16 @@ describe("a draft and the text", () => {
     expect(new Date(again.content_updated_at).getTime()).toBeGreaterThan(new Date(first.content_updated_at).getTime());
   });
 
+  it("keeps the content stamp when a save changes nothing", async () => {
+    const save = () => call(textUrl("privacy-notice"), "PUT", "first", { title: "Privacy notice", content_html: "<p>Same.</p>" });
+    const first = (await (await save()).json()) as { content_updated_at: string };
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const again = (await (await save()).json()) as { content_updated_at: string };
+
+    expect(again.content_updated_at).toBe(first.content_updated_at);
+  });
+
   it("stays when a save is refused", async () => {
     await put("privacy-notice");
     const res = await call(textUrl("privacy-notice"), "PUT", "first", { title: "Privacy notice", content_html: "" });

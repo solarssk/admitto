@@ -294,7 +294,13 @@ export async function handlePutLegalDocument(c: Context, db: PrismaClient): Prom
           content_html: body.contentHtml,
           updated_by: actor.operator,
         },
-        update: { title: body.title, content_html: body.contentHtml, content_updated_at: new Date(), updated_by: actor.operator },
+        // The stamp is the content's: a save that changes nothing keeps it, so a draft written over this text is not called outdated.
+        update: {
+          title: body.title,
+          content_html: body.contentHtml,
+          ...(existing?.title === body.title && existing.content_html === body.contentHtml ? {} : { content_updated_at: new Date() }),
+          updated_by: actor.operator,
+        },
       });
       await tx.legalDocumentDraft.deleteMany({ where: { event_id: target.eventId, kind: target.doc.kind, key: target.doc.key } });
       await writeLegalAudit(tx, target, actor, AUDIT_ACTION.saved);

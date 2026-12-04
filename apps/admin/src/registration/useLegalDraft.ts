@@ -53,6 +53,16 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     queue.current = queue.current.then(job, job);
   }, []);
 
+  // Deleting the copy takes back the acknowledgement of what was written, so the same text typed again is not taken for kept.
+  const removeCopy = useCallback(
+    (ref: string) =>
+      deleteLegalDraft(eventId, ref).then(
+        () => setWritten(null),
+        () => undefined,
+      ),
+    [eventId],
+  );
+
   useEffect(() => {
     if (!active) return undefined;
     const controller = new AbortController();
@@ -85,7 +95,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       if (stored.current) {
         stored.current = false;
         setStatus("idle");
-        enqueue(() => deleteLegalDraft(eventId, textRef).catch(() => undefined));
+        enqueue(() => removeCopy(textRef));
       }
       return undefined;
     }
@@ -106,7 +116,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       if (timer.current !== null) clearTimeout(timer.current);
       timer.current = null;
     };
-  }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, lookup, suspended, enqueue]);
+  }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, lookup, suspended, enqueue, removeCopy]);
 
   // Leaving the page with changes the server does not hold yet: the last of them are sent as the page goes.
   const onServer = status === "saved" && written !== null && written.title === title && written.html === html;
@@ -141,20 +151,21 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       setOffer(null);
       if (take) {
         setStatus("saved");
+        setWritten({ title: copy.title, html: copy.content_html });
         return;
       }
       stored.current = false;
-      enqueue(() => deleteLegalDraft(eventId, copy.ref).catch(() => undefined));
+      enqueue(() => removeCopy(copy.ref));
     },
-    [enqueue, eventId],
+    [enqueue, removeCopy],
   );
 
   /** The changes are given up: the copy goes too. */
   const discard = useCallback(() => {
     stored.current = false;
     setStatus("idle");
-    if (textRef !== null) enqueue(() => deleteLegalDraft(eventId, textRef).catch(() => undefined));
-  }, [enqueue, eventId, textRef]);
+    if (textRef !== null) enqueue(() => removeCopy(textRef));
+  }, [enqueue, removeCopy, textRef]);
 
   return { offer, status, onServer, settle, resume, saved, answerOffer, discard };
 }

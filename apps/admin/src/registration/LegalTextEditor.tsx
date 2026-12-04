@@ -206,8 +206,8 @@ function FormFooter({ saved, onBack, dirty, canSave, saving, publishing, deletin
 }
 
 /** What the editor says about the autosaved copy under the text: that the server holds it, or that it could not be written. */
-function draftHint(status: LegalDraftStatus): string | null {
-  if (status === "saved") return "Your changes are autosaved on the server. Save to put them in the text.";
+function draftHint(status: LegalDraftStatus, onServer: boolean): string | null {
+  if (status === "saved" && onServer) return "Your changes are autosaved on the server. Save to put them in the text.";
   if (status === "failed") return "Could not autosave. Your changes are only in this tab until you save.";
   return null;
 }
@@ -432,14 +432,14 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   }
 
   const hint = editorHint(saved);
-  const autosaveHint = draftHint(draft.status);
+  const autosaveHint = draftHint(draft.status, draft.onServer);
 
   return (
     <div className="legal-editor">
       <Card title={KIND_LABEL[target.kind]} actions={<HeaderActions saved={saved} />}>
         <div className="legal-editor__body">
           <FormNotices changed={changed} lossy={lossy} />
-          {draft.offer !== null && (
+          {draft.offer !== null && baseline !== null && (
             <DraftOffer
               draft={draft.offer}
               outdated={draft.offer.base_content_at !== (saved?.content_updated_at ?? null)}
