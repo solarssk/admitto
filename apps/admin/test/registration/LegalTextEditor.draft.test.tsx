@@ -470,6 +470,27 @@ describe("saving and leaving", () => {
     expect(screen.queryByText(/autosaved on the server/)).toBeNull();
   });
 
+  it("stops saying the changes are autosaved after the check of typed HTML source failed", async () => {
+    previewLegalHtml.mockRejectedValue(new Error("down"));
+    const editor = await openEditor();
+    await type(editor, "<p>A.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(screen.queryByText(/autosaved on the server/)).not.toBeNull();
+
+    // The source pane loads lazily, which needs the real clock.
+    vi.useRealTimers();
+    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+    vi.useFakeTimers();
+    const view = EditorView.findFromDOM(document.querySelector(".cm-editor") as HTMLElement) as EditorView;
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<p>A. B.</p>" } }));
+    await advanceTimers(0);
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(previewLegalHtml).toHaveBeenCalled();
+    expect(screen.queryByText(/autosaved on the server/)).toBeNull();
+  });
+
   it("leaves through Back without a question once the changes are on the server", async () => {
     const editor = await openEditor();
     await type(editor, "<p>Words.</p>");
