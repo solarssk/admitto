@@ -491,6 +491,36 @@ describe("saving and leaving", () => {
     expect(screen.queryByText(/autosaved on the server/)).toBeNull();
   });
 
+  it("does not take the screen for kept while a later write is still out, even when the text is back to what was written", async () => {
+    let finishSecond: (value: LegalDocumentDraftDto) => void = () => undefined;
+    const editor = await openEditor();
+    await type(editor, "<p>A.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    saveLegalDraft.mockImplementationOnce(() => new Promise((resolve) => (finishSecond = resolve)));
+    await type(editor, "<p>A. B.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    await type(editor, "<p>A.</p>");
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(saveLegalDraftOnLeave).toHaveBeenCalledTimes(1);
+    await act(async () => finishSecond(copy()));
+  });
+
+  it("drops the offer of a copy when the text is saved without answering it", async () => {
+    fetchLegalDraft.mockResolvedValue(copy());
+    const editor = await openEditor();
+    await advanceTimers(0);
+    expect(screen.queryByText(/An autosaved version of this text is waiting/)).not.toBeNull();
+    await type(editor, "<p>Typed meanwhile.</p>");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await advanceTimers(0);
+
+    expect(saveLegalDocument).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/An autosaved version of this text is waiting/)).toBeNull();
+  });
+
   it("leaves through Back without a question once the changes are on the server", async () => {
     const editor = await openEditor();
     await type(editor, "<p>Words.</p>");

@@ -55,6 +55,8 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
 
   // Deleting the copy takes back the acknowledgement of what was written, so the same text typed again is not taken for kept.
   const [deleting, setDeleting] = useState(0);
+  // Writes that are queued or out: while one is, the copy on the server is about to change, so an acknowledged snapshot is not safe.
+  const [writing, setWriting] = useState(0);
   const removeCopy = useCallback(
     (ref: string) => {
       // Until the delete is through, the server may or may not hold the copy: the screen is not taken for kept.
@@ -110,6 +112,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     timer.current = setTimeout(() => {
       timer.current = null;
       stored.current = true;
+      setWriting((n) => n + 1);
       enqueue(async () => {
         try {
           await saveLegalDraft(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt });
@@ -117,6 +120,8 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
           setWritten({ title, html });
         } catch {
           setStatus("failed");
+        } finally {
+          setWriting((n) => n - 1);
         }
       });
     }, LEGAL_DRAFT_DELAY_MS);
@@ -127,7 +132,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, lookup, suspended, enqueue, removeCopy]);
 
   // Leaving the page with changes the server does not hold yet: the last of them are sent as the page goes.
-  const onServer = deleting === 0 && status === "saved" && written !== null && written.title === title && written.html === html;
+  const onServer = deleting === 0 && writing === 0 && status === "saved" && written !== null && written.title === title && written.html === html;
   useEffect(() => {
     if (!active || html === null || offer !== null || lookup !== "ready" || suspended || !dirty || onServer) return undefined;
     const send = () => saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt });
@@ -151,6 +156,9 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     stored.current = false;
     setSuspended(false);
     setStatus("idle");
+    // The save took the copy off the server: an offer of it, or what was known of it, is void.
+    setOffer(null);
+    setWritten(null);
   }, []);
 
   /** The person's answer to the offered copy: it is taken (it stays on the server) or thrown away. */
