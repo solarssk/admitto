@@ -126,6 +126,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   legal_document_in_use:
     "Registration is on for this event and needs this text. Turn registration off first, then withdraw or delete it.",
   legal_document_limit_reached: "This event has reached its limit of extra consents.",
+  legal_draft_conflict: "Someone else changed the autosaved copy of this text. Choose which version to keep.",
   legal_document_unsupported:
     "This text has a structure that cannot be saved safely. Simplify its formatting, or paste it as plain text.",
   legal_documents_missing:

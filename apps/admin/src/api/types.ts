@@ -1586,10 +1586,16 @@ export interface LegalDocumentDraftDto {
   by_name: string | null;
   /** The IANA zone of the writer's browser, null when it was not sent. */
   time_zone: string | null;
+  /** Counts the writes of the copy; the next write sends it back as `base_revision`. */
+  revision: number;
 }
 
 export interface SaveLegalDraftBody extends SaveLegalDocumentBody {
   base_content_at: string | null;
+  /** The `revision` of the copy this editor last saw; null when it saw none. A newer copy answers a conflict. */
+  base_revision: number | null;
+  /** Set on the write sent as the page closes. */
+  leave?: boolean;
 }
 
 /** The mail a request was last queued, as a row of the request list shows it (`last_mail`). */

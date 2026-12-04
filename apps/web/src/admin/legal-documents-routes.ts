@@ -410,6 +410,10 @@ const draftBodySchema = z
     content_html: z.string().max(MAX_LEGAL_CONTENT_CHARS),
     /** `content_updated_at` of the saved text the draft was written over; null for a text not saved yet. */
     base_content_at: z.string().datetime().nullable(),
+    /** The `revision` of the copy the writer last saw; null when it saw none. A write over a newer revision is a conflict. */
+    base_revision: z.number().int().min(1).nullable(),
+    /** Sent as the page is closed: it follows the writer's own newer writes that are still on their way. */
+    leave: z.boolean().optional(),
   })
   .strict();
 
@@ -427,6 +431,8 @@ export type LegalDocumentDraftDto = {
   by_name: string | null;
   /** The IANA zone of the writer's browser, null when it was not sent. */
   time_zone: string | null;
+  /** Counts the writes of the copy; sent back as `base_revision` by the next write. */
+  revision: number;
 };
 
 type StoredDraft = {
@@ -436,6 +442,7 @@ type StoredDraft = {
   updated_at: Date;
   updated_by: string | null;
   updated_by_timezone: string | null;
+  revision: number;
 };
 
 async function draftAuthorName(db: PrismaClient, userId: string | null): Promise<string | null> {
@@ -458,6 +465,7 @@ function serializeDraft(row: StoredDraft, doc: LegalDocumentRef, me: string, byN
     by_me: row.updated_by === me,
     by_name: byName,
     time_zone: row.updated_by_timezone,
+    revision: row.revision,
   };
 }
 
@@ -473,8 +481,9 @@ export async function handleGetLegalDraft(c: Context, db: PrismaClient): Promise
 }
 
 /** PUT /api/admin/events/:eventId/legal-documents/:ref/draft
- *  Body `{ title, content_html, base_content_at }`. Creates or replaces the draft; the HTML is cleaned like a save, but a
- *  blank title or body is allowed. Refused with 422 `legal_document_limit_reached` for a new extra consent past the cap. */
+ *  Body `{ title, content_html, base_content_at, base_revision }`. Creates or replaces the draft; the HTML is cleaned like a save,
+ *  but a blank title or body is allowed. Refused with 422 `legal_document_limit_reached` for a new extra consent past the cap, and
+ *  with 409 `legal_draft_conflict` (and the copy as `draft`) when the copy is newer than `base_revision`: someone else wrote it. */
 export async function handlePutLegalDraft(c: Context, db: PrismaClient): Promise<Response> {
   const write = await resolveWriteTarget(c, db);
   if (write instanceof Response) return write;
@@ -495,15 +504,18 @@ export async function handlePutLegalDraft(c: Context, db: PrismaClient): Promise
   const baseUpdatedAt = parsed.data.base_content_at === null ? null : new Date(parsed.data.base_content_at);
 
   try {
-    const row = await db.$transaction(async (tx) => {
+    const outcome = await db.$transaction(async (tx) => {
       await acquireEventLegalDocumentsLock(tx, target.eventId);
       await tx.legalDocumentDraft.deleteMany({ where: { event_id: target.eventId, updated_at: { lt: draftCutoff() } } });
       const existing = await tx.legalDocumentDraft.findUnique({ where: uniqueKey(target.eventId, target.doc) });
+      // A write made as the page closes may follow the writer's own newer writes that were still on their way: it is not a conflict.
+      const followsOwnWrites = parsed.data.leave === true && existing?.updated_by === actor.operator;
+      if (existing && !followsOwnWrites && existing.revision !== parsed.data.base_revision) return { kind: "conflict", row: existing } as const;
       if (!existing && target.doc.kind === "consent") {
         const drafts = await tx.legalDocumentDraft.count({ where: { event_id: target.eventId, kind: "consent" } });
-        if (drafts >= MAX_CONSENT_DOCUMENTS_PER_EVENT) return null;
+        if (drafts >= MAX_CONSENT_DOCUMENTS_PER_EVENT) return { kind: "limit" } as const;
       }
-      return tx.legalDocumentDraft.upsert({
+      const row = await tx.legalDocumentDraft.upsert({
         where: uniqueKey(target.eventId, target.doc),
         create: {
           event_id: target.eventId,
@@ -515,10 +527,23 @@ export async function handlePutLegalDraft(c: Context, db: PrismaClient): Promise
           updated_by: actor.operator,
           updated_by_timezone: timezone,
         },
-        update: { title, content_html: contentHtml, base_content_at: baseUpdatedAt, updated_by: actor.operator, updated_by_timezone: timezone },
+        update: {
+          title,
+          content_html: contentHtml,
+          base_content_at: baseUpdatedAt,
+          updated_by: actor.operator,
+          updated_by_timezone: timezone,
+          revision: { increment: 1 },
+        },
       });
+      return { kind: "written", row } as const;
     });
-    if (!row) return c.json({ error: "legal_document_limit_reached" }, 422);
+    if (outcome.kind === "limit") return c.json({ error: "legal_document_limit_reached" }, 422);
+    if (outcome.kind === "conflict") {
+      const draft = serializeDraft(outcome.row, target.doc, actor.operator, await draftAuthorName(db, outcome.row.updated_by));
+      return c.json({ error: "legal_draft_conflict", draft }, 409);
+    }
+    const row = outcome.row;
     return c.json(serializeDraft(row, target.doc, actor.operator, await draftAuthorName(db, row.updated_by)));
   } catch (err) {
     // The event was deleted between the access check and the write.

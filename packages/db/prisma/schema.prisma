@@ -1117,6 +1117,8 @@ model LegalDocumentDraft {
   updated_by          String?
   // The IANA zone of the browser that wrote the last change (X-Client-Timezone), null when it was not sent.
   updated_by_timezone String?
+  // Counts the writes: a writer sends the revision it last saw, and a write over a newer one is refused as a conflict.
+  revision            Int       @default(1)
   created_at          DateTime  @default(now())
   updated_at          DateTime  @updatedAt
 

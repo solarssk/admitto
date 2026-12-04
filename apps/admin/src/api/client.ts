@@ -2668,9 +2668,24 @@ export async function fetchLegalDraft(eventId: string, ref: string, signal?: Abo
   return parseJson<LegalDocumentDraftDto>(res);
 }
 
-/** Creates or replaces the autosaved copy of a text. The HTML is cleaned like a save, but may be blank. */
+/** The write of the autosaved copy was refused because someone else wrote it meanwhile: `draft` is their copy. */
+export class LegalDraftConflictError extends Error {
+  constructor(public readonly draft: LegalDocumentDraftDto) {
+    super("legal_draft_conflict");
+    this.name = "LegalDraftConflictError";
+  }
+}
+
+/**
+ * Creates or replaces the autosaved copy of a text. The HTML is cleaned like a save, but may be blank. A copy that is newer than
+ * `base_revision` is not replaced: that is a LegalDraftConflictError carrying it.
+ */
 export async function saveLegalDraft(eventId: string, ref: string, body: SaveLegalDraftBody): Promise<LegalDocumentDraftDto> {
   const res = await fetch(`${legalDocumentsUrl(eventId, ref)}/draft`, jsonPutInit(body));
+  if (res.status === 409) {
+    const answer = (await res.clone().json().catch(() => null)) as { error?: string; draft?: LegalDocumentDraftDto } | null;
+    if (answer?.error === "legal_draft_conflict" && answer.draft) throw new LegalDraftConflictError(answer.draft);
+  }
   return parseJson<LegalDocumentDraftDto>(res);
 }
 

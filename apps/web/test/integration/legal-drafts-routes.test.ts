@@ -105,7 +105,7 @@ function call(url: string, method: string, who: Who | "nobody" = "first", body?:
   });
 }
 
-const DRAFT = { title: "Privacy notice", content_html: "<p>Half a sentence</p>", base_content_at: null };
+const DRAFT = { title: "Privacy notice", content_html: "<p>Half a sentence</p>", base_content_at: null, base_revision: null };
 const put = (ref: string, body: unknown = DRAFT, who: Who = "first", eventId = EVENT) => call(path(eventId, ref), "PUT", who, body);
 
 describe("who may use the draft routes", () => {
@@ -154,14 +154,14 @@ describe("saving and reading a draft", () => {
   });
 
   it("allows a blank title and a blank body: a draft is not yet a text", async () => {
-    const res = await put("event-terms", { title: "  ", content_html: "", base_content_at: null });
+    const res = await put("event-terms", { title: "  ", content_html: "", base_content_at: null, base_revision: null });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ title: "", content_html: "" });
   });
 
   it("replaces the draft in place and keeps one row per text", async () => {
     await put("privacy-notice");
-    await put("privacy-notice", { ...DRAFT, title: "Privacy notice v2", base_content_at: "2026-12-01T10:00:00.000Z" });
+    await put("privacy-notice", { ...DRAFT, title: "Privacy notice v2", base_content_at: "2026-12-01T10:00:00.000Z", base_revision: 1 });
     const rows = await prisma.legalDocumentDraft.findMany({ where: { event_id: EVENT } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ title: "Privacy notice v2", updated_by: userId.first });
@@ -172,26 +172,66 @@ describe("saving and reading a draft", () => {
     await put("privacy-notice");
     const read = await (await call(path(EVENT, "privacy-notice"), "GET", "second")).json();
     expect(read).toMatchObject({ title: "Privacy notice", by_me: false });
-    await put("privacy-notice", { ...DRAFT, title: "By the second" }, "second");
+    await put("privacy-notice", { ...DRAFT, title: "By the second", base_revision: 1 }, "second");
     expect(await (await call(path(EVENT, "privacy-notice"), "GET", "first")).json()).toMatchObject({ title: "By the second", by_me: false });
   });
 
   it("says who wrote the last change and in which zone of the browser, and never takes a made up zone", async () => {
-    const write = (zone: string) =>
+    let revision: number | null = null;
+    const write = async (zone: string) => {
+      const res = await
       app.request(path(EVENT, "privacy-notice"), {
         method: "PUT",
         headers: { Cookie: cookie.first, Origin: "http://localhost", "Content-Type": "application/json", "x-client-timezone": zone },
-        body: JSON.stringify(DRAFT),
+        body: JSON.stringify({ ...DRAFT, base_revision: revision }),
       });
-    expect(await (await write("Europe/Warsaw")).json()).toMatchObject({ time_zone: "Europe/Warsaw", by_name: expect.any(String) });
+      const dto = (await res.json()) as { revision: number };
+      revision = dto.revision;
+      return dto;
+    };
+    expect(await write("Europe/Warsaw")).toMatchObject({ time_zone: "Europe/Warsaw", by_name: expect.any(String) });
     expect(await (await call(path(EVENT, "privacy-notice"), "GET", "second")).json()).toMatchObject({ time_zone: "Europe/Warsaw", by_me: false });
-    expect(await (await write("Not/AZone")).json()).toMatchObject({ time_zone: null });
+    expect(await write("Not/AZone")).toMatchObject({ time_zone: null });
   });
 
   it("answers no name when the account that wrote the copy is gone", async () => {
     await put("privacy-notice");
     await prisma.legalDocumentDraft.updateMany({ where: { event_id: EVENT }, data: { updated_by: "gone-user" } });
     expect(await (await call(path(EVENT, "privacy-notice"), "GET", "first")).json()).toMatchObject({ by_name: null, by_me: false });
+  });
+
+  it("counts the writes of a copy, and a write over a newer revision is a conflict that carries the copy", async () => {
+    const first = (await (await put("privacy-notice")).json()) as { revision: number };
+    expect(first.revision).toBe(1);
+    const second = (await (await put("privacy-notice", { ...DRAFT, title: "Second", base_revision: 1 })).json()) as { revision: number };
+    expect(second.revision).toBe(2);
+
+    const stale = await put("privacy-notice", { ...DRAFT, title: "From a stale screen", base_revision: 1 }, "second");
+
+    expect(stale.status).toBe(409);
+    const answer = (await stale.json()) as { error: string; draft: { title: string; revision: number; by_me: boolean } };
+    expect(answer.error).toBe("legal_draft_conflict");
+    expect(answer.draft).toMatchObject({ title: "Second", revision: 2, by_me: false });
+    expect(await prisma.legalDocumentDraft.findFirst({ where: { event_id: EVENT } })).toMatchObject({ title: "Second", revision: 2 });
+  });
+
+  it("refuses a write that saw no copy when one exists, and takes a write on a copy that is gone", async () => {
+    await put("privacy-notice");
+    expect((await put("privacy-notice", { ...DRAFT, base_revision: null }, "second")).status).toBe(409);
+    await call(path(EVENT, "privacy-notice"), "DELETE", "first");
+
+    expect((await put("privacy-notice", { ...DRAFT, base_revision: 7 }, "second")).status).toBe(200);
+  });
+
+  it("lets the write made as the page closes follow the writer's own newer writes, but not someone else's", async () => {
+    await put("privacy-notice");
+    await put("privacy-notice", { ...DRAFT, title: "Newer", base_revision: 1 });
+
+    const own = await put("privacy-notice", { ...DRAFT, title: "Leave", base_revision: 1, leave: true });
+    expect(own.status).toBe(200);
+
+    const foreign = await put("privacy-notice", { ...DRAFT, title: "Leave of the other", base_revision: 1, leave: true }, "second");
+    expect(foreign.status).toBe(409);
   });
 
   it("keeps the drafts of two events and of two kinds apart", async () => {
@@ -229,7 +269,7 @@ describe("saving and reading a draft", () => {
     const refused = await put("consent-one-more");
     expect(refused.status).toBe(422);
     expect(await refused.json()).toEqual({ error: "legal_document_limit_reached" });
-    expect((await put("consent-c0", { ...DRAFT, title: "Changed" })).status).toBe(200);
+    expect((await put("consent-c0", { ...DRAFT, title: "Changed", base_revision: 1 })).status).toBe(200);
     expect((await put("privacy-notice")).status).toBe(200);
   });
 });

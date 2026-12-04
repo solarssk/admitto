@@ -208,6 +208,7 @@ function FormFooter({ saved, onBack, dirty, canSave, saving, publishing, deletin
 /** What the editor says about the autosaved copy under the text: that the server holds it, or that it could not be written. */
 function draftHint(status: LegalDraftStatus, onServer: boolean): string | null {
   if (status === "saved" && onServer) return "Your changes are autosaved on the server. Save to put them in the text.";
+  if (status === "conflict") return null;
   if (status === "failed") return "Could not autosave. Your changes are only in this tab until you save.";
   return null;
 }
@@ -239,6 +240,35 @@ function DraftOffer({ draft, outdated, onRestore, onDiscard }: Readonly<DraftOff
       An autosaved version of this text is waiting, written {formatRelativeTime(draft.updated_at).toLowerCase()} (<TimeText>{formatActorTime(draft.updated_at, draft.time_zone)}</TimeText>) by{" "}
       {draft.by_me ? "you" : (draft.by_name ?? "someone else on your team")}.
       {outdated && " The saved text has changed since."}
+    </Notice>
+  );
+}
+
+interface DraftConflictProps {
+  draft: LegalDocumentDraftDto;
+  onKeepMine: () => void;
+  onTakeTheirs: () => void;
+}
+
+/** Someone else autosaved this text after the copy this editor saw: nothing is written until the person chooses. */
+function DraftConflict({ draft, onKeepMine, onTakeTheirs }: Readonly<DraftConflictProps>) {
+  return (
+    <Notice
+      variant="warning"
+      action={
+        <>
+          <Button size="sm" variant="secondary" onClick={onTakeTheirs}>
+            Use their version
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onKeepMine}>
+            Keep mine
+          </Button>
+        </>
+      }
+    >
+      {draft.by_me ? "Another tab of yours" : (draft.by_name ?? "Someone else on your team")} autosaved a different version of this text{" "}
+      {formatRelativeTime(draft.updated_at).toLowerCase()} (<TimeText>{formatActorTime(draft.updated_at, draft.time_zone)}</TimeText>). Autosaving is paused so
+      neither version is lost. Keeping yours replaces theirs.
     </Notice>
   );
 }
@@ -350,6 +380,13 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     draft.answerOffer(copy, true);
   }
 
+  function takeTheirs(copy: LegalDocumentDraftDto) {
+    setTitle(copy.title);
+    setStartHtml(copy.content_html);
+    setEditorVersion((version) => version + 1);
+    draft.takeTheirs(copy);
+  }
+
   function takeSaved(answer: LegalDocumentWithContentDto, sent: string) {
     setStartHtml(null);
     setSaved(answer);
@@ -450,6 +487,9 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
               onRestore={() => restoreDraft(draft.offer!)}
               onDiscard={() => draft.answerOffer(draft.offer!, false)}
             />
+          )}
+          {draft.conflict !== null && (
+            <DraftConflict draft={draft.conflict} onKeepMine={() => draft.keepMine(draft.conflict!)} onTakeTheirs={() => takeTheirs(draft.conflict!)} />
           )}
           <FormFields
             kind={target.kind}
