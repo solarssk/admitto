@@ -158,6 +158,20 @@ export function adminUserEventKey(c: Context, scope: string): string {
     : `admin:${scope}:ip:${resolveClientIp(c)}:event:${eventId}`;
 }
 
+/** One check per admin user and event, over a minute: the shape of a route that is used while typing. */
+function perUserEventPolicy(keyScope: string, logScope: RateLimitScope, max: number) {
+  return {
+    checks: [
+      {
+        keyOf: (c: Context) => adminUserEventKey(c, keyScope),
+        windowMs: 60_000,
+        max,
+        logOnExceeded: { scope: logScope, keyHint: "user_event" },
+      },
+    ],
+  };
+}
+
 /** Shared shape for a per-user-per-event polling GET (job-status endpoints, ~2s interval) -
  * factored out once a third near-identical entry (wallet-message-job-status, alongside
  * import-job-status and wallet-push-job-status) would otherwise token-duplicate the other two,
@@ -588,16 +602,7 @@ export const RATE_POLICIES = {
       },
     ],
   },
-  "admin:legal-draft": {
-    checks: [
-      {
-        keyOf: (c) => adminUserEventKey(c, "legal-draft"),
-        windowMs: 60_000,
-        max: 120,
-        logOnExceeded: { scope: "admin_legal_draft", keyHint: "user_event" },
-      },
-    ],
-  },
+  "admin:legal-draft": perUserEventPolicy("legal-draft", "admin_legal_draft", 120),
   "admin:import-commit": {
     checks: [
       {
