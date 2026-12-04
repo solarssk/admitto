@@ -95,7 +95,7 @@ describe("legal text calls (client)", () => {
   });
 
   it("reads the autosaved copy of a text, and takes a 404 for no copy", async () => {
-    const copy = { ref: "privacy-notice", title: "T", content_html: "<p>x</p>", base_content_at: null, updated_at: "2026-12-04T10:00:00.000Z", by_me: true };
+    const copy = { ref: "privacy-notice", title: "T", content_html: "<p>x</p>", base_content_at: null, updated_at: "2026-12-04T10:00:00.000Z", by_me: true, by_name: "Ada Admin", time_zone: null };
     const fetchMock = stubFetch(copy);
     const controller = new AbortController();
 

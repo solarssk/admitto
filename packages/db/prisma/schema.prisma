@@ -1103,20 +1103,22 @@ model LegalDocument {
 // content_html is cleaned by the same sanitiser as a save, and may be blank: a draft is not yet a text.
 // Constraints in migration SQL: LegalDocumentDraft_kind_check, _key_iff_consent, _key_format.
 model LegalDocumentDraft {
-  id              String    @id @default(cuid())
-  event_id        String
-  event           Event     @relation(fields: [event_id], references: [id], onDelete: Cascade)
-  kind            String
-  key             String    @default("")
-  title           String
-  content_html    String    @db.Text
+  id                  String    @id @default(cuid())
+  event_id            String
+  event               Event     @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  kind                String
+  key                 String    @default("")
+  title               String
+  content_html        String    @db.Text
   // content_updated_at of the saved text when the draft was last written over it, null for a text not saved yet.
   // The editor compares it with the saved text to tell that the text changed under the draft.
-  base_content_at DateTime?
+  base_content_at     DateTime?
   // Staff user id (no FK, like LegalDocument.updated_by).
-  updated_by      String?
-  created_at      DateTime  @default(now())
-  updated_at      DateTime  @updatedAt
+  updated_by          String?
+  // The IANA zone of the browser that wrote the last change (X-Client-Timezone), null when it was not sent.
+  updated_by_timezone String?
+  created_at          DateTime  @default(now())
+  updated_at          DateTime  @updatedAt
 
   @@unique([event_id, kind, key])
 }

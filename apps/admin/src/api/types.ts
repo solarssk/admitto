@@ -1582,6 +1582,10 @@ export interface LegalDocumentDraftDto {
   updated_at: string;
   /** True when the caller wrote the last change; false when another member of the staff did. */
   by_me: boolean;
+  /** Who wrote the last change; null when that account is gone. */
+  by_name: string | null;
+  /** The IANA zone of the writer's browser, null when it was not sent. */
+  time_zone: string | null;
 }
 
 export interface SaveLegalDraftBody extends SaveLegalDocumentBody {

@@ -28,7 +28,7 @@ Write, publish and copy the texts that guests read before they register for an e
 
 The editor keeps your unsaved changes on the server, two seconds after you stop typing. A closed tab or a different computer does not lose them. Guests never see this copy, and it is not the text until you select **Save**.
 
-1. Open the text again. If an autosaved version is waiting, a message shows who wrote it and when (in UTC).
+1. Open the text again. If an autosaved version is waiting, a message shows who wrote it and how long ago, with the date in that person's own time zone.
 2. Select **Restore it** to put it back in the editor, or **Discard it** to delete it.
 3. Select **Save** to make it the text. Saving removes the autosaved version.
 

@@ -25,7 +25,7 @@ import { DiscardUnsavedChangesDialogs } from "../identity/DiscardUnsavedChangesD
 import { orLoginRedirect } from "../identity/loginRedirect.js";
 import { SettingsPanelSkeleton } from "../settings/SettingsPanelSkeleton.js";
 import { assertPresent } from "../utils/assert-present.js";
-import { formatUtcDateTime } from "../utils/event-dates.js";
+import { formatActorTime, formatRelativeTime } from "../utils/event-dates.js";
 import { SLOW_NOTICE_MS } from "../utils/loading-timing.js";
 import { normalizeLegalHtml } from "./legalHtml.js";
 import {
@@ -236,7 +236,8 @@ function DraftOffer({ draft, outdated, onRestore, onDiscard }: Readonly<DraftOff
         </>
       }
     >
-      An autosaved version of this text from <TimeText>{formatUtcDateTime(draft.updated_at)}</TimeText> is waiting, written {draft.by_me ? "by you" : "by someone else on your team"}.
+      An autosaved version of this text is waiting, written {formatRelativeTime(draft.updated_at).toLowerCase()} (<TimeText>{formatActorTime(draft.updated_at, draft.time_zone)}</TimeText>) by{" "}
+      {draft.by_me ? "you" : (draft.by_name ?? "someone else on your team")}.
       {outdated && " The saved text has changed since."}
     </Notice>
   );

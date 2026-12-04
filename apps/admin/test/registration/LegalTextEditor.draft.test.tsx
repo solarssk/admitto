@@ -8,7 +8,7 @@ import type { EventDto, LegalDocumentDraftDto, LegalDocumentLimitsDto, LegalDocu
 import { LegalTextEditor, type LegalTextEditorProps } from "../../src/registration/LegalTextEditor.js";
 import { LEGAL_DRAFT_DELAY_MS } from "../../src/registration/useLegalDraft.js";
 import { PRIVACY_NOTICE_TARGET, consentTarget } from "../../src/registration/legalTexts.js";
-import { advanceTimers } from "../test-utils.js";
+import { advanceTimers, timeText } from "../test-utils.js";
 import { stubProseMirrorLayout } from "./proseMirrorJsdom.js";
 
 const fetchLegalDocument = vi.fn();
@@ -61,6 +61,8 @@ const copy = (extra: Partial<LegalDocumentDraftDto> = {}): LegalDocumentDraftDto
   base_content_at: SAVED_AT,
   updated_at: "2026-12-04T10:42:00.000Z",
   by_me: true,
+  by_name: "Ada Admin",
+  time_zone: "Europe/Warsaw",
   ...extra,
 });
 
@@ -223,8 +225,8 @@ describe("a copy that is waiting", () => {
   it("is offered with its time and who wrote it, and nothing is autosaved over it until the person answers", async () => {
     const editor = await openEditor();
     await advanceTimers(0);
-    expect(screen.getByText(/An autosaved version of this text from/)).toBeTruthy();
-    expect(screen.getByText(/written by you/)).toBeTruthy();
+    expect(screen.getByText(/An autosaved version of this text is waiting/)).toBeTruthy();
+    expect(screen.getByText(/ by you\./)).toBeTruthy();
 
     await type(editor, "<p>Typed meanwhile.</p>");
     await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
@@ -237,8 +239,17 @@ describe("a copy that is waiting", () => {
     await openEditor();
     await advanceTimers(0);
 
-    expect(screen.getByText(/by someone else on your team/)).toBeTruthy();
+    expect(screen.getByText(/ by Ada Admin\./)).toBeTruthy();
     expect(screen.getByText(/The saved text has changed since\./)).toBeTruthy();
+  });
+
+  it("says someone else on the team when the writer's account is gone, and shows the time in the writer's zone", async () => {
+    fetchLegalDraft.mockResolvedValue(copy({ by_me: false, by_name: null, time_zone: "Europe/Warsaw" }));
+    await openEditor();
+    await advanceTimers(0);
+
+    expect(screen.getByText(/by someone else on your team/)).toBeTruthy();
+    expect(screen.getByText(timeText("Dec 04, 2026, 11:42 AM UTC+1"))).toBeTruthy();
   });
 
   it("puts the title and the text of the copy into the editor when it is restored, and they count as unsaved", async () => {
@@ -285,7 +296,7 @@ describe("a copy that is waiting", () => {
     await openEditor({ exists: false });
     await advanceTimers(0);
 
-    expect(screen.getByText(/An autosaved version of this text from/)).toBeTruthy();
+    expect(screen.getByText(/An autosaved version of this text is waiting/)).toBeTruthy();
     expect(screen.queryByText(/The saved text has changed since\./)).toBeNull();
   });
 

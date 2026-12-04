@@ -19,6 +19,7 @@ function fakeContext(body: unknown): Context {
     req: {
       param: (key: string) => ({ eventId: "evt-1", ref: "privacy-notice" })[key],
       json: async () => body,
+      header: () => undefined,
     },
     json: (payload: unknown, status?: number) => Response.json(payload, { status: status ?? 200 }),
   } as unknown as Context;

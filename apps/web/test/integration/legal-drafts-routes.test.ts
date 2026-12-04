@@ -176,6 +176,24 @@ describe("saving and reading a draft", () => {
     expect(await (await call(path(EVENT, "privacy-notice"), "GET", "first")).json()).toMatchObject({ title: "By the second", by_me: false });
   });
 
+  it("says who wrote the last change and in which zone of the browser, and never takes a made up zone", async () => {
+    const write = (zone: string) =>
+      app.request(path(EVENT, "privacy-notice"), {
+        method: "PUT",
+        headers: { Cookie: cookie.first, Origin: "http://localhost", "Content-Type": "application/json", "x-client-timezone": zone },
+        body: JSON.stringify(DRAFT),
+      });
+    expect(await (await write("Europe/Warsaw")).json()).toMatchObject({ time_zone: "Europe/Warsaw", by_name: expect.any(String) });
+    expect(await (await call(path(EVENT, "privacy-notice"), "GET", "second")).json()).toMatchObject({ time_zone: "Europe/Warsaw", by_me: false });
+    expect(await (await write("Not/AZone")).json()).toMatchObject({ time_zone: null });
+  });
+
+  it("answers no name when the account that wrote the copy is gone", async () => {
+    await put("privacy-notice");
+    await prisma.legalDocumentDraft.updateMany({ where: { event_id: EVENT }, data: { updated_by: "gone-user" } });
+    expect(await (await call(path(EVENT, "privacy-notice"), "GET", "first")).json()).toMatchObject({ by_name: null, by_me: false });
+  });
+
   it("keeps the drafts of two events and of two kinds apart", async () => {
     await put("privacy-notice", { ...DRAFT, title: "One" });
     await put("privacy-notice", { ...DRAFT, title: "Other event" }, "first", EVENT_OTHER);
