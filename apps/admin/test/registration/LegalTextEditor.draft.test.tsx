@@ -399,7 +399,7 @@ describe("saving and leaving", () => {
     const editor = await openEditor();
     await type(editor, "<p>A.</p>");
     await advanceTimers(LEGAL_DRAFT_DELAY_MS);
-    expect(screen.queryByText(/autosaved on the server/)).not.toBeNull();
+    expect(screen.getByText(/autosaved on the server/)).toBeTruthy();
 
     await type(editor, "<p>A. B.</p>");
 
@@ -456,7 +456,7 @@ describe("saving and leaving", () => {
     const editor = await openEditor();
     await type(editor, "<p>A.</p>");
     await advanceTimers(LEGAL_DRAFT_DELAY_MS);
-    expect(screen.queryByText(/autosaved on the server/)).not.toBeNull();
+    expect(screen.getByText(/autosaved on the server/)).toBeTruthy();
 
     // The source pane loads lazily, which needs the real clock.
     vi.useRealTimers();
@@ -475,7 +475,7 @@ describe("saving and leaving", () => {
     const editor = await openEditor();
     await type(editor, "<p>A.</p>");
     await advanceTimers(LEGAL_DRAFT_DELAY_MS);
-    expect(screen.queryByText(/autosaved on the server/)).not.toBeNull();
+    expect(screen.getByText(/autosaved on the server/)).toBeTruthy();
 
     // The source pane loads lazily, which needs the real clock.
     vi.useRealTimers();
@@ -511,7 +511,7 @@ describe("saving and leaving", () => {
     fetchLegalDraft.mockResolvedValue(copy());
     const editor = await openEditor();
     await advanceTimers(0);
-    expect(screen.queryByText(/An autosaved version of this text is waiting/)).not.toBeNull();
+    expect(screen.getByText(/An autosaved version of this text is waiting/)).toBeTruthy();
     await type(editor, "<p>Typed meanwhile.</p>");
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
