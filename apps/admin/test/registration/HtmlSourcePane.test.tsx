@@ -6,7 +6,7 @@ import { EditorView } from "@codemirror/view";
 import { ApiError } from "../../src/api/client.js";
 import type { LegalHtmlPreviewDto } from "../../src/api/types.js";
 import HtmlSourcePane, { SOURCE_CHECK_DELAY_MS } from "../../src/registration/HtmlSourcePane.js";
-import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../../src/utils/loading-timing.js";
+import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS, SLOW_NOTICE_MS, SLOW_NOTICE_TEXT } from "../../src/utils/loading-timing.js";
 
 const goToLogin = vi.fn();
 vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: (...args: unknown[]) => goToLogin(...args) }));
@@ -138,6 +138,27 @@ describe("HtmlSourcePane", () => {
     await act(async () => first({ content_html: "<p>1</p>", removed: [] }));
 
     expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it("tells a wait that is noticeable, and a slow one, and clears both when the answer is in", async () => {
+    let answer: (value: LegalHtmlPreviewDto) => void = () => undefined;
+    setup(() => new Promise((resolve) => (answer = resolve)));
+    const status = () => document.querySelector("output")?.textContent ?? "";
+
+    type("<p>1</p>");
+    expect(status()).toBe("");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(250)));
+    expect(status()).toContain("Checking the HTML");
+    expect(screen.queryByText(SLOW_NOTICE_TEXT)).toBeNull();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(SLOW_NOTICE_MS)));
+    expect(screen.getByText(SLOW_NOTICE_TEXT)).toBeTruthy();
+    expect(value()).toBe("<p>1</p>");
+
+    await act(async () => answer({ content_html: "<p>1</p>", removed: [] }));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(500)));
+
+    expect(screen.queryByText(SLOW_NOTICE_TEXT)).toBeNull();
+    expect(status()).toBe("");
   });
 
   it("turns a check that does not answer into an error with a Retry, and keeps what was typed", async () => {

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import CodeMirror from "@uiw/react-codemirror";
 import { html } from "@codemirror/lang-html";
 import { EditorView } from "@codemirror/view";
-import { Button, Notice } from "@admitto/ui";
+import { Button, Notice, TopProgressBar } from "@admitto/ui";
 import { ApiError } from "../api/client.js";
-import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../utils/loading-timing.js";
+import { useDelayedLoading, useLoadingGate } from "../hooks/useDelayedLoading.js";
+import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS, SLOW_NOTICE_MS, SLOW_NOTICE_TEXT } from "../utils/loading-timing.js";
 import type { LegalHtmlLossDto, LegalHtmlPreviewDto } from "../api/types.js";
 import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
@@ -60,6 +61,14 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
   // The check that is out: its deadline, and the means to call the request off.
   const inflight = useRef<{ timer: ReturnType<typeof setTimeout>; controller: AbortController } | null>(null);
   const typed = useRef(initialSource);
+  // True from the first key until the server's answer is in: the wait is told to the person, and typing goes on.
+  const [waiting, setWaiting] = useState(false);
+  const gate = useLoadingGate(waiting);
+  const slow = useDelayedLoading(waiting, SLOW_NOTICE_MS);
+  function tell(state: SourceState) {
+    setWaiting(state === "checking");
+    onState(state);
+  }
 
   function drop() {
     if (!inflight.current) return;
@@ -81,7 +90,7 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
       setError(LOAD_TIMEOUT_MESSAGE);
       setRetryable(true);
       setRetrying(false);
-      onState("failed");
+      tell("failed");
     }, LOAD_TIMEOUT_MS);
     inflight.current = { timer, controller };
     try {
@@ -93,13 +102,13 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
       setChecked({ removed: cleaned.removed, editorDropsMore: settled !== cleaned.content_html });
       setError(null);
       onApply(settled);
-      onState("idle");
+      tell("idle");
     } catch (err) {
       if (turn !== latest.current) return;
       drop();
       setRetrying(false);
       setRetryable(!(err instanceof ApiError && err.status >= 400 && err.status < 500));
-      onState("failed");
+      tell("failed");
       if (handedToSignIn(err)) return;
       setChecked(null);
       setError(operatorApiErrorMessage(err, "Could not check this text. Try again."));
@@ -108,8 +117,8 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
   // The effect that runs on leaving the view reads this, so it checks with the latest props.
   const run = useRef(check);
   run.current = check;
-  const stateRef = useRef(onState);
-  stateRef.current = onState;
+  const stateRef = useRef(tell);
+  stateRef.current = tell;
 
   // The view cannot be left while a check is out (LegalHtmlEditor), so nothing is waiting when it goes. A check that is
   // still out then (the form went away) must not put its answer in an editor that has moved on.
@@ -162,7 +171,10 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
   }, [notes, noteId]);
 
   return (
-    <div className="legal-source" ref={wrapper}>
+    <div className={`legal-source${gate.showIndicator ? " refetch-card" : ""}`} ref={wrapper}>
+      {/* Outside the editor: what a screen reader is told about the pause. */}
+      <output className="sr-only">{gate.showIndicator ? "Checking the HTML. Saving is paused until it finishes." : ""}</output>
+      <TopProgressBar active={gate.showIndicator} placement="container" label="Checking the HTML" />
       <CodeMirror
         className={`communication-code-editor legal-source__field${readOnly ? " communication-code-editor--disabled" : ""}`}
         value={source}
@@ -173,6 +185,11 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
         indentWithTab={false}
         onChange={change}
       />
+      {slow && !error && (
+        <div className="legal-source__notes">
+          <Notice variant="info">{SLOW_NOTICE_TEXT}</Notice>
+        </div>
+      )}
       {notes && (
         <div id={noteId} className="legal-source__notes">
           {error && (
@@ -188,7 +205,7 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
                     onClick={() => {
                       // The error stays on screen, with its button busy, until the answer is in.
                       setRetrying(true);
-                      onState("checking");
+                      tell("checking");
                       void run.current(typed.current);
                     }}
                   >
