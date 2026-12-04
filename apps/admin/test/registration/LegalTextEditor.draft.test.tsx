@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { Editor } from "@tiptap/core";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { EditorView } from "@codemirror/view";
@@ -14,6 +14,7 @@ import { stubProseMirrorLayout } from "./proseMirrorJsdom.js";
 
 const fetchLegalDocument = vi.fn();
 const saveLegalDocument = vi.fn();
+const deleteLegalDocument = vi.fn();
 const previewLegalHtml = vi.fn();
 const fetchLegalDraft = vi.fn();
 const saveLegalDraft = vi.fn();
@@ -27,6 +28,7 @@ vi.mock("../../src/api/client.js", async (importOriginal) => ({
   previewLegalHtml: (...args: unknown[]) => previewLegalHtml(...args),
   fetchLegalDraft: (...args: unknown[]) => fetchLegalDraft(...args),
   saveLegalDraft: (...args: unknown[]) => saveLegalDraft(...args),
+  deleteLegalDocument: (...args: unknown[]) => deleteLegalDocument(...args),
   saveLegalDraftOnLeave: (...args: unknown[]) => saveLegalDraftOnLeave(...args),
   deleteLegalDraft: (...args: unknown[]) => deleteLegalDraft(...args),
 }));
@@ -518,6 +520,42 @@ describe("saving and leaving", () => {
     await advanceTimers(0);
 
     expect(saveLegalDocument).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/An autosaved version of this text is waiting/)).toBeNull();
+  });
+
+  it("waits for a copy that is on its way before it deletes the text, and goes on autosaving when the delete is refused", async () => {
+    let finishCopy: (value: LegalDocumentDraftDto) => void = () => undefined;
+    saveLegalDraft.mockImplementationOnce(() => new Promise((resolve) => (finishCopy = resolve)));
+    deleteLegalDocument.mockRejectedValueOnce(new Error("refused"));
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await advanceTimers(0);
+    expect(deleteLegalDocument).not.toHaveBeenCalled();
+    finishCopy(copy());
+    await advanceTimers(0);
+    expect(deleteLegalDocument).toHaveBeenCalledTimes(1);
+
+    await type(editor, "<p>Words. More.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(saveLegalDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not offer a copy that a slow first look finds after the text was saved", async () => {
+    let answer: (value: LegalDocumentDraftDto) => void = () => undefined;
+    fetchLegalDraft.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    const editor = await openEditor();
+    await type(editor, "<p>Typed.</p>");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await advanceTimers(0);
+    expect(saveLegalDocument).toHaveBeenCalledTimes(1);
+    answer(copy());
+    await advanceTimers(0);
+
     expect(screen.queryByText(/An autosaved version of this text is waiting/)).toBeNull();
   });
 

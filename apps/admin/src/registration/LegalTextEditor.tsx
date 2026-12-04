@@ -416,14 +416,18 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     if (saved === null || deleting) return;
     setDeleting(true);
     setDeleteError(null);
+    // A copy still on its way would land after the delete and bring the text back as an offer.
+    await draft.settle();
     try {
       await deleteLegalDocument(eventId, saved.ref);
+      draft.saved();
       setDeleteOpen(false);
       addToast("Text deleted.", "success");
       // What is deleted has nothing left to save: the guard does not stop the way out.
       leaving.current = true;
       onDeleted();
     } catch (err) {
+      draft.resume();
       if (handedToSignIn(err)) return;
       setDeleteError(operatorApiErrorMessage(err, "Could not delete this text."));
     } finally {

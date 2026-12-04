@@ -43,6 +43,8 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   // Set from the moment a save starts until it ends, so no copy is written over the text that is being saved.
   const [suspended, setSuspended] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Set once the text was saved or deleted: a copy that the first look finds late is already gone from the server.
+  const gone = useRef(false);
   // True while the server may hold a copy that this editor wrote or took over.
   const stored = useRef(false);
   // The writes, one after another: a slow one is never overtaken by a later one.
@@ -76,11 +78,12 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   useEffect(() => {
     if (!active) return undefined;
     const controller = new AbortController();
+    gone.current = false;
     fetchLegalDraft(eventId, textRef, controller.signal)
       .then((draft) => {
         setLookup("ready");
         setStatus((current) => (current === "failed" ? "idle" : current));
-        if (draft === null) return;
+        if (draft === null || gone.current) return;
         stored.current = true;
         setOffer(draft);
       })
@@ -156,6 +159,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     stored.current = false;
     setSuspended(false);
     setStatus("idle");
+    gone.current = true;
     // The save took the copy off the server: an offer of it, or what was known of it, is void.
     setOffer(null);
     setWritten(null);
