@@ -138,7 +138,7 @@ function FormFields({ kind, idText, idMissing, title, titleMax, saving, archived
         label="Page address"
         value={idText}
         readOnly
-        disabled={archived}
+        disabled
         hint={isConsent ? "Made from the name. It cannot be changed later." : "It cannot be changed."}
       />
     </div>

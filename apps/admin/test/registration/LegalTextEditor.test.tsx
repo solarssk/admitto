@@ -433,6 +433,7 @@ describe("LegalTextEditor: a text that has not been written", () => {
     await textbox();
     const notice = screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement;
     expect(notice.value).toBe("privacy-notice");
+    expect(notice.disabled).toBe(true);
     expect(notice.readOnly).toBe(true);
     cleanup();
 
