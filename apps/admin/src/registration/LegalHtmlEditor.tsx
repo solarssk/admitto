@@ -577,10 +577,12 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
       ) : (
         <>
           {mode === "view" ? <div className="legal-editor-bar">{switcher}</div> : <Toolbar editor={editor} disabled={mode === "busy"} lead={switcher} />}
-          <div className="legal-editor-surface">
-            <EditorContent editor={editor} />
+          <div className="at-flow at-flow--top">
+            <div className="legal-editor-surface">
+              <EditorContent editor={editor} />
+            </div>
+            {pasteNotice !== "" && <Notice variant="warning">{pasteNotice}</Notice>}
           </div>
-          {pasteNotice !== "" && <Notice variant="warning">{pasteNotice}</Notice>}
         </>
       )}
       <ConfirmDialog
