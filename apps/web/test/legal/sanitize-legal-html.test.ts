@@ -953,6 +953,9 @@ describe("tables", () => {
     expect(tablesAreWellFormed("<table> \n <tr> <td>a</td> </tr> </table>")).toBe(true);
     expect(tablesAreWellFormed("<table><tr><td>a<br />b<hr /></td></tr></table>")).toBe(true);
     expect(tablesAreWellFormed("<table><tr><br /></tr></table>")).toBe(false);
+    // Cleaned markup never looks like this; reading it fails closed.
+    expect(tablesAreWellFormed("<table")).toBe(false);
+    expect(tablesAreWellFormed("<table><>")).toBe(false);
   });
 
   it("gives the tree a browser reads back for tables that are kept (generated cases)", () => {
