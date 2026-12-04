@@ -887,6 +887,7 @@ export function createApp(options: CreateAppOptions = {}) {
   const adminAttendeesSearchRateLimit = rateLimit(rateLimitStore, "admin:attendees-search");
   const adminGeocodingSearchRateLimit = rateLimit(rateLimitStore, "admin:geocoding-search");
   const adminGeocodingTimezoneRateLimit = rateLimit(rateLimitStore, "admin:geocoding-timezone");
+  const adminLegalDraftRateLimit = rateLimit(rateLimitStore, "admin:legal-draft");
   const adminImportCommitRateLimit = rateLimit(rateLimitStore, "admin:import-commit");
   const adminImportJobStatusRateLimit = rateLimit(rateLimitStore, "admin:import-job-status");
   const adminWalletPushJobStatusRateLimit = rateLimit(rateLimitStore, "admin:wallet-push-job-status");
@@ -2172,6 +2173,7 @@ export function createApp(options: CreateAppOptions = {}) {
     "/api/admin/events/:eventId/legal-documents/:ref/draft",
     jsonPostCsrf,
     staffAdminGate,
+    adminLegalDraftRateLimit,
     legalDocumentBodyLimit,
     guardArchivedEvent((c) => handlePutLegalDraft(c, db)),
   );

@@ -32,7 +32,7 @@ The editor keeps your unsaved changes on the server, two seconds after you stop 
 2. Select **Restore it** to put it back in the editor, or **Discard it** to delete it.
 3. Select **Save** to make it the text. Saving removes the autosaved version.
 
-An autosaved version is removed when you save or delete the text, when you give up the changes with **Back** and **Discard**, and after 30 days without a change. It is shared by everyone who manages the event, and the newest change wins. A new extra consent has no autosave until it is saved once.
+An autosaved version is removed when you save or delete the text, when you give up the changes with **Back** and **Discard**, and after 30 days without a change. It is shared by everyone who manages the event, and the newest change wins. If you close the tab in the first two seconds, the browser still sends the last change. A very long text is the exception: it is not sent, and the copy keeps what the last autosave wrote. A new extra consent has no autosave until it is saved once.
 
 **Add an extra consent**
 

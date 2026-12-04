@@ -315,21 +315,24 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     title,
     html,
     dirty,
-    baseUpdatedAt: saved?.updated_at ?? null,
+    baseContentAt: saved?.content_updated_at ?? null,
   });
+
+  // Changes the server holds (autosaved) are not lost by leaving; the rest are, and a text typed in the HTML view that is not in the editor yet is not on it.
+  const atRisk = sourcePending || (formState.dirty && !draft.onServer);
 
   // Set while the form itself moves the address (Discard, and the first save of a new consent): the guard does not stop that.
   const leaving = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      !leaving.current && dirty && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
+      !leaving.current && atRisk && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
   );
   useEffect(() => {
-    if (!dirty) return undefined;
+    if (!atRisk) return undefined;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [atRisk]);
 
   function handleHtml(next: string) {
     setHtml(next);
@@ -437,7 +440,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
           {draft.offer !== null && (
             <DraftOffer
               draft={draft.offer}
-              outdated={draft.offer.base_updated_at !== (saved?.updated_at ?? null)}
+              outdated={draft.offer.base_content_at !== (saved?.content_updated_at ?? null)}
               onRestore={() => restoreDraft(draft.offer!)}
               onDiscard={() => draft.answerOffer(draft.offer!, false)}
             />
@@ -495,7 +498,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
       ) : (
         <FormFooter
           saved={saved}
-          onBack={() => (dirty ? setDiscardOpen(true) : onBack())}
+          onBack={() => (atRisk ? setDiscardOpen(true) : onBack())}
           dirty={dirty}
           canSave={canSave}
           saving={saving}

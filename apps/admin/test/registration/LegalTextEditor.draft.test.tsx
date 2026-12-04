@@ -16,6 +16,7 @@ const saveLegalDocument = vi.fn();
 const previewLegalHtml = vi.fn();
 const fetchLegalDraft = vi.fn();
 const saveLegalDraft = vi.fn();
+const saveLegalDraftOnLeave = vi.fn();
 const deleteLegalDraft = vi.fn();
 
 vi.mock("../../src/api/client.js", async (importOriginal) => ({
@@ -25,6 +26,7 @@ vi.mock("../../src/api/client.js", async (importOriginal) => ({
   previewLegalHtml: (...args: unknown[]) => previewLegalHtml(...args),
   fetchLegalDraft: (...args: unknown[]) => fetchLegalDraft(...args),
   saveLegalDraft: (...args: unknown[]) => saveLegalDraft(...args),
+  saveLegalDraftOnLeave: (...args: unknown[]) => saveLegalDraftOnLeave(...args),
   deleteLegalDraft: (...args: unknown[]) => deleteLegalDraft(...args),
 }));
 vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: vi.fn() }));
@@ -45,6 +47,7 @@ const text = (extra: Partial<LegalDocumentWithContentDto> = {}): LegalDocumentWi
   published: false,
   published_at: null,
   updated_at: SAVED_AT,
+  content_updated_at: SAVED_AT,
   public_path: "/legal/demo/privacy-notice",
   required: true,
   content_html: "<p>We keep your data.</p>",
@@ -55,7 +58,7 @@ const copy = (extra: Partial<LegalDocumentDraftDto> = {}): LegalDocumentDraftDto
   ref: "privacy-notice",
   title: "Privacy notice v2",
   content_html: "<p>Half a new sentence</p>",
-  base_updated_at: SAVED_AT,
+  base_content_at: SAVED_AT,
   updated_at: "2026-12-04T10:42:00.000Z",
   by_me: true,
   ...extra,
@@ -120,7 +123,7 @@ describe("autosaving the text", () => {
     expect(saveLegalDraft).toHaveBeenCalledWith("evt-1", "privacy-notice", {
       title: "Privacy notice",
       content_html: "<p>A new sentence.</p>",
-      base_updated_at: SAVED_AT,
+      base_content_at: SAVED_AT,
     });
     expect(screen.getByText("Your changes are autosaved on the server. Save to put them in the text.")).toBeTruthy();
   });
@@ -230,7 +233,7 @@ describe("a copy that is waiting", () => {
   });
 
   it("says when another member of the team wrote it, and when the saved text has changed since", async () => {
-    fetchLegalDraft.mockResolvedValue(copy({ by_me: false, base_updated_at: "2026-10-01T09:00:00.000Z" }));
+    fetchLegalDraft.mockResolvedValue(copy({ by_me: false, base_content_at: "2026-10-01T09:00:00.000Z" }));
     await openEditor();
     await advanceTimers(0);
 
@@ -278,7 +281,7 @@ describe("a copy that is waiting", () => {
   });
 
   it("is offered for a text that is not saved yet, with nothing to say about a saved text that changed", async () => {
-    fetchLegalDraft.mockResolvedValue(copy({ base_updated_at: null }));
+    fetchLegalDraft.mockResolvedValue(copy({ base_content_at: null }));
     await openEditor({ exists: false });
     await advanceTimers(0);
 
@@ -317,15 +320,48 @@ describe("saving and leaving", () => {
     expect(screen.queryByText(/autosaved on the server/)).toBeNull();
   });
 
-  it("removes the copy when the changes are given up through Back", async () => {
+  it("removes the copy when the changes are given up through Back before they were autosaved", async () => {
     const editor = await openEditor();
     await type(editor, "<p>Words.</p>");
-    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
 
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     await advanceTimers(0);
 
     expect(deleteLegalDraft).toHaveBeenCalledWith("evt-1", "privacy-notice");
+  });
+
+  it("leaves through Back without a question once the changes are on the server", async () => {
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+    expect(deleteLegalDraft).not.toHaveBeenCalled();
+  });
+
+  it("sends the changes the server does not hold yet as the page is left", async () => {
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(saveLegalDraftOnLeave).toHaveBeenCalledWith("evt-1", "privacy-notice", {
+      title: "Privacy notice",
+      content_html: "<p>Words.</p>",
+      base_content_at: SAVED_AT,
+    });
+  });
+
+  it("sends nothing as the page is left when the server holds the changes", async () => {
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(saveLegalDraftOnLeave).not.toHaveBeenCalled();
   });
 });

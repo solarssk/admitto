@@ -588,6 +588,16 @@ export const RATE_POLICIES = {
       },
     ],
   },
+  "admin:legal-draft": {
+    checks: [
+      {
+        keyOf: (c) => adminUserEventKey(c, "legal-draft"),
+        windowMs: 60_000,
+        max: 120,
+        logOnExceeded: { scope: "admin_legal_draft", keyHint: "user_event" },
+      },
+    ],
+  },
   "admin:import-commit": {
     checks: [
       {

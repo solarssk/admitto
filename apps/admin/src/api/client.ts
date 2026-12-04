@@ -2674,6 +2674,14 @@ export async function saveLegalDraft(eventId: string, ref: string, body: SaveLeg
   return parseJson<LegalDocumentDraftDto>(res);
 }
 
+/**
+ * The same write, sent as the page is being left: `keepalive` lets it finish after the page is gone, and nothing waits for it. The browser
+ * allows about 64 KB for such a request, so a longer text is not sent and its copy keeps what the last autosave wrote.
+ */
+export function saveLegalDraftOnLeave(eventId: string, ref: string, body: SaveLegalDraftBody): void {
+  fetch(`${legalDocumentsUrl(eventId, ref)}/draft`, { ...jsonPutInit(body), keepalive: true }).catch(() => undefined);
+}
+
 /** Removes the autosaved copy of a text. Idempotent. */
 export async function deleteLegalDraft(eventId: string, ref: string): Promise<void> {
   const res = await fetch(`${legalDocumentsUrl(eventId, ref)}/draft`, jsonDeleteInit());

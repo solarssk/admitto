@@ -56,6 +56,8 @@ export type LegalDocumentDto = {
   published: boolean;
   published_at: string | null;
   updated_at: string;
+  /** When the title or the text last changed; publishing and withdrawing do not move it. A draft is compared with it. */
+  content_updated_at: string;
   /** The page a guest reads. It answers 404 until the text is published. */
   public_path: string;
   /** True for the privacy notice, the terms, and a consent the event asks for (`consent_keys`). */
@@ -70,7 +72,15 @@ export type LegalDocumentWithContentDto = LegalDocumentDto & {
 /** Read from `GET …/legal-documents`: the limits an editor should respect before it sends a text. */
 export type LegalDocumentLimitsDto = { title_chars: number; content_chars: number; consents: number };
 
-type StoredSummary = { id: string; kind: string; key: string; title: string; published_at: Date | null; updated_at: Date };
+type StoredSummary = {
+  id: string;
+  kind: string;
+  key: string;
+  title: string;
+  published_at: Date | null;
+  updated_at: Date;
+  content_updated_at: Date;
+};
 type StoredDocument = StoredSummary & { content_html: string };
 
 const SUMMARY_SELECT = {
@@ -80,6 +90,7 @@ const SUMMARY_SELECT = {
   title: true,
   published_at: true,
   updated_at: true,
+  content_updated_at: true,
 } as const;
 
 const AUDIT_ACTION = {
@@ -127,6 +138,7 @@ function serialize(row: StoredSummary, ctx: EventLegalContext): LegalDocumentDto
     published: row.published_at !== null,
     published_at: row.published_at?.toISOString() ?? null,
     updated_at: row.updated_at.toISOString(),
+    content_updated_at: row.content_updated_at.toISOString(),
     public_path: legalDocumentPath(ctx.slug, doc),
     required: doc.kind !== "consent" || ctx.consentKeys.includes(row.key),
   };
@@ -282,7 +294,7 @@ export async function handlePutLegalDocument(c: Context, db: PrismaClient): Prom
           content_html: body.contentHtml,
           updated_by: actor.operator,
         },
-        update: { title: body.title, content_html: body.contentHtml, updated_by: actor.operator },
+        update: { title: body.title, content_html: body.contentHtml, content_updated_at: new Date(), updated_by: actor.operator },
       });
       await tx.legalDocumentDraft.deleteMany({ where: { event_id: target.eventId, kind: target.doc.kind, key: target.doc.key } });
       await writeLegalAudit(tx, target, actor, AUDIT_ACTION.saved);
@@ -390,8 +402,8 @@ const draftBodySchema = z
   .object({
     title: z.string().max(MAX_LEGAL_TITLE_CHARS),
     content_html: z.string().max(MAX_LEGAL_CONTENT_CHARS),
-    /** `updated_at` of the saved text the draft was written over; null for a text not saved yet. */
-    base_updated_at: z.string().datetime().nullable(),
+    /** `content_updated_at` of the saved text the draft was written over; null for a text not saved yet. */
+    base_content_at: z.string().datetime().nullable(),
   })
   .strict();
 
@@ -401,13 +413,13 @@ export type LegalDocumentDraftDto = {
   title: string;
   /** The cleaned HTML; may be blank. */
   content_html: string;
-  base_updated_at: string | null;
+  base_content_at: string | null;
   updated_at: string;
   /** True when the caller wrote the last change; false when another member of the staff did. */
   by_me: boolean;
 };
 
-type StoredDraft = { title: string; content_html: string; base_updated_at: Date | null; updated_at: Date; updated_by: string | null };
+type StoredDraft = { title: string; content_html: string; base_content_at: Date | null; updated_at: Date; updated_by: string | null };
 
 function draftCutoff(): Date {
   return new Date(Date.now() - LEGAL_DRAFT_MAX_IDLE_DAYS * 24 * 60 * 60 * 1000);
@@ -418,7 +430,7 @@ function serializeDraft(row: StoredDraft, doc: LegalDocumentRef, me: string): Le
     ref: legalDocumentRef(doc),
     title: row.title,
     content_html: row.content_html,
-    base_updated_at: row.base_updated_at?.toISOString() ?? null,
+    base_content_at: row.base_content_at?.toISOString() ?? null,
     updated_at: row.updated_at.toISOString(),
     by_me: row.updated_by === me,
   };
@@ -436,7 +448,7 @@ export async function handleGetLegalDraft(c: Context, db: PrismaClient): Promise
 }
 
 /** PUT /api/admin/events/:eventId/legal-documents/:ref/draft
- *  Body `{ title, content_html, base_updated_at }`. Creates or replaces the draft; the HTML is cleaned like a save, but a
+ *  Body `{ title, content_html, base_content_at }`. Creates or replaces the draft; the HTML is cleaned like a save, but a
  *  blank title or body is allowed. Refused with 422 `legal_document_limit_reached` for a new extra consent past the cap. */
 export async function handlePutLegalDraft(c: Context, db: PrismaClient): Promise<Response> {
   const write = await resolveWriteTarget(c, db);
@@ -454,7 +466,7 @@ export async function handlePutLegalDraft(c: Context, db: PrismaClient): Promise
   const contentHtml = sanitizeLegalHtml(parsed.data.content_html);
   if (contentHtml === null) return c.json({ error: "legal_document_unsupported" }, 422);
   const title = normalizeLegalTitle(parsed.data.title);
-  const baseUpdatedAt = parsed.data.base_updated_at === null ? null : new Date(parsed.data.base_updated_at);
+  const baseUpdatedAt = parsed.data.base_content_at === null ? null : new Date(parsed.data.base_content_at);
 
   try {
     const row = await db.$transaction(async (tx) => {
@@ -473,10 +485,10 @@ export async function handlePutLegalDraft(c: Context, db: PrismaClient): Promise
           key: target.doc.key,
           title,
           content_html: contentHtml,
-          base_updated_at: baseUpdatedAt,
+          base_content_at: baseUpdatedAt,
           updated_by: actor.operator,
         },
-        update: { title, content_html: contentHtml, base_updated_at: baseUpdatedAt, updated_by: actor.operator },
+        update: { title, content_html: contentHtml, base_content_at: baseUpdatedAt, updated_by: actor.operator },
       });
     });
     if (!row) return c.json({ error: "legal_document_limit_reached" }, 422);

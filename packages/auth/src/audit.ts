@@ -362,6 +362,7 @@ export type RateLimitScope =
   | "admin_mail_diagnostics"
   | "admin_event_mail_diagnostics"
   | "admin_weather_test"
+  | "admin_legal_draft"
   | "admin_domain_check"
   | "admin_notification_settings_test"
   | "passkey_login_ip"

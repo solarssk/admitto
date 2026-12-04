@@ -24,7 +24,7 @@ function fakeContext(body: unknown): Context {
   } as unknown as Context;
 }
 
-const body = { title: "Notice", content_html: "<p>Half</p>", base_updated_at: null };
+const body = { title: "Notice", content_html: "<p>Half</p>", base_content_at: null };
 
 function fakeDb(transaction: () => Promise<unknown>): PrismaClient {
   return {

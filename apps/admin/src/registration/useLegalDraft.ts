@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteLegalDraft, fetchLegalDraft, saveLegalDraft } from "../api/client.js";
+import { deleteLegalDraft, fetchLegalDraft, saveLegalDraft, saveLegalDraftOnLeave } from "../api/client.js";
 import type { LegalDocumentDraftDto } from "../api/types.js";
 
 /** How long the text must stay unchanged before it is autosaved. */
@@ -18,19 +18,21 @@ interface LegalDraftArgs {
   html: string | null;
   /** True while the title or the text differs from what is saved. */
   dirty: boolean;
-  /** `updated_at` of the saved text, null for one that is not saved. */
-  baseUpdatedAt: string | null;
+  /** `content_updated_at` of the saved text, null for one that is not saved. */
+  baseContentAt: string | null;
 }
 
 /**
  * The autosaved copy of a text on the server. On opening it looks for a copy and offers it (`offer`); while the text differs from
  * the saved one it writes the copy after LEGAL_DRAFT_DELAY_MS of quiet, one write at a time; when the text is back to the saved one
- * it removes the copy. Nothing is written while an offered copy waits for an answer, so the offer is not overwritten. A failed
+ * it removes the copy. `onServer` is true while the server holds exactly what is on the screen. Nothing is written while an offered copy waits for an answer, so the offer is not overwritten. A failed
  * read or write is a `failed` status, never an error that stops the writing of the text itself.
  */
-export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, baseUpdatedAt }: Readonly<LegalDraftArgs>) {
+export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, baseContentAt }: Readonly<LegalDraftArgs>) {
   const [offer, setOffer] = useState<LegalDocumentDraftDto | null>(null);
   const [status, setStatus] = useState<LegalDraftStatus>("idle");
+  // What the last successful write held: the changes on the screen are on the server only while they equal it.
+  const [written, setWritten] = useState<{ title: string; html: string } | null>(null);
   // True while the server may hold a copy that this editor wrote or took over.
   const stored = useRef(false);
   // The writes, one after another: a slow one is never overtaken by a later one.
@@ -69,15 +71,25 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       stored.current = true;
       enqueue(async () => {
         try {
-          await saveLegalDraft(eventId, textRef, { title, content_html: html, base_updated_at: baseUpdatedAt });
+          await saveLegalDraft(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt });
           setStatus("saved");
+          setWritten({ title, html });
         } catch {
           setStatus("failed");
         }
       });
     }, LEGAL_DRAFT_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [active, eventId, textRef, title, html, dirty, baseUpdatedAt, offer, enqueue]);
+  }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, enqueue]);
+
+  // Leaving the page with changes the server does not hold yet: the last of them are sent as the page goes.
+  const onServer = status === "saved" && written !== null && written.title === title && written.html === html;
+  useEffect(() => {
+    if (!active || html === null || offer !== null || !dirty || onServer) return undefined;
+    const send = () => saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt });
+    window.addEventListener("pagehide", send);
+    return () => window.removeEventListener("pagehide", send);
+  }, [active, eventId, textRef, title, html, dirty, onServer, offer, baseContentAt]);
 
   /** Waits for the writes that are out, so a save is not followed by a late copy. */
   const settle = useCallback(() => queue.current, []);
@@ -109,5 +121,5 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     if (textRef !== null) enqueue(() => deleteLegalDraft(eventId, textRef).catch(() => undefined));
   }, [enqueue, eventId, textRef]);
 
-  return { offer, status, settle, saved, answerOffer, discard };
+  return { offer, status, onServer, settle, saved, answerOffer, discard };
 }
