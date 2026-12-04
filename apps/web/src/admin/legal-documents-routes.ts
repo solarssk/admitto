@@ -35,7 +35,7 @@ import {
   legalDocumentRefDto,
   registrationNeedsLegalDocument,
 } from "../legal/registration-gate.js";
-import { legalHtmlHasVisibleText, sanitizeLegalHtml } from "../legal/sanitize-legal-html.js";
+import { describeLegalHtmlLoss, legalHtmlHasVisibleText, sanitizeLegalHtml } from "../legal/sanitize-legal-html.js";
 
 /** Admin API shape of one legal text, without its HTML. */
 export type LegalDocumentDto = {
@@ -350,4 +350,29 @@ export async function handleDeleteLegalDocument(c: Context, db: PrismaClient): P
   if (outcome === "in_use") return inUse(c);
   if (outcome === "not_found") return c.json({ error: "not_found" }, 404);
   return c.json({ ok: true });
+}
+
+const previewBodySchema = z.object({ content_html: z.string() }).strict();
+
+/** POST /api/admin/events/:eventId/legal-html/preview
+ *  Body `{ content_html }`. Cleans pasted HTML exactly as a save does, and answers with the cleaned HTML and what
+ *  cleaning took out (`removed`: `{ kind, count }` per kind), without storing anything. The one cleaner is the one a
+ *  save uses (SEC-17), so the editor never holds a second copy of the rules. An editor that sends the cleaned HTML
+ *  on to a save still goes through the save route, which cleans it again. */
+export async function handlePreviewLegalHtml(c: Context, db: PrismaClient): Promise<Response> {
+  const eventId = requireEventId(c);
+  if (eventId instanceof Response) return eventId;
+  const forbidden = await assertEventManageAccess(c, db, eventId);
+  if (forbidden) return forbidden;
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "invalid_json" }, 400);
+  }
+  const parsed = previewBodySchema.safeParse(body);
+  if (!parsed.success) return c.json({ error: "validation_failed" }, 400);
+  const contentHtml = sanitizeLegalHtml(parsed.data.content_html);
+  if (contentHtml === null) return c.json({ error: "legal_document_unsupported" }, 422);
+  return c.json({ content_html: contentHtml, removed: describeLegalHtmlLoss(parsed.data.content_html) });
 }

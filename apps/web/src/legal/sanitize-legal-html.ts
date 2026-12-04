@@ -193,3 +193,46 @@ export function sanitizeLegalHtml(raw: string): string | null {
 export function legalHtmlHasVisibleText(html: string): boolean {
   return /[^\p{White_Space}\p{Default_Ignorable_Code_Point}]/u.test(sanitizeHtml(html, TEXT_ONLY));
 }
+
+/** What cleaning takes out of a pasted text that a reader would miss, in the words an organiser uses.
+ * Elements that only wrap text (a `div`, a `span`) are not listed: their text stays. */
+export const LEGAL_HTML_LOSS_KINDS = ["tables", "images", "embedded_content", "formatting", "links"] as const;
+export type LegalHtmlLossKind = (typeof LEGAL_HTML_LOSS_KINDS)[number];
+export type LegalHtmlLoss = { kind: LegalHtmlLossKind; count: number };
+
+const TABLE_TAGS: ReadonlySet<string> = new Set(["table"]);
+const IMAGE_TAGS: ReadonlySet<string> = new Set(["img", "picture", "svg", "video", "audio", "canvas"]);
+const EMBEDDED_TAGS: ReadonlySet<string> = new Set(["iframe", "object", "embed", "form", "script"]);
+/** Elements that style text without being structure: gone, with their text kept. */
+const FORMATTING_TAGS: ReadonlySet<string> = new Set(["font", "u", "s", "strike", "del", "ins", "sub", "sup", "mark", "small", "big", "center"]);
+
+/** Counts, per kind, what cleaning removes from `raw` (the first pass is enough: what is left after it
+ * is already inside the allowlist). A link counts when it keeps no safe `href` or is dropped by the nesting limit, a `style` attribute counts
+ * once per element. Nothing here changes the markup: it only reads it with the cleaner's own parser. */
+export function describeLegalHtmlLoss(raw: string): LegalHtmlLoss[] {
+  const counts: Record<LegalHtmlLossKind, number> = { tables: 0, images: 0, embedded_content: 0, formatting: 0, links: 0 };
+  const input = dropControlCharacters(toDatabaseText(raw));
+  // Links with a safe address: whether they are still there once cleaned is read from the cleaned markup below, because the
+  // cleaner also drops what is nested too deeply, which this pass does not see.
+  let safeLinks = 0;
+  // The cleaner's own nested-link guard runs first, so a link it strips of its address is counted as the link it loses.
+  const nested = withoutNestedLinks();
+  sanitizeHtml(input, {
+    ...TEXT_ONLY,
+    onCloseTag: nested.onCloseTag,
+    onOpenTag: (name, attribs) => {
+      nested.onOpenTag?.(name, attribs);
+      if (TABLE_TAGS.has(name)) counts.tables += 1;
+      else if (IMAGE_TAGS.has(name)) counts.images += 1;
+      else if (EMBEDDED_TAGS.has(name)) counts.embedded_content += 1;
+      else if (FORMATTING_TAGS.has(name)) counts.formatting += 1;
+      else if (name === "a") {
+        if (safeHref(attribs["href"]) === null) counts.links += 1;
+        else safeLinks += 1;
+      }
+      if (attribs["style"] !== undefined) counts.formatting += 1;
+    },
+  });
+  counts.links += Math.max(0, safeLinks - (cleanOnce(input).split("<a ").length - 1));
+  return LEGAL_HTML_LOSS_KINDS.filter((kind) => counts[kind] > 0).map((kind) => ({ kind, count: counts[kind] }));
+}
