@@ -50,9 +50,10 @@ The tab has two cards. **Required texts** holds the privacy notice and the event
 - Saving a published text changes the page that guests read at once.
 - Admitto keeps no earlier versions. If you need an old version, keep it in a document of your own and link to it from the text.
 
-**The editor keeps only four things**
+**What the editor keeps**
 
-- Headings, bold, lists and links are kept. When you paste from a document or a web page, other formatting (italics, quotes, tables, images) is dropped and the words stay.
+- Headings, bold, italics, quotes, lists, links and tables are kept. The Table button adds a table with a header row; while the cursor is in one, buttons add or delete a row or a column. When you paste from a document or a web page, other formatting (colours, fonts, images) is dropped and the words stay.
+- A table that is not built the way a browser builds it (text between its rows, a table inside a table) is saved as plain words, and the HTML view says how many tables that was.
 - Admitto cleans the text again when you save it. If it changes something, a notice says so and the editor shows the text as it was saved.
 - If a saved text has formatting the editor cannot show, a notice says so when you open it. Saving removes that formatting.
 

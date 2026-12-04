@@ -20,6 +20,9 @@ const STORED_TEXTS: ReadonlyArray<readonly [string, string]> = [
   ["a link with a query", '<p><a href="https://example.com/path?a=1&amp;b=2#part">query</a></p>'],
   ["characters that need escaping", "<p>Fish &amp; chips &lt;not a tag&gt; \"quoted\" 'single'</p>"],
   ["letters outside ASCII", "<p>Zażółć gęślą jaźń 😀</p>"],
+  ["a table with a header row", "<table><tbody><tr><th><p>Name</p></th><th><p>Role</p></th></tr><tr><td><p>Ada</p></td><td><p>Host</p></td></tr></tbody></table>"],
+  ["cells that span", '<table><tbody><tr><td colspan="2"><p>Wide</p></td></tr><tr><td rowspan="2"><p>Tall</p></td><td><p>a</p></td></tr><tr><td><p>b</p></td></tr></tbody></table>'],
+  ["a list and a link in a cell", '<table><tbody><tr><td><ul><li>one</li></ul></td><td><p><a href="https://example.com/">site</a></p></td></tr></tbody></table><p>After</p>'],
   ["a longer text", `<h2>Who we are</h2><p>${"We keep your name and email for the event. ".repeat(40).trim()}</p><ul><li>one</li></ul>`],
 ];
 
@@ -91,9 +94,11 @@ describe("the legal text editor and the server's cleaning", () => {
     const written = serializeLegalEditor(editor);
 
     expect(sanitizeLegalHtml(written)).toBe(written);
-    expect(written).not.toMatch(/<(?:h1|h5|h6|i|b|u|s|code|table|td|img|script|iframe|br)\b/);
+    expect(written).not.toMatch(/<(?:h1|h5|h6|i|b|u|s|code|img|script|iframe|br)\b/);
     expect(written).not.toMatch(/\b(?:style|class|target|rel|title|onerror)=/);
     expect(written).not.toMatch(/javascript:|tel:/);
+    expect(written).toContain("<table><tbody><tr><td><p>cell</p></td></tr></tbody></table>");
+    expect(written).not.toMatch(/<(?:colgroup|col)\b/);
     expect(written).toContain("<strong>bold</strong>");
     expect(written).toContain('<a href="https://example.com/a?b=1&amp;c=2">fine</a>');
     expect(written).toContain("<li>one<ul><li>nested</li></ul></li>");
@@ -101,6 +106,21 @@ describe("the legal text editor and the server's cleaning", () => {
     expect([...editor.view.dom.querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual(["https://example.com/a?b=1&c=2"]);
     // Their words stay: only the markup is gone.
     for (const word of ["Top", "Small", "italic", "js link", "phone", "quote", "cell"]) expect(written).toContain(word);
+  });
+
+  it("writes the tables the toolbar makes in a form the server keeps unchanged", () => {
+    const editor = makeEditor("");
+    editor.chain().insertTable({ rows: 2, cols: 2, withHeaderRow: true }).run();
+    editor.commands.insertContent("cell");
+    editor.commands.addRowAfter();
+    editor.commands.addColumnAfter();
+
+    const written = serializeLegalEditor(editor);
+
+    expect(written).toMatch(/^<table><tbody><tr><th>/);
+    expect(written).not.toMatch(/\b(?:style|colwidth|data-)/);
+    expect(written.match(/<tr>/g)).toHaveLength(3);
+    expect(sanitizeLegalHtml(written)).toBe(written);
   });
 
   it("writes nothing for a text with no words, whatever markup is left", () => {

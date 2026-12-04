@@ -6,6 +6,7 @@ import {
   LEGAL_HTML_FOLDED_TAGS,
   cleanUntilStable,
   describeLegalHtmlLoss,
+  tablesAreWellFormed,
   legalHtmlHasVisibleText,
   sanitizeLegalHtml as sanitizeOrRefuse,
 } from "../../src/legal/sanitize-legal-html.js";
@@ -66,6 +67,14 @@ function expectSafe(sanitized: string): void {
       ALLOWED_TAGS.has(name),
     );
     const attrs = node.attrs ?? [];
+    if (node.tagName === "th" || node.tagName === "td") {
+      for (const attr of attrs) {
+        expect(["colspan", "rowspan"], `attribute on a cell in ${JSON.stringify(sanitized)}`).toContain(attr.name);
+        expect(attr.value).toMatch(/^[2-9]$|^1\d$|^20$/);
+        expect(Number(attr.value)).toBeLessThanOrEqual(20);
+      }
+      return;
+    }
     if (node.tagName !== "a") {
       expect(attrs, `attributes on <${node.tagName}> in ${JSON.stringify(sanitized)}`).toEqual([]);
       return;
@@ -114,6 +123,12 @@ describe("the allowlist", () => {
       "li",
       "blockquote",
       "a",
+      "table",
+      "thead",
+      "tbody",
+      "tr",
+      "th",
+      "td",
     ]);
     expect([...LEGAL_HTML_ALLOWED_SCHEMES]).toEqual(["http", "https", "mailto"]);
   });
@@ -812,13 +827,15 @@ describe("describeLegalHtmlLoss", () => {
     expect(describeLegalHtmlLoss('<h2>Title</h2><p>Hi <strong>there</strong> <a href="https://example.com/a">link</a></p><ul><li>one</li></ul>')).toEqual([]);
   });
 
-  it("counts a table once, however many cells it has, and an image per image", () => {
+  it("says nothing about a table that is kept, and counts an image per image", () => {
     const html = "<table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table><table><tr><td>e</td></tr></table>" +
       '<p><img src="data:image/png;base64,AAAA"><img src="https://example.com/a.png"></p>';
-    expect(describeLegalHtmlLoss(html)).toEqual([
-      { kind: "tables", count: 2 },
-      { kind: "images", count: 2 },
-    ]);
+    expect(describeLegalHtmlLoss(html)).toEqual([{ kind: "images", count: 2 }]);
+  });
+
+  it("counts a table once, however many cells it has, when its text is all that is kept", () => {
+    const html = "<table>stray<tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table><table><tr><td>e</td></tr></table>";
+    expect(describeLegalHtmlLoss(html)).toEqual([{ kind: "tables", count: 2 }]);
   });
 
   it("counts embedded content: scripts, frames, objects and forms", () => {
@@ -863,6 +880,113 @@ describe("describeLegalHtmlLoss", () => {
   });
 
   it("reads input the way a save does, so control characters do not hide an element", () => {
-    expect(describeLegalHtmlLoss("<p>a</p><ta\u0001ble><tr><td>b</td></tr></table>")).toEqual([{ kind: "tables", count: 1 }]);
+    expect(describeLegalHtmlLoss("<p>a</p><ta\u0001ble>stray<tr><td>b</td></tr></table>")).toEqual([{ kind: "tables", count: 1 }]);
+  });
+});
+
+describe("tables", () => {
+  const TABLE = "<table><thead><tr><th>Name</th><th>Role</th></tr></thead><tbody><tr><td>Ada</td><td>Host</td></tr></tbody></table>";
+
+  it("keeps a well formed table, as the markup it is", () => {
+    expect(sanitizeLegalHtml(TABLE)).toBe(TABLE);
+    expectSafe(TABLE);
+    expect(sanitizeLegalHtml(`<p>Before</p>${TABLE}<p>After</p>`)).toBe(`<p>Before</p>${TABLE}<p>After</p>`);
+  });
+
+  it("keeps a table written without a head or body, and the text and lists inside a cell", () => {
+    const html = "<table><tr><td>one <strong>two</strong></td><td><p>a</p><ul><li>b</li></ul></td></tr></table>";
+    expect(sanitizeLegalHtml(html)).toBe(html);
+    expectSafe(html);
+  });
+
+  it("keeps a whole number from 2 to 20 as the span of a cell, and drops any other attribute", () => {
+    expect(sanitizeLegalHtml('<table><tr><td colspan="2" rowspan="3" style="color:red" class="x" onclick="x()">a</td></tr></table>')).toBe(
+      '<table><tr><td colspan="2" rowspan="3">a</td></tr></table>',
+    );
+    for (const bad of ["0", "1", "21", "-1", "2.5", "1e1", "x", "", " 2", "02"]) {
+      const out = sanitizeLegalHtml(`<table><tr><th colspan="${bad}">a</th></tr></table>`);
+      expect(out, bad).toBe("<table><tr><th>a</th></tr></table>");
+    }
+    for (const html of ['<table><tr><td colspan="20">a</td></tr></table>', '<table><tr><th rowspan="2">a</th></tr></table>']) {
+      expect(sanitizeLegalHtml(html)).toBe(html);
+      expectSafe(html);
+    }
+  });
+
+  it("keeps no attribute on the table, a row or a section", () => {
+    expect(
+      sanitizeLegalHtml('<table style="x" border="1" width="9"><thead class="a"><tr id="b" onmouseover="x()"><th>a</th></tr></thead></table>'),
+    ).toBe("<table><thead><tr><th>a</th></tr></thead></table>");
+  });
+
+  it.each([
+    ["text between rows", "<table>stray<tr><td>a</td></tr></table>"],
+    ["an element between rows", "<table><p>x</p><tr><td>a</td></tr></table>"],
+    ["text in a row", "<table><tr>stray<td>a</td></tr></table>"],
+    ["a row outside a table", "<tr><td>a</td></tr>"],
+    ["a cell outside a row", "<table><td>a</td></table>"],
+    ["a cell in a paragraph", "<p><td>a</td></p>"],
+    ["a table in a cell", "<table><tr><td><table><tr><td>a</td></tr></table></td></tr></table>"],
+    ["a line break between rows", "<table><br><tr><td>a</td></tr></table>"],
+    ["a head in a head", "<table><thead><thead><tr><td>a</td></tr></thead></thead></table>"],
+  ])("flattens a table that is not well formed to its text: %s", (_name, html) => {
+    const out = sanitizeLegalHtml(html);
+    expect(out).not.toMatch(/<\/?(?:table|thead|tbody|tr|th|td)\b/);
+    expect(out).toContain("a");
+    expectSafe(out);
+  });
+
+  it("reads a table in a paragraph and a row in a row the way a browser does, and keeps what comes out", () => {
+    expect(sanitizeLegalHtml("<p>x<table><tr><td>a</td></tr></table></p>")).toBe("<p>x</p><table><tr><td>a</td></tr></table><p></p>");
+    expect(sanitizeLegalHtml("<table><tr><tr><td>a</td></tr></tr></table>")).toBe("<table><tr></tr><tr><td>a</td></tr></table>");
+    expectSafe(sanitizeLegalHtml("<p>x<table><tr><td>a</td></tr></table></p>"));
+    expectSafe(sanitizeLegalHtml("<table><tr><tr><td>a</td></tr></tr></table>"));
+  });
+
+  it("flattens the whole text when one table in it is not well formed, and keeps the words", () => {
+    expect(sanitizeLegalHtml("<p>x</p>" + TABLE + "<table>stray<tr><td>y</td></tr></table>")).toBe("<p>x</p>NameRoleAdaHoststrayy");
+  });
+
+  it("answers well formedness for cleaned markup", () => {
+    expect(tablesAreWellFormed(TABLE)).toBe(true);
+    expect(tablesAreWellFormed("<p>no table</p>")).toBe(true);
+    expect(tablesAreWellFormed("<table> \n <tr> <td>a</td> </tr> </table>")).toBe(true);
+    expect(tablesAreWellFormed("<table><tr><td>a<br />b<hr /></td></tr></table>")).toBe(true);
+    expect(tablesAreWellFormed("<table><tr><br /></tr></table>")).toBe(false);
+  });
+
+  it("gives the tree a browser reads back for tables that are kept (generated cases)", () => {
+    const rng = randomGenerator(7);
+    const cell = () => ["a", "b <em>c</em>", "<p>d</p><p>e</p>", "<ul><li>f</li></ul>", "", "<a href=\"https://example.com/\">g</a>"][Math.floor(rng() * 6)]!;
+    const cellHtml = () => {
+      const tag = rng() < 0.3 ? "th" : "td";
+      return `<${tag}${rng() < 0.2 ? ` colspan="${1 + Math.floor(rng() * 3)}"` : ""}>${cell()}</${tag}>`;
+    };
+    for (let n = 0; n < 300; n += 1) {
+      const rows = 1 + Math.floor(rng() * 3);
+      const cols = 1 + Math.floor(rng() * 3);
+      const body = Array.from({ length: rows }, () => `<tr>${Array.from({ length: cols }, () => cellHtml()).join("")}</tr>`).join("");
+      const out = sanitizeOrRefuse(`<p>x</p><table>${body}</table>`);
+      expect(out, body).not.toBeNull();
+      expectSafe(out!);
+    }
+  });
+
+  it("never lets a table payload out as markup", () => {
+    for (const payload of [
+      '<table><tr><td><img src=x onerror=alert(1)></td></tr></table>',
+      '<table><tr><td><script>alert(1)</script></td></tr></table>',
+      '<table><style>td{}</style><tr><td>a</td></tr></table>',
+      '<table><tr><td><svg><style><a title="</style><img src onerror=alert(1)>"></a></style></svg></td></tr></table>',
+      '<table><caption><a href="javascript:alert(1)">x</a></caption><tr><td>a</td></tr></table>',
+      '<table><tr><td><form><table><tr><td>a</td></tr></table></form></td></tr></table>',
+      '<math><mtext><table><mglyph><style><!--</style><img title="--&gt;&lt;img src=1 onerror=alert(1)&gt;">',
+      '<table><tbody><tr><td><noscript><p title="</noscript><img src=x onerror=alert(1)>">',
+    ]) {
+      const out = sanitizeOrRefuse(payload);
+      if (out === null) continue;
+      expectSafe(out);
+      expect(out).not.toMatch(/onerror|<script|<img|javascript:/i);
+    }
   });
 });

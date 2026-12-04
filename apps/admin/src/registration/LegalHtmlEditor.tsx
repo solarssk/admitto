@@ -8,7 +8,8 @@ import Link from "@tiptap/extension-link";
 import { BulletList, ListItem, OrderedList } from "@tiptap/extension-list";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
-import { UndoRedo } from "@tiptap/extensions";
+import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { Gapcursor, UndoRedo } from "@tiptap/extensions";
 import { Button, IconButton, Input, SectionLoader, Tooltip } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import type { SourceState } from "./HtmlSourcePane.js";
@@ -42,6 +43,29 @@ const LegalLink = Link.extend({
   // The link mark's own defaults (target _blank, rel, class) are switched off: configure() merges, so they are set to nothing.
   HTMLAttributes: { target: null, rel: null, class: null },
   isAllowedUri: (url) => safeLegalHref(url) !== null,
+});
+
+/** What a cell spans, written only when it is more than one (the server keeps nothing else about a cell). */
+function spanAttribute(name: "colspan" | "rowspan") {
+  return {
+    default: 1,
+    parseHTML: (element: HTMLElement) => {
+      const value = Number(element.getAttribute(name));
+      return Number.isInteger(value) && value >= 2 && value <= 20 ? value : 1;
+    },
+    renderHTML: (attributes: Record<string, unknown>) => (Number(attributes[name]) > 1 ? { [name]: attributes[name] } : {}),
+  };
+}
+
+// A table as the server keeps it: no width, no column group and no style, and a cell with only its spans.
+const LegalTable = Table.extend({
+  renderHTML: ({ HTMLAttributes }) => ["table", mergeAttributes(HTMLAttributes), ["tbody", 0]],
+}).configure({ resizable: false });
+const LegalTableCell = TableCell.extend({
+  addAttributes: () => ({ colspan: spanAttribute("colspan"), rowspan: spanAttribute("rowspan") }),
+});
+const LegalTableHeader = TableHeader.extend({
+  addAttributes: () => ({ colspan: spanAttribute("colspan"), rowspan: spanAttribute("rowspan") }),
 });
 
 declare module "@tiptap/core" {
@@ -90,8 +114,8 @@ const LegalRule = Node.create({
 
 /**
  * What a legal text may be made of: paragraphs, three levels of heading, bold and italics, bulleted and numbered lists,
- * quotes, rules and links (http, https and mailto). Nothing else exists in this editor, so nothing else can be pasted into
- * it: a pasted page keeps its words and loses its tables and images. The server's list is wider
+ * quotes, rules, tables and links (http, https and mailto). Nothing else exists in this editor, so nothing else can be pasted into
+ * it: a pasted page keeps its words and its tables and loses its images. The server's list is wider
  * (apps/web/src/legal/sanitize-legal-html.ts: it also keeps a line break); everything the editor writes is on it.
  */
 export function createLegalEditorExtensions() {
@@ -107,6 +131,11 @@ export function createLegalEditorExtensions() {
     BulletList,
     OrderedList,
     LegalListItem,
+    LegalTable,
+    TableRow,
+    LegalTableCell,
+    LegalTableHeader,
+    Gapcursor,
     UndoRedo,
     LegalLink,
   ];
@@ -248,6 +277,20 @@ function LinkForm({ editor, onClose }: Readonly<{ editor: Editor; onClose: () =>
   );
 }
 
+/** What can be done to the table the caret is in: shown under the toolbar only while it is in one. */
+function TableBar({ editor }: Readonly<{ editor: Editor }>) {
+  return (
+    <fieldset aria-label="Table" className="legal-toolbar legal-toolbar--table">
+      <ToolbarButton label="Add row below" icon="row-insert-bottom" pressed={false} disabled={false} onClick={() => editor.chain().focus().addRowAfter().run()} />
+      <ToolbarButton label="Add column after" icon="column-insert-right" pressed={false} disabled={false} onClick={() => editor.chain().focus().addColumnAfter().run()} />
+      <span className="legal-toolbar__rule" aria-hidden="true" />
+      <ToolbarButton label="Delete row" icon="row-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteRow().run()} />
+      <ToolbarButton label="Delete column" icon="column-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteColumn().run()} />
+      <ToolbarButton label="Delete table" icon="table-off" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteTable().run()} />
+    </fieldset>
+  );
+}
+
 function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled: boolean; lead: ReactNode }>) {
   const [linkOpen, setLinkOpen] = useState(false);
   const active = useEditorState({
@@ -262,6 +305,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
       bullet: current.isActive("bulletList"),
       ordered: current.isActive("orderedList"),
       link: current.isActive("link"),
+      table: current.isActive("table"),
     }),
   });
 
@@ -342,6 +386,13 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
         />
         <ToolbarButton label="Divider" icon="separator-horizontal" pressed={false} disabled={disabled} onClick={() => editor.chain().focus().setRule().run()} />
+        <ToolbarButton
+          label="Table"
+          icon="table"
+          pressed={active.table}
+          disabled={disabled || active.table}
+          onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
+        />
         <span className="legal-toolbar__rule" aria-hidden="true" />
         <ToolbarButton
           label="Link"
@@ -352,6 +403,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
         />
       </fieldset>
       </div>
+      {active.table && !disabled && <TableBar editor={editor} />}
       {linkOpen && !disabled && <LinkForm editor={editor} onClose={closeLink} />}
     </>
   );

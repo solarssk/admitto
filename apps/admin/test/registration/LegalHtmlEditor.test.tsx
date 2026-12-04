@@ -113,8 +113,30 @@ describe("LegalHtmlEditor: the toolbar", () => {
       "Numbered list",
       "Quote",
       "Divider",
+      "Table",
       "Link",
     ]);
+  });
+
+  it("offers the table's own buttons only while the caret is in a table, and Table makes one", () => {
+    renderEditor();
+    expect(screen.queryByRole("group", { name: "Table" })).toBeNull();
+
+    fireEvent.click(button("Table"));
+
+    const bar = screen.getByRole("group", { name: "Table" });
+    expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Add row below",
+      "Add column after",
+      "Delete row",
+      "Delete column",
+      "Delete table",
+    ]);
+    expect(isOff(button("Table"))).toBe(true);
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Delete table" }));
+
+    expect(screen.queryByRole("group", { name: "Table" })).toBeNull();
   });
 
   it("marks the buttons that are on: the heading the caret is in", () => {

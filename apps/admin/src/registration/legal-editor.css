@@ -131,6 +131,42 @@
   margin: 0.25em 0 0;
 }
 
+/* A table is set the way the public page sets it. The editor shows it at its width and lets a wide one scroll inside itself. */
+.legal-editor-surface .ProseMirror table {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 0.75em;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.legal-editor-surface .ProseMirror th,
+.legal-editor-surface .ProseMirror td {
+  min-width: 6em;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-editor-surface .ProseMirror th {
+  background: var(--surface-sunken);
+  font-weight: 600;
+}
+
+.legal-editor-surface .ProseMirror td > :last-child,
+.legal-editor-surface .ProseMirror th > :last-child {
+  margin-bottom: 0;
+}
+
+.legal-editor-surface .ProseMirror .selectedCell {
+  background: var(--primary-tint);
+}
+
+.legal-toolbar--table {
+  margin-top: var(--space-2);
+}
+
 /* A link in the editor is words to edit, not something to click (the editor does not follow it). */
 .legal-editor-surface .ProseMirror a {
   color: var(--text-link);
