@@ -388,6 +388,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
         leaving.current = false;
       }
     } catch (err) {
+      draft.resume();
       if (handedToSignIn(err)) return;
       addToast(operatorApiErrorMessage(err, "Could not save this text."), "error");
     } finally {

@@ -5,6 +5,9 @@ import type { LegalDocumentDraftDto } from "../api/types.js";
 /** How long the text must stay unchanged before it is autosaved. */
 export const LEGAL_DRAFT_DELAY_MS = 2000;
 
+/** How long to wait before the look for an existing copy is tried again after it failed. */
+export const LEGAL_DRAFT_LOOKUP_RETRY_MS = 5000;
+
 /** `saved`: the server holds what is on the screen. `failed`: the last autosave did not reach it. */
 export type LegalDraftStatus = "idle" | "saved" | "failed";
 
@@ -33,6 +36,13 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   const [status, setStatus] = useState<LegalDraftStatus>("idle");
   // What the last successful write held: the changes on the screen are on the server only while they equal it.
   const [written, setWritten] = useState<{ title: string; html: string } | null>(null);
+  // Whether the server was asked for an existing copy: nothing is written before the answer is in, or a copy would be overwritten
+  // before it was offered. A failed look is tried again, and the text keeps being edited meanwhile.
+  const [lookup, setLookup] = useState<"pending" | "ready" | "failed">("pending");
+  const [lookupTry, setLookupTry] = useState(0);
+  // Set from the moment a save starts until it ends, so no copy is written over the text that is being saved.
+  const [suspended, setSuspended] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True while the server may hold a copy that this editor wrote or took over.
   const stored = useRef(false);
   // The writes, one after another: a slow one is never overtaken by a later one.
@@ -48,17 +58,29 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     const controller = new AbortController();
     fetchLegalDraft(eventId, textRef, controller.signal)
       .then((draft) => {
+        setLookup("ready");
+        setStatus((current) => (current === "failed" ? "idle" : current));
         if (draft === null) return;
         stored.current = true;
         setOffer(draft);
       })
-      // Only an offer: when the copy cannot be read the text is written as if there were none.
-      .catch(() => undefined);
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setLookup("failed");
+        setStatus("failed");
+      });
     return () => controller.abort();
-  }, [active, eventId, textRef]);
+  }, [active, eventId, textRef, lookupTry]);
+
+  // A failed look is tried again.
+  useEffect(() => {
+    if (lookup !== "failed") return undefined;
+    const retry = setTimeout(() => setLookupTry((n) => n + 1), LEGAL_DRAFT_LOOKUP_RETRY_MS);
+    return () => clearTimeout(retry);
+  }, [lookup, lookupTry]);
 
   useEffect(() => {
-    if (!active || html === null || offer !== null) return undefined;
+    if (!active || html === null || offer !== null || lookup !== "ready" || suspended) return undefined;
     if (!dirty) {
       if (stored.current) {
         stored.current = false;
@@ -67,7 +89,8 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       }
       return undefined;
     }
-    const timer = setTimeout(() => {
+    timer.current = setTimeout(() => {
+      timer.current = null;
       stored.current = true;
       enqueue(async () => {
         try {
@@ -79,24 +102,36 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
         }
       });
     }, LEGAL_DRAFT_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, enqueue]);
+    return () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+    };
+  }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, lookup, suspended, enqueue]);
 
   // Leaving the page with changes the server does not hold yet: the last of them are sent as the page goes.
   const onServer = status === "saved" && written !== null && written.title === title && written.html === html;
   useEffect(() => {
-    if (!active || html === null || offer !== null || !dirty || onServer) return undefined;
+    if (!active || html === null || offer !== null || lookup !== "ready" || suspended || !dirty || onServer) return undefined;
     const send = () => saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt });
     window.addEventListener("pagehide", send);
     return () => window.removeEventListener("pagehide", send);
-  }, [active, eventId, textRef, title, html, dirty, onServer, offer, baseContentAt]);
+  }, [active, eventId, textRef, title, html, dirty, onServer, offer, lookup, suspended, baseContentAt]);
 
-  /** Waits for the writes that are out, so a save is not followed by a late copy. */
-  const settle = useCallback(() => queue.current, []);
+  /** A save starts: the write that waits for its quiet time is cancelled, and none starts until `resume` or `saved`. Resolves when the writes that are out are done. */
+  const settle = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    setSuspended(true);
+    return queue.current;
+  }, []);
+
+  /** The save did not go through: autosaving goes on. */
+  const resume = useCallback(() => setSuspended(false), []);
 
   /** The text was saved: the server dropped the copy with it. */
   const saved = useCallback(() => {
     stored.current = false;
+    setSuspended(false);
     setStatus("idle");
   }, []);
 
@@ -121,5 +156,5 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     if (textRef !== null) enqueue(() => deleteLegalDraft(eventId, textRef).catch(() => undefined));
   }, [enqueue, eventId, textRef]);
 
-  return { offer, status, onServer, settle, saved, answerOffer, discard };
+  return { offer, status, onServer, settle, resume, saved, answerOffer, discard };
 }

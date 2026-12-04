@@ -6,7 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { ToastProvider } from "@admitto/ui";
 import type { EventDto, LegalDocumentDraftDto, LegalDocumentLimitsDto, LegalDocumentWithContentDto } from "../../src/api/types.js";
 import { LegalTextEditor, type LegalTextEditorProps } from "../../src/registration/LegalTextEditor.js";
-import { LEGAL_DRAFT_DELAY_MS } from "../../src/registration/useLegalDraft.js";
+import { LEGAL_DRAFT_DELAY_MS, LEGAL_DRAFT_LOOKUP_RETRY_MS } from "../../src/registration/useLegalDraft.js";
 import { PRIVACY_NOTICE_TARGET, consentTarget } from "../../src/registration/legalTexts.js";
 import { advanceTimers, timeText } from "../test-utils.js";
 import { stubProseMirrorLayout } from "./proseMirrorJsdom.js";
@@ -300,14 +300,41 @@ describe("a copy that is waiting", () => {
     expect(screen.queryByText(/The saved text has changed since\./)).toBeNull();
   });
 
-  it("is only an offer: a copy that cannot be read is no reason to stop writing", async () => {
-    fetchLegalDraft.mockRejectedValue(new Error("down"));
+  it("writes nothing until it knows whether a copy exists, and offers the copy that a slow look finds", async () => {
+    let answer: (value: LegalDocumentDraftDto) => void = () => undefined;
+    fetchLegalDraft.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
     const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
+    expect(saveLegalDraft).not.toHaveBeenCalled();
+
+    answer(copy());
+    await advanceTimers(0);
+
+    expect(screen.getByText(/An autosaved version of this text is waiting/)).toBeTruthy();
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
+    expect(saveLegalDraft).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing while the look for a copy fails, says so, and tries again until it knows", async () => {
+    // The look fails once the test's clock is in charge, so its retry runs on that clock.
+    let fail: (error: Error) => void = () => undefined;
+    fetchLegalDraft.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject))).mockResolvedValue(null);
+    const editor = await openEditor();
+    fail(new Error("down"));
     await type(editor, "<p>Words.</p>");
     await advanceTimers(LEGAL_DRAFT_DELAY_MS);
 
-    expect(screen.queryByText(/An autosaved version/)).toBeNull();
+    expect(saveLegalDraft).not.toHaveBeenCalled();
+    expect(screen.getByText(/Could not autosave/)).toBeTruthy();
+
+    await advanceTimers(LEGAL_DRAFT_LOOKUP_RETRY_MS * 2);
+    await advanceTimers(0);
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(fetchLegalDraft).toHaveBeenCalledTimes(2);
     expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Could not autosave/)).toBeNull();
   });
 });
 
@@ -329,6 +356,31 @@ describe("saving and leaving", () => {
     await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
     expect(saveLegalDraft).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/autosaved on the server/)).toBeNull();
+  });
+
+  it("cancels the write that waits for its quiet time when Save is pressed, so no copy is made while the text is saved", async () => {
+    let finishSave: (value: unknown) => void = () => undefined;
+    saveLegalDocument.mockImplementationOnce(() => new Promise((resolve) => (finishSave = resolve)));
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
+    expect(saveLegalDraft).not.toHaveBeenCalled();
+    finishSave(text());
+    await advanceTimers(0);
+  });
+
+  it("goes on autosaving when a save is refused", async () => {
+    saveLegalDocument.mockRejectedValueOnce(new Error("refused"));
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await advanceTimers(0);
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
   });
 
   it("removes the copy when the changes are given up through Back before they were autosaved", async () => {
