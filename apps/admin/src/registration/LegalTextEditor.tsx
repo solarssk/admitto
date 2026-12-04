@@ -11,9 +11,10 @@ import {
   unpublishLegalDocument,
 } from "../api/client.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
-import type { EventDto, LegalDocumentLimitsDto, LegalDocumentWithContentDto } from "../api/types.js";
+import type { EventDto, LegalDocumentDraftDto, LegalDocumentLimitsDto, LegalDocumentWithContentDto } from "../api/types.js";
 import { isEventArchived } from "../components/ArchivedGuard.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import { TimeText } from "../components/TimeStack.js";
 import { RetryEmptyState } from "../components/RetryEmptyState.js";
 import { RowsSkeleton } from "../components/RowsSkeleton.js";
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
@@ -24,6 +25,7 @@ import { DiscardUnsavedChangesDialogs } from "../identity/DiscardUnsavedChangesD
 import { orLoginRedirect } from "../identity/loginRedirect.js";
 import { SettingsPanelSkeleton } from "../settings/SettingsPanelSkeleton.js";
 import { assertPresent } from "../utils/assert-present.js";
+import { formatUtcDateTime } from "../utils/event-dates.js";
 import { SLOW_NOTICE_MS } from "../utils/loading-timing.js";
 import { normalizeLegalHtml } from "./legalHtml.js";
 import {
@@ -35,6 +37,7 @@ import {
   type LegalTextTarget,
 } from "./legalTexts.js";
 import type { LegalEditorMode } from "./LegalHtmlEditor.js";
+import { useLegalDraft, type LegalDraftStatus } from "./useLegalDraft.js";
 import { handedToSignIn } from "./useLegalTextActions.js";
 import "./legal-texts.css";
 
@@ -202,6 +205,43 @@ function FormFooter({ saved, onBack, dirty, canSave, saving, publishing, deletin
   );
 }
 
+/** What the editor says about the autosaved copy under the text: that the server holds it, or that it could not be written. */
+function draftHint(status: LegalDraftStatus): string | null {
+  if (status === "saved") return "Your changes are autosaved on the server. Save to put them in the text.";
+  if (status === "failed") return "Could not autosave. Your changes are only in this tab until you save.";
+  return null;
+}
+
+interface DraftOfferProps {
+  draft: LegalDocumentDraftDto;
+  /** The saved text changed after the copy was written. */
+  outdated: boolean;
+  onRestore: () => void;
+  onDiscard: () => void;
+}
+
+/** An autosaved copy is waiting: take it into the editor, or throw it away. Nothing is written over it until the person answers. */
+function DraftOffer({ draft, outdated, onRestore, onDiscard }: Readonly<DraftOfferProps>) {
+  return (
+    <Notice
+      variant="info"
+      action={
+        <>
+          <Button size="sm" variant="secondary" onClick={onRestore}>
+            Restore it
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onDiscard}>
+            Discard it
+          </Button>
+        </>
+      }
+    >
+      An autosaved version of this text from <TimeText>{formatUtcDateTime(draft.updated_at)}</TimeText> is waiting, written {draft.by_me ? "by you" : "by someone else on your team"}.
+      {outdated && " The saved text has changed since."}
+    </Notice>
+  );
+}
+
 export interface LegalTextFormProps {
   eventId: string;
   event: EventDto;
@@ -241,6 +281,8 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   const [changed, setChanged] = useState(false);
   // A new key makes a new editor, which shows the text as the server kept it.
   const [editorVersion, setEditorVersion] = useState(0);
+  // The HTML a new editor starts with when it is not the saved text: the autosaved copy that was taken back.
+  const [startHtml, setStartHtml] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -265,6 +307,16 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   const dirty = formState.dirty || sourcePending;
   const canSave = formState.canSave && !sourcePending;
   const busy = saving || publishing || deleting;
+  const draft = useLegalDraft({
+    eventId,
+    // A new extra consent has no address until its title makes one, and a title that keeps changing would leave copies behind.
+    textRef: saved?.ref ?? (isNewConsent ? null : target.ref),
+    enabled: !archived,
+    title,
+    html,
+    dirty,
+    baseUpdatedAt: saved?.updated_at ?? null,
+  });
 
   // Set while the form itself moves the address (Discard, and the first save of a new consent): the guard does not stop that.
   const leaving = useRef(false);
@@ -287,7 +339,15 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     }
   }
 
+  function restoreDraft(copy: LegalDocumentDraftDto) {
+    setTitle(copy.title);
+    setStartHtml(copy.content_html);
+    setEditorVersion((version) => version + 1);
+    draft.answerOffer(true);
+  }
+
   function takeSaved(answer: LegalDocumentWithContentDto, sent: string) {
+    setStartHtml(null);
     setSaved(answer);
     setTitle(answer.title);
     if (normalizeLegalHtml(answer.content_html) === sent) {
@@ -310,7 +370,10 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     setSaving(true);
     setChanged(false);
     try {
+      // A copy still on its way would land after the save and outlive the text it was a copy of.
+      await draft.settle();
       const answer = await saveLegalDocument(eventId, ref, { title: title.trim(), content_html: html });
+      draft.saved();
       takeSaved(answer, html);
       addToast("Text saved.", "success");
       // What was just saved is not unsaved, though the state that says so has not been drawn yet: the address may move to it.
@@ -364,12 +427,21 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   }
 
   const hint = editorHint(saved);
+  const autosaveHint = draftHint(draft.status);
 
   return (
     <div className="legal-editor">
       <Card title={KIND_LABEL[target.kind]} actions={<HeaderActions saved={saved} />}>
         <div className="legal-editor__body">
           <FormNotices changed={changed} lossy={lossy} />
+          {draft.offer !== null && (
+            <DraftOffer
+              draft={draft.offer}
+              outdated={draft.offer.base_updated_at !== (saved?.updated_at ?? null)}
+              onRestore={() => restoreDraft(draft.offer!)}
+              onDiscard={() => draft.answerOffer(false)}
+            />
+          )}
           <FormFields
             kind={target.kind}
             idText={isNewConsent ? keyText : (saved?.key ?? target.key ?? target.ref)}
@@ -387,7 +459,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
             <Suspense fallback={<EditorFallback />}>
               <LegalHtmlEditor
                 key={editorVersion}
-                initialHtml={saved?.content_html ?? ""}
+                initialHtml={startHtml ?? saved?.content_html ?? ""}
                 labelledBy={labelId}
                 describedBy={hint === null ? undefined : hintId}
                 mode={editorMode(archived, saving)}
@@ -399,6 +471,11 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
             {hint !== null && (
               <p id={hintId} className="at-hint">
                 {hint}
+              </p>
+            )}
+            {autosaveHint !== null && (
+              <p className="at-hint" role="status">
+                {autosaveHint}
               </p>
             )}
             {empty && saved !== null && !archived && html !== null && <p className="at-hint">Write some text before saving.</p>}
@@ -449,12 +526,20 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
         onCancelDialogConfirm={() => {
           setDiscardOpen(false);
           leaving.current = true;
+          draft.discard();
           onBack();
         }}
         onCancelDialogDismiss={() => setDiscardOpen(false)}
         blockerDialogOpen={blocker.state === "blocked"}
         // The same while a save is out: the person stays, and the save finishes.
-        onBlockerDialogConfirm={() => (saving ? blocker.reset?.() : blocker.proceed?.())}
+        onBlockerDialogConfirm={() => {
+          if (saving) {
+            blocker.reset?.();
+            return;
+          }
+          draft.discard();
+          blocker.proceed?.();
+        }}
         onBlockerDialogDismiss={() => blocker.reset?.()}
       />
     </div>

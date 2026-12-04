@@ -1,0 +1,287 @@
+// @vitest-environment jsdom
+import type { Editor } from "@tiptap/core";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { ToastProvider } from "@admitto/ui";
+import type { EventDto, LegalDocumentDraftDto, LegalDocumentLimitsDto, LegalDocumentWithContentDto } from "../../src/api/types.js";
+import { LegalTextEditor, type LegalTextEditorProps } from "../../src/registration/LegalTextEditor.js";
+import { LEGAL_DRAFT_DELAY_MS } from "../../src/registration/useLegalDraft.js";
+import { PRIVACY_NOTICE_TARGET, consentTarget } from "../../src/registration/legalTexts.js";
+import { advanceTimers } from "../test-utils.js";
+import { stubProseMirrorLayout } from "./proseMirrorJsdom.js";
+
+const fetchLegalDocument = vi.fn();
+const saveLegalDocument = vi.fn();
+const previewLegalHtml = vi.fn();
+const fetchLegalDraft = vi.fn();
+const saveLegalDraft = vi.fn();
+const deleteLegalDraft = vi.fn();
+
+vi.mock("../../src/api/client.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/api/client.js")>()),
+  fetchLegalDocument: (...args: unknown[]) => fetchLegalDocument(...args),
+  saveLegalDocument: (...args: unknown[]) => saveLegalDocument(...args),
+  previewLegalHtml: (...args: unknown[]) => previewLegalHtml(...args),
+  fetchLegalDraft: (...args: unknown[]) => fetchLegalDraft(...args),
+  saveLegalDraft: (...args: unknown[]) => saveLegalDraft(...args),
+  deleteLegalDraft: (...args: unknown[]) => deleteLegalDraft(...args),
+}));
+vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: vi.fn() }));
+vi.mock("../../src/connection/ConnectionStateProvider.js");
+vi.mock("@admitto/ui", async (importOriginal) => ({ ...(await importOriginal<typeof import("@admitto/ui")>()), useToast: () => ({ addToast: vi.fn() }) }));
+
+const event = { id: "evt-1", title: "Demo", slug: "demo", archived_at: null } as EventDto;
+const archivedEvent = { ...event, archived_at: "2026-10-01T10:00:00.000Z" } as EventDto;
+const limits: LegalDocumentLimitsDto = { title_chars: 200, content_chars: 100_000, consents: 10 };
+const SAVED_AT = "2026-10-20T09:00:00.000Z";
+
+const text = (extra: Partial<LegalDocumentWithContentDto> = {}): LegalDocumentWithContentDto => ({
+  id: "doc-1",
+  ref: "privacy-notice",
+  kind: "privacy_notice",
+  key: null,
+  title: "Privacy notice",
+  published: false,
+  published_at: null,
+  updated_at: SAVED_AT,
+  public_path: "/legal/demo/privacy-notice",
+  required: true,
+  content_html: "<p>We keep your data.</p>",
+  ...extra,
+});
+
+const copy = (extra: Partial<LegalDocumentDraftDto> = {}): LegalDocumentDraftDto => ({
+  ref: "privacy-notice",
+  title: "Privacy notice v2",
+  content_html: "<p>Half a new sentence</p>",
+  base_updated_at: SAVED_AT,
+  updated_at: "2026-12-04T10:42:00.000Z",
+  by_me: true,
+  ...extra,
+});
+
+function renderEditor(props: Partial<LegalTextEditorProps> = {}) {
+  const router = createMemoryRouter(
+    [{ path: "/admin/events/evt-1/registration", element: <LegalTextEditor eventId="evt-1" event={event} target={PRIVACY_NOTICE_TARGET} exists newConsent={false} usedKeys={new Set()} limits={limits} onBack={vi.fn()} onChanged={vi.fn()} onDeleted={vi.fn()} {...props} /> }],
+    { initialEntries: ["/admin/events/evt-1/registration?tab=legal"] },
+  );
+  render(
+    <ToastProvider>
+      <RouterProvider router={router} />
+    </ToastProvider>,
+  );
+}
+
+const tiptap = async () => ((await screen.findByRole("textbox", { name: "Text" })) as HTMLElement & { editor: Editor }).editor;
+
+/** The editor is loaded with real timers; the clock is then the test's, so the quiet time can be passed at once. */
+async function openEditor(props: Partial<LegalTextEditorProps> = {}) {
+  renderEditor(props);
+  const editor = await tiptap();
+  vi.useFakeTimers();
+  return editor;
+}
+
+async function type(editor: Editor, html: string) {
+  act(() => {
+    editor.commands.setContent(html, { emitUpdate: true });
+  });
+}
+
+beforeAll(() => {
+  stubProseMirrorLayout();
+});
+
+beforeEach(() => {
+  fetchLegalDocument.mockResolvedValue(text());
+  fetchLegalDraft.mockResolvedValue(null);
+  saveLegalDraft.mockResolvedValue(copy());
+  deleteLegalDraft.mockResolvedValue(undefined);
+  saveLegalDocument.mockImplementation(async (_event, _ref, body) => text({ title: body.title, content_html: body.content_html }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.useRealTimers();
+});
+
+describe("autosaving the text", () => {
+  it("writes nothing before the quiet time is over, then writes the title, the text and what it was written over", async () => {
+    const editor = await openEditor();
+    await type(editor, "<p>A new sentence.</p>");
+
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS - 1);
+    expect(saveLegalDraft).not.toHaveBeenCalled();
+    await advanceTimers(1);
+
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+    expect(saveLegalDraft).toHaveBeenCalledWith("evt-1", "privacy-notice", {
+      title: "Privacy notice",
+      content_html: "<p>A new sentence.</p>",
+      base_updated_at: SAVED_AT,
+    });
+    expect(screen.getByText("Your changes are autosaved on the server. Save to put them in the text.")).toBeTruthy();
+  });
+
+  it("writes once for a burst of changes, and starts the quiet time again with each", async () => {
+    const editor = await openEditor();
+    await type(editor, "<p>One.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS - 500);
+    await type(editor, "<p>One. Two.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS - 500);
+    expect(saveLegalDraft).not.toHaveBeenCalled();
+    await advanceTimers(500);
+
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+    expect(saveLegalDraft.mock.calls[0]![2]).toMatchObject({ content_html: "<p>One. Two.</p>" });
+  });
+
+  it("removes the copy when the text is back to the saved one", async () => {
+    const editor = await openEditor();
+    await type(editor, "<p>Other.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    await type(editor, "<p>We keep your data.</p>");
+    await advanceTimers(0);
+
+    expect(deleteLegalDraft).toHaveBeenCalledWith("evt-1", "privacy-notice");
+    expect(screen.queryByText(/autosaved on the server/)).toBeNull();
+  });
+
+  it("does not touch the server for a text that has no changes", async () => {
+    await openEditor();
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
+
+    expect(saveLegalDraft).not.toHaveBeenCalled();
+    expect(deleteLegalDraft).not.toHaveBeenCalled();
+  });
+
+  it("says so when the copy could not be written, and goes on", async () => {
+    saveLegalDraft.mockRejectedValue(new Error("down"));
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(screen.getByText("Could not autosave. Your changes are only in this tab until you save.")).toBeTruthy();
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  });
+
+  it("leaves a text of an archived event alone", async () => {
+    renderEditor({ event: archivedEvent });
+    await tiptap();
+    await waitFor(() => expect(fetchLegalDocument).toHaveBeenCalled());
+
+    expect(fetchLegalDraft).not.toHaveBeenCalled();
+  });
+
+  it("has no copy for a new extra consent, whose address is not known until its title makes one", async () => {
+    const editor = await openEditorForNewConsent();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(fetchLegalDraft).not.toHaveBeenCalled();
+    expect(saveLegalDraft).not.toHaveBeenCalled();
+  });
+
+  async function openEditorForNewConsent() {
+    return openEditor({ target: consentTarget(""), exists: false, newConsent: true });
+  }
+});
+
+describe("a copy that is waiting", () => {
+  beforeEach(() => {
+    fetchLegalDraft.mockResolvedValue(copy());
+  });
+
+  it("is offered with its time and who wrote it, and nothing is autosaved over it until the person answers", async () => {
+    const editor = await openEditor();
+    await advanceTimers(0);
+    expect(screen.getByText(/An autosaved version of this text from/)).toBeTruthy();
+    expect(screen.getByText(/written by you/)).toBeTruthy();
+
+    await type(editor, "<p>Typed meanwhile.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
+
+    expect(saveLegalDraft).not.toHaveBeenCalled();
+  });
+
+  it("says when another member of the team wrote it, and when the saved text has changed since", async () => {
+    fetchLegalDraft.mockResolvedValue(copy({ by_me: false, base_updated_at: "2026-10-01T09:00:00.000Z" }));
+    await openEditor();
+    await advanceTimers(0);
+
+    expect(screen.getByText(/by someone else on your team/)).toBeTruthy();
+    expect(screen.getByText(/The saved text has changed since\./)).toBeTruthy();
+  });
+
+  it("puts the title and the text of the copy into the editor when it is restored, and they count as unsaved", async () => {
+    await openEditor();
+    await advanceTimers(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore it" }));
+    await advanceTimers(0);
+
+    expect(screen.queryByText(/An autosaved version/)).toBeNull();
+    expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Privacy notice v2");
+    const editor = (screen.getByRole("textbox", { name: "Text" }) as HTMLElement & { editor: Editor }).editor;
+    expect(editor.getHTML()).toBe("<p>Half a new sentence</p>");
+    expect(screen.getByText("Your changes are autosaved on the server. Save to put them in the text.")).toBeTruthy();
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+  });
+
+  it("is removed from the server when it is thrown away, and the text stays as saved", async () => {
+    await openEditor();
+    await advanceTimers(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Discard it" }));
+    await advanceTimers(0);
+
+    expect(deleteLegalDraft).toHaveBeenCalledWith("evt-1", "privacy-notice");
+    expect(screen.queryByText(/An autosaved version/)).toBeNull();
+    expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Privacy notice");
+  });
+
+  it("is only an offer: a copy that cannot be read is no reason to stop writing", async () => {
+    fetchLegalDraft.mockRejectedValue(new Error("down"));
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(screen.queryByText(/An autosaved version/)).toBeNull();
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("saving and leaving", () => {
+  it("waits for a copy that is on its way before it saves the text, and writes no copy after the save", async () => {
+    let finishCopy: (value: LegalDocumentDraftDto) => void = () => undefined;
+    saveLegalDraft.mockImplementationOnce(() => new Promise((resolve) => (finishCopy = resolve)));
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await advanceTimers(0);
+    expect(saveLegalDocument).not.toHaveBeenCalled();
+    finishCopy(copy());
+    await advanceTimers(0);
+
+    expect(saveLegalDocument).toHaveBeenCalledTimes(1);
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/autosaved on the server/)).toBeNull();
+  });
+
+  it("removes the copy when the changes are given up through Back", async () => {
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    await advanceTimers(0);
+
+    expect(deleteLegalDraft).toHaveBeenCalledWith("evt-1", "privacy-notice");
+  });
+});
