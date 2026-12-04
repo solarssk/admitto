@@ -231,6 +231,19 @@
   border-inline-start: 1px solid var(--border);
 }
 
+/* On a phone the buttons wrap onto lines of their own: a divider at the end or the start of a line, or beside the switch, would point at nothing, so the groups are told apart by the gap alone. */
+@media (max-width: 640px) {
+  .legal-editor-bar .legal-toolbar {
+    flex: 1 1 100%;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+
+  .legal-toolbar__rule {
+    display: none;
+  }
+}
+
 .legal-source {
   display: flex;
   flex-direction: column;
