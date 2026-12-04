@@ -6,6 +6,7 @@ import { EditorView } from "@codemirror/view";
 import { ApiError } from "../../src/api/client.js";
 import type { LegalHtmlPreviewDto } from "../../src/api/types.js";
 import HtmlSourcePane, { SOURCE_CHECK_DELAY_MS } from "../../src/registration/HtmlSourcePane.js";
+import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../../src/utils/loading-timing.js";
 
 const goToLogin = vi.fn();
 vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: (...args: unknown[]) => goToLogin(...args) }));
@@ -20,7 +21,7 @@ afterEach(() => {
   goToLogin.mockReset();
 });
 
-function setup(preview: (html: string) => Promise<LegalHtmlPreviewDto>, settle: (html: string) => string = (html) => html) {
+function setup(preview: (html: string, signal: AbortSignal) => Promise<LegalHtmlPreviewDto>, settle: (html: string) => string = (html) => html) {
   vi.useFakeTimers();
   const previewMock = vi.fn(preview);
   const onApply = vi.fn();
@@ -58,7 +59,7 @@ describe("HtmlSourcePane", () => {
     await rest();
 
     expect(previewMock).toHaveBeenCalledTimes(1);
-    expect(previewMock).toHaveBeenCalledWith("<p>b</p>");
+    expect(previewMock).toHaveBeenCalledWith("<p>b</p>", expect.any(AbortSignal));
     expect(onApply).toHaveBeenCalledWith("<p>b</p>");
     expect(value()).toBe("<p>b</p>");
     expect(screen.queryByRole("alert")).toBeNull();
@@ -137,6 +138,45 @@ describe("HtmlSourcePane", () => {
     await act(async () => first({ content_html: "<p>1</p>", removed: [] }));
 
     expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it("turns a check that does not answer into an error with a Retry, and keeps what was typed", async () => {
+    const signals: AbortSignal[] = [];
+    const { previewMock, onState, onApply } = setup((_html, signal) => (signals.push(signal), new Promise(() => undefined)));
+
+    type("<p>kept</p>");
+    await rest();
+    expect(onState).toHaveBeenLastCalledWith("checking");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(LOAD_TIMEOUT_MS)));
+
+    expect(screen.getByRole("alert").textContent).toContain(LOAD_TIMEOUT_MESSAGE);
+    expect(onState).toHaveBeenLastCalledWith("failed");
+    expect(signals[0]?.aborted).toBe(true);
+    expect(value()).toBe("<p>kept</p>");
+    previewMock.mockResolvedValueOnce({ content_html: "<p>kept</p>", removed: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    // The error stays, with its button busy, until the answer is in.
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(onState).toHaveBeenLastCalledWith("checking");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+
+    expect(previewMock).toHaveBeenLastCalledWith("<p>kept</p>", expect.any(AbortSignal));
+    expect(onApply).toHaveBeenCalledWith("<p>kept</p>");
+    expect(onState).toHaveBeenLastCalledWith("idle");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("offers a Retry for a server that is not well, and none for a refusal of the text", async () => {
+    setup(async () => Promise.reject(new ApiError(500, "x", "internal")));
+    type("<p>x</p>");
+    await rest();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+    cleanup();
+
+    setup(async () => Promise.reject(new ApiError(422, "x", "legal_document_unsupported")));
+    type("<p>x</p>");
+    await rest();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
   });
 
   it("ignores a refusal that a later check has overtaken", async () => {

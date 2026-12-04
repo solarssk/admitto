@@ -490,6 +490,23 @@ describe("RegistrationLegalTab: opening a text", () => {
     expect(await screen.findByText("Required texts")).toBeTruthy();
   });
 
+  it("goes back to the list after a delete even when the text has unsaved changes, without asking to discard", async () => {
+    deleteLegalDocument.mockResolvedValue(undefined);
+    const { router } = renderTab();
+    await listLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Privacy notice" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Changed, then deleted" } });
+    fetchLegalDocuments.mockResolvedValue(answer([], [{ ref: "privacy-notice", kind: "privacy_notice", key: null }]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=legal"));
+    expect(screen.queryByRole("dialog", { name: "Discard unsaved changes?" })).toBeNull();
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+  });
+
   it("goes back to the list when the text is deleted, and reads the list again", async () => {
     deleteLegalDocument.mockResolvedValue(undefined);
     renderTab();

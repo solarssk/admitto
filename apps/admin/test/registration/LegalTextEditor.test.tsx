@@ -829,7 +829,7 @@ describe("LegalTextEditor: the HTML view", () => {
     await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
     const view = EditorView.findFromDOM(document.querySelector(".cm-editor") as HTMLElement) as EditorView;
     act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<p>Pasted words</p>" } }));
-    await waitFor(() => expect(previewLegalHtml).toHaveBeenCalledWith("evt-1", "<p>Pasted words</p>"));
+    await waitFor(() => expect(previewLegalHtml).toHaveBeenCalledWith("evt-1", "<p>Pasted words</p>", expect.any(AbortSignal)));
     fireEvent.click(screen.getByRole("radio", { name: "Editor" }));
 
     expect((await tiptap()).getText()).toContain("Pasted words");

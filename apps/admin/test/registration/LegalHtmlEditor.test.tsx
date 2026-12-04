@@ -364,7 +364,7 @@ describe("LegalHtmlEditor: the HTML view", () => {
       await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS);
     });
 
-    expect(previewHtml).toHaveBeenCalledWith("<p>Clean <em>text</em></p>");
+    expect(previewHtml).toHaveBeenCalledWith("<p>Clean <em>text</em></p>", expect.any(AbortSignal));
     expect(lastHtml(onHtml)).toBe("<p>Clean <em>text</em></p>");
     vi.useRealTimers();
   });

@@ -355,6 +355,8 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
       await deleteLegalDocument(eventId, saved.ref);
       setDeleteOpen(false);
       addToast("Text deleted.", "success");
+      // What is deleted has nothing left to save: the guard does not stop the way out.
+      leaving.current = true;
       onDeleted();
     } catch (err) {
       if (handedToSignIn(err)) return;
@@ -391,7 +393,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
                 describedBy={hintId}
                 mode={editorMode(archived, saving)}
                 onHtml={handleHtml}
-                previewHtml={(pasted) => previewLegalHtml(eventId, pasted)}
+                previewHtml={(pasted, signal) => previewLegalHtml(eventId, pasted, signal)}
                 onSourcePending={setSourcePending}
               />
             </Suspense>

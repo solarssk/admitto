@@ -141,7 +141,7 @@ export interface LegalHtmlEditorProps {
   /** Called once the editor is there, and after every change, with the text as it would be sent. */
   onHtml: (html: string) => void;
   /** The server's cleaning of HTML typed in the source view: it stores nothing. */
-  previewHtml: (html: string) => Promise<LegalHtmlPreviewDto>;
+  previewHtml: (html: string, signal: AbortSignal) => Promise<LegalHtmlPreviewDto>;
   /** True while what is typed in the HTML view is not in the editor (being checked, or refused): a save would leave it out. */
   onSourcePending: (pending: boolean) => void;
 }

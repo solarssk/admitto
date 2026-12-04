@@ -2660,8 +2660,8 @@ export async function saveLegalDocument(
 }
 
 /** Cleans pasted HTML with the server's cleaner, as a save does, and says what was removed. Stores nothing. */
-export async function previewLegalHtml(eventId: string, contentHtml: string): Promise<LegalHtmlPreviewDto> {
-  const res = await fetch(`/api/admin/events/${encodeURIComponent(eventId)}/legal-html/preview`, jsonPostInit({ content_html: contentHtml }));
+export async function previewLegalHtml(eventId: string, contentHtml: string, signal?: AbortSignal): Promise<LegalHtmlPreviewDto> {
+  const res = await fetch(`/api/admin/events/${encodeURIComponent(eventId)}/legal-html/preview`, { ...jsonPostInit({ content_html: contentHtml }), signal });
   return parseJson<LegalHtmlPreviewDto>(res);
 }
 

@@ -2,7 +2,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import CodeMirror from "@uiw/react-codemirror";
 import { html } from "@codemirror/lang-html";
 import { EditorView } from "@codemirror/view";
-import { Notice } from "@admitto/ui";
+import { Button, Notice } from "@admitto/ui";
+import { ApiError } from "../api/client.js";
+import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../utils/loading-timing.js";
 import type { LegalHtmlLossDto, LegalHtmlPreviewDto } from "../api/types.js";
 import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
@@ -30,7 +32,7 @@ export interface HtmlSourcePaneProps {
   readOnly: boolean;
   labelledBy: string;
   /** The server's cleaning of the source, as a save does it; nothing is stored. */
-  preview: (html: string) => Promise<LegalHtmlPreviewDto>;
+  preview: (html: string, signal: AbortSignal) => Promise<LegalHtmlPreviewDto>;
   /** The text in the form the editor holds it. */
   settle: (cleanedHtml: string) => string;
   /** The cleaned text, to put in the editor in place of what is there. */
@@ -50,14 +52,43 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
   const [source, setSource] = useState(initialSource);
   const [checked, setChecked] = useState<Checked | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // True when the failed check can be tried again as it is: it did not answer, or the server was not well (a refusal of the text is not).
+  const [retryable, setRetryable] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const latest = useRef(0);
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; html: string } | null>(null);
+  // The check that is out: its deadline, and the means to call the request off.
+  const inflight = useRef<{ timer: ReturnType<typeof setTimeout>; controller: AbortController } | null>(null);
+  const typed = useRef(initialSource);
+
+  function drop() {
+    if (!inflight.current) return;
+    clearTimeout(inflight.current.timer);
+    inflight.current.controller.abort();
+    inflight.current = null;
+  }
 
   async function check(html: string) {
+    drop();
     const turn = ++latest.current;
-    try {
-      const cleaned = await preview(html);
+    const controller = new AbortController();
+    // A check that does not answer in time is an error with a Retry, never a wait without end.
+    const timer = setTimeout(() => {
       if (turn !== latest.current) return;
+      latest.current += 1;
+      drop();
+      setChecked(null);
+      setError(LOAD_TIMEOUT_MESSAGE);
+      setRetryable(true);
+      setRetrying(false);
+      onState("failed");
+    }, LOAD_TIMEOUT_MS);
+    inflight.current = { timer, controller };
+    try {
+      const cleaned = await preview(html, controller.signal);
+      if (turn !== latest.current) return;
+      drop();
+      setRetrying(false);
       const settled = settle(cleaned.content_html);
       setChecked({ removed: cleaned.removed, editorDropsMore: settled !== cleaned.content_html });
       setError(null);
@@ -65,6 +96,9 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
       onState("idle");
     } catch (err) {
       if (turn !== latest.current) return;
+      drop();
+      setRetrying(false);
+      setRetryable(!(err instanceof ApiError && err.status >= 400 && err.status < 500));
       onState("failed");
       if (handedToSignIn(err)) return;
       setChecked(null);
@@ -84,6 +118,7 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
       if (pending.current) clearTimeout(pending.current.timer);
       pending.current = null;
       latest.current += 1;
+      drop();
     },
     [],
   );
@@ -91,8 +126,10 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
   // One function for the life of the editor: a new one reconfigures it (see CODE_EDITOR_BASIC_SETUP).
   const change = useCallback((html: string) => {
     setSource(html);
+    typed.current = html;
     // A check that is out for earlier typing is out of date from this key on.
     latest.current += 1;
+    drop();
     stateRef.current("checking");
     if (pending.current) clearTimeout(pending.current.timer);
     const timer = setTimeout(() => {
@@ -141,6 +178,24 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
           {error && (
             <Notice variant="error" role="alert">
               {error}
+              {retryable && (
+                <>
+                  {" "}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={retrying}
+                    onClick={() => {
+                      // The error stays on screen, with its button busy, until the answer is in.
+                      setRetrying(true);
+                      onState("checking");
+                      void run.current(typed.current);
+                    }}
+                  >
+                    Retry
+                  </Button>
+                </>
+              )}
             </Notice>
           )}
           {removedText !== "" && <Notice variant="warning">{`Removed: ${removedText}. The words inside them stay where there are any.`}</Notice>}
