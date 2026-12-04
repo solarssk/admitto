@@ -132,6 +132,8 @@
   .legal-editor__footer .settings-footer__status {
     order: -1;
     flex: 1 1 100%;
+    /* The same inset as the label of the Back button below it, so the two start on one vertical line. */
+    padding-inline-start: var(--pad-control-x);
   }
 }
 
