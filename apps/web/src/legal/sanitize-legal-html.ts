@@ -206,33 +206,52 @@ const TABLE_PARTS: ReadonlySet<string> = new Set(["table", "thead", "tbody", "tr
  * is lower case and written `<name>`, `</name>` or with the attributes the cleaner writes, and a `<` in text is `&lt;`.
  */
 export function tablesAreWellFormed(cleaned: string): boolean {
+  const tokens = markupTokens(cleaned);
+  if (tokens === null) return false;
   const open: string[] = [];
-  let at = 0;
-  while (at < cleaned.length) {
-    const lt = cleaned.indexOf("<", at);
-    const text = cleaned.slice(at, lt === -1 ? cleaned.length : lt);
-    const top = open[open.length - 1];
-    if (text !== "" && /\S/.test(text) && top !== undefined && TABLE_PARTS.has(top)) return false;
-    if (lt === -1) break;
-    const gt = cleaned.indexOf(">", lt);
-    if (gt === -1) return false;
-    const tag = cleaned.slice(lt + 1, gt);
-    at = gt + 1;
-    if (tag.startsWith("/")) {
+  for (const token of tokens) {
+    if (token.kind === "close") {
       open.pop();
-      continue;
+    } else if (token.kind === "text") {
+      const top = open.at(-1);
+      if (top !== undefined && TABLE_PARTS.has(top) && /\S/.test(token.text)) return false;
+    } else {
+      if (!openTagFitsTable(token.name, open)) return false;
+      if (token.name !== "br" && token.name !== "hr") open.push(token.name);
     }
-    const name = /^[a-z0-9]+/.exec(tag)?.[0];
-    if (name === undefined) return false;
-    if (!openTagFitsTable(name, open)) return false;
-    if (name !== "br" && name !== "hr") open.push(name);
   }
   return true;
 }
 
+type MarkupToken = { kind: "text"; text: string } | { kind: "open"; name: string } | { kind: "close" };
+
+/** The text, the opening tags and the closing tags of cleaned markup in order; null when a tag is not written the way the cleaner writes it. */
+function markupTokens(cleaned: string): MarkupToken[] | null {
+  const tokens: MarkupToken[] = [];
+  let at = 0;
+  while (at < cleaned.length) {
+    const lt = cleaned.indexOf("<", at);
+    const end = lt === -1 ? cleaned.length : lt;
+    if (end > at) tokens.push({ kind: "text", text: cleaned.slice(at, end) });
+    if (lt === -1) break;
+    const gt = cleaned.indexOf(">", lt);
+    if (gt === -1) return null;
+    const tag = cleaned.slice(lt + 1, gt);
+    at = gt + 1;
+    if (tag.startsWith("/")) {
+      tokens.push({ kind: "close" });
+      continue;
+    }
+    const name = /^[a-z0-9]+/.exec(tag)?.[0];
+    if (name === undefined) return null;
+    tokens.push({ kind: "open", name });
+  }
+  return tokens;
+}
+
 /** Whether an element may open where the open elements say it is, as far as tables go. */
 function openTagFitsTable(name: string, open: readonly string[]): boolean {
-  const top = open[open.length - 1];
+  const top = open.at(-1);
   const inTablePart = top !== undefined && TABLE_PARTS.has(top);
   if (name === "table") return !open.includes("table") && !open.includes("p") && !inTablePart;
   if (name === "thead" || name === "tbody") return top === "table";
