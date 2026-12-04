@@ -120,23 +120,34 @@ describe("LegalHtmlEditor: the toolbar", () => {
 
   it("offers the table's own buttons only while the caret is in a table, and Table makes one", () => {
     renderEditor();
-    expect(screen.queryByRole("group", { name: "Table" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete table" })).toBeNull();
 
     fireEvent.click(button("Table"));
 
-    const bar = screen.getByRole("group", { name: "Table" });
+    const bar = screen.getByRole("group", { name: "Text formatting" });
     expect(within(bar).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Heading",
+      "Subheading",
+      "Small heading",
+      "Bold",
+      "Italic",
+      "Bulleted list",
+      "Numbered list",
+      "Quote",
+      "Divider",
+      "Table",
       "Add row below",
       "Add column after",
       "Delete row",
       "Delete column",
       "Delete table",
+      "Link",
     ]);
     expect(isOff(button("Table"))).toBe(true);
 
     fireEvent.click(within(bar).getByRole("button", { name: "Delete table" }));
 
-    expect(screen.queryByRole("group", { name: "Table" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete table" })).toBeNull();
   });
 
   it("marks the buttons that are on: the heading the caret is in", () => {

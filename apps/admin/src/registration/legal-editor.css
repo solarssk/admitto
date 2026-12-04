@@ -163,10 +163,6 @@
   background: var(--primary-tint);
 }
 
-.legal-toolbar--table {
-  margin-top: var(--space-2);
-}
-
 /* A link in the editor is words to edit, not something to click (the editor does not follow it). */
 .legal-editor-surface .ProseMirror a {
   color: var(--text-link);

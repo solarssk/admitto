@@ -277,20 +277,6 @@ function LinkForm({ editor, onClose }: Readonly<{ editor: Editor; onClose: () =>
   );
 }
 
-/** What can be done to the table the caret is in: shown under the toolbar only while it is in one. */
-function TableBar({ editor }: Readonly<{ editor: Editor }>) {
-  return (
-    <fieldset aria-label="Table" className="legal-toolbar legal-toolbar--table">
-      <ToolbarButton label="Add row below" icon="row-insert-bottom" pressed={false} disabled={false} onClick={() => editor.chain().focus().addRowAfter().run()} />
-      <ToolbarButton label="Add column after" icon="column-insert-right" pressed={false} disabled={false} onClick={() => editor.chain().focus().addColumnAfter().run()} />
-      <span className="legal-toolbar__rule" aria-hidden="true" />
-      <ToolbarButton label="Delete row" icon="row-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteRow().run()} />
-      <ToolbarButton label="Delete column" icon="column-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteColumn().run()} />
-      <ToolbarButton label="Delete table" icon="table-off" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteTable().run()} />
-    </fieldset>
-  );
-}
-
 function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled: boolean; lead: ReactNode }>) {
   const [linkOpen, setLinkOpen] = useState(false);
   const active = useEditorState({
@@ -393,6 +379,16 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           disabled={disabled || active.table}
           onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
         />
+        {active.table && !disabled && (
+          <>
+            <span className="legal-toolbar__rule" aria-hidden="true" />
+            <ToolbarButton label="Add row below" icon="row-insert-bottom" pressed={false} disabled={false} onClick={() => editor.chain().focus().addRowAfter().run()} />
+            <ToolbarButton label="Add column after" icon="column-insert-right" pressed={false} disabled={false} onClick={() => editor.chain().focus().addColumnAfter().run()} />
+            <ToolbarButton label="Delete row" icon="row-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteRow().run()} />
+            <ToolbarButton label="Delete column" icon="column-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteColumn().run()} />
+            <ToolbarButton label="Delete table" icon="table-off" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteTable().run()} />
+          </>
+        )}
         <span className="legal-toolbar__rule" aria-hidden="true" />
         <ToolbarButton
           label="Link"
@@ -403,7 +399,6 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
         />
       </fieldset>
       </div>
-      {active.table && !disabled && <TableBar editor={editor} />}
       {linkOpen && !disabled && <LinkForm editor={editor} onClose={closeLink} />}
     </>
   );
