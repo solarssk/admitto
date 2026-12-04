@@ -123,6 +123,7 @@ model Event {
   registration_sso_states      RegistrationSsoState[]
   registration_mails           RegistrationMail[]
   legal_documents              LegalDocument[]
+  legal_document_drafts        LegalDocumentDraft[]
 
   @@index([organization_id])
   @@index([organization_id, archived_at])
@@ -1086,6 +1087,33 @@ model LegalDocument {
   updated_by   String?
   created_at   DateTime  @default(now())
   updated_at   DateTime  @updatedAt
+
+  @@unique([event_id, kind, key])
+}
+
+// The draft of a legal text that is being written (v0.8): what the editor autosaves, on the server so it
+// survives a closed tab and a change of computer. One per (event, kind, key), shared by the staff who
+// manage the event. It is not a published text and never reaches /legal/*; saving the text, or deleting
+// it, removes the draft, and a draft nobody touched for 30 days is no longer served and is purged by the
+// next draft write on the event. Like LegalDocument it is not attendee data (no attendee_id, nothing to erase)
+// and it has no row of its own for a text that was never saved, so it names the text by kind and key.
+// content_html is cleaned by the same sanitiser as a save, and may be blank: a draft is not yet a text.
+// Constraints in migration SQL: LegalDocumentDraft_kind_check, _key_iff_consent, _key_format.
+model LegalDocumentDraft {
+  id              String    @id @default(cuid())
+  event_id        String
+  event           Event     @relation(fields: [event_id], references: [id], onDelete: Cascade)
+  kind            String
+  key             String    @default("")
+  title           String
+  content_html    String    @db.Text
+  // updated_at of the saved text when the draft was last written over it, null for a text not saved yet.
+  // The editor compares it with the saved text to tell that the text changed under the draft.
+  base_updated_at DateTime?
+  // Staff user id (no FK, like LegalDocument.updated_by).
+  updated_by      String?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
 
   @@unique([event_id, kind, key])
 }

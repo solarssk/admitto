@@ -87,3 +87,16 @@ describe("PUT of a text the sanitiser refuses", () => {
     expect(await prisma.legalDocument.count({ where: { event_id: EVENT } })).toBe(1);
   });
 });
+
+describe("PUT of a draft the sanitiser refuses", () => {
+  it("answers 422 legal_document_unsupported and stores no draft", async () => {
+    const res = await app.request(`/api/admin/events/${EVENT}/legal-documents/privacy-notice/draft`, {
+      method: "PUT",
+      headers: { Cookie: adminCookie, ...sameOrigin, "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "Notice", content_html: "<p>NEVER-SETTLES</p>", base_updated_at: null }),
+    });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: "legal_document_unsupported" });
+    expect(await prisma.legalDocumentDraft.count({ where: { event_id: EVENT } })).toBe(0);
+  });
+});
