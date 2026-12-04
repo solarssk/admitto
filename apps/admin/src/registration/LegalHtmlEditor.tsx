@@ -380,6 +380,14 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           disabled={disabled || active.table}
           onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
         />
+        <span className="legal-toolbar__rule" aria-hidden="true" />
+        <ToolbarButton
+          label="Link"
+          icon="link"
+          pressed={active.link || linkOpen}
+          disabled={disabled}
+          onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))}
+        />
         {active.table && !disabled && (
           <>
             <span className="legal-toolbar__rule" aria-hidden="true" />
@@ -390,14 +398,6 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
             <ToolbarButton label="Delete table" icon="table-off" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteTable().run()} />
           </>
         )}
-        <span className="legal-toolbar__rule" aria-hidden="true" />
-        <ToolbarButton
-          label="Link"
-          icon="link"
-          pressed={active.link || linkOpen}
-          disabled={disabled}
-          onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))}
-        />
       </fieldset>
       </div>
       {linkOpen && !disabled && <LinkForm editor={editor} onClose={closeLink} />}
