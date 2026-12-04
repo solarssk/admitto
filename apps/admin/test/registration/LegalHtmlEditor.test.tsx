@@ -387,7 +387,7 @@ describe("LegalHtmlEditor: the HTML view", () => {
     vi.useRealTimers();
   });
 
-  it("stays pending after a refusal, and still lets the person go back to the editor", async () => {
+  it("stays pending after a refusal, and asks before the person goes back to the editor and drops the refused HTML", async () => {
     previewHtml.mockRejectedValue(new ApiError(422, "x", "legal_document_unsupported"));
     const { onSourcePending } = renderEditor();
     await showHtml();
@@ -395,11 +395,24 @@ describe("LegalHtmlEditor: the HTML view", () => {
 
     act(() => cm().dispatch({ changes: { from: 0, to: cm().state.doc.length, insert: "<p>x</p>" } }));
     await act(async () => void (await vi.advanceTimersByTimeAsync(SOURCE_CHECK_DELAY_MS)));
+    vi.useRealTimers();
 
     expect(onSourcePending).toHaveBeenLastCalledWith(true);
+    // The view that is shown is not a way out: clicking it changes nothing.
+    fireEvent.click(within(views()).getByRole("radio", { name: "HTML" }));
+    expect(onSourcePending).toHaveBeenLastCalledWith(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(within(views()).getByRole("radio", { name: "Editor" }));
-    expect(onSourcePending).toHaveBeenLastCalledWith(false);
-    vi.useRealTimers();
+    const dialog = await screen.findByRole("dialog", { name: "Leave the HTML view?" });
+    expect(onSourcePending).toHaveBeenLastCalledWith(true);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(onSourcePending).toHaveBeenLastCalledWith(true);
+    fireEvent.click(within(views()).getByRole("radio", { name: "Editor" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard HTML" }));
+
+    await waitFor(() => expect(onSourcePending).toHaveBeenLastCalledWith(false));
+    expect(button("Bold")).toBeTruthy();
   });
 
   it("says nothing is pending when the editor goes away with the source still open", async () => {

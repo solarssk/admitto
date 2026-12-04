@@ -10,6 +10,7 @@ import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
 import { Button, IconButton, Input, SectionLoader, Tooltip } from "@admitto/ui";
+import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import type { SourceState } from "./HtmlSourcePane.js";
 import type { LegalHtmlPreviewDto } from "../api/types.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
@@ -385,9 +386,22 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
   }, [sourceState]);
   // A new editor (or none) has no typed source behind it.
   useEffect(() => () => onSourcePendingRef.current(false), []);
+  const [leaveAsked, setLeaveAsked] = useState(false);
   function showView(next: EditorView) {
+    // The view that is already shown stays as it is, with what was typed in it.
+    if (next === view) return;
+    // HTML that the check refused is not in the editor: going back to it is the person's word that it can go.
+    if (view === "html" && sourceState === "failed") {
+      setLeaveAsked(true);
+      return;
+    }
     setSourceState("idle");
     setView(next);
+  }
+  function leaveSource() {
+    setLeaveAsked(false);
+    setSourceState("idle");
+    setView("editor");
   }
   const editable = mode === "edit";
   const extensions = useMemo(createLegalEditorExtensions, []);
@@ -446,6 +460,14 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
           </div>
         </>
       )}
+      <ConfirmDialog
+        open={leaveAsked}
+        title="Leave the HTML view?"
+        message="The HTML you typed was not accepted, so it is not in the editor. Going back to the editor drops it."
+        confirmLabel="Discard HTML"
+        onConfirm={leaveSource}
+        onCancel={() => setLeaveAsked(false)}
+      />
     </div>
   );
 }
