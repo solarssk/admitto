@@ -432,7 +432,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   }
 
   const hint = editorHint(saved);
-  const autosaveHint = draftHint(draft.status, draft.onServer);
+  const autosaveHint = draftHint(draft.status, draft.onServer && !sourcePending);
 
   return (
     <div className="legal-editor">

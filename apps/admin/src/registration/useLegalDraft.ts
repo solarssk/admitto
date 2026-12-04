@@ -54,13 +54,21 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   }, []);
 
   // Deleting the copy takes back the acknowledgement of what was written, so the same text typed again is not taken for kept.
+  const [deleting, setDeleting] = useState(0);
   const removeCopy = useCallback(
-    (ref: string) =>
-      deleteLegalDraft(eventId, ref).then(
-        () => setWritten(null),
-        () => undefined,
-      ),
-    [eventId],
+    (ref: string) => {
+      // Until the delete is through, the server may or may not hold the copy: the screen is not taken for kept.
+      setDeleting((n) => n + 1);
+      enqueue(() =>
+        deleteLegalDraft(eventId, ref)
+          .then(
+            () => setWritten(null),
+            () => undefined,
+          )
+          .finally(() => setDeleting((n) => n - 1)),
+      );
+    },
+    [enqueue, eventId],
   );
 
   useEffect(() => {
@@ -95,7 +103,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       if (stored.current) {
         stored.current = false;
         setStatus("idle");
-        enqueue(() => removeCopy(textRef));
+        removeCopy(textRef);
       }
       return undefined;
     }
@@ -119,7 +127,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, lookup, suspended, enqueue, removeCopy]);
 
   // Leaving the page with changes the server does not hold yet: the last of them are sent as the page goes.
-  const onServer = status === "saved" && written !== null && written.title === title && written.html === html;
+  const onServer = deleting === 0 && status === "saved" && written !== null && written.title === title && written.html === html;
   useEffect(() => {
     if (!active || html === null || offer !== null || lookup !== "ready" || suspended || !dirty || onServer) return undefined;
     const send = () => saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt });
@@ -155,17 +163,17 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
         return;
       }
       stored.current = false;
-      enqueue(() => removeCopy(copy.ref));
+      removeCopy(copy.ref);
     },
-    [enqueue, removeCopy],
+    [removeCopy],
   );
 
   /** The changes are given up: the copy goes too. */
   const discard = useCallback(() => {
     stored.current = false;
     setStatus("idle");
-    if (textRef !== null) enqueue(() => removeCopy(textRef));
-  }, [enqueue, removeCopy, textRef]);
+    if (textRef !== null) removeCopy(textRef);
+  }, [removeCopy, textRef]);
 
   return { offer, status, onServer, settle, resume, saved, answerOffer, discard };
 }

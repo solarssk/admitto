@@ -430,6 +430,26 @@ describe("saving and leaving", () => {
     expect(saveLegalDraftOnLeave).toHaveBeenCalledTimes(1);
   });
 
+  it("does not take the screen for kept while the copy is being deleted, even if a write of the same text lands meanwhile", async () => {
+    let finishPut: (value: LegalDocumentDraftDto) => void = () => undefined;
+    let finishDelete: () => void = () => undefined;
+    saveLegalDraft.mockImplementationOnce(() => new Promise((resolve) => (finishPut = resolve)));
+    deleteLegalDraft.mockImplementationOnce(() => new Promise<void>((resolve) => (finishDelete = resolve)));
+    const editor = await openEditor();
+    await type(editor, "<p>Words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    await type(editor, "<p>We keep your data.</p>");
+    await advanceTimers(0);
+    await type(editor, "<p>Words.</p>");
+    await act(async () => finishPut(copy()));
+    await advanceTimers(0);
+
+    window.dispatchEvent(new Event("pagehide"));
+    expect(saveLegalDraftOnLeave).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishDelete());
+  });
+
   it("leaves through Back without a question once the changes are on the server", async () => {
     const editor = await openEditor();
     await type(editor, "<p>Words.</p>");
