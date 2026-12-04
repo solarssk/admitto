@@ -21,8 +21,8 @@ export function LegalTextsList({ controls, rows, missingNames, limits, onAddCons
   const required = rows.filter((row) => row.target.kind !== "consent");
   const consents = rows.filter((row) => row.target.kind === "consent");
   const consentLimitReached = consents.length >= limits.consents;
-  const addButton = (reasonId: string) => (
-    <ArchivedGuard event={event} reasonId={reasonId} disabled={consentLimitReached} tooltip={`This event has reached its limit of ${limits.consents} extra consents.`}>
+  const addButton = (
+    <ArchivedGuard event={event} reasonId="legal-add-consent-reason" disabled={consentLimitReached} tooltip={`This event has reached its limit of ${limits.consents} extra consents.`}>
       {(guard) => (
         <Button variant="secondary" size="sm" icon={<i className="ti ti-plus" aria-hidden="true" />} onClick={onAddConsent} {...guard}>
           Add consent
@@ -53,16 +53,14 @@ export function LegalTextsList({ controls, rows, missingNames, limits, onAddCons
           <LegalTextTable rows={required} showAsked={false} controls={controls} />
         </div>
       </Card>
-      <Card title="Extra consents" className="legal-texts-card" actions={addButton("legal-add-consent-reason")}>
+      <Card title="Extra consents" className="legal-texts-card" actions={addButton}>
         <div className="legal-card-body">
-          <p className="settings-card-intro">Optional checkboxes the form asks guests to tick.</p>
+          <p className="settings-card-intro">Extra checkboxes guests tick on the form, such as photos or a newsletter. Each has its own text, and only a published one can be switched on.</p>
           {consents.length === 0 ? (
             <EmptyState
               className="legal-empty"
               icon={<i className="ti ti-checkbox" aria-hidden="true" />}
               title="No extra consents yet"
-              description="Add one when guests must agree to something beyond the privacy notice and terms, such as photos or a newsletter."
-              action={addButton("legal-add-consent-empty-reason")}
             />
           ) : (
             <LegalTextTable rows={consents} showAsked controls={controls} />
