@@ -144,6 +144,7 @@ describe("LegalHtmlEditor: the toolbar", () => {
       "Link",
     ]);
     expect(isOff(button("Table"))).toBe(true);
+    expect(isOff(button("Divider"))).toBe(true);
 
     fireEvent.click(within(bar).getByRole("button", { name: "Delete table" }));
 

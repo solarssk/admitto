@@ -108,7 +108,8 @@ const LegalRule = Node.create({
   parseHTML: () => [{ tag: "hr" }],
   renderHTML: ({ HTMLAttributes }) => ["hr", mergeAttributes(HTMLAttributes)],
   addCommands() {
-    return { setRule: () => ({ commands }) => commands.insertContent({ type: this.name }) };
+    // A paragraph goes with the rule: after a rule at the end of the text there would be nowhere to click and type.
+    return { setRule: () => ({ commands }) => commands.insertContent([{ type: this.name }, { type: "paragraph" }]) };
   },
 });
 
@@ -371,7 +372,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
         />
-        <ToolbarButton label="Divider" icon="separator-horizontal" pressed={false} disabled={disabled} onClick={() => editor.chain().focus().setRule().run()} />
+        <ToolbarButton label="Divider" icon="separator-horizontal" pressed={false} disabled={disabled || active.table} onClick={() => editor.chain().focus().setRule().run()} />
         <ToolbarButton
           label="Table"
           icon="table"

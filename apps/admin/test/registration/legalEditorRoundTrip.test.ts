@@ -123,6 +123,15 @@ describe("the legal text editor and the server's cleaning", () => {
     expect(sanitizeLegalHtml(written)).toBe(written);
   });
 
+  it("leaves a paragraph after a divider, so there is always somewhere to type below it", () => {
+    const editor = makeEditor("<p>Above</p>");
+    editor.commands.focus("end");
+    editor.commands.setRule();
+
+    expect(editor.state.doc.lastChild?.type.name).toBe("paragraph");
+    expect(serializeLegalEditor(editor)).toBe("<p>Above</p><hr /><p></p>");
+  });
+
   it("writes nothing for a text with no words, whatever markup is left", () => {
     expect(serializeLegalEditor(makeEditor(""))).toBe("");
     expect(serializeLegalEditor(makeEditor("<p></p><p>\u00a0</p><h2></h2>"))).toBe("");

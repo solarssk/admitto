@@ -163,6 +163,34 @@
   background: var(--primary-tint);
 }
 
+/* The caret ProseMirror shows where a click cannot put one (before or after a table or a rule at the edge of the text). */
+.legal-editor-surface .ProseMirror-gapcursor {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  margin: 0;
+}
+
+.legal-editor-surface .ProseMirror-gapcursor::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: -2px;
+  width: 20px;
+  border-top: 1px solid var(--text-primary);
+  animation: legal-gapcursor-blink 1.1s steps(2, start) infinite;
+}
+
+.legal-editor-surface .ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+
+@keyframes legal-gapcursor-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
 /* A link in the editor is words to edit, not something to click (the editor does not follow it). */
 .legal-editor-surface .ProseMirror a {
   color: var(--text-link);
