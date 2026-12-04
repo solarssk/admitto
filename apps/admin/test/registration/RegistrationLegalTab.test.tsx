@@ -455,6 +455,41 @@ describe("RegistrationLegalTab: opening a text", () => {
     expect(screen.queryByText(/Registration cannot be turned on/)).toBeNull();
   });
 
+  it("puts the saved text in the address after the first save of a new consent", async () => {
+    saveLegalDocument.mockImplementation(async (_event: string, ref: string, body: { title: string; content_html: string }) => ({
+      ...doc(ref, { title: body.title }),
+      content_html: body.content_html,
+    }));
+    fetchLegalDocument.mockImplementation(async (_event: string, ref: string) => withContent(doc(ref, { title: "Video" })));
+    const { router } = renderTab();
+    await listLoaded();
+    fireEvent.click(screen.getAllByRole("button", { name: "Add consent" })[0]!);
+    const box = await screen.findByRole("textbox", { name: "Text" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Video" } });
+    act(() => {
+      (box as HTMLElement & { editor: { commands: { setContent: (html: string, options: { emitUpdate: boolean }) => void } } }).editor.commands.setContent("<p>I agree.</p>", { emitUpdate: true });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(saveLegalDocument).toHaveBeenCalled());
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=legal&text=consent-video"));
+  });
+
+  it("closes the text when Discard is chosen from Back, and takes the text out of the address", async () => {
+    const { router } = renderTab();
+    await listLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Edit Event terms" }));
+    await screen.findByRole("textbox", { name: "Text" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Rules of the event" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+
+    await waitFor(() => expect(router.state.location.search).toBe("?tab=legal"));
+    expect(await screen.findByText("Required texts")).toBeTruthy();
+  });
+
   it("goes back to the list when the text is deleted, and reads the list again", async () => {
     deleteLegalDocument.mockResolvedValue(undefined);
     renderTab();

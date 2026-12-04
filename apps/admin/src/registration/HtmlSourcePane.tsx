@@ -91,6 +91,8 @@ export default function HtmlSourcePane({ initialSource, readOnly, labelledBy, pr
   // One function for the life of the editor: a new one reconfigures it (see CODE_EDITOR_BASIC_SETUP).
   const change = useCallback((html: string) => {
     setSource(html);
+    // A check that is out for earlier typing is out of date from this key on.
+    latest.current += 1;
     stateRef.current("checking");
     if (pending.current) clearTimeout(pending.current.timer);
     const timer = setTimeout(() => {

@@ -124,9 +124,12 @@ describe("consentKeyFromTitle", () => {
     expect(consentKeyFromTitle("Zdjęcia", used)).toBe("zdjecia");
   });
 
-  it("gives nothing for a label with no letter or digit", () => {
+  it("gives nothing for no label, and a plain address for a label with no letter or digit a key can be made of", () => {
     expect(consentKeyFromTitle("", used)).toBe("");
-    expect(consentKeyFromTitle("!!!", used)).toBe("");
+    expect(consentKeyFromTitle("   ", used)).toBe("");
+    expect(consentKeyFromTitle("写真への同意", used)).toBe("consent");
+    expect(consentKeyFromTitle("!!!", used)).toBe("consent");
+    expect(consentKeyFromTitle("写真", new Set(["consent"]))).toBe("consent-2");
   });
 
   it("adds a number when the event has a consent with the key", () => {

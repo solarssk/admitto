@@ -491,14 +491,26 @@ describe("LegalTextEditor: a new extra consent", () => {
     expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("photo-2");
   });
 
-  it("cannot be saved when the name has nothing to make an address from", async () => {
+  it("gives a name with nothing to make an address from the plain address, and can be saved", async () => {
     renderEditor(props);
     await textbox();
     await write("I agree.");
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "!!!" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "写真への同意" } });
 
-    expect(screen.getByText(/at least one letter or digit/)).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Page address" }) as HTMLInputElement).value).toBe("consent");
+    expect(isOff(button("Save"))).toBe(false);
+  });
+
+  it("cannot be saved when a hundred addresses with the name are taken", async () => {
+    const taken = new Set(["photo", ...Array.from({ length: 98 }, (_, i) => `photo-${i + 2}`)]);
+    renderEditor({ ...props, usedKeys: taken });
+    await textbox();
+    await write("I agree.");
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "photo" } });
+
+    expect(screen.getByText(/Too many consents have this name/)).toBeTruthy();
     expect(isOff(button("Save"))).toBe(true);
   });
 

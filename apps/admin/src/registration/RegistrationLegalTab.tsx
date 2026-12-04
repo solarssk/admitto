@@ -18,7 +18,7 @@ import { CopyLegalTextsDialog } from "./CopyLegalTextsDialog.js";
 import { LegalTextEditor } from "./LegalTextEditor.js";
 import { LegalTextsList } from "./LegalTextsList.js";
 import { useLegalTextActions } from "./useLegalTextActions.js";
-import { WITHDRAW_COPY, legalTextRows, missingTextName, type LegalTextRow, type LegalTextTarget } from "./legalTexts.js";
+import { CONSENT_REF_PREFIX, WITHDRAW_COPY, consentTarget, legalTextRows, missingTextName, type LegalTextRow, type LegalTextTarget } from "./legalTexts.js";
 import { useAfterFirstAnswer } from "./useAfterFirstAnswer.js";
 
 /** The text open in the editor: one the event has, one it has not written yet, or a consent that is about to be added. */
@@ -56,7 +56,7 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
   const [searchParams, setSearchParams] = useSearchParams();
   const askedRef = searchParams.get(OPEN_TEXT_PARAM);
   const showText = useCallback(
-    (next: OpenText | null) => {
+    (next: OpenText | null, replace = next === null) => {
       setOpen(next);
       setSearchParams(
         (current) => {
@@ -65,7 +65,7 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
           else params.delete(OPEN_TEXT_PARAM);
           return params;
         },
-        { replace: next === null },
+        { replace },
       );
     },
     [setSearchParams],
@@ -143,7 +143,11 @@ function RegistrationLegalBody({ eventId, registrationOn, onChecksStale }: Reado
           usedKeys={new Set(items.flatMap((item) => (item.key === null ? [] : [item.key])))}
           limits={limits}
           onBack={() => showText(null)}
-          onChanged={() => void list.reload()}
+          onChanged={(ref) => {
+            // A new consent that has just been saved is a text like the others: the address names it, so a reload comes back to it.
+            if (open.newConsent) showText({ target: consentTarget(ref.slice(CONSENT_REF_PREFIX.length)), exists: true, newConsent: false }, true);
+            void list.reload();
+          }}
           onDeleted={() => {
             showText(null);
             void list.reload();

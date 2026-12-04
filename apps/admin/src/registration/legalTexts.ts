@@ -19,8 +19,11 @@ export type LegalTextTarget = { ref: string; kind: LegalDocumentKind; key: strin
 export const PRIVACY_NOTICE_TARGET: LegalTextTarget = { ref: "privacy-notice", kind: "privacy_notice", key: null };
 export const EVENT_TERMS_TARGET: LegalTextTarget = { ref: "event-terms", kind: "event_terms", key: null };
 
+/** What a consent's name starts with: the name of the text is this and its key. */
+export const CONSENT_REF_PREFIX = "consent-";
+
 export function consentTarget(key: string): LegalTextTarget {
-  return { ref: `consent-${key}`, kind: "consent", key };
+  return { ref: `${CONSENT_REF_PREFIX}${key}`, kind: "consent", key };
 }
 
 /** What a new text is called until the organiser renames it. A consent has none: its title is the label of its checkbox. */
@@ -89,10 +92,15 @@ function withoutTrailingHyphens(text: string): string {
   return text.slice(0, end);
 }
 
+/** What a name with no letter or digit a key can be made of (written in another alphabet, or only signs) is called in the address. */
+const FALLBACK_CONSENT_KEY = "consent";
+
 /** The key a new consent is saved under, made from the label of its checkbox: `Photo consent` gives `photo-consent`, and a
- * second one with the same label gives `photo-consent-2`. Empty when the label has no letter or digit to make it from. */
+ * second one with the same label gives `photo-consent-2`. A name with nothing to make it from (Japanese, say) gives `consent`,
+ * numbered the same way. Empty for no name, and when a hundred keys are taken. */
 export function consentKeyFromTitle(title: string, usedKeys: ReadonlySet<string>): string {
-  const base = withoutTrailingHyphens(slugifyItemKey(title).replaceAll("_", "-").slice(0, CONSENT_KEY_MAX_CHARS));
+  const made = withoutTrailingHyphens(slugifyItemKey(title).replaceAll("_", "-").slice(0, CONSENT_KEY_MAX_CHARS));
+  const base = made === "" && title.trim() !== "" ? FALLBACK_CONSENT_KEY : made;
   if (base === "" || !usedKeys.has(base)) return base;
   for (let n = 2; n < 100; n++) {
     const suffix = `-${n}`;

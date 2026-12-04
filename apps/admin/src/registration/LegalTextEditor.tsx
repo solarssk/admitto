@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import { Badge, Button, Card, Input, Notice, useToast } from "@admitto/ui";
 import {
@@ -117,7 +117,7 @@ interface FormFieldsProps {
 /** The title of the text and, for a consent, its page address: made from the name while the consent is new, then fixed. */
 function FormFields({ kind, idText, idMissing, title, titleMax, saving, archived, onTitle }: Readonly<FormFieldsProps>) {
   const isConsent = kind === "consent";
-  const labelProblem = idMissing ? "Use at least one letter or digit, so the page can get an address." : undefined;
+  const labelProblem = idMissing ? "Too many consents have this name. Change it a little." : undefined;
   return (
     <div className={isConsent ? "legal-consent-row" : undefined}>
       <Input
@@ -217,7 +217,8 @@ export interface LegalTextFormProps {
   limits: LegalDocumentLimitsDto;
   onBack: () => void;
   /** Something was saved, published, unpublished or deleted: the list behind this reads again. */
-  onChanged: () => void;
+  /** Something was saved, published or unpublished; the ref is the one the text is stored under. */
+  onChanged: (ref: string) => void;
   onDeleted: () => void;
 }
 
@@ -268,9 +269,11 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   const canSave = formState.canSave && !sourcePending;
   const busy = saving || publishing || deleting;
 
+  // Set while the form itself moves the address (Discard, and the first save of a new consent): the guard does not stop that.
+  const leaving = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
+      !leaving.current && dirty && (currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search),
   );
   useEffect(() => {
     if (!dirty) return undefined;
@@ -310,9 +313,16 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
     setSaving(true);
     setChanged(false);
     try {
-      takeSaved(await saveLegalDocument(eventId, ref, { title: title.trim(), content_html: html }), html);
+      const answer = await saveLegalDocument(eventId, ref, { title: title.trim(), content_html: html });
+      takeSaved(answer, html);
       addToast("Text saved.", "success");
-      onChanged();
+      // What was just saved is not unsaved, though the state that says so has not been drawn yet: the address may move to it.
+      leaving.current = true;
+      try {
+        onChanged(answer.ref);
+      } finally {
+        leaving.current = false;
+      }
     } catch (err) {
       if (handedToSignIn(err)) return;
       addToast(operatorApiErrorMessage(err, "Could not save this text."), "error");
@@ -328,7 +338,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
       const answer = saved.published ? await unpublishLegalDocument(eventId, saved.ref) : await publishLegalDocument(eventId, saved.ref);
       setSaved({ ...saved, ...answer });
       addToast(answer.published ? "Text published." : "Text unpublished. Guests can no longer read it.", "success");
-      onChanged();
+      onChanged(saved.ref);
     } catch (err) {
       if (handedToSignIn(err)) return;
       addToast(operatorApiErrorMessage(err, saved.published ? "Could not unpublish this text." : "Could not publish this text."), "error");
@@ -435,6 +445,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
         cancelDialogOpen={discardOpen}
         onCancelDialogConfirm={() => {
           setDiscardOpen(false);
+          leaving.current = true;
           onBack();
         }}
         onCancelDialogDismiss={() => setDiscardOpen(false)}

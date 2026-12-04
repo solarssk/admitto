@@ -127,6 +127,18 @@ describe("HtmlSourcePane", () => {
     expect(onApply).toHaveBeenCalledWith("<p>2</p>");
   });
 
+  it("ignores the answer of a check once more is typed, before the next check has started", async () => {
+    let first: (value: LegalHtmlPreviewDto) => void = () => undefined;
+    const { onApply } = setup(() => new Promise((resolve) => (first = resolve)));
+
+    type("<p>1</p>");
+    await rest();
+    type("<p>2</p>");
+    await act(async () => first({ content_html: "<p>1</p>", removed: [] }));
+
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
   it("ignores a refusal that a later check has overtaken", async () => {
     const rejecters: Array<(reason: unknown) => void> = [];
     const resolvers: Array<(value: LegalHtmlPreviewDto) => void> = [];
