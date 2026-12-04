@@ -3,6 +3,7 @@ import type { Editor } from "@tiptap/core";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
+import { EditorView } from "@codemirror/view";
 import { ToastProvider } from "@admitto/ui";
 import type { EventDto, LegalDocumentDraftDto, LegalDocumentLimitsDto, LegalDocumentWithContentDto } from "../../src/api/types.js";
 import { LegalTextEditor, type LegalTextEditorProps } from "../../src/registration/LegalTextEditor.js";
@@ -448,6 +449,25 @@ describe("saving and leaving", () => {
     expect(saveLegalDraftOnLeave).toHaveBeenCalledTimes(1);
 
     await act(async () => finishDelete());
+  });
+
+  it("stops saying the changes are autosaved while typed HTML source waits for its check", async () => {
+    previewLegalHtml.mockImplementation(() => new Promise(() => undefined));
+    const editor = await openEditor();
+    await type(editor, "<p>A.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(screen.queryByText(/autosaved on the server/)).not.toBeNull();
+
+    // The source pane loads lazily, which needs the real clock.
+    vi.useRealTimers();
+    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
+    await waitFor(() => expect(document.querySelector(".cm-editor")).not.toBeNull());
+    vi.useFakeTimers();
+    const view = EditorView.findFromDOM(document.querySelector(".cm-editor") as HTMLElement) as EditorView;
+    act(() => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "<p>A. B.</p>" } }));
+    await advanceTimers(0);
+
+    expect(screen.queryByText(/autosaved on the server/)).toBeNull();
   });
 
   it("leaves through Back without a question once the changes are on the server", async () => {
