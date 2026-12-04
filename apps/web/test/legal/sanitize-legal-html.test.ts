@@ -839,6 +839,13 @@ describe("describeLegalHtmlLoss", () => {
     ]);
   });
 
+  it("counts a link that the nested-link guard strips of its address through another element, and none that the parser splits itself", () => {
+    expect(describeLegalHtmlLoss('<a href="https://a.example/"><b><a href="https://b.example/">in</a></b></a>')).toEqual([{ kind: "links", count: 1 }]);
+    // A link straight inside a link is closed by the parser: both keep their address, so nothing is lost.
+    expect(describeLegalHtmlLoss('<a href="https://a.example/"><a href="https://b.example/">in</a></a>')).toEqual([]);
+    expect(describeLegalHtmlLoss('<a href="https://a.example/">one</a><a href="https://b.example/">two</a>')).toEqual([]);
+  });
+
   it("counts a link that keeps no safe address, but not a safe one", () => {
     const html = '<a href="https://example.com/ok">ok</a><a href="tel:+48123456789">call</a><a name="x">anchor</a><a href="https://trusted.example@evil.example">x</a>';
     expect(describeLegalHtmlLoss(html)).toEqual([{ kind: "links", count: 3 }]);

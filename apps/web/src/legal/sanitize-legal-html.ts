@@ -211,9 +211,13 @@ const FORMATTING_TAGS: ReadonlySet<string> = new Set(["font", "u", "s", "strike"
  * once per element. Nothing here changes the markup: it only reads it with the cleaner's own parser. */
 export function describeLegalHtmlLoss(raw: string): LegalHtmlLoss[] {
   const counts: Record<LegalHtmlLossKind, number> = { tables: 0, images: 0, embedded_content: 0, formatting: 0, links: 0 };
+  // The cleaner's own nested-link guard runs first, so a link it strips of its address is counted as the link it loses.
+  const nested = withoutNestedLinks();
   sanitizeHtml(dropControlCharacters(toDatabaseText(raw)), {
     ...TEXT_ONLY,
+    onCloseTag: nested.onCloseTag,
     onOpenTag: (name, attribs) => {
+      nested.onOpenTag?.(name, attribs);
       if (TABLE_TAGS.has(name)) counts.tables += 1;
       else if (IMAGE_TAGS.has(name)) counts.images += 1;
       else if (EMBEDDED_TAGS.has(name)) counts.embedded_content += 1;
