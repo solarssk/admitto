@@ -500,6 +500,7 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
   // What the server's cleaning takes out of a page pasted into the editor: told after the paste, which itself goes on at once.
   const [pasteNotice, setPasteNotice] = useState("");
   const pasteTurn = useRef(0);
+  const pasteOwnUpdate = useRef(false);
   const pasteCheck = useRef<AbortController | null>(null);
   function checkPaste(html: string) {
     pasteCheck.current?.abort();
@@ -507,6 +508,11 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
     pasteCheck.current = controller;
     pasteTurn.current += 1;
     const turn = pasteTurn.current;
+    // The paste itself goes on right after this and is one update of the editor, which must not count as a later edit; a paste that changes nothing gives none, so the mark does not outlive this turn of the event loop.
+    pasteOwnUpdate.current = true;
+    setTimeout(() => {
+      pasteOwnUpdate.current = false;
+    }, 0);
     previewRef
       .current(html, controller.signal)
       .then((cleaned) => {
@@ -526,6 +532,9 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
     onCreate: ({ editor: created }) => onHtmlRef.current(serializeLegalEditor(created)),
     onUpdate: ({ editor: changed }) => {
       onHtmlRef.current(serializeLegalEditor(changed));
+      // Any other edit ends the notice for good: a check still on its way must not bring it back for text that is gone.
+      if (pasteOwnUpdate.current) pasteOwnUpdate.current = false;
+      else pasteTurn.current += 1;
       setPasteNotice("");
     },
   });

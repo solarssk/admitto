@@ -112,7 +112,7 @@
   gap: var(--space-4);
 }
 
-/* The way back, the state, then the buttons; on a phone the state is a dot on Save (staff.css). */
+/* The way back, the state, then the buttons; the state is a dot on Save (staff.css). */
 .legal-editor__footer {
   flex-wrap: wrap;
   /* On the line of the words, not the middle of the boxes: the state is smaller than the Back and Save labels beside it. */

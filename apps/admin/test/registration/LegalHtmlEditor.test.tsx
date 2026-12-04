@@ -239,6 +239,21 @@ describe("LegalHtmlEditor: the toolbar", () => {
     expect(screen.queryByText(/Pasted text: removed/)).toBeNull();
   });
 
+  it("does not bring the notice back when the text was changed while the check was on its way", async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    previewHtml.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    renderEditor();
+    const clipboardData = { getData: (type: string) => (type === "text/html" ? "<p>x</p><img>" : ""), types: ["text/html"] };
+
+    fireEvent.paste(screen.getByRole("textbox"), { clipboardData });
+    await waitFor(() => expect(previewHtml).toHaveBeenCalledTimes(1));
+    fireEvent.click(button("Bulleted list"));
+    answer({ content_html: "<p>x</p>", removed: [{ kind: "images", count: 1 }] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.queryByText(/Pasted text: removed/)).toBeNull();
+  });
+
   it("marks the buttons that are on: the heading the caret is in", () => {
     renderEditor();
 
