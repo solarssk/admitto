@@ -7,6 +7,7 @@ import { EditorView } from "@codemirror/view";
 import { ToastProvider } from "@admitto/ui";
 import type { EventDto, LegalDocumentDraftDto, LegalDocumentLimitsDto, LegalDocumentWithContentDto } from "../../src/api/types.js";
 import { LegalTextEditor, type LegalTextEditorProps } from "../../src/registration/LegalTextEditor.js";
+import { LegalDraftConflictError } from "../../src/api/client.js";
 import { LEGAL_DRAFT_DELAY_MS, LEGAL_DRAFT_LOOKUP_RETRY_MS } from "../../src/registration/useLegalDraft.js";
 import { PRIVACY_NOTICE_TARGET, consentTarget } from "../../src/registration/legalTexts.js";
 import { advanceTimers, timeText } from "../test-utils.js";
@@ -66,6 +67,8 @@ const copy = (extra: Partial<LegalDocumentDraftDto> = {}): LegalDocumentDraftDto
   by_me: true,
   by_name: "Ada Admin",
   time_zone: "Europe/Warsaw",
+  revision: 1,
+  draft_id: "draft-1",
   ...extra,
 });
 
@@ -129,6 +132,9 @@ describe("autosaving the text", () => {
       title: "Privacy notice",
       content_html: "<p>A new sentence.</p>",
       base_content_at: SAVED_AT,
+      base_revision: null,
+      base_draft_id: null,
+      editor_id: expect.any(String),
     });
     expect(screen.getByText("Your changes are autosaved on the server. Save to put them in the text.")).toBeTruthy();
   });
@@ -580,6 +586,10 @@ describe("saving and leaving", () => {
       title: "Privacy notice",
       content_html: "<p>Words.</p>",
       base_content_at: SAVED_AT,
+      base_revision: null,
+      base_draft_id: null,
+      leave: true,
+      editor_id: expect.any(String),
     });
   });
 
@@ -591,5 +601,112 @@ describe("saving and leaving", () => {
     window.dispatchEvent(new Event("pagehide"));
 
     expect(saveLegalDraftOnLeave).not.toHaveBeenCalled();
+  });
+});
+
+describe("someone else wrote the copy meanwhile", () => {
+  const theirs = () => copy({ by_me: false, by_name: "Bob Builder", title: "Their title", content_html: "<p>Their words</p>", revision: 4, draft_id: "draft-2" });
+
+  async function conflictOpen() {
+    saveLegalDraft.mockRejectedValueOnce(new LegalDraftConflictError(theirs()));
+    const editor = await openEditor();
+    await type(editor, "<p>My words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    return editor;
+  }
+
+  it("names each write after the revision the previous one answered with", async () => {
+    saveLegalDraft.mockResolvedValue(copy({ revision: 7 }));
+    const editor = await openEditor();
+    await type(editor, "<p>One.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    await type(editor, "<p>Two.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(saveLegalDraft.mock.calls[0][2]).toMatchObject({ base_revision: null, base_draft_id: null });
+    expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ base_revision: 7, base_draft_id: "draft-1" });
+    expect(saveLegalDraft.mock.calls[1][2].editor_id).toBe(saveLegalDraft.mock.calls[0][2].editor_id);
+  });
+
+  it("does not send a write that waited in the queue while the conflict was found", async () => {
+    let refuse!: (error: unknown) => void;
+    saveLegalDraft.mockReturnValueOnce(new Promise((_resolve, reject) => (refuse = reject)));
+    const editor = await openEditor();
+    await type(editor, "<p>One.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    await type(editor, "<p>Two.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+
+    await act(async () => refuse(new LegalDraftConflictError(theirs())));
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Bob Builder autosaved a different version/)).toBeTruthy();
+  });
+
+  it("names another tab of the same person in the warning", async () => {
+    saveLegalDraft.mockRejectedValueOnce(new LegalDraftConflictError(copy({ by_me: true, revision: 4, draft_id: "draft-2" })));
+    const editor = await openEditor();
+    await type(editor, "<p>My words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(screen.getByText(/Another tab of yours autosaved a different version/)).toBeTruthy();
+  });
+
+  it("falls back to a teammate when the author has no name", async () => {
+    saveLegalDraft.mockRejectedValueOnce(new LegalDraftConflictError(copy({ by_me: false, by_name: null, revision: 4, draft_id: "draft-2" })));
+    const editor = await openEditor();
+    await type(editor, "<p>My words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(screen.getByText(/Someone else on your team autosaved a different version/)).toBeTruthy();
+  });
+
+  it("warns who wrote it, stops autosaving and keeps the page from closing quietly", async () => {
+    const editor = await conflictOpen();
+
+    expect(screen.getByText(/Bob Builder autosaved a different version of this text/)).toBeTruthy();
+    expect(screen.queryByText("Your changes are autosaved on the server. Save to put them in the text.")).toBeNull();
+    await type(editor, "<p>More of mine.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS * 2);
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(saveLegalDraftOnLeave).not.toHaveBeenCalled();
+  });
+
+  it("writes the text over their copy once the person keeps theirs of it", async () => {
+    await conflictOpen();
+    saveLegalDraft.mockResolvedValue(copy({ revision: 5 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(screen.queryByText(/autosaved a different version/)).toBeNull();
+    expect(saveLegalDraft).toHaveBeenCalledTimes(2);
+    expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ content_html: "<p>My words.</p>", base_revision: 4, base_draft_id: "draft-2" });
+  });
+
+  it("leaves both choices alone while a save is running", async () => {
+    await conflictOpen();
+    saveLegalDocument.mockReturnValueOnce(new Promise(() => undefined));
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use their version" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+
+    expect(screen.getByText(/Bob Builder autosaved a different version/)).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Privacy notice");
+  });
+
+  it("puts their copy on the screen and builds the next write on its revision", async () => {
+    await conflictOpen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Use their version" }));
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(screen.queryByText(/autosaved a different version/)).toBeNull();
+    expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Their title");
+    expect(saveLegalDraft).toHaveBeenCalledTimes(2);
+    expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ title: "Their title", content_html: "<p>Their words</p>", base_revision: 4, base_draft_id: "draft-2" });
+    expect(screen.getByText("Your changes are autosaved on the server. Save to put them in the text.")).toBeTruthy();
   });
 });

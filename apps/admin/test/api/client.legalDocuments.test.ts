@@ -10,12 +10,14 @@ import {
   publishLegalDocument,
   saveLegalDocument,
   saveLegalDraft,
+  LegalDraftConflictError,
   saveLegalDraftOnLeave,
   unpublishLegalDocument,
 } from "../../src/api/client.js";
 
 function stubFetch(body: unknown, init: { ok?: boolean; status?: number } = {}) {
-  const fetchMock = vi.fn().mockResolvedValue({ ok: init.ok ?? true, status: init.status ?? 200, statusText: "", json: async () => body });
+  const response = { ok: init.ok ?? true, status: init.status ?? 200, statusText: "", json: async () => body, clone: () => response };
+  const fetchMock = vi.fn().mockResolvedValue(response);
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -115,19 +117,35 @@ describe("legal text calls (client)", () => {
   it("writes the autosaved copy with PUT, the title, the HTML and what it was written over", async () => {
     const fetchMock = stubFetch({ ref: "privacy-notice" });
 
-    await saveLegalDraft("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: "2026-10-20T09:00:00.000Z" });
+    await saveLegalDraft("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: "2026-10-20T09:00:00.000Z", base_revision: 2 });
 
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe("/api/admin/events/evt-1/legal-documents/privacy-notice/draft");
     expect(init).toMatchObject({ method: "PUT", credentials: "same-origin" });
-    expect(JSON.parse((init as { body: string }).body)).toEqual({ title: "T", content_html: "<p>x</p>", base_content_at: "2026-10-20T09:00:00.000Z" });
+    expect(JSON.parse((init as { body: string }).body)).toEqual({ title: "T", content_html: "<p>x</p>", base_content_at: "2026-10-20T09:00:00.000Z", base_revision: 2 });
+  });
+
+  it("answers a write over a newer copy with an error that carries that copy", async () => {
+    const theirs = { ref: "privacy-notice", revision: 4 };
+    stubFetch({ error: "legal_draft_conflict", draft: theirs }, { ok: false, status: 409 });
+
+    const error = await saveLegalDraft("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: null, base_revision: null }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(LegalDraftConflictError);
+    expect((error as LegalDraftConflictError).draft).toEqual(theirs);
+  });
+
+  it("keeps any other 409 an ordinary error", async () => {
+    stubFetch({ error: "other" }, { ok: false, status: 409 });
+
+    await expect(saveLegalDraft("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: null, base_revision: null })).rejects.not.toBeInstanceOf(LegalDraftConflictError);
   });
 
   it("writes the copy as the page is left with keepalive, and never rejects", async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error("gone"));
     vi.stubGlobal("fetch", fetchMock);
 
-    saveLegalDraftOnLeave("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: null });
+    saveLegalDraftOnLeave("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: null, base_revision: null, leave: true });
     await Promise.resolve();
 
     const [url, init] = fetchMock.mock.calls[0]!;
