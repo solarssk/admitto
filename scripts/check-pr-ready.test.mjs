@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changelogLinesAdded, checkPullRequest, REQUIRED_SECTIONS, run } from './check-pr-ready.mjs'
+import { changelogLinesAdded, checkPullRequest, REQUIRED_SECTIONS, run, unreleasedRange } from './check-pr-ready.mjs'
 
 const body = REQUIRED_SECTIONS.map((s) => `## ${s}\n\ntext\n`).join('\n')
 const ready = {
@@ -52,16 +52,34 @@ test('dependency bots and release commits are skipped', () => {
   assert.deepEqual(checkPullRequest({ ...ready, title: 'release: v0.9.0', body: '', labels: [] }), [])
 })
 
-test('counts only bullets added by a CHANGELOG.md patch', () => {
-  const patch = ['@@ -1,3 +1,5 @@', '+- Add a thing', '+', ' - old', '-- removed', '+- Fix a thing', '+## [1.0.0]'].join('\n')
-  assert.equal(changelogLinesAdded(patch), 2)
-  assert.equal(changelogLinesAdded(''), 0)
+const changelog = ['# Changelog', '', '## [Unreleased]', '', '### Added', '', '- Add a thing', '', '## [1.0.0] - 2026-01-01', '', '- Old thing'].join('\n')
+
+test('finds the lines of the Unreleased section', () => {
+  assert.deepEqual(unreleasedRange(changelog), { first: 3, last: 8 })
+  assert.deepEqual(unreleasedRange('## [Unreleased]\n- a'), { first: 1, last: 2 })
+  assert.equal(unreleasedRange('## [1.0.0]\n- a'), null)
 })
 
-function fakeGh(pr, { milestones = 1, patch = '+- Add a thing' } = {}) {
+test('counts only bullets a patch adds under Unreleased', () => {
+  const unreleased = ['@@ -5,2 +5,3 @@', ' ### Added', ' ', '+- Add a thing', '+', '-- removed'].join('\n')
+  const older = ['@@ -9,1 +9,2 @@', ' ', '+- Old again'].join('\n')
+  assert.equal(changelogLinesAdded(unreleased, unreleasedRange(changelog)), 1)
+  assert.equal(changelogLinesAdded(older, unreleasedRange(changelog)), 0)
+  assert.equal(changelogLinesAdded(unreleased, null), 0)
+  assert.equal(changelogLinesAdded('', unreleasedRange(changelog)), 0)
+})
+
+test('a bot is skipped whether it is named by gh or by the REST API', () => {
+  for (const author of ['app/dependabot', 'app/renovate', 'dependabot[bot]']) {
+    assert.deepEqual(checkPullRequest({ ...ready, author, body: '', labels: [], assignees: [] }), [], author)
+  }
+})
+
+function fakeGh(pr, { milestones = 1, patch = '@@ -6,0 +7,1 @@\n+- Add a thing' } = {}) {
   return (args) => {
-    if (args[0] === 'pr') return JSON.stringify({ number: 7, title: ready.title, body, author: { login: 'solarssk' }, labels: [{ name: 'type: feature' }, { name: 'area: admin' }], assignees: [{ login: 'solarssk' }], milestone: { title: 'v0.8.0' }, baseRefName: 'main', ...pr })
+    if (args[0] === 'pr') return JSON.stringify({ number: 7, headRefOid: 'abc', title: ready.title, body, author: { login: 'solarssk' }, labels: [{ name: 'type: feature' }, { name: 'area: admin' }], assignees: [{ login: 'solarssk' }], milestone: { title: 'v0.8.0' }, baseRefName: 'main', ...pr })
     if (args[1].includes('milestones')) return String(milestones)
+    if (args[1].includes('contents')) return changelog
     return patch
   }
 }
@@ -86,9 +104,9 @@ test('run reads the CHANGELOG patch of a feature from the files API', () => {
 
 test('without a number the CHANGELOG bullet is read from the local diff, so an unpushed bullet counts', () => {
   const calls = []
-  const git = (args) => { calls.push(args); return '+- Add a thing' }
+  const git = (args) => { calls.push(args); return args[0] === 'diff' ? '@@ -6,0 +7,1 @@\n+- Add a thing' : changelog }
   assert.equal(run(undefined, fakeGh({}, { patch: '' }), git, quiet, quiet), 0)
-  assert.deepEqual(calls, [['diff', 'origin/main...HEAD', '--', 'CHANGELOG.md']])
+  assert.deepEqual(calls, [['diff', 'origin/main...HEAD', '--', 'CHANGELOG.md'], ['show', 'HEAD:CHANGELOG.md']])
 })
 
 test('run passes a branch with no pull request', () => {

@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 export const REQUIRED_SECTIONS = ["Description", "How to test", "What stays / known limitations", "Documentation impact", "Checklist"];
 
 const CHANGELOG_TYPES = /^(feat|fix|security)(\([^)]*\))?!?:/;
-const BOTS = new Set(["dependabot[bot]", "renovate[bot]"]);
+// `gh pr view` names a GitHub App `app/<name>`, the REST API `<name>[bot]`.
+const BOTS = new Set(["dependabot[bot]", "renovate[bot]", "app/dependabot", "app/renovate"]);
 
 /**
  * @param {{title: string, body: string, author: string, labels: string[], assignees: string[], milestone: string | null,
@@ -43,9 +44,32 @@ function runGit(args) {
   return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); // NOSONAR - git is looked up on PATH by design, see the comment above
 }
 
-/** The number of bullets a patch of CHANGELOG.md adds. */
-export function changelogLinesAdded(patch) {
-  return patch.split("\n").filter((line) => /^\+- \S/.test(line)).length;
+/** The first and last line of the `[Unreleased]` section of a CHANGELOG.md, 1-based; null when it has none. */
+export function unreleasedRange(content) {
+  const lines = content.split("\n");
+  const start = lines.findIndex((line) => line.startsWith("## [Unreleased]"));
+  if (start === -1) return null;
+  const next = lines.findIndex((line, i) => i > start && line.startsWith("## ["));
+  return { first: start + 1, last: next === -1 ? lines.length : next };
+}
+
+/** The number of bullets a patch of CHANGELOG.md adds inside `range` (the lines of `[Unreleased]` in the new file). */
+export function changelogLinesAdded(patch, range) {
+  if (range === null) return 0;
+  let line = 0;
+  let added = 0;
+  for (const text of patch.split("\n")) {
+    const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(text);
+    if (hunk) {
+      line = Number(hunk[1]);
+    } else if (text.startsWith("-")) {
+      continue;
+    } else if (text.startsWith("+") || text.startsWith(" ")) {
+      if (text.startsWith("+- ") && /\S/.test(text.slice(3)) && line >= range.first && line <= range.last) added += 1;
+      line += 1;
+    }
+  }
+  return added;
 }
 
 /**
@@ -54,13 +78,17 @@ export function changelogLinesAdded(patch) {
  */
 export function load(number, gh, git) {
   const ref = number === undefined ? [] : [number];
-  const pr = JSON.parse(gh(["pr", "view", ...ref, "--json", "number,title,body,author,labels,assignees,milestone,baseRefName"]));
+  const pr = JSON.parse(gh(["pr", "view", ...ref, "--json", "number,title,body,author,labels,assignees,milestone,baseRefName,headRefOid"]));
   const openMilestones = Number(gh(["api", "repos/{owner}/{repo}/milestones?state=open", "--jq", "length"]));
   // The bullets this pull request adds to CHANGELOG.md come from the files API, because `gh pr diff` refuses a pull request of over 300 files.
-  const patch =
-    number === undefined
-      ? git(["diff", `origin/${pr.baseRefName}...HEAD`, "--", "CHANGELOG.md"])
-      : gh(["api", `repos/{owner}/{repo}/pulls/${pr.number}/files`, "--paginate", "--jq", '.[] | select(.filename == "CHANGELOG.md") | .patch // ""']);
+  const local = number === undefined;
+  const patch = local
+    ? git(["diff", `origin/${pr.baseRefName}...HEAD`, "--", "CHANGELOG.md"])
+    : gh(["api", `repos/{owner}/{repo}/pulls/${pr.number}/files`, "--paginate", "--jq", '.[] | select(.filename == "CHANGELOG.md") | .patch // ""']);
+  // Only a bullet under [Unreleased] counts, so the section is looked up in the CHANGELOG as the pull request leaves it.
+  const changelog = patch.trim() === "" ? "" : local
+    ? git(["show", "HEAD:CHANGELOG.md"])
+    : gh(["api", `repos/{owner}/{repo}/contents/CHANGELOG.md?ref=${pr.headRefOid}`, "-H", "Accept: application/vnd.github.raw"]);
   return {
     number: pr.number,
     title: pr.title,
@@ -70,7 +98,7 @@ export function load(number, gh, git) {
     assignees: pr.assignees.map((a) => a.login),
     milestone: pr.milestone?.title ?? null,
     openMilestones,
-    changelogAdded: changelogLinesAdded(patch),
+    changelogAdded: changelogLinesAdded(patch, unreleasedRange(changelog)),
   };
 }
 
