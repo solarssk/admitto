@@ -17,11 +17,15 @@ test('recognises every form of git push', () => {
     'git -C . push; echo done',
     'git push|cat',
     '(git push)',
+    'git --no-pager -C dir push',
+    'git --git-dir=.git push',
+    'git --git-dir .git push',
+    'git -c push.default=current push',
   ]) assert.equal(isGitPush(command), true, command)
 })
 
 test('leaves other commands alone', () => {
-  for (const command of ['git status', 'git pull', 'git push-all', 'git pushx', 'echo git push', 'gh pr create', 'npm run push', '']) {
+  for (const command of ['git status', 'git pull', 'git push-all', 'git pushx', 'echo git push', 'gh pr create', 'npm run push', '', 'git -c push.default=current status', 'git -C push status', 'git --git-dir push log', 'git -c push.default=simple pull']) {
     assert.equal(isGitPush(command), false, command)
   }
 })
