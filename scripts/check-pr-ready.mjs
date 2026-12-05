@@ -35,8 +35,7 @@ export function checkPullRequest(pr) {
 
 /** Runs `gh`. It is found on PATH on purpose: it lives in different places on a laptop and on a runner, and only fixed arguments reach it. */
 function runGh(args) {
-  // NOSONAR - gh is looked up on PATH by design, see the comment above.
-  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); // NOSONAR - gh is looked up on PATH by design, see the comment above
 }
 
 /** The number of bullets a patch of CHANGELOG.md adds. */
