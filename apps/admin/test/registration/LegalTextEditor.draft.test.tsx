@@ -132,6 +132,7 @@ describe("autosaving the text", () => {
       content_html: "<p>A new sentence.</p>",
       base_content_at: SAVED_AT,
       base_revision: null,
+      editor_id: expect.any(String),
     });
     expect(screen.getByText("Your changes are autosaved on the server. Save to put them in the text.")).toBeTruthy();
   });
@@ -585,6 +586,7 @@ describe("saving and leaving", () => {
       base_content_at: SAVED_AT,
       base_revision: null,
       leave: true,
+      editor_id: expect.any(String),
     });
   });
 
@@ -620,6 +622,7 @@ describe("someone else wrote the copy meanwhile", () => {
 
     expect(saveLegalDraft.mock.calls[0][2]).toMatchObject({ base_revision: null });
     expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ base_revision: 7 });
+    expect(saveLegalDraft.mock.calls[1][2].editor_id).toBe(saveLegalDraft.mock.calls[0][2].editor_id);
   });
 
   it("warns who wrote it, stops autosaving and keeps the page from closing quietly", async () => {

@@ -1596,6 +1596,8 @@ export interface SaveLegalDraftBody extends SaveLegalDocumentBody {
   base_revision: number | null;
   /** Set on the write sent as the page closes. */
   leave?: boolean;
+  /** Names this open editor (one per tab); `leave` is honoured only after this editor's own writes. */
+  editor_id?: string;
 }
 
 /** The mail a request was last queued, as a row of the request list shows it (`last_mail`). */

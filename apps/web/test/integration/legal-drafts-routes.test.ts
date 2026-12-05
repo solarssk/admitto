@@ -223,14 +223,18 @@ describe("saving and reading a draft", () => {
     expect((await put("privacy-notice", { ...DRAFT, base_revision: 7 }, "second")).status).toBe(200);
   });
 
-  it("lets the write made as the page closes follow the writer's own newer writes, but not someone else's", async () => {
-    await put("privacy-notice");
-    await put("privacy-notice", { ...DRAFT, title: "Newer", base_revision: 1 });
+  it("lets the write made as the page closes follow the same editor's newer writes, but not another tab's or someone else's", async () => {
+    await put("privacy-notice", { ...DRAFT, editor_id: "tab-a" });
+    await put("privacy-notice", { ...DRAFT, title: "Newer", base_revision: 1, editor_id: "tab-a" });
 
-    const own = await put("privacy-notice", { ...DRAFT, title: "Leave", base_revision: 1, leave: true });
+    const own = await put("privacy-notice", { ...DRAFT, title: "Leave", base_revision: 1, leave: true, editor_id: "tab-a" });
     expect(own.status).toBe(200);
 
-    const foreign = await put("privacy-notice", { ...DRAFT, title: "Leave of the other", base_revision: 1, leave: true }, "second");
+    const otherTab = await put("privacy-notice", { ...DRAFT, title: "Leave of tab B", base_revision: 1, leave: true, editor_id: "tab-b" });
+    expect(otherTab.status).toBe(409);
+    const unnamed = await put("privacy-notice", { ...DRAFT, title: "Leave of nobody", base_revision: 1, leave: true });
+    expect(unnamed.status).toBe(409);
+    const foreign = await put("privacy-notice", { ...DRAFT, title: "Leave of the other", base_revision: 1, leave: true, editor_id: "tab-a" }, "second");
     expect(foreign.status).toBe(409);
   });
 

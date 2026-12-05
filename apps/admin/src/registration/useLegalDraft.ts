@@ -46,6 +46,9 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   const [conflict, setConflict] = useState<LegalDocumentDraftDto | null>(null);
   // The `revision` of the copy this editor last saw or wrote; null when it knows of none. Every write names it.
   const revision = useRef<number | null>(null);
+  // Names this editor to the server, so a write as the page closes follows only its own writes, not another tab's.
+  const editorId = useRef<string | null>(null);
+  editorId.current ??= crypto.randomUUID();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Set once the text was saved or deleted: a copy that the first look finds late is already gone from the server.
   const gone = useRef(false);
@@ -130,6 +133,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
             content_html: html,
             base_content_at: baseContentAt,
             base_revision: revision.current,
+            editor_id: editorId.current ?? undefined,
           });
           revision.current = row.revision;
           setStatus("saved");
@@ -158,7 +162,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     if (!active || html === null || offer !== null || lookup !== "ready" || suspended || conflict !== null || !dirty || onServer) return undefined;
     // `leave` lets the server accept the write although a slower one of this editor has already moved the revision on.
     const send = () =>
-      saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt, base_revision: revision.current, leave: true });
+      saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt, base_revision: revision.current, leave: true, editor_id: editorId.current ?? undefined });
     window.addEventListener("pagehide", send);
     return () => window.removeEventListener("pagehide", send);
   }, [active, eventId, textRef, title, html, dirty, onServer, offer, lookup, suspended, conflict, baseContentAt]);
