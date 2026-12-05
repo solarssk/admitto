@@ -7,7 +7,13 @@ case "$command" in
   *) exit 0 ;;
 esac
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
-out=$(node scripts/check-pr-ready.mjs 2>&1) && exit 0
+out=$(node scripts/check-pr-ready.mjs 2>&1)
+status=$?
+[ "$status" -eq 0 ] && exit 0
 echo "$out" >&2
-echo "Fix the list above (labels, assignee, milestone, body sections, CHANGELOG), then push again." >&2
-exit 2
+if [ "$status" -eq 1 ]; then
+  echo "Fix the list above (labels, assignee, milestone, body sections, CHANGELOG), then push again." >&2
+  exit 2
+fi
+# The pull request could not be read (no login, no network): say so, but do not stop the push.
+exit 0

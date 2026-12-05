@@ -60,38 +60,55 @@ test('counts only bullets added by a CHANGELOG.md patch', () => {
 
 function fakeGh(pr, { milestones = 1, patch = '+- Add a thing' } = {}) {
   return (args) => {
-    if (args[0] === 'pr') return JSON.stringify({ number: 7, title: ready.title, body, author: { login: 'solarssk' }, labels: [{ name: 'type: feature' }, { name: 'area: admin' }], assignees: [{ login: 'solarssk' }], milestone: { title: 'v0.8.0' }, ...pr })
+    if (args[0] === 'pr') return JSON.stringify({ number: 7, title: ready.title, body, author: { login: 'solarssk' }, labels: [{ name: 'type: feature' }, { name: 'area: admin' }], assignees: [{ login: 'solarssk' }], milestone: { title: 'v0.8.0' }, baseRefName: 'main', ...pr })
     if (args[1].includes('milestones')) return String(milestones)
     return patch
   }
 }
+const noGit = () => { throw new Error('git was not expected') }
+const quiet = () => {}
 
 test('run reports a ready pull request and returns 0', () => {
   const lines = []
-  assert.equal(run('7', fakeGh({}), (l) => lines.push(l)), 0)
+  assert.equal(run('7', fakeGh({}), noGit, (l) => lines.push(l)), 0)
   assert.match(lines[0], /#7 is ready/)
 })
 
 test('run lists what is missing and returns 1', () => {
   const lines = []
-  assert.equal(run('7', fakeGh({ assignees: [], milestone: null }), () => {}, (l) => lines.push(l)), 1)
+  assert.equal(run('7', fakeGh({ assignees: [], milestone: null }), noGit, quiet, (l) => lines.push(l)), 1)
   assert.match(lines.join('\n'), /no assignee[\s\S]*no milestone/)
 })
 
-test('run reads the CHANGELOG patch of a feature', () => {
-  assert.equal(run('7', fakeGh({}, { patch: '' }), () => {}, () => {}), 1)
+test('run reads the CHANGELOG patch of a feature from the files API', () => {
+  assert.equal(run('7', fakeGh({}, { patch: '' }), noGit, quiet, quiet), 1)
 })
 
-test('run passes a branch with no pull request, but not a named one', () => {
-  const missing = () => { throw new Error('no pull requests found') }
+test('without a number the CHANGELOG bullet is read from the local diff, so an unpushed bullet counts', () => {
+  const calls = []
+  const git = (args) => { calls.push(args); return '+- Add a thing' }
+  assert.equal(run(undefined, fakeGh({}, { patch: '' }), git, quiet, quiet), 0)
+  assert.deepEqual(calls, [['diff', 'origin/main...HEAD', '--', 'CHANGELOG.md']])
+})
+
+test('run passes a branch with no pull request', () => {
+  const missing = () => { throw Object.assign(new Error('failed'), { stderr: 'no pull requests found for branch "x"' }) }
   const lines = []
-  assert.equal(run(undefined, missing, (l) => lines.push(l)), 0)
+  assert.equal(run(undefined, missing, noGit, (l) => lines.push(l)), 0)
   assert.match(lines[0], /nothing to check/)
-  assert.throws(() => run('7', missing), /no pull requests found/)
+})
+
+test('run does not take another failure for a missing pull request', () => {
+  const offline = () => { throw Object.assign(new Error('failed'), { stderr: 'error connecting to api.github.com' }) }
+  for (const number of [undefined, '7']) {
+    const errors = []
+    assert.equal(run(number, offline, noGit, quiet, (l) => errors.push(l)), 3)
+    assert.match(errors[0], /could not read the pull request.*api\.github\.com/)
+  }
 })
 
 test('run refuses an argument that is not a number', () => {
   const errors = []
-  assert.equal(run('7 --repo x', fakeGh({}), () => {}, (l) => errors.push(l)), 2)
+  assert.equal(run('7 --repo x', fakeGh({}), noGit, quiet, (l) => errors.push(l)), 2)
   assert.equal(errors.length, 1)
 })

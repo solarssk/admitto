@@ -38,18 +38,29 @@ function runGh(args) {
   return execFileSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); // NOSONAR - gh is looked up on PATH by design, see the comment above
 }
 
+/** Runs `git`, found on PATH like `gh`. */
+function runGit(args) {
+  return execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); // NOSONAR - git is looked up on PATH by design, see the comment above
+}
+
 /** The number of bullets a patch of CHANGELOG.md adds. */
 export function changelogLinesAdded(patch) {
   return patch.split("\n").filter((line) => /^\+- \S/.test(line)).length;
 }
 
-/** Reads one pull request (the one of the current branch when `number` is undefined) with the given `gh` runner. */
-export function load(number, gh) {
+/**
+ * Reads one pull request with the given `gh` runner. Without a number it is the pull request of the current branch, and the
+ * CHANGELOG bullets come from the local diff against its base (`git`), so a bullet that is committed but not pushed yet counts.
+ */
+export function load(number, gh, git) {
   const ref = number === undefined ? [] : [number];
-  const pr = JSON.parse(gh(["pr", "view", ...ref, "--json", "number,title,body,author,labels,assignees,milestone"]));
+  const pr = JSON.parse(gh(["pr", "view", ...ref, "--json", "number,title,body,author,labels,assignees,milestone,baseRefName"]));
   const openMilestones = Number(gh(["api", "repos/{owner}/{repo}/milestones?state=open", "--jq", "length"]));
   // The bullets this pull request adds to CHANGELOG.md come from the files API, because `gh pr diff` refuses a pull request of over 300 files.
-  const patch = gh(["api", `repos/{owner}/{repo}/pulls/${pr.number}/files`, "--paginate", "--jq", '.[] | select(.filename == "CHANGELOG.md") | .patch // ""']);
+  const patch =
+    number === undefined
+      ? git(["diff", `origin/${pr.baseRefName}...HEAD`, "--", "CHANGELOG.md"])
+      : gh(["api", `repos/{owner}/{repo}/pulls/${pr.number}/files`, "--paginate", "--jq", '.[] | select(.filename == "CHANGELOG.md") | .patch // ""']);
   return {
     number: pr.number,
     title: pr.title,
@@ -63,22 +74,24 @@ export function load(number, gh) {
   };
 }
 
-/** Checks one pull request and reports on `out`/`err`; returns the exit code. */
-export function run(number, gh, out = console.log, err = console.error) {
+/** Checks one pull request and reports on `out`/`err`; returns the exit code: 0 ready, 1 not ready, 2 a bad argument, 3 it could not be read. */
+export function run(number, gh, git, out = console.log, err = console.error) {
   if (number !== undefined && !/^\d+$/.test(number)) {
     err("pr:check: the argument is a pull request number.");
     return 2;
   }
   let pr;
   try {
-    pr = load(number, gh);
+    pr = load(number, gh, git);
   } catch (error) {
-    // No pull request for this branch yet: there is nothing to check.
-    if (number === undefined) {
+    const reason = String(error.stderr || error.message);
+    // No pull request for this branch yet: there is nothing to check. Any other failure (no login, no network) is not that.
+    if (number === undefined && /no pull requests found/i.test(reason)) {
       out("pr:check: no pull request for this branch; nothing to check.");
       return 0;
     }
-    throw error;
+    err(`pr:check: could not read the pull request, so it was not checked: ${reason.trim().split("\n")[0]}`);
+    return 3;
   }
   const problems = checkPullRequest(pr);
   if (problems.length === 0) {
@@ -91,5 +104,5 @@ export function run(number, gh, out = console.log, err = console.error) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(run(process.argv[2], runGh));
+  process.exit(run(process.argv[2], runGh, runGit));
 }
