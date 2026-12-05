@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteLegalDraft, fetchLegalDraft, saveLegalDraft, saveLegalDraftOnLeave } from "../api/client.js";
+import { deleteLegalDraft, fetchLegalDraft, LegalDraftConflictError, saveLegalDraft, saveLegalDraftOnLeave } from "../api/client.js";
 import type { LegalDocumentDraftDto } from "../api/types.js";
 
 /** How long the text must stay unchanged before it is autosaved. */
@@ -8,8 +8,8 @@ export const LEGAL_DRAFT_DELAY_MS = 2000;
 /** How long to wait before the look for an existing copy is tried again after it failed. */
 export const LEGAL_DRAFT_LOOKUP_RETRY_MS = 5000;
 
-/** `saved`: the server holds what is on the screen. `failed`: the last autosave did not reach it. */
-export type LegalDraftStatus = "idle" | "saved" | "failed";
+/** `saved`: the server holds what is on the screen. `failed`: the last autosave did not reach it. `conflict`: someone else wrote the copy meanwhile. */
+export type LegalDraftStatus = "idle" | "saved" | "failed" | "conflict";
 
 interface LegalDraftArgs {
   eventId: string;
@@ -28,7 +28,7 @@ interface LegalDraftArgs {
 /**
  * The autosaved copy of a text on the server. On opening it looks for a copy and offers it (`offer`); while the text differs from
  * the saved one it writes the copy after LEGAL_DRAFT_DELAY_MS of quiet, one write at a time; when the text is back to the saved one
- * it removes the copy. `onServer` is true while the server holds exactly what is on the screen. Nothing is written while an offered copy waits for an answer, so the offer is not overwritten. A failed
+ * it removes the copy. `onServer` is true while the server holds exactly what is on the screen. A copy that someone else wrote after the one this editor saw is never overwritten: autosaving stops and `conflict` holds their copy until the person chooses (`keepMine` or `takeTheirs`). Nothing is written while an offered copy waits for an answer, so the offer is not overwritten. A failed
  * read or write is a `failed` status, never an error that stops the writing of the text itself.
  */
 export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, baseContentAt }: Readonly<LegalDraftArgs>) {
@@ -42,6 +42,17 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   const [lookupTry, setLookupTry] = useState(0);
   // Set from the moment a save starts until it ends, so no copy is written over the text that is being saved.
   const [suspended, setSuspended] = useState(false);
+  // The copy that someone else wrote after the one this editor saw; autosaving waits for the person's choice.
+  const [conflict, setConflict] = useState<LegalDocumentDraftDto | null>(null);
+  // The `revision` of the copy this editor last saw or wrote; null when it knows of none. Every write names it.
+  const revision = useRef<number | null>(null);
+  // The `draft_id` of that copy: a copy deleted and written anew restarts at revision 1, so the revision alone is not enough.
+  const draftId = useRef<string | null>(null);
+  // Counts the choices about a conflict or an offered copy: a write queued before one must not be sent after it.
+  const generation = useRef(0);
+  // Names this editor to the server, so a write as the page closes follows only its own writes, not another tab's.
+  const editorId = useRef<string | null>(null);
+  editorId.current ??= crypto.randomUUID();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Set once the text was saved or deleted: a copy that the first look finds late is already gone from the server.
   const gone = useRef(false);
@@ -66,7 +77,11 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       enqueue(() =>
         deleteLegalDraft(eventId, ref)
           .then(
-            () => setWritten(null),
+            () => {
+              revision.current = null;
+              draftId.current = null;
+              setWritten(null);
+            },
             () => undefined,
           )
           .finally(() => setDeleting((n) => n - 1)),
@@ -103,7 +118,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   }, [lookup, lookupTry]);
 
   useEffect(() => {
-    if (!active || html === null || offer !== null || lookup !== "ready" || suspended) return undefined;
+    if (!active || html === null || offer !== null || lookup !== "ready" || suspended || conflict !== null) return undefined;
     if (!dirty) {
       if (stored.current) {
         stored.current = false;
@@ -116,13 +131,31 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       timer.current = null;
       stored.current = true;
       setWriting((n) => n + 1);
+      const queuedIn = generation.current;
       enqueue(async () => {
         try {
-          await saveLegalDraft(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt });
+          // A choice about a conflict was made while this write waited: it holds the text of before the choice.
+          if (generation.current !== queuedIn) return;
+          const row = await saveLegalDraft(eventId, textRef, {
+            title,
+            content_html: html,
+            base_content_at: baseContentAt,
+            base_revision: revision.current,
+            base_draft_id: draftId.current,
+            editor_id: editorId.current ?? undefined,
+          });
+          revision.current = row.revision;
+          draftId.current = row.draft_id;
           setStatus("saved");
           setWritten({ title, html });
-        } catch {
-          setStatus("failed");
+        } catch (error) {
+          if (error instanceof LegalDraftConflictError) {
+            generation.current += 1;
+            setConflict(error.draft);
+            setStatus("conflict");
+          } else {
+            setStatus("failed");
+          }
         } finally {
           setWriting((n) => n - 1);
         }
@@ -132,16 +165,18 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       if (timer.current !== null) clearTimeout(timer.current);
       timer.current = null;
     };
-  }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, lookup, suspended, enqueue, removeCopy]);
+  }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, lookup, suspended, conflict, enqueue, removeCopy]);
 
   // Leaving the page with changes the server does not hold yet: the last of them are sent as the page goes.
   const onServer = deleting === 0 && writing === 0 && status === "saved" && written !== null && written.title === title && written.html === html;
   useEffect(() => {
-    if (!active || html === null || offer !== null || lookup !== "ready" || suspended || !dirty || onServer) return undefined;
-    const send = () => saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt });
+    if (!active || html === null || offer !== null || lookup !== "ready" || suspended || conflict !== null || !dirty || onServer) return undefined;
+    // `leave` lets the server accept the write although a slower one of this editor has already moved the revision on.
+    const send = () =>
+      saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt, base_revision: revision.current, base_draft_id: draftId.current, leave: true, editor_id: editorId.current ?? undefined });
     window.addEventListener("pagehide", send);
     return () => window.removeEventListener("pagehide", send);
-  }, [active, eventId, textRef, title, html, dirty, onServer, offer, lookup, suspended, baseContentAt]);
+  }, [active, eventId, textRef, title, html, dirty, onServer, offer, lookup, suspended, conflict, baseContentAt]);
 
   /** A save starts: the write that waits for its quiet time is cancelled, and none starts until `resume` or `saved`. Resolves when the writes that are out are done. */
   const settle = useCallback(() => {
@@ -157,6 +192,10 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   /** The text was saved: the server dropped the copy with it. */
   const saved = useCallback(() => {
     stored.current = false;
+    revision.current = null;
+    draftId.current = null;
+    generation.current += 1;
+    setConflict(null);
     setSuspended(false);
     setStatus("idle");
     gone.current = true;
@@ -170,6 +209,9 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     (copy: LegalDocumentDraftDto, take: boolean) => {
       setOffer(null);
       if (take) {
+        revision.current = copy.revision;
+        draftId.current = copy.draft_id;
+        generation.current += 1;
         setStatus("saved");
         setWritten({ title: copy.title, html: copy.content_html });
         return;
@@ -183,9 +225,29 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   /** The changes are given up: the copy goes too. */
   const discard = useCallback(() => {
     stored.current = false;
+    setConflict(null);
     setStatus("idle");
     if (textRef !== null) removeCopy(textRef);
   }, [removeCopy, textRef]);
 
-  return { offer, status, onServer, settle, resume, saved, answerOffer, discard };
+  /** The text on the screen is kept: it is written over their copy from here on. */
+  const keepMine = useCallback((copy: LegalDocumentDraftDto) => {
+    revision.current = copy.revision;
+    draftId.current = copy.draft_id;
+    generation.current += 1;
+    setConflict(null);
+    setStatus("idle");
+  }, []);
+
+  /** Their copy is taken: the caller puts it on the screen, and it is what the server holds. */
+  const takeTheirs = useCallback((copy: LegalDocumentDraftDto) => {
+    revision.current = copy.revision;
+    draftId.current = copy.draft_id;
+    generation.current += 1;
+    setConflict(null);
+    setStatus("saved");
+    setWritten({ title: copy.title, html: copy.content_html });
+  }, []);
+
+  return { offer, conflict, status, onServer, settle, resume, saved, answerOffer, discard, keepMine, takeTheirs };
 }
