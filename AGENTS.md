@@ -99,7 +99,7 @@ Follow [.github/pull_request_template.md](.github/pull_request_template.md) exac
 language, no jargon) and **technical changes** (what changed in the code, by area) as separate
 paragraphs - not blended. Describe the diff that actually shipped, not the original plan.
 
-Before handoff: assignee @solarssk, current milestone when it exists, labels - one `type:*`, at least one `area:*`, `prio:*` when obvious.
+Before handoff: assignee @solarssk, current milestone when it exists, labels - one `type:*`, at least one `area:*`, `prio:*` when obvious. `npm run pr:check` verifies this and the body sections and CHANGELOG bullet; a hook runs it before `git push`, and the `PR ready` workflow runs it on the pull request.
 
 ## Changelog and releases
 

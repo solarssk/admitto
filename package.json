@@ -33,7 +33,8 @@
     "worker": "npm run cli -w @admitto/cli -- worker",
     "docs:env": "node scripts/generate-env-dictionary.mjs",
     "docs:check": "node scripts/check-wiki-docs.mjs && node scripts/check-agent-docs.mjs && node scripts/generate-env-dictionary.mjs --check",
-    "docs:pr-check": "node scripts/check-pr-docs-impact.mjs"
+    "docs:pr-check": "node scripts/check-pr-docs-impact.mjs",
+    "pr:check": "node scripts/check-pr-ready.mjs"
   },
   "type": "module",
   "engines": {
