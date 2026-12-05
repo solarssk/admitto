@@ -86,9 +86,12 @@ export function load(number, gh, git) {
     ? git(["diff", `origin/${pr.baseRefName}...HEAD`, "--", "CHANGELOG.md"])
     : gh(["api", `repos/{owner}/{repo}/pulls/${pr.number}/files`, "--paginate", "--jq", '.[] | select(.filename == "CHANGELOG.md") | .patch // ""']);
   // Only a bullet under [Unreleased] counts, so the section is looked up in the CHANGELOG as the pull request leaves it.
-  const changelog = patch.trim() === "" ? "" : local
-    ? git(["show", "HEAD:CHANGELOG.md"])
-    : gh(["api", `repos/{owner}/{repo}/contents/CHANGELOG.md?ref=${pr.headRefOid}`, "-H", "Accept: application/vnd.github.raw"]);
+  let changelog = "";
+  if (patch.trim() !== "") {
+    changelog = local
+      ? git(["show", "HEAD:CHANGELOG.md"])
+      : gh(["api", `repos/{owner}/{repo}/contents/CHANGELOG.md?ref=${pr.headRefOid}`, "-H", "Accept: application/vnd.github.raw"]);
+  }
   return {
     number: pr.number,
     title: pr.title,
