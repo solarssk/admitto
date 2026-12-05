@@ -223,6 +223,19 @@ describe("saving and reading a draft", () => {
     expect((await put("privacy-notice", { ...DRAFT, base_revision: 7 }, "second")).status).toBe(200);
   });
 
+  it("refuses a write built on a copy that was written anew under the same key, although the revision matches", async () => {
+    const old = (await (await put("privacy-notice")).json()) as { draft_id: string };
+    await prisma.legalDocumentDraft.deleteMany({ where: { event_id: EVENT } });
+    const fresh = (await (await put("privacy-notice", { ...DRAFT, title: "Fresh" }, "second")).json()) as { draft_id: string; revision: number };
+    expect(fresh.revision).toBe(1);
+    expect(fresh.draft_id).not.toBe(old.draft_id);
+
+    const stale = await put("privacy-notice", { ...DRAFT, title: "Stale", base_revision: 1, base_draft_id: old.draft_id });
+    expect(stale.status).toBe(409);
+    const right = await put("privacy-notice", { ...DRAFT, title: "Right", base_revision: 1, base_draft_id: fresh.draft_id });
+    expect(right.status).toBe(200);
+  });
+
   it("lets the write made as the page closes follow the same editor's newer writes, but not another tab's or someone else's", async () => {
     await put("privacy-notice", { ...DRAFT, editor_id: "tab-a" });
     await put("privacy-notice", { ...DRAFT, title: "Newer", base_revision: 1, editor_id: "tab-a" });

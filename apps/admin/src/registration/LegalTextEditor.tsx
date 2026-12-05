@@ -246,21 +246,23 @@ function DraftOffer({ draft, outdated, onRestore, onDiscard }: Readonly<DraftOff
 
 interface DraftConflictProps {
   draft: LegalDocumentDraftDto;
+  /** A save, a publish or a delete is running: the choices would change the text under it. */
+  busy: boolean;
   onKeepMine: () => void;
   onTakeTheirs: () => void;
 }
 
 /** Someone else autosaved this text after the copy this editor saw: nothing is written until the person chooses. */
-function DraftConflict({ draft, onKeepMine, onTakeTheirs }: Readonly<DraftConflictProps>) {
+function DraftConflict({ draft, busy, onKeepMine, onTakeTheirs }: Readonly<DraftConflictProps>) {
   return (
     <Notice
       variant="warning"
       action={
         <>
-          <Button size="sm" variant="secondary" onClick={onTakeTheirs}>
+          <Button size="sm" variant="secondary" aria-disabled={busy} onClick={() => !busy && onTakeTheirs()}>
             Use their version
           </Button>
-          <Button size="sm" variant="ghost" onClick={onKeepMine}>
+          <Button size="sm" variant="ghost" aria-disabled={busy} onClick={() => !busy && onKeepMine()}>
             Keep mine
           </Button>
         </>
@@ -489,7 +491,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
             />
           )}
           {draft.conflict !== null && (
-            <DraftConflict draft={draft.conflict} onKeepMine={() => draft.keepMine(draft.conflict!)} onTakeTheirs={() => takeTheirs(draft.conflict!)} />
+            <DraftConflict draft={draft.conflict} busy={busy} onKeepMine={() => draft.keepMine(draft.conflict!)} onTakeTheirs={() => takeTheirs(draft.conflict!)} />
           )}
           <FormFields
             kind={target.kind}

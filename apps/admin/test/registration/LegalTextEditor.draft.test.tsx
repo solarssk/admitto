@@ -68,6 +68,7 @@ const copy = (extra: Partial<LegalDocumentDraftDto> = {}): LegalDocumentDraftDto
   by_name: "Ada Admin",
   time_zone: "Europe/Warsaw",
   revision: 1,
+  draft_id: "draft-1",
   ...extra,
 });
 
@@ -132,6 +133,7 @@ describe("autosaving the text", () => {
       content_html: "<p>A new sentence.</p>",
       base_content_at: SAVED_AT,
       base_revision: null,
+      base_draft_id: null,
       editor_id: expect.any(String),
     });
     expect(screen.getByText("Your changes are autosaved on the server. Save to put them in the text.")).toBeTruthy();
@@ -585,6 +587,7 @@ describe("saving and leaving", () => {
       content_html: "<p>Words.</p>",
       base_content_at: SAVED_AT,
       base_revision: null,
+      base_draft_id: null,
       leave: true,
       editor_id: expect.any(String),
     });
@@ -602,7 +605,7 @@ describe("saving and leaving", () => {
 });
 
 describe("someone else wrote the copy meanwhile", () => {
-  const theirs = () => copy({ by_me: false, by_name: "Bob Builder", title: "Their title", content_html: "<p>Their words</p>", revision: 4 });
+  const theirs = () => copy({ by_me: false, by_name: "Bob Builder", title: "Their title", content_html: "<p>Their words</p>", revision: 4, draft_id: "draft-2" });
 
   async function conflictOpen() {
     saveLegalDraft.mockRejectedValueOnce(new LegalDraftConflictError(theirs()));
@@ -620,9 +623,26 @@ describe("someone else wrote the copy meanwhile", () => {
     await type(editor, "<p>Two.</p>");
     await advanceTimers(LEGAL_DRAFT_DELAY_MS);
 
-    expect(saveLegalDraft.mock.calls[0][2]).toMatchObject({ base_revision: null });
-    expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ base_revision: 7 });
+    expect(saveLegalDraft.mock.calls[0][2]).toMatchObject({ base_revision: null, base_draft_id: null });
+    expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ base_revision: 7, base_draft_id: "draft-1" });
     expect(saveLegalDraft.mock.calls[1][2].editor_id).toBe(saveLegalDraft.mock.calls[0][2].editor_id);
+  });
+
+  it("does not send a write that waited in the queue while the conflict was found", async () => {
+    let refuse!: (error: unknown) => void;
+    saveLegalDraft.mockReturnValueOnce(new Promise((_resolve, reject) => (refuse = reject)));
+    const editor = await openEditor();
+    await type(editor, "<p>One.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    await type(editor, "<p>Two.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+
+    await act(async () => refuse(new LegalDraftConflictError(theirs())));
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+
+    expect(saveLegalDraft).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Bob Builder autosaved a different version/)).toBeTruthy();
   });
 
   it("warns who wrote it, stops autosaving and keeps the page from closing quietly", async () => {
@@ -646,7 +666,19 @@ describe("someone else wrote the copy meanwhile", () => {
 
     expect(screen.queryByText(/autosaved a different version/)).toBeNull();
     expect(saveLegalDraft).toHaveBeenCalledTimes(2);
-    expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ content_html: "<p>My words.</p>", base_revision: 4 });
+    expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ content_html: "<p>My words.</p>", base_revision: 4, base_draft_id: "draft-2" });
+  });
+
+  it("leaves both choices alone while a save is running", async () => {
+    await conflictOpen();
+    saveLegalDocument.mockReturnValueOnce(new Promise(() => undefined));
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use their version" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+
+    expect(screen.getByText(/Bob Builder autosaved a different version/)).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Privacy notice");
   });
 
   it("puts their copy on the screen and builds the next write on its revision", async () => {
@@ -658,7 +690,7 @@ describe("someone else wrote the copy meanwhile", () => {
     expect(screen.queryByText(/autosaved a different version/)).toBeNull();
     expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Their title");
     expect(saveLegalDraft).toHaveBeenCalledTimes(2);
-    expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ title: "Their title", content_html: "<p>Their words</p>", base_revision: 4 });
+    expect(saveLegalDraft.mock.calls[1][2]).toMatchObject({ title: "Their title", content_html: "<p>Their words</p>", base_revision: 4, base_draft_id: "draft-2" });
     expect(screen.getByText("Your changes are autosaved on the server. Save to put them in the text.")).toBeTruthy();
   });
 });

@@ -46,6 +46,10 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   const [conflict, setConflict] = useState<LegalDocumentDraftDto | null>(null);
   // The `revision` of the copy this editor last saw or wrote; null when it knows of none. Every write names it.
   const revision = useRef<number | null>(null);
+  // The `draft_id` of that copy: a copy deleted and written anew restarts at revision 1, so the revision alone is not enough.
+  const draftId = useRef<string | null>(null);
+  // Counts the choices about a conflict or an offered copy: a write queued before one must not be sent after it.
+  const generation = useRef(0);
   // Names this editor to the server, so a write as the page closes follows only its own writes, not another tab's.
   const editorId = useRef<string | null>(null);
   editorId.current ??= crypto.randomUUID();
@@ -75,6 +79,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
           .then(
             () => {
               revision.current = null;
+              draftId.current = null;
               setWritten(null);
             },
             () => undefined,
@@ -126,20 +131,26 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       timer.current = null;
       stored.current = true;
       setWriting((n) => n + 1);
+      const queuedIn = generation.current;
       enqueue(async () => {
         try {
+          // A choice about a conflict was made while this write waited: it holds the text of before the choice.
+          if (generation.current !== queuedIn) return;
           const row = await saveLegalDraft(eventId, textRef, {
             title,
             content_html: html,
             base_content_at: baseContentAt,
             base_revision: revision.current,
+            base_draft_id: draftId.current,
             editor_id: editorId.current ?? undefined,
           });
           revision.current = row.revision;
+          draftId.current = row.draft_id;
           setStatus("saved");
           setWritten({ title, html });
         } catch (error) {
           if (error instanceof LegalDraftConflictError) {
+            generation.current += 1;
             setConflict(error.draft);
             setStatus("conflict");
           } else {
@@ -162,7 +173,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     if (!active || html === null || offer !== null || lookup !== "ready" || suspended || conflict !== null || !dirty || onServer) return undefined;
     // `leave` lets the server accept the write although a slower one of this editor has already moved the revision on.
     const send = () =>
-      saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt, base_revision: revision.current, leave: true, editor_id: editorId.current ?? undefined });
+      saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt, base_revision: revision.current, base_draft_id: draftId.current, leave: true, editor_id: editorId.current ?? undefined });
     window.addEventListener("pagehide", send);
     return () => window.removeEventListener("pagehide", send);
   }, [active, eventId, textRef, title, html, dirty, onServer, offer, lookup, suspended, conflict, baseContentAt]);
@@ -182,6 +193,8 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   const saved = useCallback(() => {
     stored.current = false;
     revision.current = null;
+    draftId.current = null;
+    generation.current += 1;
     setConflict(null);
     setSuspended(false);
     setStatus("idle");
@@ -197,6 +210,8 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       setOffer(null);
       if (take) {
         revision.current = copy.revision;
+        draftId.current = copy.draft_id;
+        generation.current += 1;
         setStatus("saved");
         setWritten({ title: copy.title, html: copy.content_html });
         return;
@@ -218,6 +233,8 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   /** The text on the screen is kept: it is written over their copy from here on. */
   const keepMine = useCallback((copy: LegalDocumentDraftDto) => {
     revision.current = copy.revision;
+    draftId.current = copy.draft_id;
+    generation.current += 1;
     setConflict(null);
     setStatus("idle");
   }, []);
@@ -225,6 +242,8 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   /** Their copy is taken: the caller puts it on the screen, and it is what the server holds. */
   const takeTheirs = useCallback((copy: LegalDocumentDraftDto) => {
     revision.current = copy.revision;
+    draftId.current = copy.draft_id;
+    generation.current += 1;
     setConflict(null);
     setStatus("saved");
     setWritten({ title: copy.title, html: copy.content_html });
