@@ -105,8 +105,21 @@ function call(url: string, method: string, who: Who | "nobody" = "first", body?:
   });
 }
 
-const DRAFT = { title: "Privacy notice", content_html: "<p>Half a sentence</p>", base_content_at: null, base_revision: null };
-const put = (ref: string, body: unknown = DRAFT, who: Who = "first", eventId = EVENT) => call(path(eventId, ref), "PUT", who, body);
+const DRAFT = { title: "Privacy notice", content_html: "<p>Half a sentence</p>", base_content_at: null, base_revision: null, base_draft_id: null };
+/** The `draft_id` of the copy a write is built on, as the editor would hold it. */
+async function copyId(ref: string, eventId: string): Promise<string | null> {
+  const consent = ref.startsWith("consent-");
+  const kind = consent ? "consent" : ref.replaceAll("-", "_");
+  const row = await prisma.legalDocumentDraft.findFirst({ where: { event_id: eventId, kind, key: consent ? ref.slice(8) : "" } });
+  return row?.id ?? null;
+}
+
+// A write that names a revision is built on the copy that is there now, unless the test names another one.
+const put = async (ref: string, body: unknown = DRAFT, who: Who = "first", eventId = EVENT) => {
+  const sent = body as { base_revision?: number | null; base_draft_id?: string | null };
+  const withId = sent.base_revision != null && sent.base_draft_id === null ? { ...sent, base_draft_id: await copyId(ref, eventId) } : body;
+  return call(path(eventId, ref), "PUT", who, withId);
+};
 
 describe("who may use the draft routes", () => {
   const routes: [string, string][] = [["GET", ""], ["PUT", ""], ["DELETE", ""]];
@@ -154,7 +167,7 @@ describe("saving and reading a draft", () => {
   });
 
   it("allows a blank title and a blank body: a draft is not yet a text", async () => {
-    const res = await put("event-terms", { title: "  ", content_html: "", base_content_at: null, base_revision: null });
+    const res = await put("event-terms", { title: "  ", content_html: "", base_content_at: null, base_revision: null, base_draft_id: null });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ title: "", content_html: "" });
   });
@@ -183,7 +196,7 @@ describe("saving and reading a draft", () => {
       app.request(path(EVENT, "privacy-notice"), {
         method: "PUT",
         headers: { Cookie: cookie.first, Origin: "http://localhost", "Content-Type": "application/json", "x-client-timezone": zone },
-        body: JSON.stringify({ ...DRAFT, base_revision: revision }),
+        body: JSON.stringify({ ...DRAFT, base_revision: revision, base_draft_id: revision === null ? null : await copyId("privacy-notice", EVENT) }),
       });
       const dto = (await res.json()) as { revision: number };
       revision = dto.revision;
@@ -234,6 +247,11 @@ describe("saving and reading a draft", () => {
     expect(stale.status).toBe(409);
     const right = await put("privacy-notice", { ...DRAFT, title: "Right", base_revision: 1, base_draft_id: fresh.draft_id });
     expect(right.status).toBe(200);
+  });
+
+  it("refuses a write that does not say which copy it was built on", async () => {
+    const { base_draft_id: _unused, ...withoutId } = DRAFT;
+    expect((await put("privacy-notice", withoutId)).status).toBe(400);
   });
 
   it("lets the write made as the page closes follow the same editor's newer writes, but not another tab's or someone else's", async () => {

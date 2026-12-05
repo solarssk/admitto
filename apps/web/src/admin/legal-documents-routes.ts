@@ -413,7 +413,7 @@ const draftBodySchema = z
     /** The `revision` of the copy the writer last saw; null when it saw none. A write over a newer revision is a conflict. */
     base_revision: z.number().int().min(1).nullable(),
     /** The `draft_id` of that copy: a copy purged and written anew starts at revision 1 again, so the id tells the two apart. */
-    base_draft_id: z.string().min(1).max(64).nullable().optional(),
+    base_draft_id: z.string().min(1).max(64).nullable(),
     /** Sent as the page is closed: it follows the writer's own newer writes that are still on their way. */
     leave: z.boolean().optional(),
     /** Names the open editor (one per tab): `leave` follows only the writes of the same editor. */
@@ -523,7 +523,7 @@ export async function handlePutLegalDraft(c: Context, db: PrismaClient): Promise
         parsed.data.editor_id !== undefined &&
         existing?.updated_by === actor.operator &&
         existing.updated_by_editor === parsed.data.editor_id;
-      const staleCopy = parsed.data.base_draft_id !== undefined && existing?.id !== parsed.data.base_draft_id;
+      const staleCopy = existing?.id !== parsed.data.base_draft_id;
       if (existing && !followsOwnWrites && (existing.revision !== parsed.data.base_revision || staleCopy)) return { kind: "conflict", row: existing } as const;
       if (!existing && target.doc.kind === "consent") {
         const drafts = await tx.legalDocumentDraft.count({ where: { event_id: target.eventId, kind: "consent" } });

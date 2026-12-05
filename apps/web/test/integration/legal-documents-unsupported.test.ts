@@ -93,7 +93,7 @@ describe("PUT of a draft the sanitiser refuses", () => {
     const res = await app.request(`/api/admin/events/${EVENT}/legal-documents/privacy-notice/draft`, {
       method: "PUT",
       headers: { Cookie: adminCookie, ...sameOrigin, "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "Notice", content_html: "<p>NEVER-SETTLES</p>", base_content_at: null, base_revision: null }),
+      body: JSON.stringify({ title: "Notice", content_html: "<p>NEVER-SETTLES</p>", base_content_at: null, base_revision: null, base_draft_id: null }),
     });
     expect(res.status).toBe(422);
     expect(await res.json()).toEqual({ error: "legal_document_unsupported" });

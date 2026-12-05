@@ -1597,7 +1597,7 @@ export interface SaveLegalDraftBody extends SaveLegalDocumentBody {
   /** The `revision` of the copy this editor last saw; null when it saw none. A newer copy answers a conflict. */
   base_revision: number | null;
   /** The `draft_id` of that copy; null when it saw none. */
-  base_draft_id?: string | null;
+  base_draft_id: string | null;
   /** Set on the write sent as the page closes. */
   leave?: boolean;
   /** Names this open editor (one per tab); `leave` is honoured only after this editor's own writes. */
