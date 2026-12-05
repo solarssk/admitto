@@ -645,6 +645,22 @@ describe("someone else wrote the copy meanwhile", () => {
     expect(screen.getByText(/Bob Builder autosaved a different version/)).toBeTruthy();
   });
 
+  it("names another tab of the same person in the warning", async () => {
+    saveLegalDraft.mockRejectedValueOnce(new LegalDraftConflictError(copy({ by_me: true, revision: 4, draft_id: "draft-2" })));
+    const editor = await openEditor();
+    await type(editor, "<p>My words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(screen.getByText(/Another tab of yours autosaved a different version/)).toBeTruthy();
+  });
+
+  it("falls back to a teammate when the author has no name", async () => {
+    saveLegalDraft.mockRejectedValueOnce(new LegalDraftConflictError(copy({ by_me: false, by_name: null, revision: 4, draft_id: "draft-2" })));
+    const editor = await openEditor();
+    await type(editor, "<p>My words.</p>");
+    await advanceTimers(LEGAL_DRAFT_DELAY_MS);
+    expect(screen.getByText(/Someone else on your team autosaved a different version/)).toBeTruthy();
+  });
+
   it("warns who wrote it, stops autosaving and keeps the page from closing quietly", async () => {
     const editor = await conflictOpen();
 

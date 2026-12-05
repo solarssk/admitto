@@ -51,8 +51,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
   // Counts the choices about a conflict or an offered copy: a write queued before one must not be sent after it.
   const generation = useRef(0);
   // Names this editor to the server, so a write as the page closes follows only its own writes, not another tab's.
-  const editorId = useRef<string | null>(null);
-  editorId.current ??= crypto.randomUUID();
+  const [editorId] = useState(() => crypto.randomUUID());
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Set once the text was saved or deleted: a copy that the first look finds late is already gone from the server.
   const gone = useRef(false);
@@ -142,7 +141,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
             base_content_at: baseContentAt,
             base_revision: revision.current,
             base_draft_id: draftId.current,
-            editor_id: editorId.current ?? undefined,
+            editor_id: editorId,
           });
           revision.current = row.revision;
           draftId.current = row.draft_id;
@@ -165,7 +164,7 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
       if (timer.current !== null) clearTimeout(timer.current);
       timer.current = null;
     };
-  }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, lookup, suspended, conflict, enqueue, removeCopy]);
+  }, [active, eventId, textRef, title, html, dirty, baseContentAt, offer, lookup, suspended, conflict, editorId, enqueue, removeCopy]);
 
   // Leaving the page with changes the server does not hold yet: the last of them are sent as the page goes.
   const onServer = deleting === 0 && writing === 0 && status === "saved" && written !== null && written.title === title && written.html === html;
@@ -173,10 +172,10 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
     if (!active || html === null || offer !== null || lookup !== "ready" || suspended || conflict !== null || !dirty || onServer) return undefined;
     // `leave` lets the server accept the write although a slower one of this editor has already moved the revision on.
     const send = () =>
-      saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt, base_revision: revision.current, base_draft_id: draftId.current, leave: true, editor_id: editorId.current ?? undefined });
+      saveLegalDraftOnLeave(eventId, textRef, { title, content_html: html, base_content_at: baseContentAt, base_revision: revision.current, base_draft_id: draftId.current, leave: true, editor_id: editorId });
     window.addEventListener("pagehide", send);
     return () => window.removeEventListener("pagehide", send);
-  }, [active, eventId, textRef, title, html, dirty, onServer, offer, lookup, suspended, conflict, baseContentAt]);
+  }, [active, eventId, textRef, title, html, dirty, onServer, offer, lookup, suspended, conflict, baseContentAt, editorId]);
 
   /** A save starts: the write that waits for its quiet time is cancelled, and none starts until `resume` or `saved`. Resolves when the writes that are out are done. */
   const settle = useCallback(() => {
