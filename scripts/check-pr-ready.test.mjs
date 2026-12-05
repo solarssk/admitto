@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changelogLinesAdded, checkPullRequest, REQUIRED_SECTIONS } from './check-pr-ready.mjs'
+import { changelogLinesAdded, checkPullRequest, REQUIRED_SECTIONS, run } from './check-pr-ready.mjs'
 
 const body = REQUIRED_SECTIONS.map((s) => `## ${s}\n\ntext\n`).join('\n')
 const ready = {
@@ -56,4 +56,42 @@ test('counts only bullets added by a CHANGELOG.md patch', () => {
   const patch = ['@@ -1,3 +1,5 @@', '+- Add a thing', '+', ' - old', '-- removed', '+- Fix a thing', '+## [1.0.0]'].join('\n')
   assert.equal(changelogLinesAdded(patch), 2)
   assert.equal(changelogLinesAdded(''), 0)
+})
+
+function fakeGh(pr, { milestones = 1, patch = '+- Add a thing' } = {}) {
+  return (args) => {
+    if (args[0] === 'pr') return JSON.stringify({ number: 7, title: ready.title, body, author: { login: 'solarssk' }, labels: [{ name: 'type: feature' }, { name: 'area: admin' }], assignees: [{ login: 'solarssk' }], milestone: { title: 'v0.8.0' }, ...pr })
+    if (args[1].includes('milestones')) return String(milestones)
+    return patch
+  }
+}
+
+test('run reports a ready pull request and returns 0', () => {
+  const lines = []
+  assert.equal(run('7', fakeGh({}), (l) => lines.push(l)), 0)
+  assert.match(lines[0], /#7 is ready/)
+})
+
+test('run lists what is missing and returns 1', () => {
+  const lines = []
+  assert.equal(run('7', fakeGh({ assignees: [], milestone: null }), () => {}, (l) => lines.push(l)), 1)
+  assert.match(lines.join('\n'), /no assignee[\s\S]*no milestone/)
+})
+
+test('run reads the CHANGELOG patch of a feature', () => {
+  assert.equal(run('7', fakeGh({}, { patch: '' }), () => {}, () => {}), 1)
+})
+
+test('run passes a branch with no pull request, but not a named one', () => {
+  const missing = () => { throw new Error('no pull requests found') }
+  const lines = []
+  assert.equal(run(undefined, missing, (l) => lines.push(l)), 0)
+  assert.match(lines[0], /nothing to check/)
+  assert.throws(() => run('7', missing), /no pull requests found/)
+})
+
+test('run refuses an argument that is not a number', () => {
+  const errors = []
+  assert.equal(run('7 --repo x', fakeGh({}), () => {}, (l) => errors.push(l)), 2)
+  assert.equal(errors.length, 1)
 })
