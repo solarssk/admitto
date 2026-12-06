@@ -184,8 +184,21 @@ The overview reflects the current event lifecycle, and saved settings are used b
 | **The capacity blocks an import** | Ask an Organisation Admin to correct the event capacity. Use a Superadmin override only when the authorised limit must be exceeded |
 | **The event is read-only** | An archived event cannot be changed or used for check-in, and its **Overview** page shows an archived notice. Ask a Superadmin to review its status. A Superadmin can restore it with **Restore event** in that notice |
 | **Times look wrong** | Verify the event time zone before changing source data |
-| **The venue search on the Location tab finds nothing, or the map does not appear** | Try a more specific name or address (for example, add a city or country), or drop the pin directly on the map. If the map is missing entirely, this instance may have map display turned off. Typing the venue name or address by hand still works. A banner asking you to set up a Support contact is a reminder for a Superadmin to fill it in under Organisation settings → General. Search still works either way |
-| **Google or Apple Maps opens the wrong place** | The OpenStreetMap pin can be correct while the generated deep link snaps to a nearby place of interest. On the Location tab, use **Pin wrong? Fix link**. Paste the correct Google and/or Apple Maps URL, save the links, then save Location. Copy, browser tickets and mail map tokens use those links. The pin and the static map image are unchanged. Moving the pin or picking a different venue search result clears the pasted links, so attendees are not sent to the previous place |
+| **The venue search on the Location tab finds nothing, or the map does not appear** | Try a more specific name or address (for example, add a city or country), or drop the pin directly on the map. See the notes below the table |
+| **Google or Apple Maps opens the wrong place** | The OpenStreetMap pin can be correct while the generated deep link snaps to a nearby place of interest. On the Location tab, use **Pin wrong? Fix link**. See the steps below the table |
+
+**If the venue search finds nothing or the map is missing:**
+
+- If the map is missing entirely, this instance may have map display turned off.
+- Typing the venue name or address by hand still works.
+- A banner asking you to set up a Support contact is a reminder for a Superadmin to fill it in under Organisation settings → General. Search still works either way.
+
+**To fix a wrong Google or Apple Maps link:**
+
+1. Paste the correct Google and/or Apple Maps URL.
+2. Save the links, then save Location.
+
+Copy, browser tickets and mail map tokens use those links. The pin and the static map image are unchanged. Moving the pin or picking a different venue search result clears the pasted links, so attendees are not sent to the previous place.
 
 **A page shows grey cards, says "Taking longer than usual", or shows a "Could not load…" error**
 
