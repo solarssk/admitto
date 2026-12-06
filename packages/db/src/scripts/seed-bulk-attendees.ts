@@ -224,9 +224,10 @@ function buildAttendeeRow(
 ): Prisma.AttendeeCreateManyInput {
   const hasCompany = rng() < 0.68;
   const odd = rng() < ODD_SHARE;
-  const company = hasCompany ? pick(rng, odd ? ODD_COMPANIES : COMPANIES) : null;
-  const department =
-    hasCompany && rng() < 0.45 ? pick(rng, odd ? ODD_DEPARTMENTS : DEPARTMENTS) : null;
+  const companies = odd ? ODD_COMPANIES : COMPANIES;
+  const departments = odd ? ODD_DEPARTMENTS : DEPARTMENTS;
+  const company = hasCompany ? pick(rng, companies) : null;
+  const department = hasCompany && rng() < 0.45 ? pick(rng, departments) : null;
 
   return {
     event_id: eventId,
