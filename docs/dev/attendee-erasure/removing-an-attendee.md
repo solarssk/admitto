@@ -144,7 +144,7 @@ This section describes where an Administrator or Superadmin reaches the removal 
 
 `deleteRegistrations` ([`packages/tickets/src/registration-deletion.ts`](../../../packages/tickets/src/registration-deletion.ts)) deletes the registrations that guests made through the event form. Staff use it to answer a request to delete a person's data, and to clear out rejected and old registrations by hand. It runs in the caller's transaction and mails no one.
 
-An accepted registration is erased through `eraseAttendees`. Every other state is deleted with its queued mail. A deletion by filter deletes every registration the filter selects, on all pages, at most 500, and only the set the staff member saw in the list: `expected` and `selection_digest` refuse the request when that set has changed.
+An accepted registration is erased through `eraseAttendees`. Every other state is deleted with its queued mail. A deletion by filter deletes every registration the filter selects, on all pages, at most 500, and only the full set that the list's total and `selection_digest` covered: `expected` and `selection_digest` refuse the request when that set has changed.
 
 ### The API
 
@@ -153,8 +153,8 @@ Two endpoints delete guest registrations, one by ids and one by filter.
 - `POST /api/admin/events/:eventId/registrations/delete` with `{ "ids": [...] }`. One registration is a list of one. At most 500 ids.
 - `POST /api/admin/events/:eventId/registrations/delete-by-filter` with `{ "status", "older_than", "q", "expected", "selection_digest" }`.
   - The filter is the one of the list.
-  - `expected` is the `total` the list showed for it.
-  - `selection_digest` is the name the list gave the registrations it showed. The list answers it for a filter that selects at most 500. It reads the digest in the same snapshot as its page and its total, so it names the registrations those were read from.
+  - `expected` is the `total` the list showed for the whole filtered set, on all pages.
+  - `selection_digest` is the name the list gave the whole filtered set, on all pages, not only the current page. The list answers it for a filter that selects at most 500. It reads the digest in the same snapshot as its page and its total, so it names the registrations those were read from.
 
 **Access and budgets.**
 
