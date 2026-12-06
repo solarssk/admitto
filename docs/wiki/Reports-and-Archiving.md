@@ -45,9 +45,15 @@ This tab shows wallet-adoption analytics.
 
 | Card | What it counts |
 |------|----------------|
-| **Pass validity** | Active. Voided, whether an admin voided it or the wallet service reported it voided. Or permanently expired. A voided pass can be brought back with **Restore wallet pass**, but only while the event is still running, Wallet is on for this event, and the pass has not also been removed from the wallet service. A hover on the card title shows the most recently checked pass. That is not a guarantee that every pass counted here is that fresh. A wallet service that voided or expired a pass on its own after the event was archived is not noticed until someone runs **Refresh status** by hand |
+| **Pass validity** | Active. Voided, whether an admin voided it or the wallet service reported it voided. Or permanently expired. See the notes below the table |
 | **Provider state** | Not yet removed by Admitto. Or permanently removed by it, through **Remove from provider** or **Remove inactive passes**. The record and history stay either way. A pass deleted directly at the wallet service, outside Admitto, still shows as not removed here |
 | **Registration state (last known)** | Registered on a platform this event offers right now. Or no registration on an offered platform, despite real installation history (this can include one still active on a platform that has since been turned off). Or never installed at all |
+
+**About pass validity:**
+
+- A voided pass can be brought back with **Restore wallet pass**, but only while the event is still running, Wallet is on for this event, and the pass has not also been removed from the wallet service.
+- A hover on the card title shows the most recently checked pass. That is not a guarantee that every pass counted here is that fresh.
+- A wallet service that voided or expired a pass on its own after the event was archived is not noticed until someone runs **Refresh status** by hand.
 
 Pass adoption always equals Registration state's registered plus previously registered.
 
@@ -127,7 +133,10 @@ Reports reflect the recorded admissions and event data. An archived event remain
 The report is being read from the server. After 30 seconds, or when the read fails, the tab stops waiting and shows an error with a **Retry** button. The button stays on screen, busy, until the answer is in.
 
 - **Event day** ("Could not load report"): the header, the tabs and **Export** stay on screen, and **Export** waits for the report. Once the report is there, live check-ins update it as they happen. **Export** shows a spinner while a CSV file is being made, and its menu opens again when the file is in.
-- **Wallets, Custom fields and Mail** ("Could not load wallet report", "custom field report" or "mail report"): each tab is read from the server the first time you open it, and its charts load together with its data. Grey cards of the tab's own shape show while it loads. They stay invisible for the first fraction of a second, so a quick answer shows no flash. When it works, the keyboard focus goes to the tab. Going back to a tab you have already opened does not read it again.
+- **Wallets, Custom fields and Mail** ("Could not load wallet report", "custom field report" or "mail report"): each tab is read from the server the first time you open it, and its charts load together with its data.
+  - Grey cards of the tab's own shape show while it loads. They stay invisible for the first fraction of a second, so a quick answer shows no flash.
+  - When it works, the keyboard focus goes to the tab.
+  - Going back to a tab you have already opened does not read it again.
 
 ## Related pages
 

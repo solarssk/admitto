@@ -82,7 +82,9 @@ Security alerts to admin staff, split across three cards. Every test action fire
 
 - **Webhook:** the team destination (Discord, Slack, or generic JSON). There is one URL per organisation, shared by every admin, not per person. Its **Send test**, next to Payload format, reports the webhook and in-app results. The in-app result always goes to your own account, and shows in the bell in the top bar. There is no separate in-app card.
 - **Email:** a table of extra recipients who get every alert enabled for the email column below, regardless of their own personal opt-out. Each row shows an optional description, when it was added and by whom. Each row has its own **Send test** (it targets that recipient), **Edit** (a small dialog to correct the email or description) and **Remove** (with a confirmation step).
-- **Notification types:** a grid with one row per alert and one switch per channel (Webhook, Email, In-app). The alerts are repeated failed logins, emergency two-factor bypass use, login or security settings changed, admin login from a new country, and admin or superadmin role granted. Turn any single cell off to stop that alert going out on just that channel, independently of the other two. Turning a cell off only stops active delivery on that channel. The underlying security event is still recorded either way.
+- **Notification types:** a grid with one row per alert and one switch per channel (Webhook, Email, In-app). The alerts are repeated failed logins, emergency two-factor bypass use, login or security settings changed, admin login from a new country, and admin or superadmin role granted.
+  - Turn any single cell off to stop that alert going out on just that channel, independently of the other two.
+  - Turning a cell off only stops active delivery on that channel. The underlying security event is still recorded either way.
 
 ### Security
 
@@ -180,9 +182,15 @@ The change can affect future sessions, messages, branding, archiving, or logs, d
 |---------|------------------------------|
 | **A field is locked** | It is controlled outside the UI. Follow the approved deployment process |
 | **A save succeeds but behaviour is unchanged** | Verify the correct scope, and whether an event override exists |
-| **A tab shows grey boxes, or says "Taking longer than usual"** | The settings are being read from the server. Wait a moment and check your connection. After 30 seconds it stops waiting and shows "Could not load ..." with the reason and a **Retry** button. Nothing you could have changed is lost, because nothing has been shown yet. This applies to General, Branding, Mail, External services, Notifications, Security and Archiving, and to the Mailing tab of an event. The other tabs follow |
+| **A tab shows grey boxes, or says "Taking longer than usual"** | The settings are being read from the server. Wait a moment and check your connection. See the notes below the table |
 | **In Archiving, a warning says "Could not refresh this list, so it may show older details"** | The event was archived or restored, and it is already shown in its new place, but loading the list again afterwards failed. Press **Retry** in the warning |
 | **A security change blocks a test user** | Restore access with another authorised Superadmin, not a shared account |
+
+**While a tab loads:**
+
+- After 30 seconds it stops waiting and shows "Could not load ..." with the reason and a **Retry** button.
+- Nothing you could have changed is lost, because nothing has been shown yet.
+- This applies to General, Branding, Mail, External services, Notifications, Security and Archiving, and to the Mailing tab of an event. The other tabs follow.
 
 ## Related pages
 

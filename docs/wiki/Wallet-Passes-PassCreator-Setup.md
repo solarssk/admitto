@@ -53,7 +53,11 @@ The Apple Wallet and Google Wallet pass shows the attendee's name, the event dat
 
 **Barcode value and ticket status**
 
-- The pass's Barcode Value is separate from Additional Properties field substitution. Admitto always sends the attendee's real ticket/QR value as a dedicated API value. It is the same raw token that is encoded in the ticket's own QR code, not a URL. But a template's Barcode Value box only uses it when it is explicitly bound to a registered Additional Property (step 9). PassCreator's own default for this box is the pass's internal ID, not this value. There is no automatic way to point it at Admitto's value without step 9.
+- The pass's Barcode Value is separate from Additional Properties field substitution.
+  - Admitto always sends the attendee's real ticket/QR value as a dedicated API value. It is the same raw token that is encoded in the ticket's own QR code, not a URL.
+  - But a template's Barcode Value box only uses it when it is explicitly bound to a registered Additional Property (step 9).
+  - PassCreator's own default for this box is the pass's internal ID, not this value.
+  - There is no automatic way to point it at Admitto's value without step 9.
 - **Ticket status** ("Valid" / "Checked in" / "Revoked" / "Cancelled") reflects the attendee's status at the moment the pass was created or last reissued. It is not a live value. Nothing in Admitto refreshes an already-issued pass automatically when the attendee is later checked in or revoked. A card can keep showing "Valid" after the attendee has actually checked in.
 
 ## What changes after this action
@@ -77,7 +81,10 @@ Semantic tags are a separate, optional layer on top of the card fields above. Th
 
 They need **two** things set up, on two different systems. Both are required.
 
-1. **In Admitto**, Event Settings → Wallet's Field mapping supports the same kind of entries as any other field. The placeholders include "Event type", "Venue room", "Venue entrance" (and door, gate, portal), "Venue phone number", "Venue place ID", and the access-point opening times (venue, doors, gates, box office, parking lots, fan zone). Map any of these to a property name, the same as in step 4 above. Most of the underlying data comes from Event Settings → General (**Event type**) and → Location's **Venue access details** section.
+1. **In Admitto**, Event Settings → Wallet's Field mapping supports the same kind of entries as any other field.
+   - The placeholders include "Event type", "Venue room", "Venue entrance" (and door, gate, portal), "Venue phone number", "Venue place ID", and the access-point opening times (venue, doors, gates, box office, parking lots, fan zone).
+   - Map any of these to a property name, the same as in step 4 above.
+   - Most of the underlying data comes from Event Settings → General (**Event type**) and → Location's **Venue access details** section.
    - **Venue place ID** has no automatic source, because Admitto's geocoding does not produce Apple Maps' own place identifiers. Look it up yourself in the Apple Maps app (search the venue, tap Share, copy the ID from the link) and enter it in Event Settings → Location.
 2. **In PassCreator**, register the same Additional Property (steps 2-3 above) if it does not exist yet. Then open **Design & Content → Semantic Tags** and bind the matching Apple field (for example "Event Type", "Venue Room") to that property's placeholder token. It is the same `{propertyName}` token used for card fields, just placed in the Semantic Tags panel instead of Frontfields.
 
@@ -104,9 +111,15 @@ Event Settings → Wallet's **Pass expiration** field controls whether an issued
 | **Do not expire automatically** (the default) | Passes stay active until an admin explicitly voids them, or the wallet feature's own other lifecycle actions apply |
 | **Expire when the event ends** | Every pass issued or reissued while this is on gets an expiration date equal to the event's own end time: its `Event hours` end, or the end of its day when it has none, in the event's own time zone. Admitto sends this to PassCreator as the pass's `expirationDate`, in addition to keeping its own record of it |
 
-**Time zone.** The date is sent as plain local time (for example `2026-09-24 18:00`) without a time zone. PassCreator reads it in your account's own time zone, so set your PassCreator account's time zone to the event's. If they differ, PassCreator expires the pass earlier or later than Admitto does. Turning this on, and later changing the event's date, hours or time zone while it is on, also updates the expiration date of passes already issued (voided ones included) through a background push.
+**Time zone.** The date is sent as plain local time (for example `2026-09-24 18:00`) without a time zone. PassCreator reads it in your account's own time zone, so set your PassCreator account's time zone to the event's. If they differ, PassCreator expires the pass earlier or later than Admitto does.
 
-**Turning it on needs template support.** Click **Test connection** first, and again after any change to the Template ID or API key. It checks the template's own PassCreator setting (**Different for each pass** under the template's expiration options). When the template supports it, **Expire when the event ends** becomes available. Until then, the option stays greyed out and a note asks you to test the connection. Without that template setting on, PassCreator silently ignores the expiration date sent with each pass. So Admitto refuses to turn this mode on until the check succeeds. There is no way to tell from the pass itself that the date was ignored.
+Turning this on, and later changing the event's date, hours or time zone while it is on, also updates the expiration date of passes already issued (voided ones included) through a background push.
+
+**Turning it on needs template support.** Click **Test connection** first, and again after any change to the Template ID or API key. It checks the template's own PassCreator setting (**Different for each pass** under the template's expiration options).
+
+When the template supports it, **Expire when the event ends** becomes available. Until then, the option stays greyed out and a note asks you to test the connection.
+
+Without that template setting on, PassCreator silently ignores the expiration date sent with each pass. So Admitto refuses to turn this mode on until the check succeeds. There is no way to tell from the pass itself that the date was ignored.
 
 **Turning it back off is blocked once any pass has been issued for the event.** There is no PassCreator-confirmed way to clear an already-sent expiration date on an existing pass. Allowing the switch would risk leaving a stale date behind with no visible warning. To switch it off anyway:
 

@@ -166,7 +166,10 @@ Each has its own **Email** and **In-app** switch.
 
 **Alerts you cannot configure**
 
-- **Changes to your own account.** Every account, Operators included, always gets one more alert whenever its own password, two-factor method, passkey or single sign-on connection changes. This is true whether you made the change or another admin made it for you. The alert is not a row in the grid and cannot be turned off, by design. It is the one alert meant to catch an unauthorized change to your account, so an attacker who already has access cannot silence it.
+- **Changes to your own account.** Every account, Operators included, always gets one more alert whenever its own password, two-factor method, passkey or single sign-on connection changes.
+  - This is true whether you made the change or another admin made it for you.
+  - The alert is not a row in the grid and cannot be turned off, by design.
+  - It is the one alert meant to catch an unauthorized change to your account, so an attacker who already has access cannot silence it.
 - **Sign-in from a new country.** Admins and Superadmins also get a personal alert when their own account signs in from a country not seen among its recent successful logins. They learn whether their own credentials might be in someone else's hands, not just the rest of the admin team.
 - **A reused code.** Anyone with an authenticator app gets a third personal alert if a code from that app is submitted again after it was already used to sign in. This suggests someone else may have seen the code, since a genuine authenticator app never produces the same code twice.
 
@@ -190,11 +193,20 @@ Profile changes take effect immediately and are visible to administrators who vi
 **Two-factor authentication**
 
 - If your role requires two-factor authentication, you confirm with a TOTP code, a backup code or a registered passkey or security key before any of these can complete: a password change, removing the authenticator app, a full 2FA reset, removing a passkey or security key, and regenerating backup codes.
-- **Adding a method needs a confirmation too.** If your account already has a confirmed authenticator app, passkey or security key, adding another one (a passkey, a security key or an authenticator app) asks you to confirm with a code from an existing method, a backup code, or a passkey or security key you already registered, whatever your role. This stops someone who only has your open browser session from attaching their own device to your account. Your very first method needs no confirmation, because there is nothing yet to confirm with.
+- **Adding a method needs a confirmation too.** If your account already has a confirmed authenticator app, passkey or security key, adding another one (a passkey, a security key or an authenticator app) asks you to confirm, whatever your role.
+  - You confirm with a code from an existing method, a backup code, or a passkey or security key you already registered.
+  - This stops someone who only has your open browser session from attaching their own device to your account.
+  - Your very first method needs no confirmation, because there is nothing yet to confirm with.
 - **Remove or Reset everything?** **Remove**, in the Manage popup, takes out only the authenticator app and leaves your passkeys, security keys and backup codes untouched. **Reset everything**, in the card's options menu, clears all of them together in one step. Choose Remove when you want to swap or drop the app. Choose Reset everything only when you want a completely clean slate.
 - **Backup codes** are an account-wide fallback. They work as a second factor whichever method you use day to day. They can only be regenerated. You cannot delete them one by one or view them again once the popup is closed. Regenerating immediately invalidates every code from the previous batch.
-- **Remember this device** is offered only right after you pass the two-factor step in that same sign-in, and for a few minutes at most. A session that did not pass two-factor itself (for example one that came from single sign-on or a passkey sign-in) cannot mark a device as trusted. Removing an authenticator app, a passkey or a security key also forgets every remembered device on the account, so you are asked for a two-factor code again on each of them.
-- Passkeys and security keys are extra second-factor options next to the authenticator app, not a replacement for it. Your password (or SSO) plus one of these is still how you sign in. The separate "Sign in with a passkey" option on the sign-in screen, when an administrator turns it on, is the only way a passkey replaces typing your password. A security key cannot be used there: it works only for the two-factor step and for confirming sensitive actions. You can register any number of passkeys or security keys, and every one needs a name so you can tell them apart.
+- **Remember this device** is offered only right after you pass the two-factor step in that same sign-in, and for a few minutes at most.
+  - A session that did not pass two-factor itself (for example one that came from single sign-on or a passkey sign-in) cannot mark a device as trusted.
+  - Removing an authenticator app, a passkey or a security key also forgets every remembered device on the account, so you are asked for a two-factor code again on each of them.
+- Passkeys and security keys are extra second-factor options next to the authenticator app, not a replacement for it.
+  - Your password (or SSO) plus one of these is still how you sign in.
+  - The separate "Sign in with a passkey" option on the sign-in screen, when an administrator turns it on, is the only way a passkey replaces typing your password.
+  - A security key cannot be used there: it works only for the two-factor step and for confirming sensitive actions.
+  - You can register any number of passkeys or security keys, and every one needs a name so you can tell them apart.
 - An administrator controls passkeys and security keys from Settings → Security with two switches:
   - **Turn passkeys and security keys off for the whole instance:** a full kill switch. The Add buttons stay visible but disabled (a note above them explains why). Already registered passkeys and security keys stop working too, both for signing in and for confirming sensitive actions. A user whose only confirmed method is a passkey falls back to a backup code in the meantime.
   - **Turn the sign-in-screen passkey option on or off**, separately from the switch above.
