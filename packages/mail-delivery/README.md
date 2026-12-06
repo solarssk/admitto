@@ -78,7 +78,7 @@ A row whose registration is in another state when its turn comes is not sent. It
 
 ### The check of an event's own address
 
-The same job checks the own addresses of events for guests (`refreshEventDomains`, `event-domain-check.ts`), after the mail of the tick: an address that was never checked, or last checked over a day ago, five at a time. `checkEventDomain` is also what "Check now" in the panel calls. It asks `https://<address>/.well-known/admitto-domain-check` through the SSRF-safe client (`resolveSafeHostname`, then `withPinnedFetch`) and writes one of six results under the lock of the event's settings row. Rules: [An event's own address for guests](../../docs/security/controls/guest-registration.md#an-events-own-address-for-guests).
+The same job checks the own addresses of events for guests (`refreshEventDomains`, `event-domain-check.ts`), after the mail of the tick: an address that was never checked, or last checked over a day ago, five at a time. `checkEventDomain` is also what "Check now" in the panel calls. It asks `https://<address>/.well-known/admitto-domain-check` through the SSRF-safe client (`resolveSafeHostname`, then `withPinnedFetch`) and writes one of six results under the lock of the event's settings row. Rules: [An event's own address for guests](../../docs/security/controls/guest-own-address.md#an-events-own-address-for-guests).
 
 ### What a tick does
 

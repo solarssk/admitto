@@ -198,5 +198,5 @@ An SSO sign-in is a full session straight away. Admitto does not ask for a secon
 | Who decides whether a second factor is used | Admitto | Your identity provider |
 
 - Admitto validates the ID token and reads the subject plus the claims mapped in the provider settings (email, name, groups and phone number).
-- For staff it does **not** read `acr`, `amr`, `auth_time` or `email_verified`. So Admitto cannot tell whether the identity provider asked for a second factor. (A guest's company sign-in is another flow: it does read `email_verified`, and it creates no account of staff, see [Guest company sign-in](guest-registration.md#guest-company-sign-in).)
+- For staff it does **not** read `acr`, `amr`, `auth_time` or `email_verified`. So Admitto cannot tell whether the identity provider asked for a second factor. (A guest's company sign-in is another flow: it does read `email_verified`, and it creates no account of staff, see [Guest company sign-in](guest-access-methods.md#guest-company-sign-in).)
 - Whether administrators who sign in with SSO use one is enforced only by the identity provider, for example by a policy there.
