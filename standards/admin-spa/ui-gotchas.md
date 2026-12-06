@@ -4,27 +4,18 @@ Read when you add a component, a dropdown, a modal, CSS, a font, or an import fr
 
 ---
 
-**Font formats (`apps/admin`'s own bundled fonts): woff2 only, no woff/truetype fallback** - the
-app's JS already requires a browser new enough that woff2 is a given, so older formats are pure
-dead weight in the package-shipped CSS (Tabler icons, `@fontsource` text fonts). This does **not**
-apply to organisation-uploaded custom branding fonts (`FontFamilyModal.tsx`, `uploadThemeFont`) -
-those accept whatever format the customer's own font file comes in
-(`woff2`/`woff`/`ttf`/`otf`, see `FONT_FILE_RE`), and we don't control that. See
-[packages/ui/README.md](../../packages/ui/README.md) "Fonts" for the full reasoning, what's currently
-shipped vs. stripped, script/locale coverage gaps (Arabic, CJK, RTL), and why the same fix doesn't
-mechanically extend to `@fontsource` text fonts (CSS `@import` bypasses Vite's plugin hooks - don't
-re-attempt that approach without reading why it failed first).
+**Font formats (`apps/admin`'s own bundled fonts): woff2 only, no woff/truetype fallback.** The app's JS already requires a browser new enough that woff2 is a given, so older formats are dead weight in the package-shipped CSS (Tabler icons, `@fontsource` text fonts).
 
-**`apps/admin` pages are lazily code-split (`React.lazy`) - a component's CSS import must live in
-that component's own file, not just "somewhere already loaded on this page".** A modal/component
-that reuses another feature's CSS classes (e.g. the shared `add-attendee-modal.css` "standard
-modal" markup, or `IconPicker`'s `icon-picker.css`) needs its own `import "*.css"` line even if
-some other already-visited lazy chunk happens to load that stylesheet too - that only works by
-accident of navigation order within one browser session, and renders fully unstyled on a cold
-visit straight to the page that's missing the import. Found via `CreateTemplateDialog.tsx` (in the
-lazy `communication` chunk) using `.add-attendee-modal__*` classes with no import of that CSS file
-at all. `grep -rn 'import "delivery-modals.css"' apps/admin/src/communication/` - every consumer of
-a shared modal/component CSS file should show up importing it directly.
+- This does **not** apply to organisation-uploaded custom branding fonts (`FontFamilyModal.tsx`, `uploadThemeFont`). Those accept whatever format the customer's font file comes in (`woff2`/`woff`/`ttf`/`otf`, see `FONT_FILE_RE`), and we do not control that.
+- [packages/ui/README.md](../../packages/ui/README.md) "Fonts" has the full reasoning: what is shipped vs. stripped, script/locale coverage gaps (Arabic, CJK, RTL), and why the same fix does not extend to `@fontsource` text fonts.
+- CSS `@import` bypasses Vite's plugin hooks. Do not re-attempt that approach without reading why it failed first.
+
+**`apps/admin` pages are lazily code-split (`React.lazy`). A component's CSS import must live in that component's own file, not just "somewhere already loaded on this page".**
+
+- A modal or component that reuses another feature's CSS classes (for example the shared `add-attendee-modal.css` "standard modal" markup, or `IconPicker`'s `icon-picker.css`) needs its own `import "*.css"` line.
+- Without it, the page only works by accident of navigation order, when another already-visited lazy chunk loads that stylesheet. A cold visit straight to the page renders fully unstyled.
+- Found via `CreateTemplateDialog.tsx` (in the lazy `communication` chunk), which used `.add-attendee-modal__*` classes with no import of that CSS file.
+- Check with `grep -rn 'import "delivery-modals.css"' apps/admin/src/communication/`. Every consumer of a shared modal or component CSS file shows up importing it directly.
 
 **Do not import `@admitto/mail-templates`, `@admitto/tickets`, or `@admitto/wallet` (package root) from `apps/admin`.** All three barrels re-export Prisma/node-only server modules, and Vite can ship them into a lazy SPA chunk.
 
@@ -36,17 +27,19 @@ a shared modal/component CSS file should show up importing it directly.
 
 Same idea as avoiding `@admitto/auth`'s root entry for password helpers (`./constants`, `./password-strength`). Type-only re-exports from the root remain OK when they stay `import type` / `export type`.
 
-**A field in which staff type the details of somebody else (an attendee's email, name, company or phone) takes `attendeeFieldAttrs(key)` from `utils/no-autofill.ts`, not bare `NO_AUTOFILL_PROPS`.** 1Password and LastPass honour the opt-out, but Bitwarden does only for a user who switched that on, and otherwise offers to fill in the staff member's own email, name or phone. The helper adds a `name` that Bitwarden's own test reads as a search box (`test/checkin/bitwardenSearchField.ts`), without the word "email", which Safari's Hide My Email reads.
-
-**A check that the server and a form both make is written once, in `@admitto/shared`, and imported on both sides: never copied into `apps/admin`.** The calendar day of a date answer (`isDateAnswer`, `isDateTimeAnswer`) and a phone number (`isValidContactPhone`) are the examples. A hand copy is counted as duplicated code by SonarCloud, and nothing keeps it in step with the server when the server changes.
-
 A local build's Vite output (`npm run build -w @admitto/admin`) surfaces new leaks as "Module ... has been externalized for browser compatibility" warnings during the `vite build` step: do not ignore them.
 
-**A CSS custom-property fallback (`var(--token, #hex)`) must match the token's real value in `packages/ui/src/styles/tokens/colors.css` exactly.** The fallback only renders when the variable is genuinely undefined (a stylesheet load race, or a standalone page that never imports `colors.css`), so a drifted fallback is invisible in normal use and easy to introduce with a hand-typed hex that's merely close to the real color.
+**A CSS custom-property fallback (`var(--token, #hex)`) must match the token's real value in `packages/ui/src/styles/tokens/colors.css` exactly.** The fallback only renders when the variable is undefined (a stylesheet load race, or a standalone page that never imports `colors.css`). A drifted fallback is invisible in normal use and easy to introduce with a hand-typed hex that is merely close.
 
 `apps/admin/test/styles/token-fallback-coverage.test.ts` parses `colors.css` at test time (not a hardcoded copy) and fails the build on any mismatch across `apps/admin/src`, `apps/web/src`, and `packages/ui/src`. If you add a new token or a new `var(--x, #hex)` usage, run this test rather than eyeballing the hex.
 
-> **Reusable technique:** when a set of things must each map to exactly one fixed value (an API error code to its UI message, see `apps/admin/test/api/operator-api-error.coverage.test.ts` for `CODE_MESSAGES`; a design token to its fallback; a status enum to its label), write a test that scans real usages and fails on drift, rather than trusting the mapping stays complete by review alone. Neither `tsc` nor a normal Vitest assertion catches this class of gap.
+> **Reusable technique:** when a set of things must each map to exactly one fixed value, write a test that scans real usages and fails on drift. Do not trust review alone to keep the mapping complete. Neither `tsc` nor a normal Vitest assertion catches this class of gap.
+>
+> Examples: an API error code to its UI message (see `apps/admin/test/api/operator-api-error.coverage.test.ts` for `CODE_MESSAGES`); a design token to its fallback; a status enum to its label.
+
+**A field in which staff type the details of somebody else (an attendee's email, name, company or phone) takes `attendeeFieldAttrs(key)` from `utils/no-autofill.ts`, not bare `NO_AUTOFILL_PROPS`.** 1Password and LastPass honour the opt-out, but Bitwarden does only for a user who switched that on, and otherwise offers to fill in the staff member's own email, name or phone. The helper adds a `name` that Bitwarden's own test reads as a search box (`test/checkin/bitwardenSearchField.ts`), without the word "email", which Safari's Hide My Email reads.
+
+**A check that the server and a form both make is written once, in `@admitto/shared`, and imported on both sides: never copied into `apps/admin`.** The calendar day of a date answer (`isDateAnswer`, `isDateTimeAnswer`) and a phone number (`isValidContactPhone`) are the examples. A hand copy is counted as duplicated code by SonarCloud, and nothing keeps it in step with the server when the server changes.
 
 **A `ConfirmDialog` (or any child modal) opened from inside a parent modal must suspend the parent's own `useModalFocusTrap` while it's open:**
 
@@ -62,17 +55,47 @@ Why: both traps register a capture-phase `keydown` listener on `document`. If th
 
 **Moving the focus after an async action waits for the render, in an effect, never in a timer.** A page that is busy turns its controls off, and a browser does not focus a control that is off. A `setTimeout(..., 0)` after the action ran before React had drawn its end in Chrome (jsdom drew first, so the test was green), and the focus fell to `<body>`. Count the finished actions in state and focus in a `useEffect` on that count (`pickerFocusRequests` in `CommunicationPage`); the test records that the target was on when it took the focus.
 
-**Before writing a new dropdown, combobox, or checkbox-list picker, check `apps/admin/src/components/` first.** `SearchableSelect.tsx` (single choice from a list, with a search box past 6 options) and its sibling `MultiSelect.tsx` (same trigger/panel/`useDropdownMenu` mechanism, checkbox rows that stay open instead of closing on click) already cover "pick one" and "pick several" from a fixed option list, including the multi-select filters on the Attendees list (ticket type, attendance, mail delivery status). Reach for `SearchableSelect`/`MultiSelect` even for a page-local, one-off filter.
+**Before writing a new dropdown, combobox, or checkbox-list picker, check `apps/admin/src/components/` first.** Use `SearchableSelect`/`MultiSelect`, even for a page-local, one-off filter.
+
+- `SearchableSelect.tsx`: single choice from a list, with a search box past 6 options.
+- `MultiSelect.tsx`: same trigger/panel/`useDropdownMenu` mechanism, with checkbox rows that stay open instead of closing on click.
+- Together they cover "pick one" and "pick several" from a fixed option list, including the multi-select filters on the Attendees list (ticket type, attendance, mail delivery status).
+
 
 **A phone number is `PhoneCountrySelect` and a `type="tel"` input beside it, joined and split with `composePhoneE164` and `splitPhoneForPicker` (`apps/admin/src/utils/phoneCountries.ts`).** The event contacts, the account page and the user dialogs already do it, and so does the phone answer of the attendee forms (`CustomDataFieldInput`). Do not write a second phone input; `sanitizeContactPhoneInput` and `isValidContactPhone` (`@admitto/shared`) are the one rule for what a number may contain.
+**A floating panel (menu, picker, suggestion list) is placed by `useFloatingPlacement` (`apps/admin/src/components/useFloatingPlacement.ts`), never by your own `getBoundingClientRect()` math.**
 
-**A floating panel (menu, picker, suggestion list) is placed by `useFloatingPlacement` (`apps/admin/src/components/useFloatingPlacement.ts`), never by your own `getBoundingClientRect()` math.** It uses Floating UI (offset, flip, shift, size against the visual viewport) and applies the result as a `transform` on a `position: fixed` panel at `left: 0; top: 0`, so the panel is never measured squeezed against an edge. `useDropdownMenu` is built on it; a component that keeps its own open state and click-outside (a date, time or timezone picker, an autocomplete list) calls it directly and spreads `panelStyle` on the panel. Hand-rolled copies of this had to be fixed again and again for narrow viewports, a CSS `min-width` wider than the viewport, a max-height that changes the width, and a panel remeasured while visible. A new panel that also sets its own `top`, `left` or `transform` fights the hook. `apps/admin/test/styles/placement-standard.test.ts` fails on an inline `position: "fixed"`, on `attachFixedOverlayLifecycle` or `getFixedOverlayViewport` outside the hook, and on a function that both measures an element with `getBoundingClientRect()` and reads the window's size (`window.innerWidth`, `innerHeight`, `visualViewport`, `documentElement.clientWidth`/`clientHeight`); it reads the code as a syntax tree, so comments, strings and unrelated uses in one file do not count; it is a ratchet, and its only exception today is the `Tooltip` in `packages/ui`, which cannot import the hook.
+- The hook uses Floating UI (offset, flip, shift, size against the visual viewport). It applies the result as a `transform` on a `position: fixed` panel at `left: 0; top: 0`, so the panel is never measured squeezed against an edge.
+- `useDropdownMenu` is built on it. A component that keeps its own open state and click-outside (a date, time or timezone picker, an autocomplete list) calls the hook directly and spreads `panelStyle` on the panel.
+- Do not set your own `top`, `left` or `transform` on the panel. It fights the hook.
+- Hand-rolled copies had to be fixed again and again for narrow viewports, a CSS `min-width` wider than the viewport, a max-height that changes the width, and a panel remeasured while visible.
 
-This class of duplication has already happened silently once: `FiltersMenu.tsx` exists only because the Attendees list's `FilterToolbar` and the Reports admission log had each already written their own copy of the same trigger/panel/badge wiring before anyone noticed and extracted it (see that file's own doc comment).
+`apps/admin/test/styles/placement-standard.test.ts` fails on:
 
-**A settings row with a label, a description and one `Switch` uses `settings-row settings-row--switch` (`staff.css`), so the switch sits at the vertical middle of the text block, never next to its first line.** A bare `.settings-row` is `flex-start` on purpose (rows with buttons or fields rely on it), so a switch row without the modifier hangs from the top and looks uneven beside Wallet, Security and Branding, which already centre. Do not add a per-panel `align-items: center` class. **A switch in such a row, or in a card header, has no On or Off text:** the title says what it is and the switch shows the state, and the switches then line up on one vertical line ("Off" is wider than "On", so the text pushed them out of line). Give it an `aria-label` that says what it switches. A `label` on a `Switch` is its name, for a switch that stands in a form with no row ("Dry run"), never its state. `apps/admin/test/styles/switch-standard.test.ts` fails for a state text and for a switch with no name.
+- an inline `position: "fixed"`;
+- `attachFixedOverlayLifecycle` or `getFixedOverlayViewport` outside the hook;
+- a function that both measures an element with `getBoundingClientRect()` and reads the window's size (`window.innerWidth`, `innerHeight`, `visualViewport`, `documentElement.clientWidth`/`clientHeight`).
 
-**An archived event says so once, in the bar `AdminShell` puts above every event page (`ArchivedEventNotice`), and nowhere else.** Panels and screens show it by their locked controls (switches and fields `disabled`, Save and Reset not rendered) and add no "This event is archived" line of their own: staff know it, and a note per panel only pushes the first row down. The Status card on the General tab and the toast after a refused save stay; a tooltip on a disabled button is fine.
+The test reads the code as a syntax tree, so comments, strings and unrelated uses in one file do not count. It is a ratchet. Its only exception today is the `Tooltip` in `packages/ui`, which cannot import the hook.
+
+This duplication has already happened silently once. `FiltersMenu.tsx` exists only because the Attendees list's `FilterToolbar` and the Reports admission log each wrote their own copy of the same trigger/panel/badge wiring before anyone extracted it (see that file's doc comment).
+
+**A settings row with a label, a description and one `Switch` uses `settings-row settings-row--switch` (`staff.css`).** The switch then sits at the vertical middle of the text block, never next to its first line.
+
+- A bare `.settings-row` is `flex-start` on purpose (rows with buttons or fields rely on it). A switch row without the modifier hangs from the top and looks uneven beside Wallet, Security and Branding, which already centre.
+- Do not add a per-panel `align-items: center` class.
+
+**A switch in such a row, or in a card header, has no On or Off text.** The title says what it is and the switch shows the state, so the switches line up on one vertical line ("Off" is wider than "On", so the text pushed them out of line).
+
+- Give it an `aria-label` that says what it switches.
+- A `label` on a `Switch` is its name, for a switch that stands in a form with no row ("Dry run"), never its state.
+- `apps/admin/test/styles/switch-standard.test.ts` fails for a state text and for a switch with no name.
+
+**An archived event says so once, in the bar `AdminShell` puts above every event page (`ArchivedEventNotice`), and nowhere else.**
+
+- Panels and screens show it by their locked controls: switches and fields `disabled`, Save and Reset not rendered.
+- Do not add a "This event is archived" line to a panel. Staff know it, and a note per panel only pushes the first row down.
+- The Status card on the General tab and the toast after a refused save stay. A tooltip on a disabled button is fine.
 
 **The state of the thing a card or a page is about is a `Badge` with `dot` in the header** (`<Badge variant="ok" dot>Open</Badge>`, as Registration and Legal show it): never a badge without the dot beside a button, and never a hand-sized one. **The search of a code editor (Ctrl+F) is styled once, under `.communication-code-editor` in `communication.css`**, and every CodeMirror in the admin carries that class.
 

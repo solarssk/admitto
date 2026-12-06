@@ -4,14 +4,13 @@ Read when a change adds or edits a Markdown document, the Wiki, or a pull reques
 
 ---
 
-**Do not create new top-level `.md` documentation files in this repo.** This repo's doc set is
-fixed: `README.md`, `CHANGELOG.md`, `SECURITY.md`, `VERSIONING.md`, `DATA-PROTECTION.md`,
-`THIRD-PARTY-NOTICES.md`, `AGENTS.md`, `CLAUDE.md`, plus package-level `README.md` files,
-`standards/` (the rules for agents, see [standards/README.md](README.md)) and `docs/*` referenced from them.
-If something doesn't fit an existing file, add a section to the closest one instead of starting a
-new file. Avoid hardcoding "current milestone/version" callouts in prose here - point to
-`CHANGELOG.md`'s `[Unreleased]` section or the open GitHub milestone instead, so this file can't
-drift out of date.
+**Do not create new top-level `.md` documentation files in this repo.** The doc set is fixed:
+
+- `README.md`, `CHANGELOG.md`, `SECURITY.md`, `VERSIONING.md`, `DATA-PROTECTION.md`, `THIRD-PARTY-NOTICES.md`, `AGENTS.md`, `CLAUDE.md`.
+- Package-level `README.md` files.
+- `standards/` (the rules for agents, see [standards/README.md](README.md)) and `docs/*` referenced from them.
+
+If something does not fit an existing file, add a section to the closest one. Do not hardcode a "current milestone/version" callout in prose. Point to `CHANGELOG.md`'s `[Unreleased]` section or the open GitHub milestone, so this file cannot drift out of date.
 
 **User Wiki documentation gate:** `docs/wiki/` is the sole, versioned source for the published GitHub Wiki. It is the deliberate exception to the fixed-document-set rule above.
 
@@ -46,7 +45,7 @@ the documentation check proves structural consistency, not product correctness.
 
 People with a B1 to C1 level of English read these documents, and they have to want to. Write for them, not for a tool that can read anything.
 
-- A docs page covers one topic and stays under about 400 lines; a pull request body stays under about 800 words. Both checks only warn, so a longer text needs a reason, not a bypass.
+- A docs page covers one topic and stays under about 400 lines; a pull request body stays under about 800 words. A paragraph or list item over 80 words and a table cell over 60 words are reported too. The checks only warn, so a longer text needs a reason, not a bypass.
 - One idea per paragraph, three or four lines at most. A sentence that needs a second breath is two sentences.
 - Parallel facts go in a list or a table. A table cell holds one short fact. If a paragraph or a table cell runs past about 80 words, split it, and move a long cell's explanation under the table.
 - Steps are numbered. Each step is one action, and a command gets its own code block.

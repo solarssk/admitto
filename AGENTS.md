@@ -33,7 +33,7 @@ Admitto is a self-hostable **internal event access gateway**: attendee import (C
 - Make strong recommendations; ask only when a decision blocks implementation or creates real risk.
 - After each step: what changed, how to test, what remains.
 - Touch only what the task requires; match existing conventions.
-- **Write short.** A pull request body stays under about 800 words, a docs page covers one topic in under about 400 lines, and a code comment says why in a few lines. `npm run pr:check` and `npm run docs:check` warn when a limit is passed; the reading rules are in [standards/docs-and-wiki.md](standards/docs-and-wiki.md#readable-text).
+- **Write short.** A pull request body stays under about 800 words, a docs page covers one topic in under about 400 lines, a paragraph or list item stays under 80 words and a table cell under 60, and a code comment says why in a few lines. `npm run pr:check` and `npm run docs:check` warn when a limit is passed; the reading rules are in [standards/docs-and-wiki.md](standards/docs-and-wiki.md#readable-text).
 
 ## Security and personal data
 
@@ -108,7 +108,12 @@ Before handoff: assignee @solarssk, current milestone when it exists, labels - o
 
 **During feature work:** add operator-facing bullets under `[Unreleased]` as you implement (`Added`, `Changed`, `Fixed`, `Security`, …). Not a final-step chore.
 
-**How to write a bullet:** one line in the imperative ("Add", "Fix", "Show"), about 25 words at most, in plain words for an operator, ending with a link to the pull request: `- Show a wallet pass as "Pending" on the attendee's page ([#1690](https://github.com/solarssk/admitto/pull/1690))`. Say what changes for the reader. The reasons, failure modes and screen-by-screen detail belong in the pull request description that the link leads to. The number exists only once the pull request is open, so add the link in your next push; every bullet has its link before the release commit.
+**How to write a bullet:**
+
+- One line in the imperative ("Add", "Fix", "Show"), about 25 words at most, in plain words for an operator.
+- End with a link to the pull request: `- Show a wallet pass as "Pending" on the attendee's page ([#1690](https://github.com/solarssk/admitto/pull/1690))`.
+- Say what changes for the reader. The reasons, failure modes and screen-by-screen detail belong in the pull request description that the link leads to.
+- The number exists only once the pull request is open, so add the link in your next push. Every bullet has its link before the release commit.
 
 **Closing a milestone (`v0.x.y`):** follow [VERSIONING.md](VERSIONING.md) end-to-end. In short:
 
