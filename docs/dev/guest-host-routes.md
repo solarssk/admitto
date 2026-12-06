@@ -19,4 +19,4 @@ A new route is **hidden on an event's own address** until a person lists it as a
 
 The panel, the staff's sign-in, the wallet provider's notifications (`/api/wallet/webhook/*`) and the wallet links in a mail stay on the instance's address. The wallet buttons on the ticket page are relative links, so they work on both.
 
-How the host is judged, the lookup cache and the proof at `/.well-known/admitto-domain-check` are in [An event's own address for guests](../security/SECURITY-CONTROLS.md#an-events-own-address-for-guests).
+How the host is judged, the lookup cache and the proof at `/.well-known/admitto-domain-check` are in [An event's own address for guests](../security/controls/guest-registration.md#an-events-own-address-for-guests).
