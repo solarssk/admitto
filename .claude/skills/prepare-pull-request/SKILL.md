@@ -23,6 +23,8 @@ Use the headings of [.github/pull_request_template.md](../../../.github/pull_req
 
 `Documentation impact` keeps both option lines from the template and checks exactly one of them (delete neither): `Wiki updated` when `docs/wiki/` changed, otherwise `No Wiki update needed - <specific reason>`. A Checklist bullet that mentions the Wiki does not count. Why CI is strict about this: [standards/docs-and-wiki.md](../../../standards/docs-and-wiki.md).
 
+Keep the body under about 800 words: the detail belongs in the code and the docs, and `npm run pr:check` warns past that. A docs page you touch stays on one topic and under about 400 lines (`npm run docs:check` warns).
+
 Describe behaviour, never personal data: use synthetic `@example.com` addresses, no real names, no secrets, no model name.
 
 ## 4. Handoff

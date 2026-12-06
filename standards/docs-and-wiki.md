@@ -46,6 +46,7 @@ the documentation check proves structural consistency, not product correctness.
 
 People with a B1 to C1 level of English read these documents, and they have to want to. Write for them, not for a tool that can read anything.
 
+- A docs page covers one topic and stays under about 400 lines; a pull request body stays under about 800 words. Both checks only warn, so a longer text needs a reason, not a bypass.
 - One idea per paragraph, three or four lines at most. A sentence that needs a second breath is two sentences.
 - Parallel facts go in a list or a table. A table cell holds one short fact. If a paragraph or a table cell runs past about 80 words, split it, and move a long cell's explanation under the table.
 - Steps are numbered. Each step is one action, and a command gets its own code block.
