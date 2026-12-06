@@ -4,14 +4,13 @@ Read when a change adds or edits a Markdown document, the Wiki, or a pull reques
 
 ---
 
-**Do not create new top-level `.md` documentation files in this repo.** This repo's doc set is
-fixed: `README.md`, `CHANGELOG.md`, `SECURITY.md`, `VERSIONING.md`, `DATA-PROTECTION.md`,
-`THIRD-PARTY-NOTICES.md`, `AGENTS.md`, `CLAUDE.md`, plus package-level `README.md` files,
-`standards/` (the rules for agents, see [standards/README.md](README.md)) and `docs/*` referenced from them.
-If something doesn't fit an existing file, add a section to the closest one instead of starting a
-new file. Avoid hardcoding "current milestone/version" callouts in prose here - point to
-`CHANGELOG.md`'s `[Unreleased]` section or the open GitHub milestone instead, so this file can't
-drift out of date.
+**Do not create new top-level `.md` documentation files in this repo.** The doc set is fixed:
+
+- `README.md`, `CHANGELOG.md`, `SECURITY.md`, `VERSIONING.md`, `DATA-PROTECTION.md`, `THIRD-PARTY-NOTICES.md`, `AGENTS.md`, `CLAUDE.md`.
+- Package-level `README.md` files.
+- `standards/` (the rules for agents, see [standards/README.md](README.md)) and `docs/*` referenced from them.
+
+If something does not fit an existing file, add a section to the closest one. Do not hardcode a "current milestone/version" callout in prose. Point to `CHANGELOG.md`'s `[Unreleased]` section or the open GitHub milestone, so this file cannot drift out of date.
 
 **User Wiki documentation gate:** `docs/wiki/` is the sole, versioned source for the published GitHub Wiki. It is the deliberate exception to the fixed-document-set rule above.
 
