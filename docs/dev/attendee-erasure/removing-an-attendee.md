@@ -193,7 +193,7 @@ Nothing else erases an attendee in this path. A bare `registration.delete` of an
 
 ### Which registrations a filter takes
 
-A deletion cannot be undone, so a filter never takes what the staff member did not see. These checks enforce that:
+A deletion cannot be undone, so the request is refused when the full filtered set has changed since the list was read. These checks enforce that:
 
 - **Same count.**
   - The filter is read again under the registration queue with the rule of the list (`registrationListWhere`).
