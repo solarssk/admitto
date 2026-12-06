@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changelogLinesAdded, checkPullRequest, REQUIRED_SECTIONS, run, unreleasedRange } from './check-pr-ready.mjs'
+import { BODY_WORD_LIMIT, changelogLinesAdded, checkPullRequest, REQUIRED_SECTIONS, run, unreleasedRange, warnPullRequest } from './check-pr-ready.mjs'
 
 const body = REQUIRED_SECTIONS.map((s) => `## ${s}\n\ntext\n`).join('\n')
 const ready = {
@@ -129,4 +129,21 @@ test('run refuses an argument that is not a number', () => {
   const errors = []
   assert.equal(run('7 --repo x', fakeGh({}), noGit, quiet, (l) => errors.push(l)), 2)
   assert.equal(errors.length, 1)
+})
+
+test('a long body only warns, and a release or a bot is not warned', () => {
+  const long = `${body} ${'word '.repeat(BODY_WORD_LIMIT)}`
+  assert.equal(warnPullRequest({ ...ready, body }).length, 0)
+  assert.equal(warnPullRequest({ ...ready, body: long }).length, 1)
+  assert.equal(warnPullRequest({ ...ready, body: long, title: 'release: v0.9.0' }).length, 0)
+  assert.equal(warnPullRequest({ ...ready, body: long, author: 'app/dependabot' }).length, 0)
+  assert.deepEqual(check({ body: long }), [])
+})
+
+test('run prints the warning and still returns 0 for a ready pull request', () => {
+  const lines = []
+  const long = `${body} ${'word '.repeat(BODY_WORD_LIMIT)}`
+  assert.equal(run('7', fakeGh({ body: long }), noGit, (l) => lines.push(l)), 0)
+  assert.match(lines[0], /warning: the body is \d+ words/)
+  assert.match(lines[1], /is ready for review/)
 })

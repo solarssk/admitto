@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 
 export const REQUIRED_SECTIONS = ["Description", "How to test", "What stays / known limitations", "Documentation impact", "Checklist"];
 
+// A body over this many words only warns: the description is read by a person, and one that long hides what matters.
+export const BODY_WORD_LIMIT = 800;
+
 const CHANGELOG_TYPES = /^(feat|fix|security)(\([^)]*\))?!?:/;
 // `gh pr view` names a GitHub App `app/<name>`, the REST API `<name>[bot]`.
 const BOTS = new Set(["dependabot[bot]", "renovate[bot]", "app/dependabot", "app/renovate"]);
@@ -32,6 +35,14 @@ export function checkPullRequest(pr) {
   if (pr.assignees.length === 0) problems.push("it has no assignee");
   if (pr.milestone === null && pr.openMilestones > 0) problems.push("it has no milestone, and an open milestone exists");
   return problems;
+}
+
+/** What is worth a second look but does not block the pull request, one sentence each. */
+export function warnPullRequest(pr) {
+  if (BOTS.has(pr.author) || pr.title.startsWith("release:")) return [];
+  const words = pr.body.split(/\s+/).filter(Boolean).length;
+  if (words <= BODY_WORD_LIMIT) return [];
+  return [`the body is ${words} words, over ${BODY_WORD_LIMIT}: say less here and keep the detail in the code and the docs`];
 }
 
 /** Runs `gh`. It is found on PATH on purpose: it lives in different places on a laptop and on a runner, and only fixed arguments reach it. */
@@ -124,6 +135,7 @@ export function run(number, gh, git, out = console.log, err = console.error) {
     err(`pr:check: could not read the pull request, so it was not checked: ${reason.trim().split("\n")[0]}`);
     return 3;
   }
+  for (const warning of warnPullRequest(pr)) out(`pr:check: warning: ${warning}`);
   const problems = checkPullRequest(pr);
   if (problems.length === 0) {
     out(`pr:check: #${pr.number} is ready for review.`);
