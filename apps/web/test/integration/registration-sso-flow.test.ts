@@ -502,12 +502,12 @@ describe("the callback: every way to make a guest sign in as somebody else, or a
     const jar = new Jar();
     const { state } = await goToProvider(h.app, jar, slug, idp);
 
-    const res = await browse(h.app, jar, `${callbackPath()}?error=access_denied&error_description=Ada%20Lovelace%20said%20no&state=${state}`);
+    const res = await browse(h.app, jar, `${callbackPath()}?error=access_denied&error_description=Ada%20Halvorsen%20said%20no&state=${state}`);
 
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(failedAt(slug));
-    expect(JSON.stringify([...res.headers.entries()])).not.toContain("Lovelace");
-    expect(await res.text()).not.toContain("Lovelace");
+    expect(JSON.stringify([...res.headers.entries()])).not.toContain("Halvorsen");
+    expect(await res.text()).not.toContain("Halvorsen");
   });
 
   it("refuses a callback with a state the system never wrote, though the cookie says it is that state", async () => {

@@ -570,12 +570,12 @@ describe("RegistrationChecklistTab: the rows", () => {
   it("says which identity provider guests sign in with, and marks one that is turned off", async () => {
     await renderChecklistLoaded(ssoEventSettings());
     openDone();
-    expect(rowOf("Access method").textContent).toContain("Company SSO. Guests sign in with Contoso Entra.");
+    expect(rowOf("Access method").textContent).toContain("Company SSO. Guests sign in with Cavelmoor Entra.");
     cleanup();
 
-    await renderChecklistLoaded(ssoEventSettings({ sso_provider: { id: "idp-entra", state: "disabled", display_name: "Contoso Entra", kind: "entra" } }));
+    await renderChecklistLoaded(ssoEventSettings({ sso_provider: { id: "idp-entra", state: "disabled", display_name: "Cavelmoor Entra", kind: "entra" } }));
     openDone();
-    expect(rowOf("Access method").textContent).toContain("Company SSO. Guests sign in with Contoso Entra (turned off).");
+    expect(rowOf("Access method").textContent).toContain("Company SSO. Guests sign in with Cavelmoor Entra (turned off).");
     cleanup();
 
     await renderChecklistLoaded(ssoEventSettings({ sso_provider_id: null, sso_provider: null }));

@@ -43,7 +43,7 @@ function injected(html: string): string[] {
 
 describe.each(PAYLOADS)("organiser text %j on the form", (payload) => {
   const model = formModel({
-    event: { slug: "northwind-summit", title: payload, when: payload, venue: payload, logoUrl: null, timezone: payload },
+    event: { slug: "nethervane-summit", title: payload, when: payload, venue: payload, logoUrl: null, timezone: payload },
     questions: [
       question({ key: "k_select", label: payload, type: "select", options: [payload, `${payload} 2`], description: payload, required: true }),
       question({ key: payload, label: `${payload} flag`, type: "boolean", description: payload }),

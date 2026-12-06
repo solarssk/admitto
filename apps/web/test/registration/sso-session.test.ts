@@ -23,8 +23,8 @@ import {
 import { GUEST_SSO_FLOW_COOKIE_PREFIX, newGuestSsoStateValue, parseGuestSsoStateValue } from "../../src/registration/sso-state-value.js";
 
 const NOW = Date.UTC(2026, 10, 5, 12, 0, 0);
-const scope: GuestSsoScope = { eventId: "evt-1", slug: "northwind-summit", providerId: "idp-1" };
-const flow = newGuestSsoStateValue("northwind-summit");
+const scope: GuestSsoScope = { eventId: "evt-1", slug: "nethervane-summit", providerId: "idp-1" };
+const flow = newGuestSsoStateValue("nethervane-summit");
 const identity = { subject: "00uabc123", email: "ada@example.com", issuedAt: NOW, proof: null };
 
 afterEach(() => {
@@ -170,7 +170,7 @@ describe("the cookies as they are set", () => {
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("Secure");
     expect(cookie).toContain("SameSite=Lax");
-    expect(cookie).toContain("Path=/r/northwind-summit;");
+    expect(cookie).toContain("Path=/r/nethervane-summit;");
     expect(cookie).toContain("Max-Age=1800");
     expect(cookie).not.toMatch(/Domain=/i);
   });
@@ -205,7 +205,7 @@ describe("the cookies as they are set", () => {
     const res = await app().request("https://tickets.example.com/clear");
 
     expect(line(res, GUEST_SSO_SESSION_COOKIE)).toMatch(/Max-Age=0/);
-    expect(line(res, GUEST_SSO_SESSION_COOKIE)).toContain("Path=/r/northwind-summit;");
+    expect(line(res, GUEST_SSO_SESSION_COOKIE)).toContain("Path=/r/nethervane-summit;");
     expect(line(res, flow.cookieName)).toMatch(/Max-Age=0/);
     expect(line(res, flow.cookieName)).toContain("Path=/sso/callback;");
   });
@@ -227,7 +227,7 @@ describe("reading the cookies of a request", () => {
 
   it("holds the flow cookie to be exactly the state of the callback, and to be there", async () => {
     const matches = async (state: string, cookie?: string) => (await (await withCookie(`/flow/${state}`, cookie)).json()) as boolean;
-    const mine = newGuestSsoStateValue("northwind-summit");
+    const mine = newGuestSsoStateValue("nethervane-summit");
     const name = mine.cookieName;
 
     expect(await matches(mine.value, `${name}=${mine.value}`)).toBe(true);
@@ -237,17 +237,17 @@ describe("reading the cookies of a request", () => {
     expect(await matches(mine.value, `${name}=`)).toBe(false);
     // The cookie of another name, of the session or of another flow, is not this flow's.
     expect(await matches(mine.value, `${GUEST_SSO_SESSION_COOKIE}=${mine.value}`)).toBe(false);
-    expect(await matches(mine.value, `${newGuestSsoStateValue("northwind-summit").cookieName}=${mine.value}`)).toBe(false);
+    expect(await matches(mine.value, `${newGuestSsoStateValue("nethervane-summit").cookieName}=${mine.value}`)).toBe(false);
     expect(await matches(mine.value)).toBe(false);
   });
 });
 
 describe("the state of a flow", () => {
   it("is 43 random characters, a dot and the slug, and the name of its cookie comes from the random part", () => {
-    const one = newGuestSsoStateValue("northwind-summit");
-    const two = newGuestSsoStateValue("northwind-summit");
+    const one = newGuestSsoStateValue("nethervane-summit");
+    const two = newGuestSsoStateValue("nethervane-summit");
 
-    expect(one.value).toMatch(/^[A-Za-z0-9_-]{43}\.northwind-summit$/);
+    expect(one.value).toMatch(/^[A-Za-z0-9_-]{43}\.nethervane-summit$/);
     expect(one.cookieName).toMatch(new RegExp(`^${GUEST_SSO_FLOW_COOKIE_PREFIX}[A-Za-z0-9_-]{16}$`));
     expect(one.cookieName).not.toBe(two.cookieName);
     expect(parseGuestSsoStateValue(one.value)).toEqual(one);
@@ -256,7 +256,7 @@ describe("the state of a flow", () => {
   it.each([
     "",
     "no-dot",
-    "short.northwind",
+    "short.nethervane",
     `${"a".repeat(43)}.`,
     `${"a".repeat(43)}.Upper`,
     `${"a".repeat(43)}.../etc`,

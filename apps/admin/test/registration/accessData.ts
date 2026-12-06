@@ -13,8 +13,8 @@ export const archivedEvent = { ...event, archived_at: "2026-10-01T10:00:00.000Z"
 
 /** The identity providers a superadmin has turned on: two, so that none is taken for the event by itself. */
 export const PROVIDERS: RegistrationSettingsDto["sso_providers"] = [
-  { id: "idp-entra", display_name: "Contoso Entra", kind: "entra" },
-  { id: "idp-google", display_name: "Contoso Google", kind: "google" },
+  { id: "idp-entra", display_name: "Cavelmoor Entra", kind: "entra" },
+  { id: "idp-google", display_name: "Cavelmoor Google", kind: "google" },
 ];
 
 /** The settings of an event whose way in is the company SSO with the first of the providers chosen, and ready to be used. */
@@ -22,7 +22,7 @@ export function ssoEventSettings(overrides: Partial<RegistrationSettingsDto> = {
   return settings({
     access_methods: ["sso"],
     sso_provider_id: "idp-entra",
-    sso_provider: { id: "idp-entra", state: "ready", display_name: "Contoso Entra", kind: "entra" },
+    sso_provider: { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra" },
     readiness: ssoChecks(),
     ...overrides,
   });

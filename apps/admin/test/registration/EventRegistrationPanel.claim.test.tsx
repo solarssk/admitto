@@ -56,7 +56,7 @@ describe("the Company SSO card", () => {
   it("lets a superadmin choose the identity provider of the event, with the icon of its kind, above the claim", async () => {
     await renderPanel(ssoSettings());
 
-    const trigger = within(ssoCard()).getByRole("button", { name: "Identity provider, Contoso Entra" }) as HTMLButtonElement;
+    const trigger = within(ssoCard()).getByRole("button", { name: "Identity provider, Cavelmoor Entra" }) as HTMLButtonElement;
     expect(trigger.disabled).toBe(false);
     expect(trigger.querySelector("i")?.className).toContain("ti-brand-azure");
     expect(within(ssoCard()).getByText("The provider guests sign in with. Providers are set up under Identity.", { normalizer: plain })).toBeTruthy();
@@ -85,8 +85,8 @@ describe("the Company SSO card", () => {
   });
 
   it("marks a provider that is turned off, and keeps the provider fields grey and notice free for an event that does not use Company SSO", async () => {
-    await renderPanel(ssoSettings({ sso_providers: [{ id: "idp-google", display_name: "Contoso Google", kind: "google" }], sso_provider: { id: "idp-entra", state: "disabled", display_name: "Contoso Entra", kind: "entra" } }));
-    expect(within(ssoCard()).getByRole("button", { name: "Identity provider, Contoso Entra (turned off)" })).toBeTruthy();
+    await renderPanel(ssoSettings({ sso_providers: [{ id: "idp-google", display_name: "Cavelmoor Google", kind: "google" }], sso_provider: { id: "idp-entra", state: "disabled", display_name: "Cavelmoor Entra", kind: "entra" } }));
+    expect(within(ssoCard()).getByRole("button", { name: "Identity provider, Cavelmoor Entra (turned off)" })).toBeTruthy();
     cleanup();
 
     await renderPanel(settings({ access_methods: ["link"] }));
@@ -100,8 +100,8 @@ describe("the Company SSO card", () => {
       ssoSettings({
         sso_claim_name: "tid",
         sso_claim_values: ["aaa-111"],
-        sso_providers: [{ id: "idp-google", display_name: "Contoso Google", kind: "google" }],
-        sso_provider: { id: "idp-entra", state: "disabled", display_name: "Contoso Entra", kind: "entra" },
+        sso_providers: [{ id: "idp-google", display_name: "Cavelmoor Google", kind: "google" }],
+        sso_provider: { id: "idp-entra", state: "disabled", display_name: "Cavelmoor Entra", kind: "entra" },
       }),
     );
     type(claimName(), "tid");
@@ -109,15 +109,15 @@ describe("the Company SSO card", () => {
 
     await save();
 
-    await waitFor(() => expect(within(ssoCard()).getByRole("button", { name: "Identity provider, Contoso Entra (turned off)" })).toBeTruthy());
-    expect(plain(ssoCard().querySelector(".access-provider .at-notice--warning")?.textContent)).toMatch(/^Contoso Entra is turned off, so the form stays closed\./);
+    await waitFor(() => expect(within(ssoCard()).getByRole("button", { name: "Identity provider, Cavelmoor Entra (turned off)" })).toBeTruthy());
+    expect(plain(ssoCard().querySelector(".access-provider .at-notice--warning")?.textContent)).toMatch(/^Cavelmoor Entra is turned off, so the form stays closed\./);
   });
 
   it("reads the provider from the settings of the event, and still works, when the return addresses cannot be read", async () => {
     api.fetchRegistrationReturnAddresses.mockRejectedValue(new ApiError(500, "internal_error"));
     await renderPanel(ssoSettings());
 
-    expect(within(ssoCard()).getByRole("button", { name: "Identity provider, Contoso Entra" })).toBeTruthy();
+    expect(within(ssoCard()).getByRole("button", { name: "Identity provider, Cavelmoor Entra" })).toBeTruthy();
     expect(claimName()).toBeTruthy();
   });
 

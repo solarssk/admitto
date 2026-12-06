@@ -126,7 +126,7 @@ export function preferNumberedStreet(
  * Best-effort parse of a Nominatim comma-separated `label` when GeocodeJSON omits structured
  * street/city fields (common for amenity POIs that only carry `name` + hierarchical label).
  *
- * Example: "Złote Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, Polska"
+ * Example: "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, Polska"
  */
 export function addressComponentsFromNominatimLabel(
   label: string,

@@ -482,7 +482,7 @@ describe("POST /r/:slug with a sign-in", () => {
 
   it("stores the person and the address and no claim of the token, and not the value of the claim of the restriction", async () => {
     const slug = await addEvent("post-claims", { settings: { sso_claim_name: "tid", sso_claim_values: ["tenant-secret-guid"] } });
-    const jar = await signedIn(slug, { claims: { tid: "tenant-secret-guid", groups: ["admins"], phone_number: "+48123456789", name: "Ada Lovelace" } });
+    const jar = await signedIn(slug, { claims: { tid: "tenant-secret-guid", groups: ["admins"], phone_number: "+48123456789", name: "Ada Halvorsen" } });
 
     expect((await post(slug, jar)).status).toBe(200);
 
@@ -490,7 +490,7 @@ describe("POST /r/:slug with a sign-in", () => {
     expect(stored).not.toContain("tenant-secret-guid");
     expect(stored).not.toContain("admins");
     expect(stored).not.toContain("+48123456789");
-    expect(stored).not.toContain("Lovelace");
+    expect(stored).not.toContain("Halvorsen");
   });
 
   it("spends the sign-in with the answer that says it was received, and with no other", async () => {

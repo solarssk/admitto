@@ -110,7 +110,7 @@ describe("validateBrandingDraft", () => {
   it.each([
     ["an invalid own name", "bad</name>", [{ weight: 400, style: "normal" as const, url: "https://cdn.example.com/font.woff2" }]],
     ["zero variants", "Brand Sans", []],
-    ["a non-HTTPS variant URL", "Brand Sans", [{ weight: 400, style: "normal" as const, url: "http://evil.com/font.woff2" }]],
+    ["a non-HTTPS variant URL", "Brand Sans", [{ weight: 400, style: "normal" as const, url: "http://evil.example.com/font.woff2" }]],
     [
       "a credentialed HTTPS variant URL",
       "Brand Sans",
@@ -213,7 +213,7 @@ describe("brandingDraftForSave", () => {
             name: "Brand Sans",
             variants: [
               { weight: 400, style: "normal", url: "https://cdn.example.com/regular.woff2" },
-              { weight: 700, style: "normal", url: "http://evil.com/bold.woff2" },
+              { weight: 700, style: "normal", url: "http://evil.example.com/bold.woff2" },
             ],
           },
         ],
@@ -231,7 +231,7 @@ describe("brandingDraftForSave", () => {
       brandingDraftForSave({
         font_family_name: "Good Family",
         custom_font_families: [
-          { name: "Bad Family", variants: [{ weight: 400, style: "normal", url: "http://evil.com/font.woff2" }] },
+          { name: "Bad Family", variants: [{ weight: 400, style: "normal", url: "http://evil.example.com/font.woff2" }] },
           { name: "Good Family", variants: [{ weight: 400, style: "normal", url: "https://cdn.example.com/font.woff2" }] },
         ],
       }),

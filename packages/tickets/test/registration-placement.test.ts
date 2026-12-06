@@ -213,7 +213,7 @@ describe("placeRegistration: where a guest goes, and the one mail that goes with
 
   it("writes one event-level audit entry for an automatic acceptance: ids and counts, no operator, no address, no name", async () => {
     const eventId = await make.event({ verify: false });
-    const registrant = make.registrant({ first_name: "Ada", last_name: "Lovelace-Example" });
+    const registrant = make.registrant({ first_name: "Ada", last_name: "Halvorsen-Example" });
 
     await place(eventId, registrant);
 
@@ -224,7 +224,7 @@ describe("placeRegistration: where a guest goes, and the one mail that goes with
     expect(logs[0]?.metadata).toEqual({ count: 1, registration_ids: [row?.id], attendee_ids: [row?.attendee_id], automatic: true });
     const text = JSON.stringify(logs[0]);
     expect(text).not.toContain(registrant.email);
-    expect(text).not.toContain("Lovelace");
+    expect(text).not.toContain("Halvorsen");
   });
 
   it("writes the state and its mail in one transaction: a rollback leaves neither", async () => {

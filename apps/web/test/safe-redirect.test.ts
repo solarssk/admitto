@@ -8,18 +8,18 @@ describe("resolveSafeRedirectPath", () => {
   });
 
   it("rejects open redirects and protocol-relative paths", () => {
-    expect(resolveSafeRedirectPath("//evil.com")).toBe("/operator");
-    expect(resolveSafeRedirectPath("https://evil.com")).toBe("/operator");
+    expect(resolveSafeRedirectPath("//evil.example.com")).toBe("/operator");
+    expect(resolveSafeRedirectPath("https://evil.example.com")).toBe("/operator");
   });
 
   it("rejects backslash and control-character bypasses", () => {
-    expect(resolveSafeRedirectPath("/\\evil.com")).toBe("/operator");
+    expect(resolveSafeRedirectPath("/\\evil.example.com")).toBe("/operator");
     expect(resolveSafeRedirectPath("/foo\\bar")).toBe("/operator");
-    expect(resolveSafeRedirectPath("/ok\r\nLocation: https://evil.com")).toBe("/operator");
+    expect(resolveSafeRedirectPath("/ok\r\nLocation: https://evil.example.com")).toBe("/operator");
   });
 
   it("rejects a raw tab character (known blocklist-bypass technique)", () => {
-    expect(resolveSafeRedirectPath("/\t/evil.com")).toBe("/operator");
+    expect(resolveSafeRedirectPath("/\t/evil.example.com")).toBe("/operator");
     expect(resolveSafeRedirectPath("/ok\tpath")).toBe("/operator");
   });
 });

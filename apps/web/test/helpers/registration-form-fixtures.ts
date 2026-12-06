@@ -6,8 +6,8 @@ import type { ClosedFormModel, FormQuestion, RegistrationFormModel } from "../..
 export function formModel(overrides: Partial<RegistrationFormModel> = {}): RegistrationFormModel {
   return {
     event: {
-      slug: "northwind-summit",
-      title: "Northwind Partner Summit 2027",
+      slug: "nethervane-summit",
+      title: "Nethervane Partner Summit 2027",
       when: "14 May 2027, 09:00 - 17:00 CEST",
       venue: "Expo Centre, Warsaw",
       logoUrl: null,
@@ -31,10 +31,10 @@ export function formModel(overrides: Partial<RegistrationFormModel> = {}): Regis
       question({ key: "mobile", label: "Mobile phone", type: "phone", rules: { example: "+1 555 0100" } }),
     ],
     companion: null,
-    privacyPath: "/legal/northwind-summit/privacy-notice",
-    termsPath: "/legal/northwind-summit/event-terms",
-    consents: [{ key: "photos", title: "Photos in the newsletter", path: "/legal/northwind-summit/consent-photos" }],
-    contact: { name: "Anna Kowalska", email: "events@northwind.example" },
+    privacyPath: "/legal/nethervane-summit/privacy-notice",
+    termsPath: "/legal/nethervane-summit/event-terms",
+    consents: [{ key: "photos", title: "Photos in the newsletter", path: "/legal/nethervane-summit/consent-photos" }],
+    contact: { name: "Anna Kowalska", email: "events@nethervane.example" },
     turnstileSiteKey: "1x00000000000000000000AA",
     needsChallenge: true,
     needsPassword: false,

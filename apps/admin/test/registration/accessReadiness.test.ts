@@ -98,13 +98,13 @@ describe("the words of the checks", () => {
 });
 
 describe("accessMethodDetail: what the row Access method says is set", () => {
-  const entra = { display_name: "Contoso Entra", state: "ready" };
+  const entra = { display_name: "Cavelmoor Entra", state: "ready" };
 
   it.each([
     ["the link", "link", null, "Link. Anyone who has the link can ask to join."],
     ["the password", "password", null, "Password. Guests need the link and the event password to open the form."],
-    ["Company SSO with its provider", "sso", entra, "Company SSO. Guests sign in with Contoso Entra."],
-    ["Company SSO with a provider that is turned off", "sso", { ...entra, state: "disabled" }, "Company SSO. Guests sign in with Contoso Entra (turned off)."],
+    ["Company SSO with its provider", "sso", entra, "Company SSO. Guests sign in with Cavelmoor Entra."],
+    ["Company SSO with a provider that is turned off", "sso", { ...entra, state: "disabled" }, "Company SSO. Guests sign in with Cavelmoor Entra (turned off)."],
     ["Company SSO with no provider chosen", "sso", null, "Company SSO. No identity provider is chosen yet."],
     ["Company SSO with a provider that has no name any more", "sso", { display_name: null, state: "missing" }, "Company SSO. No identity provider is chosen yet."],
     ["no method", null, null, "No access method is chosen yet. Guests cannot open the form."],

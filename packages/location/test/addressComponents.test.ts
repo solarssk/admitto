@@ -17,7 +17,7 @@ describe("addressComponentsFromParts", () => {
   it("maps Nominatim parts onto the grid fields", () => {
     expect(
       addressComponentsFromParts({
-        name: "Stadion Narodowy",
+        name: "Stadion Valdrenn",
         street: "Sokola",
         housenumber: "1",
         postcode: "03-724",
@@ -26,7 +26,7 @@ describe("addressComponentsFromParts", () => {
         country: "Poland",
       }),
     ).toEqual({
-      object_name: "Stadion Narodowy",
+      object_name: "Stadion Valdrenn",
       street: "Sokola 1",
       postcode: "03-724",
       city: "Warsaw",
@@ -40,11 +40,11 @@ describe("addressComponentsFromNominatimLabel", () => {
   it("parses a Polish amenity label into street/city/region/country", () => {
     expect(
       addressComponentsFromNominatimLabel(
-        "Złote Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, Polska",
-        "Złote Tarasy",
+        "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, Polska",
+        "Wrzosowe Tarasy",
       ),
     ).toEqual({
-      object_name: "Złote Tarasy",
+      object_name: "Wrzosowe Tarasy",
       street: "Złota 59",
       postcode: null,
       city: "Warszawa",
@@ -56,11 +56,11 @@ describe("addressComponentsFromNominatimLabel", () => {
   it("extracts the postcode when the label carries one", () => {
     expect(
       addressComponentsFromNominatimLabel(
-        "Złote Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, 00-120, Polska",
-        "Złote Tarasy",
+        "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, 00-120, Polska",
+        "Wrzosowe Tarasy",
       ),
     ).toEqual({
-      object_name: "Złote Tarasy",
+      object_name: "Wrzosowe Tarasy",
       street: "Złota 59",
       postcode: "00-120",
       city: "Warszawa",
@@ -95,11 +95,11 @@ describe("addressComponentsFromNominatimLabel", () => {
   it("parses housenumber glued onto the street segment", () => {
     expect(
       addressComponentsFromNominatimLabel(
-        "PGE Narodowy, Wybrzeże Szczecińskie 1, Warszawa, województwo mazowieckie, Polska",
-        "PGE Narodowy",
+        "Valdrenn Arena, Wybrzeże Szczecińskie 1, Warszawa, województwo mazowieckie, Polska",
+        "Valdrenn Arena",
       ),
     ).toEqual({
-      object_name: "PGE Narodowy",
+      object_name: "Valdrenn Arena",
       street: "Wybrzeże Szczecińskie 1",
       postcode: null,
       city: "Warszawa",
@@ -392,16 +392,16 @@ describe("formatDirectionsAddressFromComponents", () => {
     expect(
       formatDirectionsAddressFromComponents(
         {
-          object_name: "Złote Tarasy",
+          object_name: "Wrzosowe Tarasy",
           street: null,
           postcode: null,
           city: null,
           region: null,
           country: null,
         },
-        "Poland, Warszawa - Złote Tarasy",
+        "Poland, Warszawa - Wrzosowe Tarasy",
       ),
-    ).toBe("Poland, Warszawa - Złote Tarasy");
+    ).toBe("Poland, Warszawa - Wrzosowe Tarasy");
   });
 
   it("falls back to the POI name when sparse and no formatted_address exists", () => {

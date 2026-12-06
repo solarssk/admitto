@@ -203,18 +203,18 @@ describe("what an address must look like", () => {
   const REFUSED: [string, unknown, string][] = [
     ["nothing", "", "empty"],
     ["only spaces", "   ", "empty"],
-    ["a scheme", "https://x.com", "bad_characters"],
-    ["a scheme in capitals", "HTTPS://X.COM", "bad_characters"],
-    ["a port", "x.com:8080", "bad_characters"],
-    ["a path", "x.com/path", "bad_characters"],
-    ["a query", "x.com?a=1", "bad_characters"],
-    ["a fragment", "x.com#top", "bad_characters"],
-    ["user information", "user:secret@x.com", "bad_characters"],
+    ["a scheme", "https://x.example.com", "bad_characters"],
+    ["a scheme in capitals", "HTTPS://X.EXAMPLE.COM", "bad_characters"],
+    ["a port", "x.example.com:8080", "bad_characters"],
+    ["a path", "x.example.com/path", "bad_characters"],
+    ["a query", "x.example.com?a=1", "bad_characters"],
+    ["a fragment", "x.example.com#top", "bad_characters"],
+    ["user information", "user:secret@x.example.com", "bad_characters"],
     ["a space inside", "ex ample.com", "bad_characters"],
-    ["a line break inside", "x.com\nevil.com", "bad_characters"],
+    ["a line break inside", "x.example.com\nevil.example.com", "bad_characters"],
     ["an IPv4 address", "1.2.3.4", "ip_address"],
     ["an IPv6 address", "[::1]", "bad_characters"],
-    ["a trailing dot", "x.com.", "trailing_dot"],
+    ["a trailing dot", "x.example.com.", "trailing_dot"],
     ["a name of one label", "example", "no_dot"],
     ["localhost", "localhost", "reserved"],
     ["a name under localhost", "app.localhost", "reserved"],
@@ -275,7 +275,7 @@ describe("judgeCustomDomain: the rule that needs the instance's address", () => 
     expect(await judgeCustomDomain("tickets.example.com", noAddress)).toEqual({ ok: true, domain: "tickets.example.com" });
     expect(await judgeCustomDomain(null, noAddress)).toEqual({ ok: true, domain: null });
     // The shape is still judged.
-    expect(await judgeCustomDomain("x.com/path", noAddress)).toEqual({ ok: false, problem: "bad_characters" });
+    expect(await judgeCustomDomain("x.example.com/path", noAddress)).toEqual({ ok: false, problem: "bad_characters" });
   });
 
   it("refuses the host of the instance also when the configured address ends in a root dot", async () => {
@@ -440,7 +440,7 @@ describe("the audit log", () => {
   });
 
   it("writes nothing for a refused change", async () => {
-    await put("x.com/path");
+    await put("x.example.com/path");
     await put("tickets.example.com");
     await put(OWN, { eventId: EVENT_B });
     await put(OWN);

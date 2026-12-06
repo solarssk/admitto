@@ -208,7 +208,7 @@ describe("RegistrationRequestsTab: the requests", () => {
         request("r1", {
           first_name: "Ann",
           last_name: "Kowalska",
-          company: "Northwind Ltd",
+          company: "Nethervane Ltd",
           department: "Marketing",
           status: "pending",
           last_mail: { template_name: "registration-received", status: "sent", retryable: null, can_retry: false },
@@ -226,7 +226,7 @@ describe("RegistrationRequestsTab: the requests", () => {
     const [first, second, third] = bodyRows();
     expect(within(first!).getByText("Ann Kowalska")).toBeTruthy();
     expect(within(first!).getByText("r1@example.com")).toBeTruthy();
-    expect(within(first!).getByText("Northwind Ltd")).toBeTruthy();
+    expect(within(first!).getByText("Nethervane Ltd")).toBeTruthy();
     expect(within(first!).getByText("Marketing")).toBeTruthy();
     expect(within(first!).getByText("Waiting for a decision")).toBeTruthy();
     expect(within(first!).getByText("Sent")).toBeTruthy();
@@ -354,7 +354,7 @@ describe("RegistrationRequestsTab: on a narrow screen", () => {
   it("lists the requests as cards, each with its guest, company, state, time and last email", async () => {
     fetchRegistrations.mockResolvedValue(
       answer([
-        request("r1", { company: "Northwind Ltd", department: "Marketing", last_mail: { template_name: "registration-waitlist", status: "queued", retryable: null, can_retry: false } }),
+        request("r1", { company: "Nethervane Ltd", department: "Marketing", last_mail: { template_name: "registration-waitlist", status: "queued", retryable: null, can_retry: false } }),
         request("r2", { first_name: "Bo", last_name: "Lee", status: "waitlist" }),
       ]),
     );
@@ -365,7 +365,7 @@ describe("RegistrationRequestsTab: on a narrow screen", () => {
     expect(screen.queryByRole("table")).toBeNull();
     const [first, second] = within(list).getAllByRole("listitem");
     expect(within(first!).getByText("Ann Kowalska")).toBeTruthy();
-    expect(within(first!).getByText("Northwind Ltd · Marketing")).toBeTruthy();
+    expect(within(first!).getByText("Nethervane Ltd · Marketing")).toBeTruthy();
     expect(within(first!).getByText("Waiting for a decision")).toBeTruthy();
     expect(within(first!).getByText("Last email")).toBeTruthy();
     expect(within(first!).getByText("Pending")).toBeTruthy();

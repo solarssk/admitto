@@ -23,7 +23,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const E2E_ORG_SLUG = "e2e-checkin-org";
 export const E2E_EVENT_SLUG = "e2e-checkin-smoke-event";
 export const E2E_ATTENDEE_EMAIL = "e2e.attendee@example.com";
-export const E2E_ATTENDEE_NAME = "Ada Lovelace";
+export const E2E_ATTENDEE_NAME = "Ada Halvorsen";
 export const E2E_OPERATOR_EMAIL = "e2e.operator@example.com";
 // Local-only fixture password for a synthetic operator account in a disposable E2E database —
 // never a real credential, never used outside this seed script and its matching Playwright spec.

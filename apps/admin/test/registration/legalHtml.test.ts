@@ -65,7 +65,7 @@ describe("legalLinkFromInput", () => {
   );
 
   it("does not take an address with spaces in it for an email address", () => {
-    expect(legalLinkFromInput("not an@email.com")).toEqual({ error: LINK_NOT_ALLOWED_MESSAGE });
+    expect(legalLinkFromInput("not an@example.com")).toEqual({ error: LINK_NOT_ALLOWED_MESSAGE });
   });
 });
 

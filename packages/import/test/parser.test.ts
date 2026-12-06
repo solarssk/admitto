@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SYNTHETIC_COMPANIES, SYNTHETIC_DEPARTMENTS, SYNTHETIC_PEOPLE } from "@admitto/shared/synthetic-data";
 import { csvRecords } from "../src/csv-records.js";
 import { parseAttendees } from "../src/parser.js";
 
@@ -30,7 +31,7 @@ describe("parseAttendees — basic valid rows", () => {
   });
 
   it("rejects a row missing last_name even when first_name is present", () => {
-    const result = parseAttendees(`${VALID_HEADER}\nCher,,cher@example.com`);
+    const result = parseAttendees(`${VALID_HEADER}\nRavindra,,ravindra@example.com`);
     expect(result.validRows).toHaveLength(0);
     expect(result.invalidRows[0]).toMatchObject({ reason: "Both first_name and last_name are required" });
   });
@@ -314,6 +315,43 @@ describe("parseAttendees — edge cases", () => {
   });
 });
 
+
+describe("parseAttendees, whatever the shape of the names in it", () => {
+  /** A cell the way a spreadsheet program writes one that may hold commas or quotes. */
+  const csvCell = (value: string): string => `"${value.replaceAll('"', '""')}"`;
+
+  /** Parses a one-row file; every value goes through the parser inside quotes, as exported files have them. */
+  function parseOneGuest(fields: { first: string; last: string; company?: string; department?: string }) {
+    const line = [fields.first, fields.last, "guest@example.com", fields.company ?? "", fields.department ?? ""];
+    return parseAttendees(["first_name,last_name,email,company,department", line.map(csvCell).join(",")].join("\n"));
+  }
+
+  const guestWithTwoNames = Object.entries(SYNTHETIC_PEOPLE).filter(([, person]) => person.last !== "");
+
+  it.each(Object.entries(SYNTHETIC_COMPANIES))("keeps a company of this shape whole (%s)", (_shape, company) => {
+    const result = parseOneGuest({ first: "Marta", last: "Halvorsen", company });
+    expect(result.invalidRows).toEqual([]);
+    expect(result.validRows[0]?.company).toBe(company);
+  });
+
+  it.each(Object.entries(SYNTHETIC_DEPARTMENTS))("keeps a department of this shape whole (%s)", (_shape, department) => {
+    const result = parseOneGuest({ first: "Marta", last: "Halvorsen", department });
+    expect(result.invalidRows).toEqual([]);
+    expect(result.validRows[0]?.department).toBe(department);
+  });
+
+  it.each(guestWithTwoNames)("keeps the first and the last name of a guest of this shape whole (%s)", (_shape, person) => {
+    const result = parseOneGuest({ first: person.first, last: person.last });
+    expect(result.invalidRows).toEqual([]);
+    expect(result.validRows[0]).toMatchObject({ first_name: person.first, last_name: person.last });
+  });
+
+  it("refuses a guest who has one name only, because both names are required", () => {
+    const result = parseOneGuest({ first: SYNTHETIC_PEOPLE.mononym.first, last: SYNTHETIC_PEOPLE.mononym.last });
+    expect(result.validRows).toEqual([]);
+    expect(result.invalidRows[0]?.reason).toBe("Both first_name and last_name are required");
+  });
+});
 
 describe("logical multiline CSV records", () => {
   it.each(["\n", "\r\n"])("preserves quoted %j with commas and escaped quotes", (newline) => {

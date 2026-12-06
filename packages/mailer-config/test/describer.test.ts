@@ -242,12 +242,12 @@ describe("describeMailConfigForOrg — unedited deploy/.env.example placeholders
 
   it("still locks a host/fromAddress an operator genuinely set in env", async () => {
     const desc = await describeMailConfigForOrg("org-d-clean", prisma, {
-      SMTP_HOST: "smtp.example.com.mycompany.net",
-      MAIL_FROM_ADDRESS: "events@mycompany.net",
+      SMTP_HOST: "smtp.example.com.mycompany.example.net",
+      MAIL_FROM_ADDRESS: "events@mycompany.example.net",
     });
     expect(desc.host.locked).toBe(true);
-    expect(desc.host.value).toBe("smtp.example.com.mycompany.net");
+    expect(desc.host.value).toBe("smtp.example.com.mycompany.example.net");
     expect(desc.fromAddress.locked).toBe(true);
-    expect(desc.fromAddress.value).toBe("events@mycompany.net");
+    expect(desc.fromAddress.value).toBe("events@mycompany.example.net");
   });
 });

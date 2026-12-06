@@ -61,26 +61,26 @@ describe("parseCustomDomain: what is accepted, and the form it is stored in", ()
 describe("parseCustomDomain: what is refused, and why", () => {
   const refused: [string, string, CustomDomainProblem][] = [
     ["nothing", "", "empty"],
-    ["a scheme", "https://x.com", "bad_characters"],
-    ["a scheme without the slashes", "https:x.com", "bad_characters"],
-    ["a port", "x.com:8080", "bad_characters"],
-    ["a path", "x.com/path", "bad_characters"],
-    ["a trailing slash", "x.com/", "bad_characters"],
-    ["a query", "x.com?q=1", "bad_characters"],
-    ["a fragment", "x.com#f", "bad_characters"],
-    ["user information", "user@x.com", "bad_characters"],
-    ["user information with a password", "user:secret@x.com", "bad_characters"],
+    ["a scheme", "https://x.example.com", "bad_characters"],
+    ["a scheme without the slashes", "https:x.example.com", "bad_characters"],
+    ["a port", "x.example.com:8080", "bad_characters"],
+    ["a path", "x.example.com/path", "bad_characters"],
+    ["a trailing slash", "x.example.com/", "bad_characters"],
+    ["a query", "x.example.com?q=1", "bad_characters"],
+    ["a fragment", "x.example.com#f", "bad_characters"],
+    ["user information", "user@x.example.com", "bad_characters"],
+    ["user information with a password", "user:secret@x.example.com", "bad_characters"],
     ["a space inside", "ex ample.com", "bad_characters"],
-    ["a space around", " x.com", "bad_characters"],
-    ["a line break", "x.com\n", "bad_characters"],
-    ["a null character", "x.com\u0000", "bad_characters"],
+    ["a space around", " x.example.com", "bad_characters"],
+    ["a line break", "x.example.com\n", "bad_characters"],
+    ["a null character", "x.example.com\u0000", "bad_characters"],
     ["a tab", "x.\tcom", "bad_characters"],
     ["a backslash", "x\\y.com", "bad_characters"],
     ["an escaped dot", "x%2e.com", "bad_characters"],
-    ["a protocol-relative address", "//x.com", "bad_characters"],
+    ["a protocol-relative address", "//x.example.com", "bad_characters"],
     ["an underscore", "a_b.com", "bad_characters"],
     ["a soft hyphen", `ex${String.fromCharCode(0xad)}ample.com`, "bad_characters"],
-    ["a right-to-left override", `${String.fromCharCode(0x202e)}evil.com`, "bad_characters"],
+    ["a right-to-left override", `${String.fromCharCode(0x202e)}evil.example.com`, "bad_characters"],
     ["an ideographic full stop", "x。com", "bad_characters"],
     ["an IPv6 address", "[::1]", "bad_characters"],
     ["an IPv6 address without brackets", "::1", "bad_characters"],
@@ -90,11 +90,11 @@ describe("parseCustomDomain: what is refused, and why", () => {
     ["a number", "2130706433", "ip_address"],
     ["a name that ends in a number", "x.123", "bad_label"],
     ["a name that ends in a hex number", "a.0x1", "bad_label"],
-    ["a trailing dot", "x.com.", "trailing_dot"],
+    ["a trailing dot", "x.example.com.", "trailing_dot"],
     ["only a dot", ".", "trailing_dot"],
-    ["a leading dot", ".x.com", "bad_label"],
+    ["a leading dot", ".x.example.com", "bad_label"],
     ["an empty label inside", "x..com", "bad_label"],
-    ["a label that starts with a hyphen", "-x.com", "bad_label"],
+    ["a label that starts with a hyphen", "-x.example.com", "bad_label"],
     ["a label that ends with a hyphen", "x-.com", "bad_label"],
     ["a top-level label that ends with a hyphen", "a.com-", "bad_label"],
     ["a label of 64 characters", `${LONG_LABEL}.com`, "bad_label"],
@@ -115,8 +115,8 @@ describe("parseCustomDomain: what is refused, and why", () => {
   });
 
   it("does not read a path or an authority that follows a name the parser would cut off", () => {
-    // Every one of these is a name with something after it that a URL parser would drop: none may come back as `x.com`.
-    for (const raw of ["x.com/a", "x.com\\a", "x.com?a", "x.com#a", "x.com@evil.com", "evil.com@x.com", "x.com:80", "x.com%00"]) {
+    // Every one of these is a name with something after it that a URL parser would drop: none may come back as `x.example.com`.
+    for (const raw of ["x.example.com/a", "x.example.com\\a", "x.example.com?a", "x.example.com#a", "x.example.com@evil.example.com", "evil.example.com@x.example.com", "x.example.com:80", "x.example.com%00"]) {
       expect(parseCustomDomain(raw).ok, raw).toBe(false);
     }
   });

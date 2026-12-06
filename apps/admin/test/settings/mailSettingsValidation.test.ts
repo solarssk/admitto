@@ -96,7 +96,7 @@ describe("validateMailDraft — provider-specific requirements", () => {
       provider: "graph",
       tenantId: "tenant-id",
       clientId: "client-id",
-      mailbox: "service@other.org",
+      mailbox: "service@other.example.org",
       allowedFromDomain: "example.com",
     });
 
@@ -110,7 +110,7 @@ describe("validateMailDraft — provider-specific requirements", () => {
       provider: "smtp" as const,
       host: "smtp.example.com",
       port: "587",
-      fromAddress: "sender@other.org",
+      fromAddress: "sender@other.example.org",
       allowedFromDomain: "example.com",
     };
     const fromAddressLocked = (key: keyof typeof draft) => key === "fromAddress";
@@ -127,7 +127,7 @@ describe("validateMailDraft — provider-specific requirements", () => {
     const result = validateMailDraft(draft, fromAddressLocked);
     expect(result.fromAddress).toBeUndefined();
     expect(result.allowedFromDomain).toBe(
-      "Allowed from domain must match the from address domain (other.org).",
+      "Allowed from domain must match the from address domain (other.example.org).",
     );
   });
 
@@ -278,7 +278,7 @@ describe("validateMailDraft — field length and format guards", () => {
     },
   );
 
-  it.each(["sender@a.example.com", "sender@my-example.com", "sender@ex-am-ple.co", "sender@a1-b2.example.org"])(
+  it.each(["sender@a.example.com", "sender@my-mail.example.com", "sender@ex-am-ple.example.org", "sender@a1-b2.example.org"])(
     "accepts a From address whose domain labels keep hyphens and digits inside: %s",
     (fromAddress) => {
       const result = validateMailDraft({

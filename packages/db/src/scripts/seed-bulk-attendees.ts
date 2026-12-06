@@ -5,6 +5,7 @@
  *   npx tsx src/scripts/seed-bulk-attendees.ts
  *   EVENT_SLUG=test-event-2024 COUNT=300 npx tsx src/scripts/seed-bulk-attendees.ts
  */
+import { SYNTHETIC_COMPANIES, SYNTHETIC_DEPARTMENTS, SYNTHETIC_PEOPLE } from "@admitto/shared/synthetic-data";
 import { PrismaClient, type Prisma } from "../generated/prisma/client.js";
 import { createPrismaAdapter } from "../adapter.js";
 
@@ -108,7 +109,7 @@ const LAST_NAMES = [
   "Dubois",
   "Martin",
   "Rossi",
-  "Ferrari",
+  "Marchetti",
   "van der Berg",
   "O'Brien",
   "Nakamura",
@@ -118,34 +119,28 @@ const LAST_NAMES = [
 const LONG_NAME_SUFFIXES = [
   "von Hohenberg-Schwarzwald",
   "de la Cruz-Martínez",
-  "McDonald-Fitzgerald Jr.",
+  "MacArdle-Fitzwarren Jr.",
   "with an unusually long display name for layout QA",
 ] as const;
 
-const COMPANIES = [
-  "Oscorp",
+/** Ordinary company names: most of the bulk rows. */
+const COMPANIES: readonly string[] = [
   "Acme Corp",
-  "Globex International",
-  "Initech",
-  "Umbrella Systems",
-  "Wayne Enterprises",
-  "Stark Industries",
-  "Wonka Industries",
-  "Cyberdyne Systems",
-  "Massive Dynamic",
-  "Hooli",
-  "Pied Piper",
-  "Soylent GmbH",
   "Ministry of Digital Affairs",
-  "City of Warsaw",
+  "City Council of Orrinsgate",
   "Freelance",
   "University of Technology",
   "NGO Open Doors",
   "Media House Alpha",
   "Logistics Pro",
-] as const;
+  SYNTHETIC_COMPANIES.oneWord,
+  SYNTHETIC_COMPANIES.twoWords,
+  SYNTHETIC_COMPANIES.legalForm,
+  SYNTHETIC_COMPANIES.ampersand,
+  SYNTHETIC_COMPANIES.long,
+];
 
-const DEPARTMENTS = [
+const DEPARTMENTS: readonly string[] = [
   "Engineering",
   "Sales",
   "Marketing",
@@ -158,7 +153,13 @@ const DEPARTMENTS = [
   "Support",
   "Executive",
   "Field Services",
-] as const;
+];
+
+/** Unusual shapes of a name, about one row in ten, so a list and its search meet them too. */
+const ODD_COMPANIES: readonly string[] = Object.values(SYNTHETIC_COMPANIES);
+const ODD_DEPARTMENTS: readonly string[] = Object.values(SYNTHETIC_DEPARTMENTS);
+const ODD_PEOPLE: readonly string[] = Object.values(SYNTHETIC_PEOPLE).map((person) => person.name);
+const ODD_SHARE = 0.1;
 
 /** Approximates a realistic distribution when the event's real catalog uses these common names. */
 const DEFAULT_TICKET_TYPE_WEIGHTS: Readonly<Record<string, number>> = {
@@ -206,6 +207,9 @@ function buildName(rng: () => number, index: number): string {
   if (index % 47 === 0) {
     return `${first} ${last} ${pick(rng, LONG_NAME_SUFFIXES)}`;
   }
+  if (index % 11 === 0) {
+    return pick(rng, ODD_PEOPLE);
+  }
   if (index % 19 === 0) {
     return `${first} ${last}-${pick(rng, LAST_NAMES)}`;
   }
@@ -219,9 +223,10 @@ function buildAttendeeRow(
   ticketTypeWeights: ReadonlyArray<{ value: string; weight: number }>,
 ): Prisma.AttendeeCreateManyInput {
   const hasCompany = rng() < 0.68;
-  const company = hasCompany ? pick(rng, COMPANIES) : null;
+  const odd = rng() < ODD_SHARE;
+  const company = hasCompany ? pick(rng, odd ? ODD_COMPANIES : COMPANIES) : null;
   const department =
-    hasCompany && rng() < 0.45 ? pick(rng, DEPARTMENTS) : null;
+    hasCompany && rng() < 0.45 ? pick(rng, odd ? ODD_DEPARTMENTS : DEPARTMENTS) : null;
 
   return {
     event_id: eventId,

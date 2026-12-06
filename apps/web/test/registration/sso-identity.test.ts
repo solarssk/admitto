@@ -35,16 +35,16 @@ describe("the address", () => {
   it("is the one the provider's mapping names, as for staff: Entra ID sends none and the administrator maps it to preferred_username", () => {
     const entra = { ...standard, claim_email: "preferred_username" };
 
-    expect(identityFromToken(token({ email: undefined, preferred_username: "ada@contoso.example" }), entra, null)).toMatchObject({
+    expect(identityFromToken(token({ email: undefined, preferred_username: "ada@cavelmoor.example" }), entra, null)).toMatchObject({
       ok: true,
-      email: "ada@contoso.example",
+      email: "ada@cavelmoor.example",
     });
     // Not a fallback of ours: an `email` claim the mapping does not name is not read.
     expect(identityFromToken(token({ email: "other@example.com" }), entra, null)).toEqual({ ok: false, reason: "no_email" });
   });
 
   it("is normalised as the form would take it: trimmed, lower case", () => {
-    expect(identityFromToken(token({ email: "  Ada.Lovelace@Example.COM " }), standard, null)).toMatchObject({ email: "ada.lovelace@example.com" });
+    expect(identityFromToken(token({ email: "  Ada.Halvorsen@Example.COM " }), standard, null)).toMatchObject({ email: "ada.halvorsen@example.com" });
   });
 
   it("is refused when it is missing, blank, not an address, or in the namespace of erased attendees", () => {

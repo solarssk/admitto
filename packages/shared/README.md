@@ -17,6 +17,7 @@ Small, framework-free helpers shared across workspace packages (no DB, no crypto
 | `@admitto/shared/sse-events` | Server-sent event types and per-event channel names (`sseChannelName`, `SseEvent`) |
 | `@admitto/shared/timezones` | Time zone definitions and helpers (`getTimeZones`, `normalizeTimeZone`, `getTimeZoneAbbreviationForDate`) |
 | `@admitto/shared/region-date-format` | Region-aware date and event-hours formatting (`formatDate`, `formatEventHour`, `formatEventHoursRangeText`) used by emails, tickets and wallet passes |
+| `@admitto/shared/synthetic-data` | Invented companies, departments, people, venues and events for tests, seeds and demos (`SYNTHETIC_COMPANIES`, `SYNTHETIC_PEOPLE`, ...) |
 
 **What the root entry provides**
 
@@ -26,6 +27,20 @@ Small, framework-free helpers shared across workspace packages (no DB, no crypto
 - event-end helpers (`eventEndsAtUtc`, `eventEndsAtLocal`, `isWalletAddClosed`) and `zonedWallClockToUtcIso`
 - `MAIL_PROVIDER_LABELS` and health status types
 - the report / delivery DTO types shared by the server and the SPA
+
+## Names in fixtures
+
+A test, a seed or a demo uses a name from `@admitto/shared/synthetic-data`, never a real company, person or venue, and an email address at `example.com`, `example.org` or `example.net`. The lists are keyed by the shape of a value (a very long name, quotes, another script), so one `it.each` covers every shape and shows it in the test title:
+
+```ts
+import { SYNTHETIC_COMPANIES } from "@admitto/shared/synthetic-data";
+
+it.each(Object.entries(SYNTHETIC_COMPANIES))("keeps a company of this shape whole (%s)", (_shape, company) => {
+  // render or parse something with `company`
+});
+```
+
+Add a shape to the list instead of writing a name into a test. `test/fixtureAddresses.test.ts` fails on an address with a real domain.
 
 ## Import
 

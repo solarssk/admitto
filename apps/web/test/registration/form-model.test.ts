@@ -33,8 +33,8 @@ vi.mock("@admitto/tickets", async (importOriginal) => ({
 
 const row = {
   id: "evt-1",
-  slug: "northwind-summit",
-  title: "Northwind",
+  slug: "nethervane-summit",
+  title: "Nethervane",
   date: new Date("2099-05-14T12:00:00Z"),
   timezone: "Europe/Warsaw",
   event_hours_start: null,
@@ -77,27 +77,27 @@ beforeEach(() => {
 
 describe("loadRegistrationPage, when the answers of its dependencies do not agree", () => {
   it("opens for an event whose link is available and whose keys are ready", async () => {
-    const state = await loadRegistrationPage(db, "northwind-summit", NOW);
+    const state = await loadRegistrationPage(db, "nethervane-summit", NOW);
     expect(state.kind).toBe("open");
     if (state.kind === "open") expect(state.form.turnstileSiteKey).toBe("site-key");
   });
 
   it("does not open when the link was available a moment ago but the keys are not ready now", async () => {
     vi.mocked(resolveTurnstileKeys).mockResolvedValue({ state: "incomplete" });
-    expect(await loadRegistrationPage(db, "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await loadRegistrationPage(db, "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
     vi.mocked(resolveTurnstileKeys).mockResolvedValue({ state: "unreadable" });
-    expect(await loadRegistrationPage(db, "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await loadRegistrationPage(db, "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
   });
 
   it("has the widget and asks for the token while bot protection is required", async () => {
-    const state = await loadRegistrationPage(db, "northwind-summit", NOW);
+    const state = await loadRegistrationPage(db, "nethervane-summit", NOW);
     expect(state.kind === "open" ? state.form.needsChallenge : null).toBe(true);
   });
 
   it("opens without the keys, with no widget and no site key, when bot protection is not used", async () => {
     vi.mocked(getBotProtectionMode).mockResolvedValue("not_used");
     vi.mocked(resolveTurnstileKeys).mockResolvedValue({ state: "incomplete" });
-    const state = await loadRegistrationPage(db, "northwind-summit", NOW);
+    const state = await loadRegistrationPage(db, "nethervane-summit", NOW);
     expect(state.kind).toBe("open");
     if (state.kind === "open") {
       expect(state.form.needsChallenge).toBe(false);
@@ -107,16 +107,16 @@ describe("loadRegistrationPage, when the answers of its dependencies do not agre
 
   it("does not send the site key when bot protection is not used, even though keys are saved", async () => {
     vi.mocked(getBotProtectionMode).mockResolvedValue("not_used");
-    const state = await loadRegistrationPage(db, "northwind-summit", NOW);
+    const state = await loadRegistrationPage(db, "nethervane-summit", NOW);
     expect(state.kind === "open" ? [state.form.needsChallenge, state.form.turnstileSiteKey] : null).toEqual([false, ""]);
   });
 
   it("asks the page to send the zone of the browser only while the event keeps where a request came from", async () => {
-    const on = await loadRegistrationPage(db, "northwind-summit", NOW);
+    const on = await loadRegistrationPage(db, "nethervane-summit", NOW);
     const off = { event: { findUnique: vi.fn(async () => ({ ...row, registration_settings: { ...row.registration_settings, keep_origin: false } })) } } as unknown as PrismaClient;
 
     expect(on.kind === "open" ? on.form.keepOrigin : null).toBe(true);
-    const state = await loadRegistrationPage(off, "northwind-summit", NOW);
+    const state = await loadRegistrationPage(off, "nethervane-summit", NOW);
     expect(state.kind === "open" ? state.form.keepOrigin : null).toBe(false);
   });
 
@@ -125,7 +125,7 @@ describe("loadRegistrationPage, when the answers of its dependencies do not agre
     const fake = { event: { findUnique: vi.fn(async () => eventOff) } } as unknown as PrismaClient;
     vi.mocked(resolveTurnstileKeys).mockResolvedValue({ state: "incomplete" });
 
-    const state = await loadRegistrationPage(fake, "northwind-summit", NOW);
+    const state = await loadRegistrationPage(fake, "nethervane-summit", NOW);
 
     expect(state.kind).toBe("open");
     if (state.kind === "open") expect([state.form.needsChallenge, state.form.turnstileSiteKey]).toEqual([false, ""]);
@@ -134,25 +134,25 @@ describe("loadRegistrationPage, when the answers of its dependencies do not agre
   });
 
   it("keeps the check, and asks the availability with the event's switch on, for an event that has not switched it off", async () => {
-    await loadRegistrationPage(db, "northwind-summit", NOW);
+    await loadRegistrationPage(db, "nethervane-summit", NOW);
     expect(vi.mocked(resolveAccessMethodAvailability)).toHaveBeenLastCalledWith(db, true);
   });
 
   it("still closes the form of a way in that is not available, whatever the mode", async () => {
     vi.mocked(getBotProtectionMode).mockResolvedValue("not_used");
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(availability(false));
-    expect(await loadRegistrationPage(db, "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await loadRegistrationPage(db, "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
   });
 
   it("does not open when the link is not available", async () => {
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(availability(false));
-    expect(await loadRegistrationPage(db, "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await loadRegistrationPage(db, "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
   });
 
   it("is closed, with no contact, once the event is over, whatever the keys say", async () => {
     vi.mocked(resolveTurnstileKeys).mockResolvedValue({ state: "incomplete" });
     const over = new Date("2099-05-15T12:00:00Z");
-    const state = await loadRegistrationPage(db, "northwind-summit", over);
+    const state = await loadRegistrationPage(db, "nethervane-summit", over);
     expect(state.kind).toBe("closed");
     if (state.kind === "closed") expect(state.page.contact).toBeNull();
   });
@@ -175,7 +175,7 @@ describe("loadRegistrationPage, and the questions it draws", () => {
   /** The page of an event whose questions on the form are `fields`. */
   async function pageWith(fields: RegistrantFormField[]) {
     vi.mocked(loadRegistrantFormFields).mockResolvedValueOnce(fields);
-    return loadRegistrationPage(db, "northwind-summit", NOW);
+    return loadRegistrationPage(db, "nethervane-summit", NOW);
   }
   const questionsOf = async (fields: RegistrantFormField[]) => {
     const state = await pageWith(fields);
@@ -407,7 +407,7 @@ describe("loadRegistrationPage, and the section for a guest's companion", () => 
   async function pageOf(maxCompanions: number, fields: RegistrantFormField[] = []) {
     vi.mocked(loadRegistrantFormFields).mockResolvedValueOnce(fields);
     const withSettings = { event: { findUnique: vi.fn(async () => ({ ...row, registration_settings: { ...row.registration_settings, max_companions: maxCompanions } })) } };
-    return loadRegistrationPage(withSettings as unknown as PrismaClient, "northwind-summit", NOW);
+    return loadRegistrationPage(withSettings as unknown as PrismaClient, "nethervane-summit", NOW);
   }
   const formOf = async (maxCompanions: number, fields: RegistrantFormField[] = []) => {
     const state = await pageOf(maxCompanions, fields);
@@ -482,7 +482,7 @@ describe("loadRegistrationPage, and the section for a guest's companion", () => 
   it("is handed to the route with the form, so that the page and the route judge the same section", async () => {
     vi.mocked(loadRegistrantFormFields).mockResolvedValueOnce([field({ source_field: "badge", applies_to: "companion" })]);
     const withSettings = { event: { findUnique: vi.fn(async () => ({ ...row, registration_settings: { ...row.registration_settings, max_companions: 1 } })) } };
-    const state = await resolveRegistration(withSettings as unknown as PrismaClient, "northwind-summit", NOW);
+    const state = await resolveRegistration(withSettings as unknown as PrismaClient, "nethervane-summit", NOW);
     expect(state.kind).toBe("open");
     if (state.kind === "open") {
       expect(state.form.companion?.questions.map((q) => q.key)).toEqual(["badge"]);
@@ -497,9 +497,9 @@ describe("resolveConfirmation: the event of a confirmation link", () => {
   const settings = (changes: Record<string, unknown>) => ({ ...row.registration_settings, ...changes });
 
   it("opens for an event with registration on, with its id, its page and its contact", async () => {
-    const state = await resolveConfirmation(db, "northwind-summit", NOW);
+    const state = await resolveConfirmation(db, "nethervane-summit", NOW);
 
-    expect(state).toMatchObject({ kind: "open", eventId: "evt-1", event: { slug: "northwind-summit", title: "Northwind" }, contact: null });
+    expect(state).toMatchObject({ kind: "open", eventId: "evt-1", event: { slug: "nethervane-summit", title: "Nethervane" }, contact: null });
   });
 
   it("does not ask what the form needs: the way in, the keys of the bot check, the texts and the questions", async () => {
@@ -509,20 +509,20 @@ describe("resolveConfirmation: the event of a confirmation link", () => {
     vi.mocked(resolveTurnstileKeys).mockResolvedValue({ state: "incomplete" });
     vi.mocked(loadRegistrantFormFields).mockClear();
 
-    expect((await resolveConfirmation(db, "northwind-summit", NOW)).kind).toBe("open");
-    expect((await resolveConfirmation(withRow({ registration_settings: settings({ access_methods: ["password"] }) }), "northwind-summit", NOW)).kind).toBe("open");
+    expect((await resolveConfirmation(db, "nethervane-summit", NOW)).kind).toBe("open");
+    expect((await resolveConfirmation(withRow({ registration_settings: settings({ access_methods: ["password"] }) }), "nethervane-summit", NOW)).kind).toBe("open");
 
     expect(resolveAccessMethodAvailability).not.toHaveBeenCalled();
     expect(resolveTurnstileKeys).not.toHaveBeenCalled();
     expect(loadRegistrantFormFields).not.toHaveBeenCalled();
     // The form itself is closed meanwhile, as the same two answers say.
-    expect(await resolveRegistration(db, "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveRegistration(db, "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
   });
 
   it("is not found for an event with registration off, without settings, or archived, and for a slug that cannot be an event's", async () => {
-    expect(await resolveConfirmation(withRow({ registration_settings: settings({ mode: null }) }), "northwind-summit", NOW)).toEqual({ kind: "not_found" });
-    expect(await resolveConfirmation(withRow({ registration_settings: null }), "northwind-summit", NOW)).toEqual({ kind: "not_found" });
-    expect(await resolveConfirmation(withRow({ archived_at: new Date("2026-10-01T00:00:00Z") }), "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveConfirmation(withRow({ registration_settings: settings({ mode: null }) }), "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveConfirmation(withRow({ registration_settings: null }), "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveConfirmation(withRow({ archived_at: new Date("2026-10-01T00:00:00Z") }), "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
     const untouched = withRow({});
     expect(await resolveConfirmation(untouched, "Bad Slug", NOW)).toEqual({ kind: "not_found" });
     expect(untouched.event.findUnique).not.toHaveBeenCalled();
@@ -530,9 +530,9 @@ describe("resolveConfirmation: the event of a confirmation link", () => {
   });
 
   it("is closed, with the event, once the event is over", async () => {
-    const state = await resolveConfirmation(db, "northwind-summit", new Date("2099-05-15T12:00:00Z"));
+    const state = await resolveConfirmation(db, "nethervane-summit", new Date("2099-05-15T12:00:00Z"));
 
-    expect(state).toMatchObject({ kind: "closed", page: { event: { title: "Northwind" } } });
+    expect(state).toMatchObject({ kind: "closed", page: { event: { title: "Nethervane" } } });
   });
 
   it("lets the same events through, shut out and close as the form does, which has the same rule", async () => {
@@ -545,8 +545,8 @@ describe("resolveConfirmation: the event of a confirmation link", () => {
     for (const now of [NOW, new Date("2099-05-15T12:00:00Z")]) {
       for (const changes of rows) {
         const fake = withRow(changes);
-        expect((await resolveConfirmation(fake, "northwind-summit", now)).kind, JSON.stringify(changes)).toBe(
-          (await resolveRegistration(fake, "northwind-summit", now)).kind,
+        expect((await resolveConfirmation(fake, "nethervane-summit", now)).kind, JSON.stringify(changes)).toBe(
+          (await resolveRegistration(fake, "nethervane-summit", now)).kind,
         );
       }
     }
@@ -571,7 +571,7 @@ describe("the password as the way in (D-C3)", () => {
   });
 
   it("opens an event whose way in is the password and which has one, and asks for the password on its page", async () => {
-    const state = await resolveRegistration(withSettings({}), "northwind-summit", NOW);
+    const state = await resolveRegistration(withSettings({}), "nethervane-summit", NOW);
 
     expect(state.kind).toBe("open");
     if (state.kind === "open") {
@@ -582,8 +582,8 @@ describe("the password as the way in (D-C3)", () => {
 
   it("gives the hash to the route that checks the password, and never to the page: the model of the page holds no word of it", async () => {
     const fake = withSettings({});
-    const resolved = await resolveRegistration(fake, "northwind-summit", NOW);
-    const page = await loadRegistrationPage(fake, "northwind-summit", NOW);
+    const resolved = await resolveRegistration(fake, "nethervane-summit", NOW);
+    const page = await loadRegistrationPage(fake, "nethervane-summit", NOW);
 
     expect(JSON.stringify(page)).not.toContain(HASH);
     expect(JSON.stringify(page)).not.toContain("argon2");
@@ -594,35 +594,35 @@ describe("the password as the way in (D-C3)", () => {
   it("is not found while the event has no password, over or not: as good as off", async () => {
     for (const passwordHash of [null, undefined, ""]) {
       const fake = withSettings({ password_hash: passwordHash });
-      expect(await resolveRegistration(fake, "northwind-summit", NOW), String(passwordHash)).toEqual({ kind: "not_found" });
-      expect(await resolveRegistration(fake, "northwind-summit", OVER), String(passwordHash)).toEqual({ kind: "not_found" });
-      expect(await loadRegistrationPage(fake, "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+      expect(await resolveRegistration(fake, "nethervane-summit", NOW), String(passwordHash)).toEqual({ kind: "not_found" });
+      expect(await resolveRegistration(fake, "nethervane-summit", OVER), String(passwordHash)).toEqual({ kind: "not_found" });
+      expect(await loadRegistrationPage(fake, "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
     }
   });
 
   it("is closed, like any event, once it is over, when it has a password", async () => {
-    expect((await resolveRegistration(withSettings({}), "northwind-summit", OVER)).kind).toBe("closed");
+    expect((await resolveRegistration(withSettings({}), "nethervane-summit", OVER)).kind).toBe("closed");
   });
 
   it("is not found while the password is not available: the system administrator has not allowed it, or the keys of the bot check are not ready", async () => {
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(passwordAvailability(false));
-    expect(await resolveRegistration(withSettings({}), "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveRegistration(withSettings({}), "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
 
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(passwordAvailability(true));
     vi.mocked(resolveTurnstileKeys).mockResolvedValue({ state: "incomplete" });
-    expect(await resolveRegistration(withSettings({}), "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveRegistration(withSettings({}), "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
   });
 
   it("asks the availability of the way the event has, not of the link: an event of the link is not opened by a password that is available", async () => {
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(passwordAvailability(true));
 
-    expect(await resolveRegistration(withSettings({ access_methods: ["link"], password_hash: null }), "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveRegistration(withSettings({ access_methods: ["link"], password_hash: null }), "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
   });
 
   it("opens an event of the link as the link, whether or not a hash was left in its settings, and asks for no password", async () => {
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(availability(true));
     for (const hash of [null, HASH]) {
-      const state = await resolveRegistration(withSettings({ access_methods: ["link"], password_hash: hash }), "northwind-summit", NOW);
+      const state = await resolveRegistration(withSettings({ access_methods: ["link"], password_hash: hash }), "nethervane-summit", NOW);
 
       expect(state.kind).toBe("open");
       if (state.kind === "open") {
@@ -634,7 +634,7 @@ describe("the password as the way in (D-C3)", () => {
 
   it("is not found for a way in that is not built, for none, for more than one, and for the company sign-in while no provider is chosen", async () => {
     for (const access_methods of [["sso"], [], ["password", "link"], ["link", "password"], ["unknown"]]) {
-      expect(await resolveRegistration(withSettings({ access_methods }), "northwind-summit", NOW), access_methods.join()).toEqual({ kind: "not_found" });
+      expect(await resolveRegistration(withSettings({ access_methods }), "nethervane-summit", NOW), access_methods.join()).toEqual({ kind: "not_found" });
     }
   });
 });
@@ -646,7 +646,7 @@ describe("the own boxes of the form (D-E9)", () => {
 
   it("reads no column for the look of the boxes: every form has its own", async () => {
     const fake = { event: { findUnique: vi.fn(async () => row) } };
-    await loadRegistrationPage(fake as unknown as PrismaClient, "northwind-summit", NOW);
+    await loadRegistrationPage(fake as unknown as PrismaClient, "nethervane-summit", NOW);
     expect(fake.event.findUnique).toHaveBeenCalledTimes(1);
     const select = (fake.event.findUnique.mock.calls[0] as unknown as [{ select: { registration_settings: { select: Record<string, boolean> } } }])[0].select;
     expect(select.registration_settings.select).not.toHaveProperty("styled_form_controls");
@@ -676,7 +676,7 @@ describe("the company sign-in as the way in (D-C4)", () => {
   });
 
   it("opens an event whose way in is the company sign-in while the provider chosen for guests is available, and tells the route which", async () => {
-    const state = await resolveRegistration(withSettings(), "northwind-summit", NOW);
+    const state = await resolveRegistration(withSettings(), "nethervane-summit", NOW);
 
     expect(state.kind).toBe("open");
     if (state.kind !== "open") return;
@@ -688,27 +688,27 @@ describe("the company sign-in as the way in (D-C4)", () => {
   it("needs no Turnstile keys: the form stands behind a sign-in, so it opens without them and holds no site key", async () => {
     vi.mocked(resolveTurnstileKeys).mockResolvedValue({ state: "incomplete" });
 
-    const state = await resolveRegistration(withSettings(), "northwind-summit", NOW);
+    const state = await resolveRegistration(withSettings(), "nethervane-summit", NOW);
 
     expect(state.kind).toBe("open");
     expect(state.kind === "open" ? state.form.turnstileSiteKey : null).toBe("");
   });
 
   it("holds no site key even when the keys are saved, and no link to confirm: the provider vouches for the address (D-C5)", async () => {
-    const state = await resolveRegistration(withSettings({ verify_email: true }), "northwind-summit", NOW);
+    const state = await resolveRegistration(withSettings({ verify_email: true }), "nethervane-summit", NOW);
 
     expect(state.kind === "open" ? state.form.turnstileSiteKey : null).toBe("");
     expect(state.kind === "open" ? state.form.verifyEmail : null).toBe(false);
     // Only for the company sign-in: the link, with the same setting, still confirms the address.
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(availability(true));
-    const link = await resolveRegistration(withSettings({ access_methods: ["link"], verify_email: true }), "northwind-summit", NOW);
+    const link = await resolveRegistration(withSettings({ access_methods: ["link"], verify_email: true }), "nethervane-summit", NOW);
     expect(link.kind === "open" ? link.form.verifyEmail : null).toBe(true);
   });
 
   it("reads the restriction of the event: one claim and the values that may register", async () => {
     const state = await resolveRegistration(
       withSettings({ sso_claim_name: "tid", sso_claim_values: ["tenant-a", "tenant-b"] }),
-      "northwind-summit",
+      "nethervane-summit",
       NOW,
     );
 
@@ -721,14 +721,14 @@ describe("the company sign-in as the way in (D-C4)", () => {
 
   it("reads a restriction that is half there as none, and never as one nobody can meet", async () => {
     for (const changes of [{ sso_claim_name: "tid", sso_claim_values: [] }, { sso_claim_name: null, sso_claim_values: ["tenant-a"] }]) {
-      const state = await resolveRegistration(withSettings(changes), "northwind-summit", NOW);
+      const state = await resolveRegistration(withSettings(changes), "nethervane-summit", NOW);
 
       expect(state.kind === "open" ? state.access : null, JSON.stringify(changes)).toMatchObject({ restriction: null });
     }
   });
 
   it("reads the provider of the event from its own column, and asks for the state of that one", async () => {
-    await resolveRegistration(withSettings({ sso_provider_id: "idp-event" }), "northwind-summit", NOW);
+    await resolveRegistration(withSettings({ sso_provider_id: "idp-event" }), "nethervane-summit", NOW);
 
     expect(resolveGuestSsoProvider).toHaveBeenCalledWith(expect.anything(), "idp-event");
   });
@@ -736,43 +736,43 @@ describe("the company sign-in as the way in (D-C4)", () => {
   it("is not found while the event has chosen no provider: no look at the provider is made", async () => {
     vi.mocked(resolveGuestSsoProvider).mockClear();
 
-    expect(await resolveRegistration(withSettings({ sso_provider_id: null }), "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveRegistration(withSettings({ sso_provider_id: null }), "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
     expect(resolveGuestSsoProvider).not.toHaveBeenCalled();
   });
 
   it("is not found while the provider of the event is not ready: switched off, or gone", async () => {
     for (const state of ["disabled", "missing", "not_selected"] as const) {
       vi.mocked(resolveGuestSsoProvider).mockResolvedValue({ state });
-      expect(await resolveRegistration(withSettings(), "northwind-summit", NOW), state).toEqual({ kind: "not_found" });
+      expect(await resolveRegistration(withSettings(), "nethervane-summit", NOW), state).toEqual({ kind: "not_found" });
     }
   });
 
   it("is not found while the system has not enabled the company sign-in", async () => {
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(ssoAvailability(false));
-    expect(await resolveRegistration(withSettings(), "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveRegistration(withSettings(), "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
   });
 
   it("does not look for a provider for the link or the password", async () => {
     vi.mocked(resolveGuestSsoProvider).mockClear();
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(availability(true));
 
-    await resolveRegistration(withSettings({ access_methods: ["link"] }), "northwind-summit", NOW);
+    await resolveRegistration(withSettings({ access_methods: ["link"] }), "nethervane-summit", NOW);
     expect(resolveGuestSsoProvider).not.toHaveBeenCalled();
   });
 
   it("asks the availability of the company sign-in, not of the link: a link that is available does not open it", async () => {
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(availability(true));
 
-    expect(await resolveRegistration(withSettings(), "northwind-summit", NOW)).toEqual({ kind: "not_found" });
+    expect(await resolveRegistration(withSettings(), "nethervane-summit", NOW)).toEqual({ kind: "not_found" });
   });
 
   it("is closed, like any event, once it is over", async () => {
-    expect((await resolveRegistration(withSettings(), "northwind-summit", OVER)).kind).toBe("closed");
+    expect((await resolveRegistration(withSettings(), "nethervane-summit", OVER)).kind).toBe("closed");
   });
 
   it("keeps the provider, the restriction and everything of the person out of the model of the page", async () => {
     const fake = withSettings({ sso_claim_name: "tid", sso_claim_values: ["tenant-secret-guid"] });
-    const page = await loadRegistrationPage(fake, "northwind-summit", NOW);
+    const page = await loadRegistrationPage(fake, "nethervane-summit", NOW);
 
     const text = JSON.stringify(page);
     expect(text).not.toContain("idp-1");
@@ -783,7 +783,7 @@ describe("the company sign-in as the way in (D-C4)", () => {
 
   it("leaves the link and the password as they were: no sign-in asked, the site key still there", async () => {
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(availability(true));
-    const link = await resolveRegistration(withSettings({ access_methods: ["link"] }), "northwind-summit", NOW);
+    const link = await resolveRegistration(withSettings({ access_methods: ["link"] }), "nethervane-summit", NOW);
 
     expect(link.kind === "open" ? link.form.needsSso : null).toBe(false);
     expect(link.kind === "open" ? link.form.turnstileSiteKey : null).toBe("site-key");

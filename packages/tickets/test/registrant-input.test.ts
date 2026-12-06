@@ -132,7 +132,7 @@ describe("registrantEmailSchema", () => {
   });
 
   it("treats the same address in another case as the same stored value", () => {
-    expect(registrantEmailSchema.parse("A@x.com")).toBe(registrantEmailSchema.parse("a@X.COM"));
+    expect(registrantEmailSchema.parse("A@x.example.com")).toBe(registrantEmailSchema.parse("a@X.EXAMPLE.COM"));
   });
 
   it.each([

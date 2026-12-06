@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { methodEdit, providerNotice, providerOptions } from "../../src/registration/ssoProviderChoice.js";
 import { PROVIDERS } from "./accessData.js";
 
-const ENTRA = { id: "idp-entra", state: "ready", display_name: "Contoso Entra", kind: "entra" } as const;
+const ENTRA = { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra" } as const;
 const NOTHING_SAVED = { method: null, providerId: null };
 
 describe("methodEdit", () => {
@@ -25,21 +25,21 @@ describe("methodEdit", () => {
 describe("providerOptions", () => {
   it("lists the providers with the icon of their kind", () => {
     expect(providerOptions(PROVIDERS, null, null)).toEqual([
-      { id: "idp-entra", label: "Contoso Entra", icon: "brand-azure" },
-      { id: "idp-google", label: "Contoso Google", icon: "brand-google" },
+      { id: "idp-entra", label: "Cavelmoor Entra", icon: "brand-azure" },
+      { id: "idp-google", label: "Cavelmoor Google", icon: "brand-google" },
     ]);
   });
 
   it("adds the chosen provider that is turned off, marked, and only that one", () => {
     const off = { ...ENTRA, state: "disabled" } as const;
-    expect(providerOptions([PROVIDERS[1] as (typeof PROVIDERS)[number]], off, "idp-entra").map((option) => option.label)).toEqual(["Contoso Google", "Contoso Entra (turned off)"]);
+    expect(providerOptions([PROVIDERS[1] as (typeof PROVIDERS)[number]], off, "idp-entra").map((option) => option.label)).toEqual(["Cavelmoor Google", "Cavelmoor Entra (turned off)"]);
     expect(providerOptions([PROVIDERS[1] as (typeof PROVIDERS)[number]], off, "idp-google")).toHaveLength(1);
     expect(providerOptions([PROVIDERS[1] as (typeof PROVIDERS)[number]], { ...ENTRA, state: "missing", display_name: null, kind: null }, "idp-entra")).toHaveLength(1);
   });
 
   it("lists a turned off provider without an icon when its kind is not known", () => {
-    const off = { id: "idp-entra", state: "disabled", display_name: "Contoso Entra", kind: null } as const;
-    expect(providerOptions([], off, "idp-entra")).toEqual([{ id: "idp-entra", label: "Contoso Entra (turned off)", icon: undefined }]);
+    const off = { id: "idp-entra", state: "disabled", display_name: "Cavelmoor Entra", kind: null } as const;
+    expect(providerOptions([], off, "idp-entra")).toEqual([{ id: "idp-entra", label: "Cavelmoor Entra (turned off)", icon: undefined }]);
   });
 
   it("does not list it twice when it is on the list", () => {
@@ -54,7 +54,7 @@ describe("providerNotice", () => {
   });
 
   it("names a provider that is turned off, and says another is gone when the choice is on no list", () => {
-    expect(providerNotice({ providers: [], current: { ...ENTRA, state: "disabled" }, chosenId: "idp-entra", saved: NOTHING_SAVED })?.text).toMatch(/^Contoso Entra is turned off, so the form stays closed\./);
+    expect(providerNotice({ providers: [], current: { ...ENTRA, state: "disabled" }, chosenId: "idp-entra", saved: NOTHING_SAVED })?.text).toMatch(/^Cavelmoor Entra is turned off, so the form stays closed\./);
     expect(providerNotice({ providers: [], current: { id: "idp-entra", state: "disabled", display_name: null, kind: null }, chosenId: "idp-entra", saved: NOTHING_SAVED })?.text).toMatch(/^This provider is turned off/);
     expect(providerNotice({ providers: PROVIDERS, current: null, chosenId: "idp-gone", saved: NOTHING_SAVED })?.text).toMatch(/no longer exists/);
   });

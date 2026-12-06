@@ -331,12 +331,12 @@ describe("ActiveSessionsTab rendering", () => {
 
   it("shows an avatar with initials next to the user's name", async () => {
     vi.mocked(fetchSessions).mockResolvedValue({
-      sessions: [makeSession({ userEmail: "avatar@example.com", userDisplayName: "Ada Lovelace" })],
+      sessions: [makeSession({ userEmail: "avatar@example.com", userDisplayName: "Ada Halvorsen" })],
     });
 
     renderWithToast(<ActiveSessionsTab />);
 
-    await screen.findByText("Ada Lovelace");
+    await screen.findByText("Ada Halvorsen");
     expect(document.querySelector(".users-page__user-cell .at-avatar")).toBeTruthy();
   });
 

@@ -34,7 +34,7 @@ const field = (source_field: string, label: string, type: EventCustomFieldDto["t
   created_at: "2026-10-01T00:00:00.000Z",
 });
 
-const rows = () => [named("r1", "Ann", "Kowalska", { company: "Northwind" }), named("r2", "Bo", "Lee"), named("r3", "Cy", "Park")];
+const rows = () => [named("r1", "Ann", "Kowalska", { company: "Nethervane" }), named("r2", "Bo", "Lee"), named("r3", "Cy", "Park")];
 
 const loaded = () => screen.findByRole("table", { name: "Requests" });
 /** The window of a request, once it is open and has its header. */
@@ -134,7 +134,7 @@ describe("what a request says", () => {
     api.fetchEventCustomFields.mockResolvedValue([field("diet", "Diet")]);
     api.fetchRegistration.mockResolvedValue(
       detail("r1", {
-        company: "Northwind Ltd",
+        company: "Nethervane Ltd",
         department: "Marketing",
         custom_data: { diet: "Vegan" },
         companions: [{ name: "Wiktoria Kowalska", custom_data: null }],
@@ -161,7 +161,7 @@ describe("what a request says", () => {
 
   it("holds the company and the department the guest typed with their answers, and the facts of the request apart from them", async () => {
     api.fetchEventCustomFields.mockResolvedValue([field("diet", "Diet")]);
-    api.fetchRegistration.mockResolvedValue(detail("r1", { company: "Northwind Ltd", department: "Marketing", custom_data: { diet: "Vegan" } }));
+    api.fetchRegistration.mockResolvedValue(detail("r1", { company: "Nethervane Ltd", department: "Marketing", custom_data: { diet: "Vegan" } }));
     renderTab({ search: EVERY_STATE });
     await loaded();
 
@@ -170,7 +170,7 @@ describe("what a request says", () => {
 
     const written = sectionOf(box, "What the guest wrote");
     expect([...written.querySelectorAll("dt")].map((label) => label.textContent)).toEqual(["Company", "Department", "Diet"]);
-    expect(valueOf(written, "Company")).toBe("Northwind Ltd");
+    expect(valueOf(written, "Company")).toBe("Nethervane Ltd");
     expect(valueOf(written, "Department")).toBe("Marketing");
     expect(valueOf(written, "Diet")).toBe("Vegan");
     // The request's own section holds what happened to it, not what the guest typed.
@@ -185,7 +185,7 @@ describe("what a request says", () => {
 
   it("draws what the guest wrote for a company alone, with no question asked, and shows the copies the server keeps in the answers only once", async () => {
     // The server mirrors the company and the department into the answers on every write: they are the typed rows, and not answers a second time.
-    api.fetchRegistration.mockResolvedValue(detail("r1", { company: "Northwind Ltd", department: "Marketing", custom_data: { company: "Northwind Ltd", department: "Marketing" } }));
+    api.fetchRegistration.mockResolvedValue(detail("r1", { company: "Nethervane Ltd", department: "Marketing", custom_data: { company: "Nethervane Ltd", department: "Marketing" } }));
     renderTab({ search: EVERY_STATE });
     await loaded();
 
@@ -194,14 +194,14 @@ describe("what a request says", () => {
 
     const written = sectionOf(box, "What the guest wrote");
     expect([...written.querySelectorAll("dt")].map((label) => label.textContent)).toEqual(["Company", "Department"]);
-    expect(within(box).getAllByText("Northwind Ltd")).toHaveLength(1);
+    expect(within(box).getAllByText("Nethervane Ltd")).toHaveLength(1);
   });
 
   it("lists the request: its state, when it was sent and decided and by whom, the address check, the terms and the company, each time in UTC", async () => {
     api.fetchRegistration.mockResolvedValue(
       detail("r1", {
         status: "accepted",
-        company: "Northwind Ltd",
+        company: "Nethervane Ltd",
         department: "Marketing",
         locale: "en",
         decided_at: "2026-10-23T12:30:00.000Z",
@@ -217,7 +217,7 @@ describe("what a request says", () => {
 
     expect(valueOf(box, "Status")).toBe("Accepted");
     expect(valueOf(box, "Sent")).toBe(utc("2026-10-23T10:14:00.000Z"));
-    expect(valueOf(box, "Company")).toBe("Northwind Ltd");
+    expect(valueOf(box, "Company")).toBe("Nethervane Ltd");
     expect(valueOf(box, "Department")).toBe("Marketing");
     expect(valueOf(box, "Address confirmed")).toBe(utc("2026-10-23T10:16:00.000Z"));
     expect(valueOf(box, "Terms accepted")).toBe(utc("2026-10-23T10:14:00.000Z"));

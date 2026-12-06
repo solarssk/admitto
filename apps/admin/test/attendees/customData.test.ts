@@ -1,3 +1,4 @@
+import { SYNTHETIC_COMPANIES } from "@admitto/shared/synthetic-data";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CustomDataFieldDef } from "../../src/attendees/customData.js";
 import { setPreferredLocale } from "../../src/utils/locale-store.js";
@@ -298,7 +299,7 @@ describe("allCustomDataEntries", () => {
   it("excludes company/department and humanizes unregistered keys", () => {
     expect(
       allCustomDataEntries(
-        { company: "Globex", department: "Ops", shirt_size: "L" },
+        { company: SYNTHETIC_COMPANIES.oneWord, department: "Ops", shirt_size: "L" },
         [],
         (k) => k.replace(/_/g, " "),
       ),

@@ -39,7 +39,7 @@ const sampleEvent: EventDto = {
   slug: "spring-gala",
   date: "2026-09-15",
   timezone: "Europe/Warsaw",
-  location: "Warsaw Expo",
+  location: "Orrinsgate Expo",
   archived_at: null,
 };
 
@@ -79,16 +79,16 @@ describe("AdminShell", () => {
   it("renders event metadata and a Google Maps link when location is set", () => {
     renderShell();
     expect(screen.getByText("Spring Gala")).toBeTruthy();
-    const mapsLink = screen.getByRole("link", { name: "Warsaw Expo" });
+    const mapsLink = screen.getByRole("link", { name: "Orrinsgate Expo" });
     expect(mapsLink.getAttribute("href")).toBe(
-      "https://www.google.com/maps/search/?api=1&query=Warsaw%20Expo",
+      "https://www.google.com/maps/search/?api=1&query=Orrinsgate%20Expo",
     );
     expect(mapsLink.getAttribute("title")).toBe("Open in Google Maps");
   });
 
   it("omits the location row when location is empty", () => {
     renderShell({ ...sampleEvent, location: null });
-    expect(screen.queryByRole("link", { name: "Warsaw Expo" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Orrinsgate Expo" })).toBeNull();
     expect(screen.queryByTitle("Open in Google Maps")).toBeNull();
   });
 

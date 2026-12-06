@@ -61,10 +61,10 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  */
 const NATIVE_HASH = {
   script: "a37fc56c2f7a5cad-27383",
-  default: "f177db32778d3826-49477",
-  panels: "301cd2025ac0dd5f-50711",
-  gate: "658fee98f66e0ba1-54267",
-  required: "f473f6355c4e84b2-44252",
+  default: "cc3915446744cc86-49485",
+  panels: "6818871fae5e2d5d-50719",
+  gate: "71674b33355126be-54276",
+  required: "fffd127767b28ddc-44260",
 } as const;
 
 describe("the page of a form with no question that an own box takes over", () => {
@@ -133,9 +133,9 @@ const STYLED_HASH = {
   css: "9036c763940f6130-1469",
   styleSheet: "4fe6aebfbc3dc0ef-59757",
   phoneKit: "d72fe234ef011226-13580",
-  phone: "fe278d678680a4c3-74225",
-  phoneRequired: "7e3b8dc8877bbdfe-74297",
-  companionPhone: "68685e2ea66f22d7-76015",
+  phone: "efae598ecc1de127-74233",
+  phoneRequired: "ed03b93a97d52444-74305",
+  companionPhone: "62538186f92cb007-76023",
 } as const;
 
 describe("the page of a form with a phone and no date or time", () => {
