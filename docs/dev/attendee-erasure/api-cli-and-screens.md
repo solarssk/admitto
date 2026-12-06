@@ -30,7 +30,10 @@ After the commit, it:
 
 The answer is `{ erased, already_erased, not_found, wallet_pending, wallet_removed_ids }`.
 
-- **`wallet_pending`** counts erased attendees whose pass is still to be deleted at the provider. That happens when the delete failed, when the event has no credentials, or when the 90 s budget of one request ran out. In database terms, it is a pass row whose `left_behind_pass_id` is set, or that is not marked removed and either holds the provider's id, or holds only the id reserved for the pass, or says that a creation failed ([Passes still at the provider](passes-at-the-provider.md#passes-still-at-the-provider)).
+- **`wallet_pending`** counts erased attendees whose pass is still to be deleted at the provider. That happens when the delete failed, when the event has no credentials, or when the 90 s budget of one request ran out.
+  In database terms, it is a pass row in one of two cases ([Passes still at the provider](passes-at-the-provider.md#passes-still-at-the-provider)):
+  - its `left_behind_pass_id` is set;
+  - it is not marked removed and either holds the provider's id, or holds only the id reserved for the pass, or says that a creation failed.
 - **`wallet_removed_ids`** lists the attendees whose pass was still to be deleted when the follow-up started and no longer is. The pass was deleted by this request, or by one running at the same moment. The list is read from the database before and after the follow-up.
   - A pass that never reached the provider (no id of any kind on its row), or that was removed before, is not in the list. So a screen can say "deleted" only for a pass that was.
   - A row that held only the reserved id is in the list once the provider has answered for that id. Either the provider deleted a pass, or it has none and the erasure is old enough to rely on that (10 minutes, see [A pass whose provider id was never saved](passes-at-the-provider.md#a-pass-whose-provider-id-was-never-saved)).
