@@ -154,10 +154,11 @@ Notes on the rows above:
 - **Bulk wallet actions.** Bulk-erase, bulk-remove and bulk-revoke-pass share this bucket whenever the event has wallet configured. All of them are capped at 100 attendees per request in that case.
 - **Event-wide wallet jobs.** One background job runs per event at a time, and there is no 100-attendee cap.
 
-**Test mail to one address.** Every test-mail route above (the three template test sends and both `mail-settings/test` routes) also shares one additional budget on top of its own per-user/event bucket:
+**Test mail to one address.** Every test-mail route above (the three template test sends and both `mail-settings/test` routes) also shares one extra budget, on top of its own per-user/event bucket.
 
-- It is **5 / hour per recipient address, instance-wide**. It is not scoped to the calling user, event, or which of the routes sent it.
-- It bounds how much test mail any single external address can receive, even if a compromised admin session rotates between routes, events, or accounts to work around the per-user/event limits above.
+- The budget is **5 / hour per recipient address, instance-wide**. It is not scoped to the calling user, the event, or the route that sent the mail.
+- It bounds how much test mail any single external address can receive.
+- It holds even if a compromised admin session rotates between routes, events or accounts to work around the per-user/event limits above.
 
 Every route above that can reach PassCreator is additionally paced at the outbound-call layer, not only gated at the HTTP-route layer: see [Outbound HTTP](network-and-outbound.md#outbound-http-ssrf-mitigation).
 
@@ -178,11 +179,16 @@ Body size caps are separate from rate limits. This section lists each cap, then 
 - **Templates:** template JSON is sized for a body field of at most 200k characters.
 - **Bulk-attendee-id requests** (the mutation and wallet routes above): at most 0.5 MB, with each attendee id itself capped at 128 characters. See `apps/web/src/admin/import-api-routes.ts`, `communication-api-routes.ts`, and `apps/web/src/app.ts` (`bulkAttendeeIdsBodyLimit`).
 - **Pre-authentication routes** (`POST /login`, `/api/auth/login`, `/setup`, `/mfa/verify`, `/api/auth/mfa/verify`): at most 16 KB. The three wallet webhook routes: at most 64 KB (`preAuthBodyLimit`, `walletWebhookBodyLimit`). Where a route has an IP rate limit, it runs before the cap, so oversized requests are counted too.
-- **`POST /r/:slug` (registration submit):** at most 64 KB (`MAX_REGISTRATION_BODY_BYTES`), `413 request too large`. Order: cross-site check, IP limiter, body cap, then the content type (`application/json`, else 415) and parsing, so a chunked body without `Content-Length` is capped too and oversized requests are still counted. The cross-site check only stops browsers posting from another site; the bot challenge and the limits are the defence against scripts.
-- **`POST /r/:slug/confirm/:token` (address confirmation):** at most 1 KB (`MAX_CONFIRM_BODY_BYTES`), `413 request too large`. The body is never read: the form of the page has no field. Order as for the submit: cross-site check, IP limiter, body cap.
-- **`PUT …/events/:eventId/registration/password` (event password):** at most 4 KB, `400 request too large`, after the cross-site check and the sign-in. The password itself is 8 to 128 characters.
-- **`PUT …/legal-documents/:ref` (legal text):** at most 512 KB (`MAX_LEGAL_BODY_BYTES`), `400 request too large`, after the cross-site check and the sign-in. The text itself is limited to 100 000 characters.
-- **`PUT …/registration/settings` (registration settings of an event):** at most 4 KB (`MAX_REGISTRATION_SETTINGS_BODY_BYTES`), `400 request too large`, after the cross-site check and the sign-in. The body is a handful of switches and at most ten short consent keys.
+- **`POST /r/:slug` (registration submit):** at most 64 KB (`MAX_REGISTRATION_BODY_BYTES`), answered with `413 request too large`.
+  - The order is: cross-site check, IP limiter, body cap, then the content type (`application/json`, else 415) and parsing.
+  - So a chunked body without `Content-Length` is capped too, and oversized requests are still counted.
+  - The cross-site check only stops browsers posting from another site. The bot challenge and the limits are the defence against scripts.
+- **`POST /r/:slug/confirm/:token` (address confirmation):** at most 1 KB (`MAX_CONFIRM_BODY_BYTES`), answered with `413 request too large`.
+  - Admitto never reads the body, because the form of the page has no field.
+  - The order is the same as for the submit: cross-site check, IP limiter, body cap.
+- **`PUT …/events/:eventId/registration/password` (event password):** at most 4 KB, answered with `400 request too large`, after the cross-site check and the sign-in. The password itself is 8 to 128 characters.
+- **`PUT …/legal-documents/:ref` (legal text):** at most 512 KB (`MAX_LEGAL_BODY_BYTES`), answered with `400 request too large`, after the cross-site check and the sign-in. The text itself is limited to 100 000 characters.
+- **`PUT …/registration/settings` (registration settings of an event):** at most 4 KB (`MAX_REGISTRATION_SETTINGS_BODY_BYTES`), answered with `400 request too large`, after the cross-site check and the sign-in. The body is a handful of switches and at most ten short consent keys.
 - **Check-in POST routes:** the six routes are capped at 32 KB (`MAX_CHECKIN_BODY_BYTES`, in `parseScanBodyMiddleware`, after the session or token, the same-site check and the rate limit).
 - **`POST /api/ops/system-logs`:** at most 64 KB (`MAX_OPS_LOG_BODY_BYTES`, after the ops token check).
 - The check-in routes and `POST /api/ops/system-logs` both answer `413 request too large`.

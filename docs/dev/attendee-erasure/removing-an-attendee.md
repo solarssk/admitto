@@ -144,18 +144,38 @@ This section describes where an Administrator or Superadmin reaches the removal 
 
 `deleteRegistrations` ([`packages/tickets/src/registration-deletion.ts`](../../../packages/tickets/src/registration-deletion.ts)) deletes the registrations that guests made through the event form. Staff use it to answer a request to delete a person's data, and to clear out rejected and old registrations by hand. It runs in the caller's transaction and mails no one.
 
+An accepted registration is erased through `eraseAttendees`. Every other state is deleted with its queued mail. A deletion by filter deletes only what the staff member saw in the list.
+
 ### The API
 
+Two endpoints delete guest registrations, one by ids and one by filter.
+
 - `POST /api/admin/events/:eventId/registrations/delete` with `{ "ids": [...] }`. One registration is a list of one. At most 500 ids.
-- `POST /api/admin/events/:eventId/registrations/delete-by-filter` with `{ "status", "older_than", "q", "expected", "selection_digest" }`. The filter is the one of the list, `expected` is the `total` the list showed for it, and `selection_digest` is the name the list gave the registrations it showed (the list answers it for a filter that selects at most 500, read in the same snapshot as its page and its total, so it names the registrations those were read from).
+- `POST /api/admin/events/:eventId/registrations/delete-by-filter` with `{ "status", "older_than", "q", "expected", "selection_digest" }`.
+  - The filter is the one of the list.
+  - `expected` is the `total` the list showed for it.
+  - `selection_digest` is the name the list gave the registrations it showed. The list answers it for a filter that selects at most 500. It reads the digest in the same snapshot as its page and its total, so it names the registrations those were read from.
 
-Both are open to the Administrator and Superadmin of the event, and both are allowed on an archived event, like Erase: a request to delete data does not expire with the event. They spend the attendee bulk-mutation budget (20 a minute), and the wallet bulk budget as well when the event has wallet credentials.
+**Access and budgets.**
 
-The answer is `{ results, deleted, attendees_erased, wallet_pending }`. A result is `deleted` (with the erased attendee's id for an accepted registration) or `gone`. An id that is not a registration of this event is `gone`, whoever it belongs to.
+- Both are open to the Administrator and Superadmin of the event.
+- Both are allowed on an archived event, like Erase: a request to delete data does not expire with the event.
+- Both spend the attendee bulk-mutation budget (20 a minute). They also spend the wallet bulk budget when the event has wallet credentials.
 
-The admin app calls both from the Requests tab of the Registration page (`apps/admin/src/registration/`). A deletion by filter sends the filter, `total` and `selection_digest` of the newest answer of the list, never ones it kept from an earlier read: the page drops the digest as soon as an action has changed what the filter selects, and offers the button again with the next answer. A `wallet_pending` above zero opens the same dialog as an erasure, whose Try again calls the erasure of the erased attendees (the `attendee_id`s of the answer).
+**The answer** is `{ results, deleted, attendees_erased, wallet_pending }`.
+
+- A result is `deleted` (with the erased attendee's id for an accepted registration) or `gone`.
+- An id that is not a registration of this event is `gone`, whoever it belongs to.
+
+**The admin app.** It calls both from the Requests tab of the Registration page (`apps/admin/src/registration/`).
+
+- A deletion by filter sends the filter, `total` and `selection_digest` of the newest answer of the list, never ones it kept from an earlier read.
+- The page drops the digest as soon as an action has changed what the filter selects, and offers the button again with the next answer.
+- A `wallet_pending` above zero opens the same dialog as an erasure. Its Try again calls the erasure of the erased attendees (the `attendee_id`s of the answer).
 
 ### What happens to a registration
+
+What the deletion does depends on the state of the registration.
 
 | State | What the deletion does |
 |---|---|
@@ -173,21 +193,39 @@ Nothing else erases an attendee in this path. A bare `registration.delete` of an
 
 ### Which registrations a filter takes
 
-A deletion cannot be undone, so a filter never takes what the staff member did not see:
+A deletion cannot be undone, so a filter never takes what the staff member did not see. These checks enforce that:
 
-- The filter is read again under the registration queue with the rule of the list (`registrationListWhere`). When the count is not `expected`, nothing is deleted: `409 registration_count_changed` with `expected` and `matched`. A registration that grew old enough to join an "older than" filter since the list was read changes the count too.
-- The same count is not the same registrations: one that left the filter and one that joined it since the list was read leave the number where it was. So the ids that the filter selects now are named (`registrationSelectionDigest`, the SHA-256 of the ids in order) and must have the `selection_digest` the list gave. Otherwise nothing is deleted: `409 registration_selection_changed` with `matched`. The name is no secret and guards against a stale list, not against anyone.
-- A filter selects at most 500 registrations (`MAX_REGISTRATION_BULK_IDS`), or `422 too_many_registrations` with `matched` and `limit`. The staff member narrows it.
-- When the event has wallet credentials, at most 100 of them may be accepted, because each erased attendee is a call to the provider after the commit (`WALLET_BULK_SEND_LIMIT`). Over that, `422 too_many_accepted` with `accepted` and `limit`.
-- A filter must have a status, an age or a search. One that selects everything is refused with `400 validation_failed`, and so is a value outside the lists.
+- **Same count.**
+  - The filter is read again under the registration queue with the rule of the list (`registrationListWhere`).
+  - When the count is not `expected`, nothing is deleted: `409 registration_count_changed` with `expected` and `matched`.
+  - A registration that grew old enough to join an "older than" filter since the list was read changes the count too.
+- **Same registrations.**
+  - The same count is not the same registrations: one that left the filter and one that joined it since the list was read leave the number where it was.
+  - So the ids that the filter selects now are named (`registrationSelectionDigest`, the SHA-256 of the ids in order). The name must match the `selection_digest` the list gave.
+  - Otherwise nothing is deleted: `409 registration_selection_changed` with `matched`.
+  - The name is no secret. It guards against a stale list, not against anyone.
+- **At most 500.** A filter selects at most 500 registrations (`MAX_REGISTRATION_BULK_IDS`), or `422 too_many_registrations` with `matched` and `limit`. The staff member narrows it.
+- **At most 100 accepted with wallet.** When the event has wallet credentials, at most 100 of the registrations may be accepted, because each erased attendee is a call to the provider after the commit (`WALLET_BULK_SEND_LIMIT`). Over that, `422 too_many_accepted` with `accepted` and `limit`.
+- **A real filter.** A filter must have a status, an age or a search. One that selects everything is refused with `400 validation_failed`, and so is a value outside the lists.
 
 ### The audit entries
 
-One `registrations_deleted` entry in the event's activity log and one in the central audit log, in the transaction of the deletion. They hold the registration ids, the attendee ids of the accepted ones, the count, `reason: "staff"` and `by` (`ids` or `filter`). For a filter they also hold its closed values (`status`, `older_than`) and `search: true` when a search was used, never the words, which are a name or an address. A request that deleted nothing writes none.
+A deletion writes one `registrations_deleted` entry in the event's activity log and one in the central audit log, in the transaction of the deletion. A request that deleted nothing writes none.
+
+- Both entries hold the registration ids, the attendee ids of the accepted ones, the count, `reason: "staff"` and `by` (`ids` or `filter`).
+- For a filter they also hold its closed values (`status`, `older_than`) and `search: true` when a search was used.
+- They never hold the search words, which are a name or an address.
 
 ### Locks
 
-The deletion takes the locks of an erasure, in the order of [Rules for code](../attendee-erasure.md#rules-for-code): the jobs of the event, the registration queue, the registration rows in id order, and the attendees inside `eraseAttendees`. It takes the jobs first even when no registration turns out to be accepted. It cannot know before it holds the queue, and taking them afterwards could deadlock with an erasure. The price is that a deletion waits for an import that is running, like an erasure.
+The deletion takes the locks of an erasure, in the order of [Rules for code](../attendee-erasure.md#rules-for-code):
+
+1. The jobs of the event.
+2. The registration queue.
+3. The registration rows in id order.
+4. The attendees, inside `eraseAttendees`.
+
+It takes the jobs first even when no registration turns out to be accepted. It cannot know before it holds the queue, and taking them afterwards could deadlock with an erasure. The price is that a deletion waits for an import that is running, like an erasure.
 
 It takes no capacity lock. It takes no seat, and a seat it frees is freed under the attendee's row.
 
