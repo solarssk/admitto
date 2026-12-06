@@ -82,7 +82,9 @@ Open the correct event. Check its ticket types and custom attendee fields before
    | **Revoke items** | Revokes the items issued to the attendee |
    | **Erase personal data** | For a privacy request. Needs a typed confirmation (see below) |
    | **Remove from event** | For a mistake. Needs a reason and a typed confirmation (see below) |
-   | Wallet actions | Offered once the attendee has added a wallet pass: **Void wallet pass**, **Push updates**, **Refresh status**, **Delete wallet pass**, and **Remove from provider** (greyed out until the pass is voided or expired). A pass that has expired only offers **Delete wallet pass** and **Remove from provider**. Expiry is permanent, so there is no Restore, Push updates or Refresh status for it |
+   | Wallet actions | Offered once the attendee has added a wallet pass: **Void wallet pass**, **Push updates**, **Refresh status**, **Delete wallet pass**, and **Remove from provider** (greyed out until the pass is voided or expired) |
+
+   A pass that has expired only offers **Delete wallet pass** and **Remove from provider**. Expiry is permanent, so there is no Restore, Push updates or Refresh status for it.
 
    **Restore wallet pass** is only offered until the event is over (and never on an archived event), because a pass must not become valid again after it. **Restore wallet pass** asks for confirmation before applying. **Refresh status** does not, because it only reads from the provider. Revoking the attendee's pass also voids their wallet pass automatically, if they have one. Restoring it does the same in reverse.
 
@@ -154,9 +156,21 @@ The attendee appears once in the event with accurate contact, ticket, and event-
 | **Void wallet pass** | Makes the pass show as invalid | Prefer it when the person should be able to get the pass back |
 | **Restore wallet pass** | Makes a voided pass valid again | See the rules under More actions above. Stays disabled on an archived event or with the Wallet switch off. Reopen the event or turn Wallet back on first |
 | **Push updates** | Pushes the current data to the installed pass | Stays disabled on an archived event or with the Wallet switch off. Reopen the event or turn Wallet back on first |
-| **Refresh status** | Pulls the attendee's current status from the provider, immediately | Use it when the provider's own dashboard already shows a pass as added but Admitto's Wallet column or the attendee detail has not caught up, instead of waiting for the periodic background check. It is offered for an active pass only (a voided or expired pass keeps the status it had). If the provider now reports the pass voided or expired, Admitto marks it **Voided** |
+| **Refresh status** | Pulls the attendee's current status from the provider, immediately | Use it when the provider's dashboard shows a pass as added but Admitto has not caught up. See the notes below the table |
 | **Delete wallet pass** | Permanently deletes the pass at the provider **and** erases the local record, including its Reports history (whether it was ever installed, registration counts) | The attendee would need to add a new pass from their ticket page. Prefer **Remove from provider** when that history should stay |
-| **Remove from provider** | Permanently deletes the pass at the provider, but keeps the local record and its Reports history | Offered once a pass is voided or expired. This is what actually stops the provider counting the pass towards its own plan. **Void wallet pass** alone does not. It cannot be undone at the provider, so use it once you are done tracking that pass there. The Wallet card and the Attendees list then show its registration counts as "Was registered" instead of "Registered", because they are the pass's last known snapshot, not a live read |
+| **Remove from provider** | Permanently deletes the pass at the provider, but keeps the local record and its Reports history | Offered once a pass is voided or expired. It cannot be undone at the provider. See the notes below the table |
+
+**Refresh status in detail:**
+
+- Use it when the provider's own dashboard already shows a pass as added but Admitto's Wallet column or the attendee detail has not caught up, instead of waiting for the periodic background check.
+- It is offered for an active pass only (a voided or expired pass keeps the status it had).
+- If the provider now reports the pass voided or expired, Admitto marks it **Voided**.
+
+**Remove from provider in detail:**
+
+- This is what actually stops the provider counting the pass towards its own plan. **Void wallet pass** alone does not.
+- It cannot be undone at the provider, so use it once you are done tracking that pass there.
+- The Wallet card and the Attendees list then show its registration counts as "Was registered" instead of "Registered", because they are the pass's last known snapshot, not a live read.
 
 - **Void wallet pass**, **Delete wallet pass**, **Remove from provider** and **Refresh status** all still work on an archived event or with the event's Wallet switch off. That is useful for winding down wallet passes once an event has ended.
 - Neither **Delete wallet pass** nor **Remove from provider** removes the pass from the attendee's phone. Apple and Google Wallet give no third party a way to do that. Only the attendee can. Neither affects check-in. Use **Revoke pass** to block entry.
