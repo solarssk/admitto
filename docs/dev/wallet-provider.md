@@ -135,7 +135,7 @@ Restore answers 409 `wallet_restore_closed` once the event has ended or is archi
 
 - `deletePass` on an already-deleted pass must succeed, not throw.
 - A retried `createPass` or `updatePass` call for the same `userProvidedId` must not create a duplicate pass.
-- `deletePassByUserProvidedId` is for a pass whose own id Admitto never saved (the request that created it could not record it, see [attendee-erasure.md](attendee-erasure.md#a-pass-whose-provider-id-was-never-saved)).
+- `deletePassByUserProvidedId` is for a pass whose own id Admitto never saved (the request that created it could not record it, see [attendee-erasure.md](attendee-erasure/passes-at-the-provider.md#a-pass-whose-provider-id-was-never-saved)).
   - It must answer from the provider's own record of the id, not from a search that can lag or is scoped to one template. Then "there is none" (false) is a real answer about that moment. The caller waits out a creation that may still be under way before it marks the pass removed on it.
   - It succeeds for a pass already gone, like `deletePass`.
   - It must delete only a pass whose own userProvidedId is the id asked for. PassCreator's v1 path also matches a pass that has the string as its barcode value or UID, and deleting that one would remove somebody else's pass. So an id that resolves to another pass makes it throw, with nothing deleted.
@@ -144,7 +144,7 @@ Restore answers 409 `wallet_restore_closed` once the event has ended or is archi
 
 - `createPass` must not send its request later than `CREATE_PASS_DEADLINE_MS` (2 minutes) after the caller's last check that the pass may be made (`options.checkedAt`, in epoch milliseconds; the moment of the call when it is not given).
 - That holds whatever it waited for: a pacing queue, a retry backoff, a suspended process. Past that, it throws `wallet_provider_timeout` and nothing of it reaches the provider.
-- Erasing an attendee relies on it. A pass that was being made when the person was erased can reach the provider only within that limit plus the request's own timeout. That is why a "no pass under that id" answer can be believed ten minutes after the erasure (see [attendee-erasure.md](attendee-erasure.md#a-pass-whose-provider-id-was-never-saved)).
+- Erasing an attendee relies on it. A pass that was being made when the person was erased can reach the provider only within that limit plus the request's own timeout. That is why a "no pass under that id" answer can be believed ten minutes after the erasure (see [attendee-erasure.md](attendee-erasure/passes-at-the-provider.md#a-pass-whose-provider-id-was-never-saved)).
 - The same holds for an `updatePass` that is given `options.checkedAt`. The web app gives it to the update that follows a duplicate rejection, which carries the person's data and comes after searches that can take long. Without it, an update has no deadline.
 
 ### Stable error codes, not message strings
