@@ -42,6 +42,7 @@ emergency-exports/
 CLAUDE.local.md
 graphify-out/
 .claude/*
+!.claude/hooks/
 !.claude/rules/
 !.claude/skills/
 !.claude/settings.json

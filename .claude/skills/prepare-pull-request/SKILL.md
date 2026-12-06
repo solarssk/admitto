@@ -29,4 +29,5 @@ Describe behaviour, never personal data: use synthetic `@example.com` addresses,
 
 - Assignee `solarssk`, the current milestone if one exists, one `type:*` label, at least one `area:*` label, `prio:*` when obvious, and `security` when the change touches auth, access control, secrets or personal data. Format: [AGENTS.md, Pull requests](../../../AGENTS.md#pull-requests).
 - A change to `AGENTS.md`, `CLAUDE.md`, `standards/`, `.claude/` or `.cursor/` is code for review purposes, not documentation; keep such a pull request small. Why: [AGENTS.md, Instruction files](../../../AGENTS.md#instruction-files).
+- Run `npm run pr:check` once the pull request exists: it lists a missing label, assignee, milestone, body section or CHANGELOG bullet. The `PR ready` workflow runs the same check.
 - Say what you ran and whether it passed. If you did not run something, say so.
