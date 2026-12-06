@@ -1,15 +1,21 @@
 # Security controls: rate limiting
 
-Every request limit by surface (public, operations probes, staff admin, superadmin) and the body size caps, with the reason for each.
+This page lists every request limit in Admitto by surface (public, operations probes, staff admin, superadmin), plus the body size caps. Security reviewers use it to check abuse protection. Developers use it to find the exact limit before they change a route.
+
+Read this page when you need to:
+
+- find the limit, window and key of one route;
+- retune a limit, or understand why the per-IP limits are permissive;
+- check how large a request body or an XLSX import can be.
 
 [Back to the overview](../SECURITY-CONTROLS.md)
 
 ## Rate limiting
 
-Application throttles use a fixed window (default **60 seconds** unless noted).
+Application throttles use a fixed window (default **60 seconds** unless noted), and an exceeded limit answers HTTP **429**.
 
 - Each bucket resets at a fixed boundary rather than rolling continuously. So a burst straddling a window edge can allow up to roughly 2x the stated limit in the worst case. This is a common, accepted trade-off against the extra cost of a true sliding window.
-- Limits apply per bucket key. When one is exceeded, the answer is HTTP **429**.
+- Limits apply per bucket key.
 - Structured audit event: `auth.rate_limit.exceeded` (see `packages/auth` audit helpers).
 
 **Store: Redis.**
@@ -20,10 +26,10 @@ Application throttles use a fixed window (default **60 seconds** unless noted).
 
 **Retuning limits.**
 
-- Every limit below can be changed with the `RATE_LIMIT_OVERRIDES` environment variable: JSON keyed by limit name, for example `{"auth:login-ip":{"max":60}}` (see `deploy/ENV.md`).
-- It is read at startup, so a change needs the container recreated, not a new release.
-- The per-IP limits (sign-in, OIDC, passkey sign-in, account) are the ones to raise when many staff share one network address, such as venue Wi-Fi or a corporate NAT.
-- The per-account protections (sign-in per email, MFA and password re-check buckets) are the real brute-force defence and should be loosened with care.
+- You can change every limit below, except the check-in stream limits, with the `RATE_LIMIT_OVERRIDES` environment variable: JSON keyed by limit name, for example `{"auth:login-ip":{"max":60}}` (see `deploy/ENV.md`).
+- The application reads it at startup, so a change needs the container recreated, not a new release.
+- Raise the per-IP limits (sign-in, OIDC, passkey sign-in, account) when many staff share one network address, such as venue Wi-Fi or a corporate NAT.
+- Loosen the per-account protections (sign-in per email, MFA and password re-check buckets) with care. They are the real brute-force defence.
 - The check-in stream has its own `CHECKIN_STREAM_*` variables instead.
 
 **Why the per-IP limits are permissive.**
@@ -35,6 +41,8 @@ Application throttles use a fixed window (default **60 seconds** unless noted).
 - Stream reconnects follow the usual client practice of exponential backoff with a 30 s ceiling. The request budgets are far above what that schedule can produce.
 
 ### Public and authentication
+
+These limits protect the routes that need no session, plus the sign-in and account routes.
 
 | Surface | Bucket | Limit / window | Auth required |
 |---------|--------|----------------|---------------|
@@ -62,7 +70,7 @@ Notes on the rows above:
 - **Per-email sign-in limit.** It runs inside the handler. Every attempt is counted before the password is checked, so a correct password is refused too once the budget is spent.
 - **MFA verification.** TOTP-shaped and recovery-code-shaped attempts are tracked on separate buckets, so the combined ceiling across both is up to 20 / 15 min. At sign-in the account also has one counter per user, across all sessions and addresses.
 - **Account routes.** The notification unread-count poll has its own per-user bucket, 20 / 60 s.
-- **Registration limits.** The `registration:page`, `registration:submit`, `registration:confirm`, `registration:password` and `registration:sso` policies, and the inline `registration:event`, `registration:mail-recipient` and `registration:mail-event` limits, exist before the routes that use them. `registration:page` is in use on the form's page (`GET /r/:slug`) and on the legal text pages. `POST /r/:slug` uses `registration:submit`, `registration:event`, `registration:mail-recipient` and `registration:mail-event` (see [Guest registration submit](guest-registration.md#guest-registration-submit)). `registration:confirm` is used by the two routes of the [address confirmation](guest-registration.md#address-confirmation). `registration:sso` is used by the two routes of the [guest company sign-in](guest-registration.md#guest-company-sign-in). `registration:password` and the inline `registration:password-event` are the two budgets of the tries at an event password, which `POST /r/:slug` spends after the bot challenge, for an event whose access method is the password (see [Guest registration submit](guest-registration.md#guest-registration-submit)). While bot protection is "not used", they are the same budgets, and the only brake.
+- **Registration limits.** The `registration:page`, `registration:submit`, `registration:confirm`, `registration:password` and `registration:sso` policies, and the inline `registration:event`, `registration:mail-recipient` and `registration:mail-event` limits, exist before the routes that use them. `registration:page` is in use on the form's page (`GET /r/:slug`) and on the legal text pages. `POST /r/:slug` uses `registration:submit`, `registration:event`, `registration:mail-recipient` and `registration:mail-event` (see [Guest registration submit](guest-registration-submit.md#guest-registration-submit)). `registration:confirm` is used by the two routes of the [address confirmation](guest-registration-submit.md#address-confirmation). `registration:sso` is used by the two routes of the [guest company sign-in](guest-access-methods.md#guest-company-sign-in). `registration:password` and the inline `registration:password-event` are the two budgets of the tries at an event password, which `POST /r/:slug` spends after the bot challenge, for an event whose access method is the password (see [Guest registration submit](guest-registration-submit.md#guest-registration-submit)). While bot protection is "not used", they are the same budgets, and the only brake.
   - **Per IP, generous on purpose.** The audience is staff of one company, often behind one NAT, so the per-IP numbers are high (compare `/t`, 500 / 60 s) and an IPv6 client is keyed by its /64 network. The bot challenge and the per-address mail limit are the real brakes. Raise or lower them with `RATE_LIMIT_OVERRIDES`, for example `{"registration:submit":{"max":30}}`.
   - **No slug in any key.** The slug is a caller-chosen path segment, so a bucket per slug would let anyone starve an event and create unbounded keys. The per-event ceiling (`registration:event`) is keyed by event id and is counted only after the bot challenge has passed and the event is found.
   - **Quiet when exceeded.** Page, submit, confirm and password do not write an `auth.rate_limit.exceeded` entry, because anyone can trigger them and would flush the 1000-entry system-log buffer, and that entry carries the address of the client. A spent budget of the tries at an event password is worth a trace, so the route writes one line of its own, at most one an hour for an event and a budget, with the id of the event and nothing of the client or the guest.
@@ -72,13 +80,13 @@ Notes on the rows above:
 
 ### Check-in live updates (SSE stream)
 
-`GET /api/checkin/events/:eventId/stream` is one long-lived connection per open Check-in, Overview or Reports page.
+The check-in stream has its own connect limits and open-stream caps, set with `CHECKIN_STREAM_*` variables. `GET /api/checkin/events/:eventId/stream` is one long-lived connection per open Check-in, Overview or Reports page.
 
 - An archived event opens none: its pages do not open the stream, and its requests are refused.
 - Connects and reconnects are limited per operator per event and per operator overall.
 - The number of simultaneously open streams is capped per application process.
-- The defaults below are read once at startup from the `CHECKIN_STREAM_*` environment variables (see `deploy/ENV.md`). A value that is not a positive whole number is ignored, the default is used, and a warning is logged at boot.
-- Changing them needs the container recreated, not just restarted.
+- Admitto reads the defaults below once at startup from the `CHECKIN_STREAM_*` environment variables (see `deploy/ENV.md`). Admitto ignores a value that is not a positive whole number, uses the default and logs a warning at boot.
+- Changing them needs the container recreated, not only restarted.
 
 | Bucket | Default | Variable |
 |--------|---------|----------|
@@ -94,6 +102,8 @@ Notes on the rows above:
 
 ### Operations probes
 
+Health and log-bridge probes have their own limits, keyed by client IP.
+
 | Surface | Bucket | Limit / window | Auth |
 |---------|--------|----------------|------|
 | `GET /healthz` | replica + client IP | 120 / 60 s | none (liveness; runs `SELECT 1`) |
@@ -105,6 +115,8 @@ Notes on the rows above:
 - External monitors receive 429 only above 120 requests per minute per source IP (per replica). A poll every 10-30 seconds is well within the limit.
 
 ### Staff admin (authenticated)
+
+Signed-in staff routes are limited per user, with the key shown in the Bucket column. Notes and the extra test-mail budget follow the table.
 
 | Surface | Bucket | Limit / window | Role |
 |---------|--------|----------------|------|
@@ -139,17 +151,20 @@ Notes on the rows above:
 Notes on the rows above:
 
 - **Single-attendee wallet actions.** The same bucket also covers erase and remove of one attendee whenever the event has wallet configured.
-- **Bulk wallet actions.** Bulk-erase, bulk-remove and bulk-revoke-pass share this bucket whenever the event has wallet configured. All of them are capped at max 100 attendees per request in that case.
+- **Bulk wallet actions.** Bulk-erase, bulk-remove and bulk-revoke-pass share this bucket whenever the event has wallet configured. All of them are capped at 100 attendees per request in that case.
 - **Event-wide wallet jobs.** One background job runs per event at a time, and there is no 100-attendee cap.
 
-**Test mail to one address.** Every test-mail route above (the three template test sends and both `mail-settings/test` routes) also shares one additional budget on top of its own per-user/event bucket:
+**Test mail to one address.** Every test-mail route above (the three template test sends and both `mail-settings/test` routes) also shares one extra budget, on top of its own per-user/event bucket.
 
-- It is **5 / hour per recipient address, instance-wide**. It is not scoped to the calling user, event, or which of the routes sent it.
-- It bounds how much test mail any single external address can receive, even if a compromised admin session rotates between routes, events, or accounts to work around the per-user/event limits above.
+- The budget is **5 / hour per recipient address, instance-wide**. It is not scoped to the calling user, the event, or the route that sent the mail.
+- It bounds how much test mail any single external address can receive.
+- It holds even if a compromised admin session rotates between routes, events or accounts to work around the per-user/event limits above.
 
-Every route above that can reach PassCreator is additionally paced at the outbound-call layer, not just gated at the HTTP-route layer: see [Outbound HTTP](network-and-outbound.md#outbound-http-ssrf-mitigation) below.
+Every route above that can reach PassCreator is additionally paced at the outbound-call layer, not only gated at the HTTP-route layer: see [Outbound HTTP](network-and-outbound.md#outbound-http-ssrf-mitigation).
 
 ### Superadmin (identity provider UI)
+
+The identity provider discover and test actions are limited per user and provider.
 
 | Surface | Bucket | Limit / window |
 |---------|--------|----------------|
@@ -158,30 +173,35 @@ Every route above that can reach PassCreator is additionally paced at the outbou
 
 ### Body size caps
 
-These are separate from rate limits.
+Body size caps are separate from rate limits. This section lists each cap, then the extra checks on XLSX imports.
 
 - **Import uploads:** at most 5 MB.
 - **Templates:** template JSON is sized for a body field of at most 200k characters.
 - **Bulk-attendee-id requests** (the mutation and wallet routes above): at most 0.5 MB, with each attendee id itself capped at 128 characters. See `apps/web/src/admin/import-api-routes.ts`, `communication-api-routes.ts`, and `apps/web/src/app.ts` (`bulkAttendeeIdsBodyLimit`).
 - **Pre-authentication routes** (`POST /login`, `/api/auth/login`, `/setup`, `/mfa/verify`, `/api/auth/mfa/verify`): at most 16 KB. The three wallet webhook routes: at most 64 KB (`preAuthBodyLimit`, `walletWebhookBodyLimit`). Where a route has an IP rate limit, it runs before the cap, so oversized requests are counted too.
-- **`POST /r/:slug` (registration submit):** at most 64 KB (`MAX_REGISTRATION_BODY_BYTES`), `413 request too large`. Order: cross-site check, IP limiter, body cap, then the content type (`application/json`, else 415) and parsing, so a chunked body without `Content-Length` is capped too and oversized requests are still counted. The cross-site check only stops browsers posting from another site; the bot challenge and the limits are the defence against scripts.
-- **`POST /r/:slug/confirm/:token` (address confirmation):** at most 1 KB (`MAX_CONFIRM_BODY_BYTES`), `413 request too large`. The body is never read: the form of the page has no field. Order as for the submit: cross-site check, IP limiter, body cap.
-- **`PUT …/events/:eventId/registration/password` (event password):** at most 4 KB, `400 request too large`, after the cross-site check and the sign-in. The password itself is 8 to 128 characters.
-- **`PUT …/legal-documents/:ref` (legal text):** at most 512 KB (`MAX_LEGAL_BODY_BYTES`), `400 request too large`, after the cross-site check and the sign-in. The text itself is limited to 100 000 characters.
-- **`PUT …/registration/settings` (registration settings of an event):** at most 4 KB (`MAX_REGISTRATION_SETTINGS_BODY_BYTES`), `400 request too large`, after the cross-site check and the sign-in. The body is a handful of switches and at most ten short consent keys.
+- **`POST /r/:slug` (registration submit):** at most 64 KB (`MAX_REGISTRATION_BODY_BYTES`), answered with `413 request too large`.
+  - The order is: cross-site check, IP limiter, body cap, then the content type (`application/json`, else 415) and parsing.
+  - So a chunked body without `Content-Length` is capped too, and oversized requests are still counted.
+  - The cross-site check only stops browsers posting from another site. The bot challenge and the limits are the defence against scripts.
+- **`POST /r/:slug/confirm/:token` (address confirmation):** at most 1 KB (`MAX_CONFIRM_BODY_BYTES`), answered with `413 request too large`.
+  - Admitto never reads the body, because the form of the page has no field.
+  - The order is the same as for the submit: cross-site check, IP limiter, body cap.
+- **`PUT …/events/:eventId/registration/password` (event password):** at most 4 KB, answered with `400 request too large`, after the cross-site check and the sign-in. The password itself is 8 to 128 characters.
+- **`PUT …/legal-documents/:ref` (legal text):** at most 512 KB (`MAX_LEGAL_BODY_BYTES`), answered with `400 request too large`, after the cross-site check and the sign-in. The text itself is limited to 100 000 characters.
+- **`PUT …/registration/settings` (registration settings of an event):** at most 4 KB (`MAX_REGISTRATION_SETTINGS_BODY_BYTES`), answered with `400 request too large`, after the cross-site check and the sign-in. The body is a handful of switches and at most ten short consent keys.
 - **Check-in POST routes:** the six routes are capped at 32 KB (`MAX_CHECKIN_BODY_BYTES`, in `parseScanBodyMiddleware`, after the session or token, the same-site check and the rate limit).
 - **`POST /api/ops/system-logs`:** at most 64 KB (`MAX_OPS_LOG_BODY_BYTES`, after the ops token check).
 - The check-in routes and `POST /api/ops/system-logs` both answer `413 request too large`.
 
 **XLSX imports** get more checks, before and while the workbook is read:
 
-- The real unpacked size is checked (inflated with a hard output cap), not the sizes the file declares.
-- The `<row>` and `<c>` elements in the unpacked parts are counted before the workbook is read: the header plus 50,000 rows and an average of 20 cells for each, counted over all sheets.
-- The CSV text made from the first sheet is refused while it is built, as soon as it passes the 10 MiB text limit, not after all of it exists.
+- Admitto checks the real unpacked size (inflated with a hard output cap), not the sizes the file declares.
+- Admitto counts the `<row>` and `<c>` elements in the unpacked parts before it reads the workbook. The limit is the header plus 50,000 rows and an average of 20 cells for each, counted over all sheets.
+- Admitto refuses the CSV text made from the first sheet while it is built, as soon as it passes the 10 MiB text limit, not after all of it exists.
 - The import reads only what an attendee list needs from a worksheet: its data validation rules and column definitions are left out.
 - The workbook is read in a child process of its own:
   - one at a time (four at most are held at once, a fifth is answered with the usual 429 `too many requests`);
   - with a fixed limit on its memory (384 MiB of heap) and on its time (60 s);
   - with an empty environment and with none of the node flags of the app, so that neither an `--env-file` flag of the dev scripts nor a heap-size flag can reach it.
-- A workbook that passes the checks above and still needs more, or that makes the reader itself fail, is refused with the same answer. The app is not affected, and reading it does not hold up other requests.
-- The process bounds what a workbook can use; it is not a sandbox.
+- A workbook that passes the checks above and still needs more, or that makes the reader itself fail, is refused with the same answer. The app is not affected, and reading the workbook does not hold up other requests.
+- The process bounds what a workbook can use. It is not a sandbox.

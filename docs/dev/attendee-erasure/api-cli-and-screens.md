@@ -1,10 +1,18 @@
 # Erasure: the API, the CLI and the screens
 
-How an operator or a script starts an erasure, what each answer means, and what every screen shows before and after.
+This page explains how an operator or a script starts an erasure, what each API answer means, and what every admin screen shows before and after. Developers who change the erase endpoints, the CLI command or the erasure screens should read it. Auditors can use it to see who can erase, what is written to the audit logs, and what the database enforces.
+
+Read this page when you:
+
+- call or change `POST …/erase` or `POST …/bulk-erase`
+- run `admitto attendees erase` for a privacy request
+- change an attendee screen that must handle erased attendees
 
 [Back to the overview](../attendee-erasure.md)
 
 ## The API
+
+Two endpoints start an erasure. A request runs the erasure and its audit entries in one transaction, then follows up on the wallet pass and the files.
 
 ### Endpoints
 
@@ -23,15 +31,22 @@ In one transaction, the request:
 
 After the commit, it:
 
-1. deletes each erased attendee's wallet pass at the provider (`deleteErasedWalletPasses`, from the event's credentials alone, whatever the Wallet switch says) and marks the pass removed
-2. deletes the files that the event's exports and imports left in storage ([Files left in storage](files-left-in-storage.md#files-left-in-storage))
+1. deletes the files that the event's exports and imports left in storage ([Files left in storage](files-left-in-storage.md#files-left-in-storage))
+2. deletes each erased attendee's wallet pass at the provider (`deleteErasedWalletPasses`, from the event's credentials alone, whatever the Wallet switch says) and marks the pass removed
 
 ### The answer
 
 The answer is `{ erased, already_erased, not_found, wallet_pending, wallet_removed_ids }`.
 
-- **`wallet_pending`** counts erased attendees whose pass is still to be deleted at the provider. That happens when the delete failed, when the event has no credentials, or when the 90 s budget of one request ran out. In database terms, it is a pass row whose `left_behind_pass_id` is set, or that is not marked removed and either holds the provider's id, or holds only the id reserved for the pass, or says that a creation failed ([Passes still at the provider](passes-at-the-provider.md#passes-still-at-the-provider)).
-- **`wallet_removed_ids`** lists the attendees whose pass was still to be deleted when the follow-up started and no longer is. The pass was deleted by this request, or by one running at the same moment. The list is read from the database before and after the follow-up.
+- **`wallet_pending`** counts erased attendees whose pass is still to be deleted at the provider. That happens in these cases:
+  - the delete failed
+  - the event has no credentials
+  - the 90 s budget of one request ran out
+  - the pass was deleted, but its creation is still inside the settling window (`CREATION_SETTLE_WINDOW_MS`, see [Passes still at the provider](passes-at-the-provider.md#passes-still-at-the-provider))
+  - another follow-up of the same user and event is already running, so this request skips its own
+
+  In database terms, it is a pass row whose `left_behind_pass_id` is set. It is also a pass row that is not marked removed and that either holds the provider's id, or holds only the id reserved for the pass, or says that a creation failed ([Passes still at the provider](passes-at-the-provider.md#passes-still-at-the-provider)).
+- **`wallet_removed_ids`** lists the attendees whose pass was still to be deleted when the follow-up started and no longer is. This request deleted the pass, or one running at the same moment did. For a row that held only the reserved id, the provider may instead have no pass (see the last point below). The list is read from the database before and after the follow-up.
   - A pass that never reached the provider (no id of any kind on its row), or that was removed before, is not in the list. So a screen can say "deleted" only for a pass that was.
   - A row that held only the reserved id is in the list once the provider has answered for that id. Either the provider deleted a pass, or it has none and the erasure is old enough to rely on that (10 minutes, see [A pass whose provider id was never saved](passes-at-the-provider.md#a-pass-whose-provider-id-was-never-saved)).
 
@@ -46,18 +61,20 @@ One follow-up runs per user and event at a time.
 
 ### Retrying and its limits
 
-- **Repeating the request is the retry.** Attendees already erased change nothing in the database. Only their pending passes are tried again.
+Repeating the request is the retry.
+
+- Attendees already erased change nothing in the database. Only their pending passes are tried again.
 - The retention run retries them too, about once a day ([Passes still at the provider](passes-at-the-provider.md#passes-still-at-the-provider)).
 - A provider that answers 404 counts as "deleted". So a pass issued under an API key or account that was changed later is marked removed while it may still exist.
 
 ### What the database enforces
 
 - `Attendee_erased_carries_no_personal_data` rejects any row with `erased_at` set that still holds a name, email, credential or answer.
-- A trigger refuses to change or clear `erased_at` once it is set. (A delete of the row is still allowed.)
+- A trigger refuses to change or clear `erased_at` once it is set. A delete of the row is still allowed.
 
 ## The CLI
 
-`admitto attendees erase --event <id> --attendee-ids <id[,id...]> --operator-email <email> [--dry-run] [--yes]` ([`attendees-erase.ts`](../../../apps/cli/src/commands/attendees-erase.ts)) is the break-glass path for a privacy request when the admin UI and API are not reachable.
+The CLI is the break-glass path for a privacy request when the admin UI and API are not reachable. The command is `admitto attendees erase --event <id> --attendee-ids <id[,id...]> --operator-email <email> [--dry-run] [--yes]` ([`attendees-erase.ts`](../../../apps/cli/src/commands/attendees-erase.ts)).
 
 **Finding the ids.** `admitto attendees find --query "<name or email>" [--event <id>]` ([`attendees-find.ts`](../../../apps/cli/src/commands/attendees-find.ts)) is a read-only lookup.
 
@@ -65,7 +82,7 @@ One follow-up runs per user and event at a time.
 - For each person it shows the event's id and title and the attendee's id and address. So a request that names only a person finds the event id too.
 - It has no archived-event guard, unlike `checkin lookup`, because an archived event's attendees can still be erased.
 
-**What `erase` runs.** The same domain functions as the API, in the same order: `eraseAttendees`, `scrubImportJobResults`, the two audit writers, `purgeEventJobFiles` and `deleteErasedWalletPasses`. The audit metadata carries `source: "cli"` (`attendee_erased` for one id, `attendees_bulk_erased` for several, ids and counts only).
+**What `erase` runs.** It runs the same domain functions as the API, in the same order: `eraseAttendees`, `scrubImportJobResults`, the two audit writers, `purgeEventJobFiles` and `deleteErasedWalletPasses`. The audit metadata carries `source: "cli"` (`attendee_erased` for one id, `attendees_bulk_erased` for several, ids and counts only).
 
 **How it differs from the API**
 
@@ -78,11 +95,11 @@ One follow-up runs per user and event at a time.
 
 `--dry-run` needs no operator and changes nothing.
 
-**Remove from event** has no CLI command on purpose. It is for mistakes, it changes Reports, and its best-effort wallet delete before the transaction lives in the web app.
+**Remove from event** has no CLI command on purpose. It is for mistakes and it changes Reports. Its best-effort wallet delete before the transaction lives in the web app.
 
 ## The screens
 
-Where an Administrator or Superadmin reaches the erasure (`apps/admin`). Erase is not behind the archived-event guard, like the API.
+This section describes where an Administrator or Superadmin reaches the erasure (`apps/admin`) and what each screen shows. Erase is not behind the archived-event guard, like the API.
 
 ### Attendees list: bulk bar
 
@@ -129,9 +146,9 @@ In the bulk bar, **More actions** has **Erase personal data** for the selection 
 
 - **Overview:** every field that held personal data reads **Erased**. The check-in time reads "Around HH:MM".
 - **Notes:** one line saying that the notes were erased, and no way to add a note.
-- **Activity log:** one entry of the erasure itself (the staff member, the time in the zone they were in, through what, and where from for a Superadmin), and then a line saying that the rest of the history was erased. With no such entry, one line saying that the history was erased.
+- **Activity log:** one entry of the erasure itself, and then a line saying that the rest of the history was erased. The entry shows the staff member, the time in the zone they were in, through what, and where from (for a Superadmin). With no such entry, the tab shows one line saying that the history was erased.
 - **The notice above the page** names the staff member too ("Personal data erased on 10 Oct 2026 by Admin Example.").
-- All of that comes from `erasure` in the detail response (see "Who erased the person" below).
+- All of that comes from `erasure` in the detail response (see [Who erased the person](#who-erased-the-person)).
 - **The Wallet card** says what became of the pass: deleted on a date, or still to be deleted, with a **Try again** button. "Still to be deleted" is `wallet_pass_delete_pending` in the detail response. It is true for an erased attendee whose pass row is still to be deleted by the same question as `wallet_pending` ([Passes still at the provider](passes-at-the-provider.md#passes-still-at-the-provider)).
 
 ### The Personal data erased dialog
@@ -140,7 +157,9 @@ The dialog is shown after an erasure when `wallet_pending` is above zero (`useEr
 
 - **Try again** sends the same request again. For people who are already erased, that only retries the wallet delete.
 - It is a Retry of a dialog. The failure of the earlier try stays on screen, with the busy button, until the answer is in. The button stays busy for 400ms at least. A failure that repeats is announced again.
-- What the answer says about the pass is applied at once, before the page reads the server's version. So a read that fails cannot make a deletion that worked look lost. It is applied to the attendee page (`withWalletOutcome`), and to the rows of the Attendees list for the people the answer lists in `wallet_removed_ids`, a partial retry included (`rowsWithPassesRemoved`).
+- What the answer says about the pass is applied at once, before the page reads the server's version. So a read that fails cannot make a deletion that worked look lost. It is applied in two places:
+  - to the attendee page (`withWalletOutcome`)
+  - to the rows of the Attendees list for the people the answer lists in `wallet_removed_ids`, a partial retry included (`rowsWithPassesRemoved`)
 
 ### Who erased the person
 
@@ -165,4 +184,4 @@ More about what is sent:
 - The address of the command line in the log is a placeholder, and a request with no socket is logged as `unknown`. Neither is sent.
 - Everyone who can open the page gets `by`, `via` and `timezone`. The address leaves the server for no one else.
 - `erasure` is null for an attendee who is not erased, and when the log has no entry of the erasure (an operator cleared it). The page then says only that the history was erased.
-- The erased person is not in the lookup. It uses their id and nothing else about them.
+- The erased person is not in the lookup. The lookup uses their id and nothing else about them.
