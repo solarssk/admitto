@@ -47,7 +47,7 @@ What you get in `deploy/`:
 | Piece | Role |
 |-------|------|
 | root `Dockerfile` (repo root, one level above `deploy/`) | Builds the `app` image (Node monorepo → production runtime) |
-| `docker-compose.yml` | Orchestrates `app`, `worker`, Postgres, Redis, migrate, backups, and an internal nginx proxy |
+| `docker-compose.yml` | Orchestrates `app` (which also applies the migrations), `worker`, Postgres, Redis, backups, and an internal nginx proxy |
 | `.env` (from `.env.example`) | Secrets and config - never committed |
 | [`ENV.md`](./ENV.md) | Generated env dictionary (boot vs UI, who reads what) - regenerate with `npm run docs:env` |
 | [`env-catalog.json`](./env-catalog.json) | Human summaries for that dictionary (source of truth for descriptions) |
@@ -66,8 +66,8 @@ Without these, containers exit or Health stays red. **None of them are set from 
 | `BASE_URL` | `.env` / stack env | Public `https://...` origin (no trailing slash). Recommended in production: without it (and without an Instance URL in Settings → General) ticket and mail links fail, and the Setup checklist stays red. |
 | `ENCRYPTION_KEY` | `.env` | `openssl rand -base64 32`. Losing it loses encrypted mail/OIDC secrets. |
 | `POSTGRES_*` + `DATABASE_URL` | `.env` | Passwords must match. |
-| `REDIS_PASSWORD` | `.env` | Compose builds `REDIS_URL` for app, migrate and worker from this password. The `.env` URL is reference / smoke only. |
-| `/backups` on **db-backup** | volume | Nightly SQL dumps (`migration_backups`). Not mounted on `migrate` / `app`. |
+| `REDIS_PASSWORD` | `.env` | Compose builds `REDIS_URL` for app and worker from this password. The `.env` URL is reference / smoke only. |
+| `/backups` on **db-backup** | volume | Nightly SQL dumps (`migration_backups`). Not mounted on `app`. |
 | `/app/uploads` writable by uid **1000** | volume | Branding storage. Health → file storage `not_writable` if wrong ownership. |
 | `worker` service | compose | Mail drain, import/export, bounce, retention, wallet sync, event-wide wallet clean-up and wallet pass expiry. One replica. |
 
@@ -244,6 +244,18 @@ docker build --platform linux/amd64 -f ../Dockerfile -t admitto-app ..
 
 We have not tested or documented Synology ARM vs Intel paths separately - pick the platform flag that matches your NAS/CPU.
 
+### Image size
+
+Two sizes are quoted for the image, and they are not the same thing. **On disk** (`docker image inspect`, the unpacked size) is what the image takes on the host. **Pulled** (compressed) is what a `docker pull` transfers, and Docker does not pull a layer the host already has, so an upgrade usually transfers far less than the full image. The two platforms (`linux/amd64`, `linux/arm64`) are measured on their own and are never compared with each other. Each release build prints both sizes of both platforms in the job summary of `publish-container.yml`, and refuses an image that still holds the GeoIP download files.
+
+### Why the Prisma tooling stays in the one image
+
+`app` and `worker` run the same image on purpose, and `app` applies the migrations itself. The migration step needs the Prisma CLI (`node_modules/prisma`, about 41 MiB), its schema engine (`@prisma/engines`, 24 MiB) and two packages the CLI loads at start (`@prisma/dev`, 19 MiB, and `@prisma/studio-core`, 43 MiB). Together with the packages only those pull in, the CLI side is about 160 MiB of the 1.6 GB on disk.
+
+A separate migration image would save that in the app image, but every host would pull a second image of the same size and the two tags would have to stay in step at each upgrade. The migration and the app would no longer be one tested unit. Measured on a release image, that costs more than it saves, so the split is not made.
+
+Only three packages can go without breaking `migrate status` and `migrate deploy`: `@electric-sql/pglite`, `@prisma/streams-local` and `@prisma/query-plan-executor`, about 34 MiB in all (checked on a fresh database). They are not removed, because deleting folders from `node_modules` breaks silently when a Prisma update starts to load one of them. `@prisma/dev` and `@prisma/studio-core` cannot go: the CLI fails to start without them. Revisit this when Prisma makes them optional.
+
 ## Memory for the app container
 
 **Give `app` at least 1 GB of memory. 2 GB is comfortable, and worth it if you import big attendee files.**
@@ -292,7 +304,7 @@ Measured with the official Node 24 image:
 2. Edit `.env`:
 
    - `POSTGRES_PASSWORD`: generate it with `openssl rand -hex 32`.
-   - `REDIS_PASSWORD`: generate it with `openssl rand -hex 32`. Compose sets `REDIS_URL` for app, migrate and worker.
+   - `REDIS_PASSWORD`: generate it with `openssl rand -hex 32`. Compose sets `REDIS_URL` for app and worker.
    - `ENCRYPTION_KEY`: generate it with `openssl rand -base64 32`.
    - `DATABASE_URL`: use the same password as `POSTGRES_PASSWORD`.
    - `BASE_URL`: `https://tickets.example.com` in production, `http://127.0.0.1:8080` for a local smoke test.
@@ -337,16 +349,18 @@ Before every upgrade, take a **manual database backup** (see [PostgreSQL backups
 ```bash
 cd deploy
 ./validate-env.sh
-docker compose pull app worker migrate   # or set ADMITTO_IMAGE to the new tag
+docker compose pull app worker           # or set ADMITTO_IMAGE to the new tag
 docker compose up -d
-docker compose logs migrate              # check what schema changes / backfills this upgrade applied
+docker compose logs app                  # check what schema changes / backfills this upgrade applied
 curl -sf http://127.0.0.1:8080/healthz
 ```
 
-Migrations apply in the one-shot `migrate` service. `docker compose up -d` blocks until `migrate` finishes (or fails), so its full log is already available by the time the command returns. Check that log every upgrade, not just when something looks wrong:
+Migrations apply in the `app` container, before it starts the web server. `docker compose up -d` waits until `app` is healthy (or fails), and `worker` starts only after that, so the migration log is already available by the time the command returns. Check it every upgrade, not just when something looks wrong:
 
-- `migrate` exits once done and its container shows as stopped, which some UIs (e.g. Portainer) collapse or hide by default - easy to miss unless you look.
+- `app` and `worker` are the only application containers. The image and the database schema always move together: a new `app` never serves on a schema its own migrations have not reached.
+- The migration step runs again on every start of `app`. When nothing is pending it does nothing, and it ends with `migrate: startup tasks complete`. A long upgrade can keep `app` in `starting` for a few minutes (`start_period` is 300 s).
 - There is **no** automatic pre-migration dump anymore; the nightly `db-backup` service is the automated baseline only, not a substitute for the manual backup above.
+- **Guest registration and a rollback.** The quick way to stop taking registrations is to turn the registration mode of each event off: the guest form then answers the one 404 and nothing is lost. A roll back to an older image is Case A of the [Rollback runbook](#rollback-runbook): the old app runs on the newer schema, but it has no guest form and does not read the registrations already taken. Going back to a backup (Case B) loses the registrations taken after it. Backups hold registrations, also of guests who were never accepted, like any other attendee data.
 - If the log says `failed migrations detected`, a migration stopped halfway. See [After a P3009 error](#after-a-p3009-error).
 
 `validate-env.sh` checks:
@@ -358,19 +372,19 @@ Migrations apply in the one-shot `migrate` service. `docker compose up -d` block
 
 Two more things to know:
 
-- A missing, passwordless or stale reference `REDIS_URL` produces a warning, because Compose overrides it from `REDIS_PASSWORD` for app, migrate and worker.
+- A missing, passwordless or stale reference `REDIS_URL` produces a warning, because Compose overrides it from `REDIS_PASSWORD` for app and worker.
 - The app container also fails fast at boot if `REDIS_URL`, `ENCRYPTION_KEY`, or `BASE_URL` are misconfigured.
 
 ### After a P3009 error
 
-Prisma is the tool that changes the database in each release. It records every migration in the `_prisma_migrations` table. If a migration stops halfway, Prisma keeps it as unfinished and refuses to run anything else. Then `migrate` fails, and `app` is not started or updated.
+Prisma is the tool that changes the database in each release. It records every migration in the `_prisma_migrations` table. If a migration stops halfway, Prisma keeps it as unfinished and refuses to run anything else. Then the migration step in `app` fails, and `app` exits and restarts in a loop without serving; `worker` is not started.
 
 **What you see**
 
-- `docker compose logs migrate` says `failed migrations detected` and lists the migration (`Following migration have failed`).
+- `docker compose logs app` says `failed migrations detected` and lists the migration (`Following migration have failed`).
 - Running `prisma migrate deploy` by hand prints the error code **P3009**.
 
-One way to get here is to run more than one `migrate` at the same moment (see [Container startup](#container-startup-entrypoint)).
+One way to get here is to run more than one migration at the same moment, for example a second `app` on the same database (see [Container startup](#container-startup-entrypoint)).
 
 **Use the steps below only in this case**
 
@@ -381,7 +395,7 @@ This is the one case seen in a lab test. The steps worked once there. The automa
 
 ```mermaid
 flowchart TD
-    A["migrate stops with<br/>'failed migrations detected'"] --> B{"Is the failed migration<br/>20260807110000?"}
+    A["app stops with<br/>'failed migrations detected'"] --> B{"Is the failed migration<br/>20260807110000?"}
     B -- no --> R["Do not use these steps.<br/>Go back to your backup<br/>and the previous image"]
     B -- yes --> C{"Does step 1 list<br/>an invalid index?"}
     C -- no --> R
@@ -394,7 +408,7 @@ If you are not in this case, go back to your backup and the previous image inste
 
    ```bash
    cd deploy
-   docker compose logs migrate | tail -n 40
+   docker compose logs app | tail -n 40
    docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
    SELECT c.relname AS invalid_index
    FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
@@ -415,16 +429,16 @@ If you are not in this case, go back to your backup and the previous image inste
 3. **Tell Prisma that the migration is done.**
 
    ```bash
-   docker compose run --rm migrate node node_modules/prisma/build/index.js migrate resolve \
+   docker compose run --rm --no-deps app node node_modules/prisma/build/index.js migrate resolve \
      --applied 20260807110000_add_webauthn_credential_columns \
      --schema packages/db/prisma/schema.prisma --config packages/db/prisma.config.ts
    ```
 
-4. **Run `migrate` again.** It applies the migrations that are still pending, and `app` starts when it succeeds. The log ends with `migrate: startup tasks complete`.
+4. **Start `app` again.** It applies the migrations that are still pending and then serves. The log shows `migrate: startup tasks complete`.
 
    ```bash
    docker compose up -d
-   docker compose logs migrate | tail -n 5
+   docker compose logs app | tail -n 5
    ```
 
 ## Self-hosted SMTP on a private address
@@ -485,6 +499,8 @@ docker compose up -d
 
 - `docker-entrypoint.sh` fetches a fresh GeoLite2 City database directly from MaxMind into `./geoip-data` (a bind mount, initialised by `./scripts/init-host-dirs.sh` like `uploads`/`emergency-exports` above) and caches it there.
 - A later restart with the same key reuses that download instead of re-fetching it.
+- While it fetches, the container needs about 400 MB of free space for the files the download unpacks to. They are kept in the container's own storage, not in `./geoip-data`, and are deleted when the fetch ends, whether it worked or not.
+- After an upgrade that changes which fields the dataset keeps (0.8 adds the region), the first start fetches the database again once, even with an unchanged key, because the app only finds data of its own field list. Later restarts reuse the new download.
 - A failed fetch (bad key, network issue) falls back to the last good download rather than breaking startup. On a first-ever failed fetch, with no earlier download, it falls back to the built-in community-mirror dataset.
 - Remove `MAXMIND_LICENSE_KEY` and restart to go back to the default community-mirror dataset.
 
@@ -492,27 +508,26 @@ docker compose up -d
 
 ## Container startup (entrypoint)
 
-Migration and serving are two separate compose services, both running `deploy/docker-entrypoint.sh` (same image, different `command:`).
+`app` applies the migrations itself, then serves. `worker` runs the same image (`deploy/docker-entrypoint.sh`, different `command:`) and starts only once `app` is healthy, so it never runs on an old schema.
 
-- **`app` only starts once `migrate` exits 0** (`depends_on: condition: service_completed_successfully`).
-- So the web server never runs migration logic itself.
+**Run one `app` at a time.**
 
-**Run one `migrate` at a time.**
+The compose file has one `app` service, and that is the supported setup. Every start of `app` runs the migration step.
 
-The compose file has one `migrate` service, and `app` waits for it. This is the supported setup.
+Do not start several `app` containers, or any other container that runs the migration step, on the same database at the same moment. Examples:
 
-Do not start several `migrate` containers on the same database at the same moment. Examples:
-
-- an init container in every replica of an orchestrator
+- scaling `app` to more than one replica
 - two stacks that share one database
 - a CI step that runs twice
 
-In a lab test on a fresh database, this went wrong:
+In a lab test on a fresh database, running the migration step several times at once went wrong:
 
 - **2 at once:** one of them failed with a deadlock. The database was still complete.
-- **3 at once:** migration `20260807110000_add_webauthn_credential_columns` failed. It ends with `CREATE UNIQUE INDEX CONCURRENTLY`. Prisma kept it as unfinished and the index stayed invalid, so every later `migrate` stopped at that migration (Prisma error P3009).
+- **3 at once:** migration `20260807110000_add_webauthn_credential_columns` failed. It ends with `CREATE UNIQUE INDEX CONCURRENTLY`. Prisma kept it as unfinished and the index stayed invalid, so every later run stopped at that migration (Prisma error P3009).
 
 This comes from one lab test. The automated tests do not cover it. If it happens to you, see [After a P3009 error](#after-a-p3009-error).
+
+**Why the migrations run in `app`.** The image and the schema are one unit: a new `app` cannot start on a schema its own migrations have not reached, even when something replaces only the `app` container (an updater, a Portainer redeploy). The price is that `app` needs the database rights to change the schema, and that the stack supports one `app` replica. A setup that needs a separate, restricted database role for the web server, or several replicas, should run `docker compose run --rm --no-deps app migrate` as its own step before the rollout.
 
 **Every service runs as the unprivileged `node` user** (UID 1000 in the official Node image).
 
@@ -525,14 +540,14 @@ cd deploy
 # or manually: mkdir -p emergency-exports uploads geoip-data && chown 1000:1000 emergency-exports uploads geoip-data && chmod 700 emergency-exports
 ```
 
-**`migrate`** runs **fail-fast** (any step fails → exits nonzero, `app` never starts):
+**The migration step** runs **fail-fast** at the start of `app` (any step fails → `app` exits nonzero, restarts and never serves). The same steps run alone with `docker compose run --rm --no-deps app migrate`:
 
 1. `prisma migrate status` - detect pending migrations (text parse; connection errors abort with a clear log)
 2. `prisma migrate deploy` - idempotent schema migrations (automatic; operators never run this by hand)
 3. Idempotent backfills (safe to re-run; throw if DB/schema incompatible)
 
-- **`app`** execs `node apps/web/dist/src/index.js` only.
-  - It runs no migration logic and no retention on boot.
+- **`app`** runs the migration step above, then execs `node apps/web/dist/src/index.js`.
+  - It runs no retention on boot.
   - It has no filesystem access to backup dumps.
   - Before it execs, when `MAXMIND_LICENSE_KEY` is set, the entrypoint refreshes the GeoIP dataset (see [GeoIP dataset](#geoip-dataset-your-own-maxmind-license-key-optional)).
 - **`worker`** (same image, `command: ["worker"]` → `admitto worker`) runs:
@@ -578,7 +593,7 @@ services:
 
 **Not tried**
 
-- the `migrate` service
+- the migration step that `app` runs at start (the test was made before it moved there)
 - uploading a branding image (it uses the `sharp` library)
 - exports written to real volumes
 
@@ -591,7 +606,7 @@ services:
 - It was reproduced by running the entrypoint's own function in a read-only container: `mkdir: can't create directory '/app/data/geoip-custom.staging': Read-only file system`, exit code 1.
 - Choose one:
   - Leave `read_only: true` out.
-  - Put the live and the staging directory under one writable mount. Replace the `./geoip-data:/app/data/geoip-custom` line of the `app` service with `./geoip-data:/app/geoip`, and set `MAXMIND_DATA_DIR=/app/geoip/live`. The staging directory is always `$MAXMIND_DATA_DIR.staging`, so it becomes `/app/geoip/live.staging`, inside the same mount. In the same test, `mkdir` then worked in a read-only container. A real download with a key was not tried.
+  - Put the live and the staging directory under one writable mount. Replace the `./geoip-data:/app/data/geoip-custom` line of the `app` service with `./geoip-data:/app/geoip`, and set `MAXMIND_DATA_DIR=/app/geoip/live`. The staging directory is always `$MAXMIND_DATA_DIR.staging`, so it becomes `/app/geoip/live.staging`, inside the same mount. The files the download unpacks to (`$MAXMIND_DATA_DIR.download`, about 400 MB while a fetch runs) sit there too, so keep that much room on the mount. In the same test, `mkdir` then worked in a read-only container. A real download with a key was not tried.
 
 Test it on a stack that is not in production first. After the first start, read `docker compose logs app`.
 
@@ -601,9 +616,8 @@ Per-container stdout, by design (SECURITY-CONTROLS: logs are operational - no PI
 
 | Container | What its logs show |
 |-----------|--------------------|
-| `migrate` | Entrypoint boot steps (migration status, backfills) - a one-shot container, exits after logging `migrate: startup tasks complete` |
-| `app` | `Admitto web running at …`, then the JSON access log (see below), plus sparse JSON events (import, upload, `/readyz` auth failure, SPA client errors) |
-| `worker` | `[worker:<job>] <timestamp> …` lines for heartbeat, mail drain, import/export jobs, bounce ingest, and retention (boot + ~24h) |
+| `app` | The migration log first (ends with `migrate: startup tasks complete`), then `Admitto web running at …`, then the JSON access log (see below), plus sparse JSON events (import, upload, `/readyz` auth failure, SPA client errors) |
+| `worker` | `[worker:<job>] <timestamp> …` lines for heartbeat, mail drain, registration mail (`registration_mail`, counts only), import/export jobs, bounce ingest, and retention (boot + ~24h) |
 | `proxy` | Nginx access/error log (image default) - includes client IPs; rotate/limit via Docker logging options if kept long-term |
 | `db-backup` | `[db-backup] …` prefixed lines per nightly dump |
 | `db` / `redis` | Image defaults (Postgres startup/checkpoints, Redis notices) |
@@ -615,6 +629,7 @@ Per-container stdout, by design (SECURITY-CONTROLS: logs are operational - no PI
 - **Excludes** user agents, cookies, and query strings.
 - **Includes** the client IP on every request, staff or anonymous, since the app already reads it to key its rate limiter on the same routes (see [DATA-PROTECTION.md](../DATA-PROTECTION.md) for the exact rule and retention).
 - **Redacts** ticket/QR paths as `/t/[redacted]` and `/q/[redacted]` so tokens never reach stdout, alongside a short one-way `ref` hash so repeated hits on the same participant's link are recognizable across lines.
+- **Leaves** the event slug in `/r/<slug>` as it is: a slug is public (it is in the link a guest gets). The confirmation link `/r/<slug>/confirm/<id>.<signature>` is redacted to `[redacted]` and carries a short `ref` hash.
 - **Skips** successful `/healthz`/`/readyz` probes (Docker healthcheck fires every 10s); failing probes are logged.
 - **Omits** attribution: request-level *attribution* (who did what) stays in the DB audit log, not here.
 
@@ -757,7 +772,60 @@ Key points for this deployment model:
 - Origin invariant: reachable only via Cloudflare or WireGuard tunnel
 - Pre-linking staff identities and selecting the direct OIDC source before enabling `CF_ACCESS_ENABLED`
 
-Public attendee paths (`/t/*`, `/q/*`) must stay bypassed at Cloudflare.
+Public attendee and guest paths must stay bypassed at Cloudflare: `/t/*`, `/q/*`, `/legal/*`, the guest registration pages `/r/*`, and, when guests sign in with the company's identity provider, `/sso/callback`. That last one is the single return address of the instance, outside `/r/`: the provider sends the guest's browser there, so an Access policy on it stops the sign-in.
+
+**Upgrading to 0.8 behind Cloudflare Access:** add `/r/*`, `/legal/*` and `/sso/callback` to the bypass before you turn registration on. Without it a guest is sent to the identity provider's sign-in and the form is unreachable, and Admitto shows no error.
+
+Every path an anonymous caller reaches, in one table (everything else stays behind Access):
+
+| Path | Why it is public |
+|------|------------------|
+| `/t/*`, `/q/*`, `/m/*` | Ticket page, QR image, images in mail |
+| `/r/*` (GET and POST) | The guest form, its confirmation link and its company sign-in start |
+| `/sso/callback` | The return address of the company sign-in |
+| `/legal/*` | The legal texts of an event |
+| `/assets/*`, `/uploads/*`, `/vendor/*`, `/favicon*`, `/apple-touch-icon*` | Files the public pages load |
+| `/api/wallet/webhook/passcreator/*` | Callbacks of the wallet provider (signature checked by Admitto) |
+| `/healthz` | Liveness probe (`/readyz` is token-gated and may be bypassed too) |
+
+**The visitor's address.** Admitto keys its limits on the client IP and sends it to Turnstile. It takes the rightmost `X-Forwarded-For` hop that is not in `TRUSTED_PROXY_CIDRS`, and it does not read Cloudflare's `CF-Connecting-IP`. With Cloudflare in front, the proxy next to Admitto must put the visitor's address into `X-Forwarded-For` (not the address of a Cloudflare edge), or every guest behind one edge shares one limit. Check it in the access log (`ip`) from a known address.
+
+## An event's own address for guests (checklist for IT)
+
+A superadmin can give an event an address on the organisation's own domain, such as `summit.example.com`. Guests then get every link on that name, and the panel is not reachable there. Admitto does not issue the certificate, change DNS or send traffic to the name before it is checked. These steps are yours.
+
+**Start only when the superadmin has saved the address** (Event settings, **General** tab, card **Address for guests**). Then do the steps in order and ask the superadmin to select **Check now**.
+
+1. **DNS.** Create a CNAME from the event address to the address of the instance (`instance_host` in the registration settings answer, the same host the panel uses).
+2. **HTTPS.** Serve a valid certificate for exactly this name on your edge or proxy. The proxy passes the original host on: `Host`, or `X-Forwarded-Host` when `TRUST_PROXY=true` and the proxy is listed in `TRUSTED_PROXY_CIDRS`. The nginx of the compose stack already sets `X-Forwarded-Host`.
+3. **Gateway or Cloudflare Access.** The guest address needs a bypass (no sign-in) for these paths:
+
+   | Path | What it is |
+   |------|------------|
+   | `/` (the root, exactly) | The address on its own: it sends the guest on to the form of the event |
+   | `/r/*` | The form, its company sign-in and the confirmation link |
+   | `/sso/callback` | The return address of the company sign-in |
+   | `/legal/*` | The legal texts of the event |
+   | `/t/*`, `/q/*`, `/m/*` | The ticket page, the QR image, the images in mail |
+   | `/assets/*`, `/uploads/*`, `/vendor/*` | Page files and uploaded branding |
+   | `/favicon*`, `/apple-touch-icon*` | Icon files |
+   | `/.well-known/admitto-domain-check` | The proof the check asks for |
+
+   Everything else on the guest address, apart from the paths above, answers the same public 404: the panel, `/login` and `/api/*` are not served there. On the main address of the instance, `/r/*` and `/sso/callback` must be public too, because older links and the sign-in of events without an own address use them.
+4. **Company sign-in (identity provider).** List `https://<instance host>/sso/callback` and one `https://<event address>/sso/callback` for each event address that uses the company sign-in among the provider's allowed redirects. It is one entry per address, never one per event, and never `/r/<slug>/sso/callback`. The superadmin's sign-in settings screen shows the full list (`redirect_uris`), addresses that are not verified yet included. A sign-in begun before the change fails closed and the guest starts again (state lives 10 minutes).
+5. **Turnstile.** Add the event address to the hostnames of the Turnstile widget. Without it guests on that address fail the challenge. This applies to events whose way in is the link or the password, and not when a Superadmin switched the bot check off in Organisation settings (then there is no widget and no call to Cloudflare, and this step and the egress rule below do not apply). The `app` container also needs outbound HTTPS to `challenges.cloudflare.com` (the server-side check of every submit): where a firewall filters egress, allow that host, or the form answers 503.
+6. **Check.** The check reaches `https://<event address>/.well-known/admitto-domain-check` from the server. Its result is one of `ok`, `dns_failed`, `tls_failed`, `wrong_target`, `unreachable` or `not_verifiable_from_server`; what each means and what to do is in [Registration access](../docs/wiki/Registration-Access.md). Admitto repeats the check every day. The first `ok` turns guest links on the address on. A later failure only warns (a warning on **Event settings → Registration** and the Health row **Event addresses**); guests are not sent back to the main address.
+7. **HSTS.** The application is the only owner of `Strict-Transport-Security`: the nginx of the compose stack adds none. On the instance's address the application sends `max-age=31536000; includeSubDomains`; on a guest address it sends `max-age=31536000` without `includeSubDomains`, because the name belongs to your domain tree and a page of ours must not pin HTTPS for all of it. Do not add an HSTS header with `includeSubDomains` in a proxy or CDN for guest addresses. An answer the proxy makes itself (for example a 502 while the app restarts) carries no HSTS. Before you turn a verified address on, read the response headers (an error too) of the guest address and of the instance: `curl -sI https://<event address>/r/<slug>` and `curl -sI https://<event address>/nothing-here` must show `Strict-Transport-Security: max-age=31536000` once, and the same on the instance's address must end in `; includeSubDomains`.
+
+8. **Place the address on a domain you control end to end.** Guest cookies are host-only, but a taken-over sibling subdomain can set a cookie for the parent domain ("cookie tossing") and so get around the login CSRF protection of the company sign-in. Put the event address on a domain whose sibling subdomains you trust.
+9. **Company sign-in: map `claim_email` to an attribute the directory administrator controls.** If it maps to an attribute users can edit themselves (not verified), someone can give another person's address as their contact address, take that address's place in the event and receive the ticket. Admitto refuses `email_verified: false` and accepts a missing `email_verified` claim (Microsoft Entra ID does not send it). Map the claim to a managed attribute and limit who may sign in to an event with an event claim, for example `tid` or a group.
+10. **Sensitive answers are not encrypted by the application.** Answers to sensitive questions (for example health) are stored in the database as they are. Require disk and database encryption and restrict access to backups.
+11. **Path rules and backslashes.** Admitto 0.8 with `@hono/node-server` 2.1.6 or newer answers 400 to a request with a raw backslash in the path. Older versions read `\` as `/`, so a path rule on a proxy that passes the backslash on unchanged (nginx does) could be bypassed. Do not downgrade this version.
+12. **Let the proxy accept only your own host names.** Admitto does not reject an unknown `Host`: a request for a name it does not know is answered like a request for the instance's own address. Nothing in the answer repeats the host and links in mail never take it from the request, but the panel's sign-in page would then be reachable under any name that points at your proxy. List the instance host and the event addresses in the `server_name` of the edge or proxy (or in its allow list) and refuse the rest.
+13. **Raise the sign-up limits if many guests share one address.** One internet address may send 120 sign-ups a minute, and one event takes 600 a minute in all (`registration:submit` and `registration:event`). A company that sends its people out through one address, or an event that opens at a fixed minute, can reach them. Retune them with `RATE_LIMIT_OVERRIDES` (see [ENV.md](ENV.md)) and recreate the container.
+14. **Keep the database close to the application.** An event takes sign-ups one at a time, and each one holds the event for several database round trips. With the database on the same machine, 500 guests in a minute are all accepted. At a round trip of about 10 ms, the same minute can answer about half of the guests "try again" (nothing is saved for them and nobody is registered twice). Place the database in the same network as the application, not across a slow link.
+
+Do not attach a certificate, DNS change or bypass to an address the superadmin has not entered: only a superadmin sets or changes it.
 
 ## Admitto worker (mail, import/export, bounce, retention)
 
@@ -860,7 +928,7 @@ Test a restore on a non-production database before the first large event.
 
 `prisma migrate deploy` is forward-only - the database always rolls **forward**.
 App rollback is a separate operation and covers the vast majority of incidents.
-If `migrate` itself stopped with a failed migration, see [After a P3009 error](#after-a-p3009-error).
+If the migration step in `app` stopped with a failed migration, see [After a P3009 error](#after-a-p3009-error).
 
 ### Case A - bad app code, schema is fine (the common case)
 

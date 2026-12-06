@@ -36,7 +36,7 @@ own database, secrets, and operator access.
 | **PostgreSQL** | Primary data store (not exposed to the public internet) |
 | **Redis** (required, password-protected) | Rate limiting, live-update pub/sub between worker and application, caches, shared PassCreator call pacing. Sessions are stored in PostgreSQL, not Redis. What the keys and messages contain: [DATA-PROTECTION.md](../../DATA-PROTECTION.md#redis) |
 | **Worker container** | Same image as the application, exactly one replica, no listening port. Sends queued mail, runs imports/exports, bounce ingest, wallet jobs and scheduled retention purges |
-| **Migration job** | One-shot `migrate` service that applies schema changes before the application starts. Run only one at a time per database, see [Container startup](../../deploy/README.md#container-startup-entrypoint) |
+| **Migration step** | Runs inside the `app` container and applies schema changes before the web server starts. Run only one `app` per database, see [Container startup](../../deploy/README.md#container-startup-entrypoint) |
 | **Internal reverse proxy** | Bundled in compose; publishes loopback port to the host |
 | **Edge TLS / public routing** | Customer reverse proxy, load balancer, or CDN |
 | **DNS** | Customer-controlled |
@@ -108,10 +108,19 @@ define whether staff paths are VPN-only, zero-trust gated, or public with strong
 | Platform owner | IT / platform team | Admin UI; may combine with perimeter controls |
 | Event organizer | Business owner | Admin UI, organization scope |
 | Check-in operator | On-site staff | Operator UI, event scope |
-| Attendee | Guest | Public ticket link - no account |
+| Attendee | Guest | Public ticket link, and the registration form of an event that has one - no account |
 
 - The initial platform administrator (a superadmin) is created in the browser on first start. With an empty database, every staff URL redirects to `/setup`.
 - The CLI (`docker compose run --rm app node packages/auth/dist/cli.js bootstrap-superadmin --email ...`) remains as a break-glass path when the web UI is unavailable.
+
+## Guest registration (0.8)
+
+Checklist for IT: [An event's own address for guests](../../deploy/README.md#an-events-own-address-for-guests-checklist-for-it). Points that matter for review:
+
+- **Company sign-in for guests.** Map `claim_email` to an attribute the directory administrator controls, and limit an event with a claim such as `tid` or a group. A self-editable attribute lets someone register under another person's address. Admitto treats `email_verified: false` as a refusal and a missing claim as consent (Microsoft Entra ID does not send it).
+- **Address of the event.** Put it on a domain whose sibling subdomains you trust: a taken-over sibling can set a cookie for the parent domain ("cookie tossing") and get around the login CSRF protection.
+- **Sensitive answers** (for example health) are stored without application-level encryption. Require disk and database encryption and restricted access to backups.
+- **Path rules on the proxy.** Keep `@hono/node-server` at 2.1.6 or newer: it answers 400 to a raw backslash in the path, which older versions read as `/`.
 
 ---
 
@@ -120,7 +129,7 @@ define whether staff paths are VPN-only, zero-trust gated, or public with strong
 1. Take a manual database backup (see `deploy/README.md`).
 2. Pull the new container image tag.
 3. Update compose image reference.
-4. Restart stack - the one-shot `migrate` service applies schema changes; there is no automatic pre-migration dump.
+4. Restart stack - the `app` container applies schema changes when it starts; there is no automatic pre-migration dump.
 5. Verify health endpoints.
 
 Rollback: previous image tag (no schema change) or database restore from your pre-upgrade backup or a nightly dump.

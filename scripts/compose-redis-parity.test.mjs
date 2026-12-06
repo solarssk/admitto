@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const consumers = ['app', 'migrate', 'worker']
+const consumers = ['app', 'worker']
 const password = 'synthetic-redis-secret'
 
 function configuration(redisPassword, redisUrl) {
@@ -62,7 +62,7 @@ for (const [name, redisPassword, redisUrl, warning] of cases) {
     assert.ok(services.redis.environment.REDIS_PASSWORD === redisPassword, 'Redis server must use the same password')
     if (warning) {
       assert.ok(validation.stderr.includes(warning), 'reference URL warning must remain observable')
-      assert.ok(validation.stderr.includes('app, migrate and worker'), 'warning must cover every Compose consumer')
+      assert.ok(validation.stderr.includes('app and worker'), 'warning must cover every Compose consumer')
     } else {
       assert.equal(validation.stderr, '', 'matching reference URL must not warn')
     }

@@ -96,7 +96,7 @@ export function EditTemplateModal({
     <dialog className="add-attendee-modal" open aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div className="add-attendee-modal__panel" ref={panelRef}>
-        <div className="add-attendee-modal__scroll at-scroll" ref={scrollRef}>
+        <div className="add-attendee-modal__scroll at-flow at-scroll" ref={scrollRef}>
           <h2 className="add-attendee-modal__title" id={titleId}>
             Edit template
           </h2>

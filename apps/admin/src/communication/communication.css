@@ -41,15 +41,25 @@
   margin-left: auto;
 }
 
-/* Keep the compact toolbar to one row on phones. The last-edited timestamp moves to the pencil
-   tooltip, leaving the selector enough room to show its label without making the card taller. */
+/* On phones the last-edited timestamp moves to the pencil tooltip, and the picker takes the first row to
+   itself, so that the name of the open template is not cut to its first letters ("R..." for "Registration:
+   confirm email", "Ti..." for "Ticket email"): the pencil and New template go under it. */
 @media (max-width: 720px) {
   .communication-template-picker > .at-badge {
     display: none;
   }
 
+  .communication-template-picker {
+    flex-wrap: wrap;
+  }
+
+  .communication-template-picker__select {
+    flex-basis: 100%;
+  }
+
   .communication-template-picker__actions {
     gap: var(--space-2);
+    margin-left: 0;
   }
 }
 
@@ -318,13 +328,6 @@
   visibility: visible;
 }
 
-/* .at-notice carries no margin of its own (packages/ui) - it normally relies on a flex/grid
-   parent's gap, but here it sits directly between the placeholder chips and the Subject field
-   below, neither of which is a gap container, so it would otherwise touch Subject with zero
-   breathing room. */
-.communication-wallet-notice {
-  margin-bottom: var(--space-3);
-}
 
 .communication-format-hint {
   margin: 0 0 var(--space-3);
@@ -415,6 +418,86 @@
 .communication-code-editor .cm-scroller::-webkit-scrollbar-thumb {
   background: var(--border-strong);
   border-radius: var(--radius-pill);
+}
+
+/* The search panel of CodeMirror (Ctrl+F) in the product's own controls: its default is unstyled browser buttons in monospace. */
+.communication-code-editor .cm-panels {
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  border-color: var(--border);
+  font-family: inherit;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-6) var(--space-2) var(--space-3);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+}
+
+/* The replace row starts on a line of its own. */
+.communication-code-editor .cm-panels .cm-panel.cm-search br {
+  flex-basis: 100%;
+  height: 0;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search .cm-textfield {
+  flex: 1 1 10rem;
+  max-width: 18rem;
+  height: var(--control-h-sm);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search .cm-textfield:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search .cm-button {
+  height: var(--control-h-sm);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  background-image: none;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search .cm-button:hover {
+  background: var(--surface-sunken);
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-secondary);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search [name="close"] {
+  top: var(--space-2);
+  right: var(--space-3);
+  background: none;
+  border: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-h3);
+  cursor: pointer;
 }
 
 .communication-code-editor--disabled .cm-editor {
@@ -550,10 +633,6 @@
    rather than a translucent blend of the two, which read as barely different from unselected. */
 .communication-code-editor .cm-admitto-placeholder--selected {
   background-color: transparent;
-}
-
-.communication-errors {
-  margin-top: var(--space-3);
 }
 
 .communication-errors ul {
@@ -790,15 +869,13 @@
   justify-content: center;
 }
 
-/* Toolbar lives inside the log Card (like attendees-toolbar), not above it - search fills
-   remaining space, Filters + Export sit at the trailing edge. */
+/* Toolbar lives inside the log Card (a padded one), above the boxed table - search fills
+   remaining space, Filters sit at the trailing edge. */
 .communication-toolbar {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-4);
-  min-height: calc(var(--control-h) + 2 * var(--space-4) + 1px);
-  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
 
@@ -876,19 +953,6 @@
   width: 100%;
 }
 
-.communication-table-wrap {
-  overflow-x: auto;
-}
-
-/* PaginationFooter (.audit-log-footer) carries no horizontal padding of its own - it assumes
-   a padded Card body (its only other two call sites, AuditLogPanel and EventArchivingPanel,
-   both use the default padded Card). This Card is padded={false} so the table can bleed
-   edge-to-edge for horizontal scroll, so the footer needs its own inset here, matching
-   .communication-toolbar's own var(--space-4) compensation above it. */
-.communication-log-footer {
-  padding: 0 var(--space-4) var(--space-4);
-}
-
 .communication-table {
   width: 100%;
 }
@@ -947,7 +1011,7 @@
   text-align: right;
 }
 
-/* Mobile card list (< 768px, same useIsDesktop-driven split as Attendees/Reports). */
+/* Card list (< 1024px, where the boxed table of delivery-log-table.css gives way; the split is useIsDesktop(1024) in DeliveryLogTable.tsx). */
 .communication-cards {
   display: flex;
   flex-direction: column;

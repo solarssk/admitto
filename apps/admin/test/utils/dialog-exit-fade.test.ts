@@ -91,6 +91,43 @@ describe("installDialogExitFade", () => {
     expect(document.querySelector("dialog")).toBeNull();
   });
 
+  it("fades a window that closes with a question in it as one piece: one copy, one animation, no sinking panel", async () => {
+    const outer = addDialog(document.body);
+    const inner = document.createElement("dialog");
+    inner.setAttribute("open", "");
+    inner.innerHTML = '<div class="at-modal-backdrop"></div><div class="panel"></div>';
+    outer.append(inner);
+    outer.remove();
+    await Promise.resolve();
+
+    expect(document.body.querySelectorAll(":scope > dialog")).toHaveLength(1);
+    expect(fake.animate).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a dialog alone that fades itself out, and what sits in it", async () => {
+    const outer = addDialog(document.body);
+    outer.setAttribute("data-no-exit-fade", "");
+    const inner = document.createElement("dialog");
+    inner.setAttribute("open", "");
+    outer.append(inner);
+    outer.remove();
+    await Promise.resolve();
+
+    expect(document.querySelector("dialog")).toBeNull();
+    expect(fake.animate).not.toHaveBeenCalled();
+  });
+
+  it("keeps a scrolled panel scrolled in the copy, so the window does not jump to its top as it fades", async () => {
+    const dialog = addDialog(document.body);
+    const panel = dialog.querySelector<HTMLElement>(".panel")!;
+    panel.scrollTop = 240;
+    panel.dispatchEvent(new Event("scroll"));
+    dialog.remove();
+    await Promise.resolve();
+
+    expect(document.querySelector<HTMLElement>("dialog .panel")?.scrollTop).toBe(240);
+  });
+
   it("does not copy the copy when it is removed", async () => {
     addDialog(document.body).remove();
     await Promise.resolve();
