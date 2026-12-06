@@ -63,7 +63,7 @@ A wizard whose footer drives every step (the setup wizard) has one footer for al
 - **Save & Continue** is `Button loading` ("Saving…").
 - Step 4's **Continue** has no busy label, because "Creating…" would be longer than "Continue" and make the button wider all the time. Its spinner covers the label, and a visually hidden status (`workStatus`) says what is happening.
 - **Open dashboard** is `Button loading` ("Finishing…").
-- **Back** and **Skip for now** are `disabled` while the step is being saved, since they are not the busy control. Back used to stay active and could take the wizard back in the middle of a save.
+- **Back** and **Skip for now** are `disabled` while the step is being saved, since they are not the busy control. An active Back could take the wizard to another step in the middle of a save.
 - **Continue** goes off for a reason of the step (the system checks have not passed, the first event's form is empty) with `aria-disabled`, never `disabled`. The button that has just moved the wizard on turns itself off on the same commit when the next step is not ready.
 - These are plain `Button loading`: the test-send button of the mail step ("Sending…"), **Create event** in the New event dialog ("Creating…"), and **Continue** of the device label step ("Saving…").
 - The device label field, which Enter submits, goes `readOnly` while it saves, since a `disabled` field loses the focus.
@@ -125,6 +125,6 @@ The steps of the setup wizard read their data when they open. Each first read fo
   - A run that fails keeps them and says so in the one notice that holds the Retry. A `RefreshWarning` beside it would be a second Retry that runs the same checks, busy independently of the first.
   - A read that failed is never a list of checks, so the step is not ready then.
 - The mail and branding steps are `usePanelLoad`. A step whose form a read fills in shows no form until that read has answered.
-  - A form that looks empty because the read failed is a form whose save overwrites what is stored. Step 3 used to show a toast and the empty form, and a Save & Continue on it cleared the logo.
+  - A form that looks empty because the read failed is a form whose save overwrites what is stored. Show an error, not the empty form: a Save & Continue on the empty step 3 form would clear the logo.
   - So the step's save does nothing before the form is there.
 - The lookup of the events that exist already in step 4 is a `useOptionsLoad` of its own. The form is there from the first frame. A failure is a `RetryHint` that reruns only that lookup. Until it works the wizard behaves as with no events, because nothing says there are some.

@@ -34,7 +34,7 @@ So the September 8 fix does not apply to this project's scans, for a reason not 
 
 - Confirmed with `docker run -v host:/mnt alpine sh -c 'rm -rf /mnt'` → `rm: can't remove '/mnt': Resource busy`. Confirmed also against the real `deploy/docker-entrypoint.sh` with a real bind mount, which crashed on the first successful `MAXMIND_LICENSE_KEY` fetch, not only on a rotation.
 - A plain temp-directory unit test cannot catch this. `scripts/test-geoip-entrypoint.sh`'s Scenario G exists for that reason: Scenarios A-F, using an ordinary tmpdir, all passed against the broken code.
-- When an entrypoint must atomically replace a directory that a Compose `volumes:` entry might bind-mount, clear its *contents* (`find "$dir" -mindepth 1 -delete`) and move the new files in. Never `rm -rf` or rename over the directory itself.
+- When an entrypoint must replace a directory that a Compose `volumes:` entry might bind-mount, clear its *contents* (`find "$dir" -mindepth 1 -delete`) and move the new files in. This is not atomic: for a short time the directory is empty or holds only part of the files. Never `rm -rf` or rename over the directory itself.
 
 **Do not document an `ip-location-api` `ILA_*` env var as something a self-hoster can set at runtime on the *published* image to change which dataset it uses.**
 
