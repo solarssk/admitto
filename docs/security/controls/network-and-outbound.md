@@ -119,7 +119,7 @@ Separately, event-level dedicated mail transport also requires superadmin (match
   - It holds regardless of how many separate requests or client instances are triggering them concurrently.
   - This keeps Admitto's outbound traffic under PassCreator's documented account-wide 600 req/min limit even under a burst (e.g. several bulk actions started at once).
 - **Multi-process coordination.** With `REDIS_URL` configured, pacing is coordinated across every server process via a Redis-backed gate (`packages/wallet/src/passcreator-pace-gate.ts`). Without it, each process paces only its own calls, so the combined rate across processes could exceed the intended pace.
-- **Relationship to the rate limits above.**
+- **Relationship to the [rate limits](rate-limiting.md#rate-limiting).**
   - Those bound how much work an admin can queue up. This pacing bounds how fast that work actually reaches PassCreator.
   - So a bulk wallet action against a selection takes proportionally longer than a non-wallet bulk action, by design, rather than firing every call at once and having a chunk fail once PassCreator's limit was exceeded.
 - **Attendee caps.** Bulk wallet actions on a whole selection are capped at 100 attendees per request (down from the general 500 bulk-action cap), so a full-size request stays within a typical reverse proxy's response timeout.

@@ -135,7 +135,7 @@ Local password authentication never locks or disables an account after repeated 
 #### The per-email sign-in limit is a temporary block
 
 - Password sign-in accepts 10 attempts a minute for one e-mail address, from any client address.
-- Every attempt is counted before the password is checked (see **Rate limiting**).
+- Every attempt is counted before the password is checked (see [Rate limiting](rate-limiting.md#rate-limiting)).
 - After 10 attempts, even the account owner is refused with "Too many requests" until the minute is over.
 - Anyone who knows an address can use up that allowance, and can repeat it.
 - It applies to password sign-in only (`POST /login` and `POST /api/auth/login`). Passkey sign-in and SSO use other limits, per client address, so they stay available.
@@ -144,7 +144,7 @@ Local password authentication never locks or disables an account after repeated 
 
 Brute force is mitigated instead by:
 
-- The login rate limits (see **Rate limiting**).
+- The login rate limits (see [Rate limiting](rate-limiting.md#rate-limiting)).
 - An audit record on repeated failed attempts against privileged accounts (`packages/auth/src/privileged-login-alert.ts`). Crossing the threshold emits an `auth.login.repeated_failures` (or `auth.mfa.repeated_failures`) event into the System logs live tail and writes a durable `SecurityAuditLog` row, for an operator to find on review. This record never blocks the account.
 
 **Security alerts** (Organisation Settings → Notifications):

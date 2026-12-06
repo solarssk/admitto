@@ -6,7 +6,7 @@ How a hard delete (for mistakes) differs from erasure, what it deletes in order,
 
 ## Removing an attendee
 
-`removeAttendees` ([`packages/tickets/src/remove-attendees.ts`](../../../packages/tickets/src/remove-attendees.ts)) deletes attendees from an event for good. It is the hard delete, for mistakes (a duplicate, a test person, a wrong import file). Reports change with it. It is a different action from erasing (above), which keeps the entry.
+`removeAttendees` ([`packages/tickets/src/remove-attendees.ts`](../../../packages/tickets/src/remove-attendees.ts)) deletes attendees from an event for good. It is the hard delete, for mistakes (a duplicate, a test person, a wrong import file). Reports change with it. It is a different action from [erasing](../attendee-erasure.md), which keeps the entry.
 
 ### The removal API
 

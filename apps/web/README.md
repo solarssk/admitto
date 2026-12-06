@@ -51,7 +51,7 @@ Path classification for Cloudflare Access: [`deploy/README.md`](../../deploy/REA
 
 Staff entry smoke matrix (manual QA): [`deploy/staff-entry-smoke-matrix.md`](../../deploy/staff-entry-smoke-matrix.md).
 
-**Rate limits and abuse controls** (full matrix for auditors): [`docs/security/SECURITY-CONTROLS.md`](../../docs/security/controls/rate-limiting.md#rate-limiting).
+**Rate limits and abuse controls** (full matrix for auditors): [`docs/security/controls/rate-limiting.md`](../../docs/security/controls/rate-limiting.md#rate-limiting).
 
 ## Tests
 
