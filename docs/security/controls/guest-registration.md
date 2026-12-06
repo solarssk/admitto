@@ -52,7 +52,7 @@ The allowlist lives in [`sanitize-legal-html.ts`](../../../apps/web/src/legal/sa
 
 ### The gate for legal texts
 
-Registration cannot go on, or change, while the texts it needs are not published.
+Registration cannot be turned on, and its access method or consents cannot change, while the texts it needs are not published. Turning it off and changing other switches stay possible.
 
 - Turning registration on is refused with 409 `registration_not_ready` and the blocker `legal_documents`. So is changing the access method or the consents of an event that has registration on.
 - The refusal lasts until the privacy notice, the terms and every extra consent the event asks for are published. See [Registration settings and the gate](guest-access-methods.md#registration-settings-and-the-gate).

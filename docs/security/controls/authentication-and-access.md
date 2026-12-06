@@ -110,7 +110,8 @@ Operator tablets get one long session on the day of their event, with no inactiv
 **What does not shorten it.**
 
 - Like every session lifetime here, the expiry is fixed when the session is issued.
-- Removing the assignment, moving the event date or archiving the event does not shorten a session already issued. Per-request authorization still blocks that event.
+- Removing the assignment or archiving the event does not shorten a session already issued. Per-request authorization still blocks that event.
+- Moving the event date does not shorten it either, and does not block access: the check-in gate checks the assignment and the archive status, not the date.
 - Revoke the session from **Active sessions** if that matters.
 
 **The master switch.**

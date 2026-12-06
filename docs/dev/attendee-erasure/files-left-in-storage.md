@@ -69,7 +69,7 @@ The export worker and the import enqueue each make sure that a written file gets
 - The export's job is failed as stale, and nothing in storage points at the file.
 - A delete that failed after its row was gone leaves such a file too (`export_file_left_in_storage` with no row left, `Import staged file left in storage`, `event_job_files_purge_incomplete`).
 - The purge of finished jobs, the purge after an erasure and the event deletion all find a file through a row, so none of them can reach it. The sweep of unnamed files does ([step 4](#4-the-sweep-of-unnamed-files)).
-- The sweep deletes such a file once it is a day old. So a person who is erased while it exists stays in it until that run. That is at most about two days after the process was killed (a day of grace, then the next daily run).
+- The sweep deletes such a file once it is a day old. So a person who is erased while it exists stays in it until that run. That is about two days after the process was killed (a day of grace, then the next daily run), as long as the daily run succeeds. A failed or missed run leaves the file for the next one.
 - The erasure cannot do better: an unnamed file can be the staged CSV of an import that is queued behind the erasure and still needs it.
 
 ### Deleting: who removes a file, and when

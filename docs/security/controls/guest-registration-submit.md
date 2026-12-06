@@ -33,7 +33,7 @@ The route gives the same answer wherever it can, so a request reveals nothing ab
 - an unknown slug, registration off, an archived event and an event that is over;
 - a form that is not ready: a legal text not published, no Turnstile keys while bot protection is required, or another access method;
 - an event whose access method is the password and that has no password set;
-- an event whose access method is the company sign-in and that has no identity provider chosen, or an enabled one.
+- an event whose access method is the company sign-in and that has no identity provider chosen, or one that is not enabled.
 
 The route looks the event up with the page's own code, so a request tells a stranger no more than the page does.
 

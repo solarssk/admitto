@@ -26,7 +26,7 @@ Application throttles use a fixed window (default **60 seconds** unless noted), 
 
 **Retuning limits.**
 
-- You can change every limit below with the `RATE_LIMIT_OVERRIDES` environment variable: JSON keyed by limit name, for example `{"auth:login-ip":{"max":60}}` (see `deploy/ENV.md`).
+- You can change every limit below, except the check-in stream limits, with the `RATE_LIMIT_OVERRIDES` environment variable: JSON keyed by limit name, for example `{"auth:login-ip":{"max":60}}` (see `deploy/ENV.md`).
 - The application reads it at startup, so a change needs the container recreated, not a new release.
 - Raise the per-IP limits (sign-in, OIDC, passkey sign-in, account) when many staff share one network address, such as venue Wi-Fi or a corporate NAT.
 - Loosen the per-account protections (sign-in per email, MFA and password re-check buckets) with care. They are the real brute-force defence.

@@ -81,7 +81,7 @@ Cost and limits:
 
 ### What is still at the provider after a removal
 
-After the commit, the route asks again about the passes it had no answer for, and logs what is still at the provider in one line per request.
+After the commit, the route asks again about the passes it had no answer for, and logs the untracked passes that are still at the provider in one line per request. A pass with a provider id whose delete fails is logged on its own.
 
 The statement that deletes the rows returns these passes too (`untrackedWalletTargets`). They are the rows that had no provider id and are still to be deleted by `passIsStillToDelete`, each with the id to delete it by.
 
@@ -119,7 +119,7 @@ This section describes where an Administrator or Superadmin reaches the removal 
 - The dialog says how many of the selected people have checked in, so that it is clear their check-ins leave Reports too (`checkedInAmong`, from the rows of the page, because the selection is cleared when the page changes).
 - When the server confirms, the list is read again and the selection is cleared. The toast says how many were removed. When someone else removed a person a moment before, it also says how many were gone already (`removedToast`, from `not_found`).
 
-**Attendee page, More actions.** **Remove from event** acts on one person (`RemoveAttendeeDialog`, `removeAttendee`). The reason and the attendee's name have to be typed.
+**Attendee page, More actions.** **Remove from event** acts on one person (`RemoveAttendeeDialog`, `removeAttendee`). The attendee's name has to be typed, and the reason is chosen from the same fixed list.
 
 - When it succeeds, the page goes back to the Attendees list.
 - The same item is on the read-only page of an erased attendee (`ErasedAttendeeView`), where the dialog has no link to Erase.
@@ -144,7 +144,7 @@ This section describes where an Administrator or Superadmin reaches the removal 
 
 `deleteRegistrations` ([`packages/tickets/src/registration-deletion.ts`](../../../packages/tickets/src/registration-deletion.ts)) deletes the registrations that guests made through the event form. Staff use it to answer a request to delete a person's data, and to clear out rejected and old registrations by hand. It runs in the caller's transaction and mails no one.
 
-An accepted registration is erased through `eraseAttendees`. Every other state is deleted with its queued mail. A deletion by filter deletes only what the staff member saw in the list.
+An accepted registration is erased through `eraseAttendees`. Every other state is deleted with its queued mail. A deletion by filter deletes every registration the filter selects, on all pages, at most 500, and only the set the staff member saw in the list: `expected` and `selection_digest` refuse the request when that set has changed.
 
 ### The API
 

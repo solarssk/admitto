@@ -87,7 +87,7 @@ Admitto is designed to sit **behind** a trusted reverse proxy (`TRUST_PROXY` and
 
 ## Data protection in operations
 
-Admitto keeps personal data out of QR codes and logs, encrypts integration credentials, and runs with limited privilege. The list gives each rule.
+Admitto keeps personal data out of QR codes, redacts what it logs, encrypts integration credentials, and runs with limited privilege. Some records still hold personal data on purpose, such as staff email addresses in accountability events and client IP addresses in access logs. The list gives each rule.
 
 - **Ticket / QR payload:** opaque random identifier - no attendee name or email embedded in the QR.
 - **Integration credentials** (mail, OIDC, Wallet/PassCreator, the Turnstile secret key): stored encrypted in the application database; key supplied at deploy time via environment variable.

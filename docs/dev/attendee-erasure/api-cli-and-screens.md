@@ -31,20 +31,22 @@ In one transaction, the request:
 
 After the commit, it:
 
-1. deletes each erased attendee's wallet pass at the provider (`deleteErasedWalletPasses`, from the event's credentials alone, whatever the Wallet switch says) and marks the pass removed
-2. deletes the files that the event's exports and imports left in storage ([Files left in storage](files-left-in-storage.md#files-left-in-storage))
+1. deletes the files that the event's exports and imports left in storage ([Files left in storage](files-left-in-storage.md#files-left-in-storage))
+2. deletes each erased attendee's wallet pass at the provider (`deleteErasedWalletPasses`, from the event's credentials alone, whatever the Wallet switch says) and marks the pass removed
 
 ### The answer
 
 The answer is `{ erased, already_erased, not_found, wallet_pending, wallet_removed_ids }`.
 
-- **`wallet_pending`** counts erased attendees whose pass is still to be deleted at the provider. That happens in three cases:
+- **`wallet_pending`** counts erased attendees whose pass is still to be deleted at the provider. That happens in these cases:
   - the delete failed
   - the event has no credentials
   - the 90 s budget of one request ran out
+  - the pass was deleted, but its creation is still inside the settling window (`CREATION_SETTLE_WINDOW_MS`, see [Passes still at the provider](passes-at-the-provider.md#passes-still-at-the-provider))
+  - another follow-up of the same user and event is already running, so this request skips its own
 
   In database terms, it is a pass row whose `left_behind_pass_id` is set. It is also a pass row that is not marked removed and that either holds the provider's id, or holds only the id reserved for the pass, or says that a creation failed ([Passes still at the provider](passes-at-the-provider.md#passes-still-at-the-provider)).
-- **`wallet_removed_ids`** lists the attendees whose pass was still to be deleted when the follow-up started and no longer is. This request deleted the pass, or one running at the same moment did. The list is read from the database before and after the follow-up.
+- **`wallet_removed_ids`** lists the attendees whose pass was still to be deleted when the follow-up started and no longer is. This request deleted the pass, or one running at the same moment did. For a row that held only the reserved id, the provider may instead have no pass (see the last point below). The list is read from the database before and after the follow-up.
   - A pass that never reached the provider (no id of any kind on its row), or that was removed before, is not in the list. So a screen can say "deleted" only for a pass that was.
   - A row that held only the reserved id is in the list once the provider has answered for that id. Either the provider deleted a pass, or it has none and the erasure is old enough to rely on that (10 minutes, see [A pass whose provider id was never saved](passes-at-the-provider.md#a-pass-whose-provider-id-was-never-saved)).
 

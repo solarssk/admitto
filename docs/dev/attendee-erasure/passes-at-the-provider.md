@@ -149,7 +149,7 @@ A request that finishes late:
 
 #### A pass made under other credentials
 
-An admin can change the Template ID (and may replace the API key with one of another PassCreator account) while a pass is being made. Admitto then cannot find that pass by the usual follow-up, so it marks the row with `left_behind_pass_id`.
+An admin can change the Template ID (and may replace the API key with one of another PassCreator account) while a pass is being made. Admitto then cannot find that pass by the usual follow-up. It deletes the pass under the old credentials and, only when that delete fails and the write succeeds, marks the row with `left_behind_pass_id`.
 
 The case:
 
@@ -242,7 +242,7 @@ Check these assumptions before a release and when the provider changes:
   - If it does not match the id at all, or answers 404 for the route itself (a proxy that only forwards `/api/v3`), the follow-up reports success without having looked.
   - `PASSCREATOR_BASE_URL` has to be the same for every service that talks to the provider (the app, the worker and the command all read it).
 - **Clocks.** The hosts' clocks agree with Postgres to within the margin above, and the web host's wall clock does not stall or jump back between the check and the send.
-- **No pause.** Nothing pauses the process between its last deadline check and the write to the socket. A late send then is found by the second look, for an unrecorded pass.
+- **No pause.** Nothing pauses the process between its last deadline check and the write to the socket. A late send then is found by the second look, for an unrecorded pass, but only within the recheck horizon (`SETTLED_RECHECK_HORIZON_MS`, 7 days).
 - **The right account.** The event's credentials point at the account each pass was made in.
   - A pass made by a request that died, or lost the provider's answer, in an account the event no longer uses is not found.
   - The row says so (`left_behind_pass_id`) only when the request noticed the change and could not delete the pass.

@@ -6,7 +6,7 @@ How an event can have its own address for guests, how the host is judged, the do
 
 ## An event's own address for guests
 
-An event can have an address of its own for its guests, for example `summit.acme.example` (D-C6). Every link a guest is sent (the form, the confirmation, the ticket, the QR image, the images and the map in a mail) then points at it, and the address of the panel does not reach a guest.
+An event can have an address of its own for its guests, for example `summit.acme.example` (D-C6). Every link a guest is sent (the form, the confirmation, the ticket, the QR image, the images and the map in a mail) then points at it, and the address of the panel does not reach a guest. The wallet links are the exception: they stay on the instance's address.
 
 The data, the setting, the choice of host in the links, the routing by host and the check of the address are in place. The organisation's IT department points the name at the instance (a CNAME and HTTPS are theirs: Admitto issues no certificate). The first check that finds the name working verifies it.
 
