@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { BUDGETS, checkAgentDocs, DOC_LINE_LIMIT, docWarnings, slug } from './check-agent-docs.mjs'
+import { BLOCK_WORD_LIMIT, BUDGETS, CELL_WORD_LIMIT, checkAgentDocs, DOC_LINE_LIMIT, docWarnings, longBlocks, proseWarnings, slug } from './check-agent-docs.mjs'
 
 function repo(files) {
   const root = mkdtempSync(join(tmpdir(), 'admitto-agent-docs-'))
@@ -122,6 +122,48 @@ test('a repository without docs has no warnings', () => {
   const root = repo(good)
   try {
     assert.deepEqual(docWarnings(root), [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+const words = (n) => Array.from({ length: n }, () => 'word').join(' ')
+
+test('a paragraph, a list item and a table cell over the limit are found, short ones are not', () => {
+  const text = [
+    '# Title',
+    '',
+    words(BLOCK_WORD_LIMIT + 1),
+    '',
+    `- ${words(BLOCK_WORD_LIMIT + 1)}`,
+    `- ${words(BLOCK_WORD_LIMIT)}`,
+    '',
+    `| a | ${words(CELL_WORD_LIMIT + 1)} |`,
+    '| - | - |',
+    '',
+    '```',
+    words(BLOCK_WORD_LIMIT + 50),
+    '```',
+  ].join('\n')
+  assert.deepEqual(
+    longBlocks(text).map(({ line, kind }) => [line, kind]),
+    [[3, 'block'], [5, 'block'], [8, 'cell']],
+  )
+})
+
+test('a list item keeps its continuation lines and a blank line ends it', () => {
+  const half = words(Math.ceil(BLOCK_WORD_LIMIT / 2) + 1)
+  assert.equal(longBlocks(`- ${half}\n  ${half}\n`).length, 1)
+  assert.equal(longBlocks(`- ${half}\n\n  ${half}\n`).length, 0)
+})
+
+test('proseWarnings names the page, skips the CHANGELOG, and never fails the check', () => {
+  const root = repo({ ...good, 'docs/dev/wall.md': `${words(BLOCK_WORD_LIMIT + 1)}\n`, 'CHANGELOG.md': `${words(BLOCK_WORD_LIMIT + 1)}\n`, 'docs/dev/fine.md': 'short\n' })
+  try {
+    assert.deepEqual(checkAgentDocs(root), [])
+    const warnings = proseWarnings(root)
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /^docs\/dev\/wall\.md: 1 paragraphs or list items over \d+ words \(first at line 1\)/)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
