@@ -1,6 +1,6 @@
 # CI, tests and tooling gotchas
 
-Read when a change touches CI workflows, SonarCloud, ESLint, Vitest, workspace packages or `process.env` reads.
+Read when a change touches CI workflows, SonarCloud, ESLint, Vitest, workspace packages, `process.env` reads or the names in test data.
 
 ---
 
@@ -43,6 +43,14 @@ Read when a change touches CI workflows, SonarCloud, ESLint, Vitest, workspace p
 - Before you retry: run `actionlint` against the changed workflow file (`actionlint -version` must print `1.7.12` to match the pin) and confirm it accepts `queue` as a key.
 
 **Renaming a Vitest project (`test.name`):** grep `package.json` scripts and CI workflows for `--project <old-name>` first. The filter is an anchored exact match, so a stale reference fails at startup ("No projects matched the filter").
+
+**Names in tests, seeds and examples are invented.** A fixture that names a real company, venue, event or person can start a legal dispute, and a real attendee list is personal data.
+
+- Take names from `@admitto/shared/synthetic-data`: companies, departments, people, venues and events, each keyed by a shape (one letter, 100 and 200 characters, quotes, a leading `=`, other scripts). `it.each(Object.entries(...))` puts the shape in the test title. Add a shape to the catalog rather than a one-off name.
+- Microsoft's own fictional sample names (Contoso, Fabrikam, Northwind) are fine too.
+- Anything you invent yourself needs a web search first. A name that looks invented can be a real brand or event.
+- Addresses use `example.com`, `example.org`, `example.net` or a subdomain of them. `packages/shared/test/fixtureAddresses.test.ts` fails on a real-looking domain in a test, end-to-end or seed file.
+- Never copy a company, name or address from a real event, customer or acquaintance into a fixture, a comment, a screenshot or a pull request.
 
 **Integration tests sharing a package's `*_test` database run one file at a time.** Their configs set `fileParallelism: false`.
 
