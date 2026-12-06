@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
-import { BUDGETS, checkAgentDocs, slug } from './check-agent-docs.mjs'
+import { BUDGETS, checkAgentDocs, DOC_LINE_LIMIT, docWarnings, slug } from './check-agent-docs.mjs'
 
 function repo(files) {
   const root = mkdtempSync(join(tmpdir(), 'admitto-agent-docs-'))
@@ -104,4 +104,25 @@ test('a sub-index that the main index does not link is reported, and so are its 
     'standards/new-area/README.md is not listed in standards/README.md.',
     'standards/new-area/a.md is not listed in standards/README.md.',
   ])
+})
+
+test('a docs page over the line limit warns and never fails the check', () => {
+  const root = repo({ ...good, 'docs/dev/long.md': 'line\n'.repeat(DOC_LINE_LIMIT + 1), 'docs/dev/short.md': 'line\n' })
+  try {
+    assert.deepEqual(checkAgentDocs(root), [])
+    const warnings = docWarnings(root)
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /^docs\/dev\/long\.md is \d+ lines/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a repository without docs has no warnings', () => {
+  const root = repo(good)
+  try {
+    assert.deepEqual(docWarnings(root), [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })

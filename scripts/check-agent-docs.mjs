@@ -12,6 +12,9 @@ export const BUDGETS = {
   standard: 24_000, // each file under standards/
 };
 
+// A docs page over this many lines only warns: one topic per page, and a longer page is easier to split than to read.
+export const DOC_LINE_LIMIT = 400;
+
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
 
 function walk(dir, out = []) {
@@ -159,8 +162,21 @@ export function checkAgentDocs(root) {
   return [...checkSizes(root, steering), ...checkLinks(root, steering), ...checkIndex(root, steering)];
 }
 
+/** The Markdown pages under docs/ that are longer than DOC_LINE_LIMIT. They warn and never fail the check. */
+export function docWarnings(root) {
+  const docs = join(root, "docs");
+  if (!existsSync(docs)) return [];
+  return walk(docs)
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => ({ file: posix(relative(root, f)), lines: readFileSync(f, "utf8").split("\n").length }))
+    .filter(({ lines }) => lines > DOC_LINE_LIMIT)
+    .map(({ file, lines }) => `${file} is ${lines} lines, over ${DOC_LINE_LIMIT}: split it by topic.`);
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const problems = checkAgentDocs(resolve(import.meta.dirname, ".."));
+  const root = resolve(import.meta.dirname, "..");
+  for (const warning of docWarnings(root)) console.log(`check-agent-docs: warning: ${warning}`);
+  const problems = checkAgentDocs(root);
   if (problems.length) {
     console.error(problems.map((p) => `check-agent-docs: ${p}`).join("\n"));
     process.exit(1);
