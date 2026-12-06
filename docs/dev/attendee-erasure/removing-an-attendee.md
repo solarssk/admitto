@@ -1,6 +1,13 @@
 # Removing an attendee
 
-How a hard delete (for mistakes) differs from erasure, what it deletes in order, what stays at a wallet provider, and how a staff member deletes a guest registration.
+This page explains how removing an attendee (a hard delete, for mistakes) differs from erasure, what a removal deletes and in which order, what can stay at a wallet provider afterwards, and how a staff member deletes a guest registration. Developers who change `removeAttendees`, its routes or its dialogs should read it. Auditors can use it to see what a removal deletes, what it scrubs, and what its audit entries hold.
+
+Read this page when you:
+
+- change the remove endpoints or `removeAttendees`
+- need to know which wallet passes a removal can leave at the provider
+- change a remove or erase dialog
+- change how a staff member deletes a guest registration
 
 [Back to the overview](../attendee-erasure.md)
 
@@ -10,20 +17,22 @@ How a hard delete (for mistakes) differs from erasure, what it deletes in order,
 
 ### The removal API
 
-`POST /api/admin/events/:eventId/attendees/:id/remove` and `POST …/attendees/bulk-remove` (Administrator and Superadmin of the event).
+Two endpoints remove attendees: `POST /api/admin/events/:eventId/attendees/:id/remove` and `POST …/attendees/bulk-remove`. They are open to the Administrator and Superadmin of the event.
 
 - The body carries a `reason` from a fixed list (`ATTENDEE_REMOVAL_REASONS` in `@admitto/shared`: `duplicate`, `test_person`, `wrong_import`, `added_by_mistake`, `other`).
-- For a selection, the body also carries `attendeeIds` (the same cap as the other bulk wallet routes when the event has wallet credentials).
+- For a selection, the body also carries `attendeeIds`. The cap is the same as for the other bulk wallet routes when the event has wallet credentials.
 - There is no free-text note, because it would be personal data in the audit trail.
 - The answer is `{ removed, not_found }`. An id that is not an attendee of the event answers 403 for one attendee, like every single-attendee route.
-- An archived event refuses it (`403 { code: "event_archived" }`), because its numbers are final.
+- An archived event refuses the request (`403 { code: "event_archived" }`), because its numbers are final.
 - An erased attendee can be removed.
 
 ### What happens, in order
 
+A removal runs in three stages: a best-effort wallet delete, one transaction, and a cleanup after the commit.
+
 1. **The wallet pass of each attendee is deleted at the provider first, best effort.** The local row is the only place that knows the pass's id. A failure is logged as `wallet_pass_erasure_delete_failed` and the removal goes ahead, so check the System logs.
    - A pass whose row has the provider's id is deleted by that id.
-   - A pass whose row has no provider id is deleted by the id reserved for it ([A pass with no provider id on its row](#a-pass-with-no-provider-id-on-its-row), below).
+   - A pass whose row has no provider id is deleted by the id reserved for it ([A pass with no provider id on its row](#a-pass-with-no-provider-id-on-its-row)).
 2. **Then, in one transaction:**
    - The attendee rows are locked in id order.
    - Their deliveries, wallet pass, check-ins and the registration they were accepted from are deleted.
@@ -36,7 +45,7 @@ The audit entries use the action names of an erasure (`attendee_erased`, `attend
 
 ### Passes the first delete could not see or reach
 
-These are dealt with after the commit.
+After the commit, the route deletes at the provider the passes that the first delete missed.
 
 - The statement that deletes the wallet pass rows returns what it deleted (`walletTargets`): the passes that still had a provider id and no `provider_removed_at`, read under the attendee locks.
 - The route deletes at the provider the passes that the first delete did not (`deleteProviderPassesBestEffort`):
@@ -46,15 +55,15 @@ These are dealt with after the commit.
 
 ### A pass with no provider id on its row
 
-Such a pass can still be at the provider. There are two ways to get one:
+Such a pass can still exist at the provider, so the removal asks about it before it deletes the row. There are two ways to get one:
 
 - Its creating request wrote only the id reserved for it (`user_provided_id`, `admitto:<event id>:<attendee id>`) and then could not record the pass. The save failed, the event's template changed, or the process died.
 - Its creation failed with no id of any kind ([A pass whose provider id was never saved](passes-at-the-provider.md#a-pass-whose-provider-id-was-never-saved)).
 
-Once the row is deleted, nothing could find such a pass. So the removal asks about it first:
+Once the row is deleted, nothing could find such a pass. So the removal does two things first:
 
 - It asks with the erasure's own question (`PASS_ROW_STILL_AT_PROVIDER` and no provider id). `deleteUntrackedWalletPassesBestEffort` reads it, after `deleteWalletPassesBestEffort` has done the rows that have a provider id.
-- It deletes the pass by the id reserved for it (`deletePassByUserProvidedId`). `reservedPassId` takes the id off the row, or builds the one it would have been sent under for a failed creation that has none.
+- It deletes the pass by the id reserved for it (`deletePassByUserProvidedId`). `reservedPassId` takes the id off the row, or builds the id it would have been sent under for a failed creation that has none.
 
 How the answer counts:
 
@@ -63,18 +72,20 @@ How the answer counts:
 
 Cost and limits:
 
-- It is best effort, exactly like the delete by the provider's id, and it spends the same budget. That is batches of `BULK_CHECKIN_CONCURRENCY` (10), one after the other, for no more attendees than the selection holds (at most 100 when the event has wallet credentials, as before).
+- It is best effort, exactly like the delete by the provider's id, and it spends the same budget. That is batches of `BULK_CHECKIN_CONCURRENCY` (10), one after the other, for no more attendees than the selection holds (at most 100 when the event has wallet credentials).
 - More than one pass can sit under one id, because two creations at once can both succeed. So an id is asked about until the provider has none (`deletePassesUnder`, the loop of the erasure's follow-up, at most 5 deletions, and then the id counts as failed).
 - A pass that the provider holds costs three calls: the read of the id, the delete of the pass it found (only when that pass's own user provided ID is the id), and a read that finds none. No pass costs one call.
-- An id that PassCreator also resolves to another pass (as its barcode value) is never deleted. The call fails with `wallet_provider_rejected`, and the attendee is named in the log line described next.
+- An id that PassCreator also resolves to another pass (as its barcode value) is never deleted. The call fails with `wallet_provider_rejected`, and the attendee is named in the log line described under [What is still at the provider after a removal](#what-is-still-at-the-provider-after-a-removal).
 - Nothing is sent when the event has no usable credentials. The Wallet switch plays no part.
 - An attendee with no such row costs no provider call. That covers no row at all, a `pending` row with no id, and a pass already marked removed.
 
 ### What is still at the provider after a removal
 
+After the commit, the route asks again about the passes it had no answer for, and logs what is still at the provider in one line per request.
+
 The statement that deletes the rows returns these passes too (`untrackedWalletTargets`). They are the rows that had no provider id and are still to be deleted by `passIsStillToDelete`, each with the id to delete it by.
 
-After the commit, the route asks again (`deleteUntrackedPassesAfterRemoval`) for the passes it had no answer for:
+The route asks again (`deleteUntrackedPassesAfterRemoval`) for the passes it had no answer for:
 
 - a delete that failed
 - a pass whose id was reserved or rewritten after the first read (it is the id that counts as answered, not the attendee)
@@ -96,19 +107,19 @@ Other points:
 
 ### The old routes
 
-The old `DELETE …/attendees/:id` and `POST …/attendees/bulk-delete` are gone (they answer 404). They were not behind the archived-event guard, asked for no reason and kept the name and address in the central audit entry. Audit entries that they wrote before the split still hold that identity (see [DATA-PROTECTION.md](../../../DATA-PROTECTION.md#central-admin-audit-log-adminauditlog) for blanking them).
+The old routes `DELETE …/attendees/:id` and `POST …/attendees/bulk-delete` answer 404. They were not behind the archived-event guard, asked for no reason and kept the name and address in the central audit entry. Audit entries that they wrote before the split still hold that identity. See [DATA-PROTECTION.md](../../../DATA-PROTECTION.md#central-admin-audit-log-adminauditlog) for blanking them.
 
 ### The removal screens
 
-Where an Administrator or Superadmin reaches the removal (`apps/admin`).
+This section describes where an Administrator or Superadmin reaches the removal (`apps/admin`).
 
-**Attendees list, bulk bar, More actions.** **Remove from event** for the selection (`BulkRemoveDialog`, `bulkRemoveAttendees`).
+**Attendees list, bulk bar, More actions.** **Remove from event** acts on the selection (`BulkRemoveDialog`, `bulkRemoveAttendees`).
 
-- A reason from the fixed list is chosen. Duplicate entry is the default each time the dialog opens. No typed name.
+- You choose a reason from the fixed list. Duplicate entry is the default each time the dialog opens. No typed name is needed.
 - The dialog says how many of the selected people have checked in, so that it is clear their check-ins leave Reports too (`checkedInAmong`, from the rows of the page, because the selection is cleared when the page changes).
-- When the server confirms, the list is read again and the selection is cleared. The toast says how many were removed and, when someone else removed a person a moment before, how many were gone already (`removedToast`, from `not_found`).
+- When the server confirms, the list is read again and the selection is cleared. The toast says how many were removed. When someone else removed a person a moment before, it also says how many were gone already (`removedToast`, from `not_found`).
 
-**Attendee page, More actions.** **Remove from event** for one person (`RemoveAttendeeDialog`, `removeAttendee`). The reason and the attendee's name have to be typed.
+**Attendee page, More actions.** **Remove from event** acts on one person (`RemoveAttendeeDialog`, `removeAttendee`). The reason and the attendee's name have to be typed.
 
 - When it succeeds, the page goes back to the Attendees list.
 - The same item is on the read-only page of an erased attendee (`ErasedAttendeeView`), where the dialog has no link to Erase.
