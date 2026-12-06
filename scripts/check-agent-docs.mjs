@@ -15,6 +15,11 @@ export const BUDGETS = {
 // A docs page over this many lines only warns: one topic per page, and a longer page is easier to split than to read.
 export const DOC_LINE_LIMIT = 400;
 
+// A paragraph or a list item over this many words, or a table cell over the second limit, only warns: it is a wall of text
+// for a reader and for an agent, and splitting it into a list, a table or two sentences is cheap.
+export const BLOCK_WORD_LIMIT = 80;
+export const CELL_WORD_LIMIT = 60;
+
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
 
 function walk(dir, out = []) {
@@ -173,9 +178,59 @@ export function docWarnings(root) {
     .map(({ file, lines }) => `${file} is ${lines} lines, over ${DOC_LINE_LIMIT}: split it by topic.`);
 }
 
+const wordsIn = (text) => text.split(/\s+/).filter(Boolean).length;
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+
+/** The paragraphs and list items over BLOCK_WORD_LIMIT words and the table cells over CELL_WORD_LIMIT, with their 1-based start line. */
+export function longBlocks(text) {
+  const found = [];
+  let fenced = false;
+  let block = null;
+  const close = () => {
+    if (block && wordsIn(block.text) > BLOCK_WORD_LIMIT) found.push({ line: block.line, words: wordsIn(block.text), kind: "block" });
+    block = null;
+  };
+  text.split("\n").forEach((raw, index) => {
+    const line = index + 1;
+    if (/^\s*```/.test(raw)) {
+      close();
+      fenced = !fenced;
+      return;
+    }
+    if (fenced || raw.trim() === "" || /^\s*#{1,6}\s/.test(raw)) return close();
+    if (raw.trimStart().startsWith("|")) {
+      close();
+      for (const cell of raw.split("|")) if (wordsIn(cell) > CELL_WORD_LIMIT) found.push({ line, words: wordsIn(cell), kind: "cell" });
+      return;
+    }
+    if (LIST_ITEM.test(raw)) close();
+    if (block === null) block = { line, text: raw.replace(LIST_ITEM, "") };
+    else block.text += ` ${raw}`;
+  });
+  close();
+  return found;
+}
+
+/** One line per page that has walls of text. Reads docs/, standards/, deploy/ and the top-level pages; warns and never fails. */
+export function proseWarnings(root) {
+  const skip = new Set(["CHANGELOG.md", "THIRD-PARTY-NOTICES.md"]);
+  const roots = ["docs", "standards", "deploy"].map((d) => join(root, d)).filter((d) => existsSync(d));
+  const top = readdirSync(root).filter((f) => f.endsWith(".md") && !skip.has(f)).map((f) => join(root, f));
+  return [...roots.flatMap((d) => walk(d)), ...top]
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => ({ file: posix(relative(root, f)), found: longBlocks(readFileSync(f, "utf8")) }))
+    .filter(({ found }) => found.length > 0)
+    .map(({ file, found }) => {
+      const blocks = found.filter((b) => b.kind === "block").length;
+      const cells = found.length - blocks;
+      const parts = [blocks > 0 && `${blocks} paragraphs or list items over ${BLOCK_WORD_LIMIT} words`, cells > 0 && `${cells} table cells over ${CELL_WORD_LIMIT} words`];
+      return `${file}: ${parts.filter(Boolean).join(", ")} (first at line ${found[0].line}): split into sentences, a list or a table.`;
+    });
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const root = resolve(import.meta.dirname, "..");
-  for (const warning of docWarnings(root)) console.log(`check-agent-docs: warning: ${warning}`);
+  for (const warning of [...docWarnings(root), ...proseWarnings(root)]) console.log(`check-agent-docs: warning: ${warning}`);
   const problems = checkAgentDocs(root);
   if (problems.length) {
     console.error(problems.map((p) => `check-agent-docs: ${p}`).join("\n"));
