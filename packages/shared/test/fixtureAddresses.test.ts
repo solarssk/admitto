@@ -32,8 +32,12 @@ const ALLOWED_ADDRESSES: ReadonlyMap<string, string> = new Map([
 /** The names RFC 2606 keeps for examples. Each one, and every subdomain of it, belongs to no organisation. */
 const RESERVED_DOMAINS = ["example.com", "example.org", "example.net"];
 const RESERVED_TOP_LEVEL = new Set(["example", "test", "invalid", "localhost", "local", "internal"]);
-/** The ending of a file name that looks like an address, such as `logo@2x.png`. */
-const FILE_ENDINGS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "css", "js", "ts", "tsx", "json", "pdf", "csv", "xlsx", "txt", "md", "html"]);
+/**
+ * The ending of a file name that looks like an address, such as `logo@2x.png` or `private@example.com.csv`. None of them is a delegated
+ * top-level domain (the second test of "a file ending" checks it), so an address that ends in one is a file name. `md` is not here:
+ * it is the top level of Moldova.
+ */
+const FILE_ENDINGS = new Set(["png", "jpg", "jpeg", "gif", "svg", "webp", "css", "js", "ts", "tsx", "json", "pdf", "csv", "xlsx", "txt", "html"]);
 
 const ADDRESS = /(?<![\w.%+-])([\w.%+-]+)@([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
 /** `user:password@host` in a URL is a login, not an address. */
@@ -51,9 +55,9 @@ function isReservedDomain(domain: string): boolean {
   return underReserved || RESERVED_TOP_LEVEL.has(topLevel) || FILE_ENDINGS.has(topLevel) || topLevel.length < 2 || /^\d+$/.test(topLevel);
 }
 
-/** The formats of a fixture that are text and are read as UTF-8: code, documents, and data such as a CSV file, a JSON file or a SQL dump. A spreadsheet, a PDF or an image is binary and is left out. */
+/** The formats of a fixture that are text and are read as UTF-8: code, scripts, documents, and data such as a CSV file, a JSON file or a SQL dump. A spreadsheet, a PDF or an image is binary and is left out. */
 function isTextFixture(fileName: string): boolean {
-  return /\.(?:tsx?|mjs|md|html|csv|tsv|json|sql|txt|eml|ics|xml)$/i.test(fileName);
+  return /\.(?:[cm]?[jt]sx?|md|html?|csv|tsv|json|sql|txt|eml|ics|xml|ya?ml|toml|sh|prisma)$/i.test(fileName);
 }
 
 function filesIn(folder: string): string[] {
@@ -153,8 +157,30 @@ describe("a reserved domain", () => {
     "example.customer.org",
     "example.com.partner.io",
     "example-.com",
+    "company.md",
+    "example.com.md",
   ])("excludes %s", (domain) => {
     expect(isReservedDomain(domain)).toBe(false);
+  });
+});
+
+/** The top-level domains that the admin mail form accepts: a snapshot of the IANA list (apps/admin/src/settings/knownTlds.ts). */
+function delegatedTopLevels(): Set<string> {
+  const source = readFileSync(join(ROOT, "apps/admin/src/settings/knownTlds.ts"), "utf8");
+  const list = source.slice(source.indexOf("KNOWN_TLD_LIST ="), source.indexOf("export const KNOWN_TLDS"));
+  return new Set([...list.matchAll(/"([^"]*)"/g)].flatMap((match) => match[1]!.split(/\s+/)).filter(Boolean));
+}
+
+describe("a file ending", () => {
+  it("is never a delegated top-level domain, so an address that ends in one is a file name", () => {
+    const delegated = delegatedTopLevels();
+    expect(delegated.size).toBeGreaterThan(1000);
+    expect([...FILE_ENDINGS].filter((ending) => delegated.has(ending))).toEqual([]);
+  });
+
+  it("hides a file named after an address and an image, but not an address on .md", () => {
+    expect(unreservedIn("upload private@example.com.csv and logo@2x.png")).toEqual([]);
+    expect(unreservedIn(at("guest", "company.md"))).toEqual([[1, at("guest", "company.md")]]);
   });
 });
 
@@ -177,7 +203,26 @@ describe("the addresses it finds", () => {
 });
 
 describe("the files it reads", () => {
-  it.each(["spec.test.ts", "page.html", "README.md", "people.csv", "rows.tsv", "attendees.json", "dump.sql", "notes.txt", "bounce.eml", "invite.ics", "feed.xml", "PEOPLE.CSV"])(
+  it.each([
+    "spec.test.ts",
+    "page.html",
+    "README.md",
+    "people.csv",
+    "rows.tsv",
+    "attendees.json",
+    "dump.sql",
+    "notes.txt",
+    "bounce.eml",
+    "invite.ics",
+    "feed.xml",
+    "PEOPLE.CSV",
+    "run.sh",
+    "config.yaml",
+    "lock.toml",
+    "schema.prisma",
+    "setup.cjs",
+    "view.jsx",
+  ])(
     "includes %s",
     (name) => {
       expect(isTextFixture(name)).toBe(true);
