@@ -351,6 +351,70 @@ describe("parseAttendees, whatever the shape of the names in it", () => {
     expect(result.validRows).toEqual([]);
     expect(result.invalidRows[0]?.reason).toBe("Both first_name and last_name are required");
   });
+
+  // The admin API takes at most 200 characters for a company and for a department; a value the import stored
+  // above that could not be edited again. The catalog has a company of exactly 200 characters, one more is derived.
+  describe("a company or a department over the 200 characters the admin API takes", () => {
+    const atTheLimit = SYNTHETIC_COMPANIES.max200;
+    const overTheLimit = `${SYNTHETIC_COMPANIES.max200}x`;
+    const { first, last } = SYNTHETIC_PEOPLE.typical;
+
+    it("keeps a company and a department of exactly 200 characters", () => {
+      const result = parseOneGuest({ first, last, company: atTheLimit, department: atTheLimit });
+      expect(result.invalidRows).toEqual([]);
+      expect(result.validRows[0]).toMatchObject({ company: atTheLimit, department: atTheLimit });
+    });
+
+    it("refuses a company of 201 characters and says why without repeating it", () => {
+      const result = parseOneGuest({ first, last, company: overTheLimit });
+      expect(result.validRows).toEqual([]);
+      expect(result.invalidRows).toEqual([
+        expect.objectContaining({ rowIndex: 1, reason: "Company is longer than 200 characters" }),
+      ]);
+    });
+
+    it("refuses a department of 201 characters", () => {
+      const result = parseOneGuest({ first, last, department: overTheLimit });
+      expect(result.validRows).toEqual([]);
+      expect(result.invalidRows).toEqual([
+        expect.objectContaining({ rowIndex: 1, reason: "Department is longer than 200 characters" }),
+      ]);
+    });
+
+    it("names the company when the company and the department are both too long", () => {
+      const result = parseOneGuest({ first, last, company: overTheLimit, department: overTheLimit });
+      expect(result.invalidRows).toHaveLength(1);
+      expect(result.invalidRows[0]?.reason).toBe("Company is longer than 200 characters");
+    });
+
+    it("does not count the spaces around a value", () => {
+      const result = parseOneGuest({ first, last, company: ` ${atTheLimit} `, department: `  ${atTheLimit}  ` });
+      expect(result.invalidRows).toEqual([]);
+      expect(result.validRows[0]).toMatchObject({ company: atTheLimit, department: atTheLimit });
+    });
+
+    it("counts a character the way the admin API does, so an emoji is one character and not two", () => {
+      const rocket = "\u{1F680}";
+      expect(parseOneGuest({ first, last, company: rocket.repeat(200) }).invalidRows).toEqual([]);
+      expect(parseOneGuest({ first, last, company: rocket.repeat(201) }).invalidRows[0]?.reason).toBe(
+        "Company is longer than 200 characters",
+      );
+    });
+
+    it("refuses only the row that is too long and keeps the rows around it", () => {
+      const row = (email: string, company: string) =>
+        [first, last, email, company, ""].map(csvCell).join(",");
+      const csv = [
+        "first_name,last_name,email,company,department",
+        row("one@example.com", SYNTHETIC_COMPANIES.twoWords),
+        row("two@example.com", overTheLimit),
+        row("three@example.com", SYNTHETIC_COMPANIES.oneWord),
+      ].join("\n");
+      const result = parseAttendees(csv);
+      expect(result.validRows.map((guest) => guest.email)).toEqual(["one@example.com", "three@example.com"]);
+      expect(result.invalidRows.map((invalid) => invalid.rowIndex)).toEqual([2]);
+    });
+  });
 });
 
 describe("logical multiline CSV records", () => {

@@ -4,6 +4,7 @@ import { Prisma } from "@admitto/db";
 import type { PrismaClient } from "@admitto/db";
 import { z } from "zod";
 import {
+  ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH,
   EVENT_CUSTOM_FIELD_LONG_TEXT_MAX,
   WALLET_RELEVANT_ATTENDEE_FIELDS,
   eventEndsAtUtc,
@@ -221,8 +222,8 @@ const patchAttendeeFieldsSchema = z
     first_name: z.string().trim().min(1).max(100).optional(),
     last_name: z.string().trim().min(1).max(100).optional(),
     email: attendeeEmailSchema.optional(),
-    company: z.string().trim().max(200).optional().nullable(),
-    department: z.string().trim().max(200).optional().nullable(),
+    company: z.string().trim().max(ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH).optional().nullable(),
+    department: z.string().trim().max(ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH).optional().nullable(),
     ticket_type: z.string().trim().max(100).optional().nullable(),
     custom_data_fields: z
       .record(
@@ -302,8 +303,8 @@ const createAttendeeSchema = z
     email: attendeeEmailSchema,
     first_name: z.string().trim().min(1).max(100),
     last_name: z.string().trim().min(1).max(100),
-    company: z.string().trim().max(200).optional(),
-    department: z.string().trim().max(200).optional(),
+    company: z.string().trim().max(ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH).optional(),
+    department: z.string().trim().max(ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH).optional(),
     ticket_type: z.string().trim().max(100).optional(),
     custom_data: customDataFieldsRecordSchema.optional(),
   })
@@ -2972,11 +2973,11 @@ const bulkSetFieldBodySchema = z
     attendeeIds: z.array(z.string().max(128)).min(1).max(BULK_SEND_LIMIT),
     field: z.enum(["company", "department"]),
     // Same shape as the single-attendee PATCH's own company/department fields (line ~142) -
-    // trimmed, capped at 200, and nullable so a caller could in principle clear the field. The
+    // trimmed, capped at the same length, and nullable so a caller could in principle clear the field. The
     // frontend dialog itself only offers setting a non-empty value (PO ask was "set", not
     // "clear") - null stays accepted here so the endpoint's contract doesn't silently diverge
     // from the single-attendee PATCH it mirrors.
-    value: z.string().trim().max(200).nullable(),
+    value: z.string().trim().max(ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH).nullable(),
   })
   .strict();
 

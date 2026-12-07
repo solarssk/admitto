@@ -134,6 +134,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the Wallet push history in the standard boxed table, with the three counts under the scope below 1180 px and cards below 1024 px ([#2002](https://github.com/solarssk/admitto/pull/2002))
 
 ### Fixed
+- Refuse a company or department over 200 characters in an imported file, as adding or editing an attendee already does
 - Space the notice in the Access method claim card of Event settings > Registration like every other notice, and check the distance around notices in a browser test ([#2033](https://github.com/solarssk/admitto/pull/2033))
 - Slide the notices, the event password row and the "Setup for your IT team" panel of Event settings > Registration in and out, as the Fields window does, and call the copy button "Copy instructions" ([#2033](https://github.com/solarssk/admitto/pull/2033))
 - Stop the Edit field window from flashing when its changes are discarded ([#2025](https://github.com/solarssk/admitto/pull/2025))

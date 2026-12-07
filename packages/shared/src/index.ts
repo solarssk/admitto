@@ -4,6 +4,7 @@ export {
   ATTENDEE_REMOVAL_REASON_LABELS,
   type AttendeeRemovalReason,
 } from "./attendeeRemovalReasons.js";
+export { ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH } from "./attendeeFieldLimits.js";
 export { redactEmail } from "./redact.js";
 export { toDatabaseJson, toDatabaseText } from "./databaseText.js";
 export { CONTACT_EMAIL_MAX_LENGTH } from "./contactEmail.js";
