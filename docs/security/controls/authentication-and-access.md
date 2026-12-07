@@ -58,11 +58,11 @@ So a **"Remember this device"** trust lasts for its full window (`trusted_device
 >
 > - The trust is scoped to that specific account (`validateTrustedDevice` rejects the cookie for a different `user_id`), so it does not carry over to whoever uses the device next.
 > - It does, however, let the *same* account skip MFA again on that device until the trust window expires.
->
-> Mitigations for an instance where the same account may sign in from a device it should not stay trusted on:
->
-> - Set `trusted_device_days` to a short value, or `0` to disable the feature entirely.
-> - Use **"Forget all trusted devices"** or an admin-initiated reset to clear trust sooner.
+
+Mitigations for an instance where the same account may sign in from a device it should not stay trusted on:
+
+- Set `trusted_device_days` to a short value, or `0` to disable the feature entirely.
+- Use **"Forget all trusted devices"** or an admin-initiated reset to clear trust sooner.
 
 #### Session idle timeout
 

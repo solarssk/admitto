@@ -178,12 +178,12 @@ It is a **diagnostic convenience view, not a durability or compliance record**:
 
 - It is **in-memory only**, holds at most the last 1000 entries per running server process, and is
   emptied whenever that process restarts.
-- Everything shown here is also written to the container's own standard output at the same time -
-  that is where long-term retention or forwarding to an external log system happens (see
+- Everything shown here is also written to the container's own standard output at the same time.
+  That is where long-term retention or forwarding to an external log system happens (see
   [docs/security/SECURITY-CONTROLS.md](docs/security/SECURITY-CONTROLS.md)'s "Known scope limits" - Admitto has no
-  built-in SIEM or central log platform). **Exception:** login, MFA, logout, OIDC, and access-denied
-  events are also written durably to the database - see **Durable security audit trail** below -
-  so those sixteen event types survive a restart even without external log shipping.
+  built-in SIEM or central log platform).
+  - **Exception:** login, MFA, logout, OIDC, and access-denied events are also written durably to the database - see **Durable security audit trail** below.
+  - So those sixteen event types survive a restart even without external log shipping.
 - It follows the same redaction rules described in **Logs** above: attendee-facing data is never
   shown in full, and a staff member's email is shown in full only for the specific accountability
   events listed there.

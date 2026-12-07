@@ -224,7 +224,10 @@ It does what the erase API does:
 **Good to know**
 
 - **Audit:** the event action log and the central admin audit log record who erased how many people and which ids (`method: "erase"`, `source: "cli"`), never a name or an address. `--operator-email` is required for the real run. It names the actor, whom the page of the erased person then shows, as done on the emergency command line.
-- **Wallet pass:** if the provider cannot be reached, or the event's wallet credentials are no longer set, the command prints how many passes are still there and exits with code 2. Run the same command again. People who are already erased are left alone, and only their passes are tried again. Or let the worker's daily retention run do it. If a pass keeps failing, fix the wallet credentials in Event settings, or delete the pass in the provider's own console.
+- **Wallet pass:** if the provider cannot be reached, or the event's wallet credentials are no longer set, the command prints how many passes are still there and exits with code 2.
+  - Run the same command again. People who are already erased are left alone, and only their passes are tried again.
+  - Or let the worker's daily retention run do it.
+  - If a pass keeps failing, fix the wallet credentials in Event settings, or delete the pass in the provider's own console.
 - **Open admin screens** show the change within 30 seconds. The CLI does not notify them.
 - **Not offered here:** **Remove from event** (a hard delete for mistakes) stays in the admin UI and API. It changes Reports, and it is not an emergency. **Delete registration** ([4.3](#43-delete-a-guest-registration)) stays in the API too, so a guest who was not accepted has no command here. For a guest who was accepted, `attendees erase` deletes the registration with the attendee. The old manual SQL delete is gone. It bypassed both audit writers and the wallet provider, and it removed the entry instead of erasing the personal data.
 
