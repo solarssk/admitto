@@ -157,12 +157,12 @@ describe("lookupAttendees — name/email only, never company/department", () => 
         email: "column-company@example.com",
         name: "Column Company Guest",
         token_hash: hashToken(token),
-        company: "Contoso Column Ltd",
+        company: "Cavelmoor Column Ltd",
         department: "Logistics Column Dept",
       },
     });
 
-    const byCompany = await lookupAttendees(EVENT_ID, "Contoso Column Ltd", prisma);
+    const byCompany = await lookupAttendees(EVENT_ID, "Cavelmoor Column Ltd", prisma);
     expect(byCompany.some((r) => r.id === att.id)).toBe(false);
 
     const byDept = await lookupAttendees(EVENT_ID, "Logistics Column Dept", prisma);

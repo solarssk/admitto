@@ -34,8 +34,8 @@ const mail = (template_name: RegistrationMailBriefDto["template_name"], status: 
 
 /** Five requests: a company and a department, a company, none, a department only, and every kind of last email that has a different look. */
 const ROWS = [
-  request("r1", { first_name: "Ann", last_name: "Kowalska", company: "Northwind Ltd", department: "Marketing", last_mail: mail("registration-received", "sent") }),
-  request("r2", { first_name: "Bo", last_name: "Lee", company: "Contoso", last_mail: mail("registration-confirm", "failed", false) }),
+  request("r1", { first_name: "Ann", last_name: "Kowalska", company: "Nethervane Ltd", department: "Marketing", last_mail: mail("registration-received", "sent") }),
+  request("r2", { first_name: "Bo", last_name: "Lee", company: "Cavelmoor", last_mail: mail("registration-confirm", "failed", false) }),
   request("r3", { first_name: "Cy", last_name: "Park", last_mail: null }),
   request("r4", { first_name: "Di", last_name: "Wu", department: "Finance", last_mail: mail("ticket", "failed", true) }),
   request("r5", { first_name: "Ed", last_name: "Ito", last_mail: mail("registration-waitlist", "queued") }),
@@ -90,7 +90,7 @@ describe("the table of the Requests tab", () => {
     await screen.findByRole("table", { name: "Requests" });
 
     const lines = bodyRows().map((row) => row.querySelector(".registration-requests__below-1360"));
-    expect(lines.map(text)).toEqual(["Company: Northwind Ltd · Marketing", "Company: Contoso", null, "Company: Finance", null]);
+    expect(lines.map(text)).toEqual(["Company: Nethervane Ltd · Marketing", "Company: Cavelmoor", null, "Company: Finance", null]);
     // The line is in the guest's cell, under the button that opens the request.
     for (const [index, line] of lines.entries()) {
       if (line) expect(line.parentElement).toBe(bodyRows()[index]!.children[1]);
@@ -119,7 +119,7 @@ describe("the table of the Requests tab", () => {
     await screen.findByRole("table", { name: "Requests" });
 
     const [first] = bodyRows();
-    expect(within(first!).getAllByText("Northwind Ltd")).toHaveLength(1);
+    expect(within(first!).getAllByText("Nethervane Ltd")).toHaveLength(1);
     expect(within(first!).getAllByText("Marketing")).toHaveLength(1);
     expect(within(first!).getAllByText("Sent")).toHaveLength(1);
     expect(within(first!).getAllByText("Request received")).toHaveLength(1);

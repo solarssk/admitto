@@ -419,7 +419,7 @@ describe("CreateEventModal", () => {
   describe("timezone from the venue's pin", () => {
     const vegas = {
       name: "Convention Center",
-      formatted_address: "3150 Paradise Rd, Las Vegas",
+      formatted_address: "3150 Fernway Rd, Las Vegas",
       latitude: 36.1292,
       longitude: -115.1536,
       provider: "nominatim",

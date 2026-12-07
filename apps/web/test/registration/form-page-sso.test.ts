@@ -16,14 +16,14 @@ import { formModel, type Dom } from "../helpers/registration-form-fixtures.js";
 
 const AXE_SOURCE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const NONCE = "bm9uY2U=";
-const URL = "https://tickets.example.com/r/northwind-summit";
+const URL = "https://tickets.example.com/r/nethervane-summit";
 
 /** The model of an event with the company sign-in: no site key, and no link to confirm. */
 const ssoModel = (overrides = {}) => formModel({ needsSso: true, needsChallenge: false, verifyEmail: false, turnstileSiteKey: "", ...overrides });
 
 const signedOut = (notice: (typeof SSO_NOTICES)[number] | null = null) =>
   renderRegistrationFormPage(ssoModel(), { nonce: NONCE, sso: { signedInAs: null, notice } });
-const signedIn = (email = "ada.lovelace@contoso.example") => renderRegistrationFormPage(ssoModel(), { nonce: NONCE, sso: { signedInAs: email } });
+const signedIn = (email = "ada.halvorsen@cavelmoor.example") => renderRegistrationFormPage(ssoModel(), { nonce: NONCE, sso: { signedInAs: email } });
 const open = (html: string) => new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: URL }).window;
 
 async function violations(window: ReturnType<typeof open>): Promise<string[]> {
@@ -39,13 +39,13 @@ describe("the sign-in screen", () => {
   it("is a page with the event, what to do, one button that leaves for the provider and the privacy notice: no form, no script, no widget", () => {
     const document = open(signedOut()).document;
 
-    expect(document.querySelector("h1")?.textContent).toBe("Northwind Partner Summit 2027");
+    expect(document.querySelector("h1")?.textContent).toBe("Nethervane Partner Summit 2027");
     expect(document.querySelector("#reg-sign-in h2")?.textContent).toBe("Sign in to register");
     const link = document.querySelector("#reg-sign-in-link");
-    expect(link?.getAttribute("href")).toBe("/r/northwind-summit/sso/start");
+    expect(link?.getAttribute("href")).toBe("/r/nethervane-summit/sso/start");
     expect(link?.textContent).toBe("Sign in");
     expect(link?.classList.contains("at-btn")).toBe(true);
-    expect(document.querySelector('#reg-sign-in a[href="/legal/northwind-summit/privacy-notice"]')?.textContent).toContain("privacy notice");
+    expect(document.querySelector('#reg-sign-in a[href="/legal/nethervane-summit/privacy-notice"]')?.textContent).toContain("privacy notice");
     expect(document.querySelector("form")).toBeNull();
     expect(document.querySelector("script")).toBeNull();
     expect(document.querySelector(".cf-turnstile")).toBeNull();
@@ -110,7 +110,7 @@ describe("the form of a guest who signed in", () => {
     const document = open(signedIn()).document;
 
     const email = document.querySelector("#f-email");
-    expect(email?.getAttribute("value")).toBe("ada.lovelace@contoso.example");
+    expect(email?.getAttribute("value")).toBe("ada.halvorsen@cavelmoor.example");
     expect(email?.hasAttribute("readonly")).toBe(true);
     expect(email?.hasAttribute("disabled")).toBe(false);
     expect(email?.getAttribute("type")).toBe("email");
@@ -178,7 +178,7 @@ describe("the form of a guest who signed in", () => {
       doc.getElementById(id).value = value;
     };
     set("f-first_name", "Ada");
-    set("f-last_name", "Lovelace");
+    set("f-last_name", "Halvorsen");
     doc.getElementById("f-terms").checked = true;
     // Questions the fixture asks that are required.
     set("f-q0", "Both days");
@@ -188,7 +188,7 @@ describe("the form of a guest who signed in", () => {
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), { timeout: 4000, interval: 10 });
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
-    expect(body).toMatchObject({ email: "ada.lovelace@contoso.example", first_name: "Ada", terms: true, challenge: "" });
+    expect(body).toMatchObject({ email: "ada.halvorsen@cavelmoor.example", first_name: "Ada", terms: true, challenge: "" });
     expect(Object.keys(body)).not.toContain("password");
   });
 });
@@ -223,9 +223,9 @@ describe("the small script of this way in", () => {
   it("passes the arguments of the call on to the fetch it wraps", async () => {
     const { window, original } = run(200);
 
-    await (window.fetch as unknown as (...args: unknown[]) => Promise<unknown>)("/r/northwind-summit", { method: "POST" });
+    await (window.fetch as unknown as (...args: unknown[]) => Promise<unknown>)("/r/nethervane-summit", { method: "POST" });
 
-    expect(original).toHaveBeenCalledWith("/r/northwind-summit", { method: "POST" });
+    expect(original).toHaveBeenCalledWith("/r/nethervane-summit", { method: "POST" });
   });
 
   it("leaves a window without fetch alone", () => {

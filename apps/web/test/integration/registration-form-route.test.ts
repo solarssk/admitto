@@ -124,10 +124,10 @@ async function bodyWithoutNonce(res: Response): Promise<string> {
 describe("an open form", () => {
   it("is served for an event with registration on, the link, the Turnstile keys and its texts published", async () => {
     await addEvent("reg94b-open", {
-      title: "Northwind Partner Summit 2027",
+      title: "Nethervane Partner Summit 2027",
       hours: ["09:00", "17:00"],
       location: { venue_name: "Expo Centre, Warsaw" },
-      contact: { name: "Anna Kowalska", email: "events@northwind.example" },
+      contact: { name: "Anna Kowalska", email: "events@nethervane.example" },
       settings: { mode: "approval", ask_company: true, ask_department: true, consent_keys: ["photos"] },
       legal: { consents: ["photos"] },
     });
@@ -135,7 +135,7 @@ describe("an open form", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toMatch(/^text\/html/);
     const doc = documentOf(await res.text());
-    expect(doc.querySelector("h1.reg-hero__title").textContent).toBe("Northwind Partner Summit 2027");
+    expect(doc.querySelector("h1.reg-hero__title").textContent).toBe("Nethervane Partner Summit 2027");
     expect([...doc.querySelectorAll(".reg-meta span")].map((el: Dom) => el.textContent?.trim())[0]).toMatch(/^14 May 2099, 09:00 - 17:00/);
     expect([...doc.querySelectorAll(".reg-meta span")].map((el: Dom) => el.textContent?.trim())[1]).toBe("Expo Centre, Warsaw");
     expect(doc.querySelector(".reg-foot-line").textContent).toContain("Anna Kowalska");

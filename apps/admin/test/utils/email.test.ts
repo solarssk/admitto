@@ -15,7 +15,7 @@ describe("isValidEmailFormat", () => {
   });
 
   it("rejects a second @", () => {
-    expect(isValidEmailFormat("staff@ex@ample.com")).toBe(false);
+    expect(isValidEmailFormat("staff@ex@example.com")).toBe(false);
   });
 
   it("rejects whitespace in the local part", () => {

@@ -20,7 +20,7 @@ describe("the password screen of the page", () => {
     expect(screen.getAttribute("aria-labelledby")).toBe("reg-password-title");
     expect(screen.hasAttribute("hidden")).toBe(false);
     expect(screen.querySelector(".reg-badge use").getAttribute("href")).toBe("#i-lock");
-    expect(text(doc.getElementById("reg-password-title"))).toBe("Northwind Partner Summit 2027");
+    expect(text(doc.getElementById("reg-password-title"))).toBe("Nethervane Partner Summit 2027");
     expect(doc.getElementById("reg-password-title").tagName).toBe("H1");
     expect(text(screen.querySelector(":scope > p"))).toBe("This registration needs the event password. You will find it in your invitation.");
     expect(text(screen.querySelector("label"))).toBe("Event password");

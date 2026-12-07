@@ -46,6 +46,10 @@
     "./phone-countries": {
       "types": "./dist/phoneCountries.d.ts",
       "default": "./dist/phoneCountries.js"
+    },
+    "./synthetic-data": {
+      "types": "./dist/syntheticData.d.ts",
+      "default": "./dist/syntheticData.js"
     }
   },
   "scripts": {

@@ -1390,7 +1390,7 @@ export interface SaveEventLocationBody
 }
 
 export interface GeocodingResultDto {
-  /** Localized place/POI name (e.g. "ICE Kraków Congress Centre") when the match is a named
+  /** Localized place/POI name (e.g. "Mossgate Congress Centre") when the match is a named
    * venue rather than a bare address - absent for plain street-address matches. */
   name?: string;
   formatted_address: string;

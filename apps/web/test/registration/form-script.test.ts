@@ -6,7 +6,7 @@ import { REGISTRATION_FORM_SCRIPT } from "../../src/registration/form-script.js"
 import { formModel, question, requiredNewKinds, type Dom } from "../helpers/registration-form-fixtures.js";
 
 const NONCE = "bm9uY2U=";
-const PAGE_URL = "https://tickets.example.com/r/northwind-summit";
+const PAGE_URL = "https://tickets.example.com/r/nethervane-summit";
 
 type Answer = { status: number; body?: unknown; unreadable?: boolean };
 
@@ -63,7 +63,7 @@ function solve(page: Page, token = "token-1") {
 function fillValid(page: Page) {
   type(page, "f-first_name", "  Anna ");
   type(page, "f-last_name", "Kowalska");
-  type(page, "f-email", "anna.kowalska@contoso.example");
+  type(page, "f-email", "anna.kowalska@cavelmoor.example");
   type(page, "f-q0", "Both days");
   type(page, "f-q4", "false");
   tick(page, "f-terms");
@@ -151,7 +151,7 @@ describe("checking the form in the browser", () => {
   });
 
   it("does not take an address with no dot in its domain, or with a space", () => {
-    for (const bad of ["anna", "anna@", "anna@contoso", "anna kowalska@contoso.example", "@contoso.example"]) {
+    for (const bad of ["anna", "anna@", "anna@cavelmoor", "anna kowalska@cavelmoor.example", "@cavelmoor.example"]) {
       const page = boot();
       fillValid(page);
       type(page, "f-email", bad);
@@ -193,22 +193,22 @@ describe("what is sent", () => {
   it("posts one JSON body to the page's own path, with only what the guest answered", async () => {
     const page = boot();
     fillValid(page);
-    type(page, "f-company", "Contoso Ltd");
+    type(page, "f-company", "Cavelmoor Ltd");
     tick(page, "f-q1", true);
     type(page, "f-q3", " WA 12345 ");
     tick(page, "f-consent-0", true);
     send(page);
     await until(() => expect(page.fetchMock).toHaveBeenCalledTimes(1));
     const [url, init] = page.fetchMock.mock.calls[0]!;
-    expect(url).toBe("/r/northwind-summit");
+    expect(url).toBe("/r/nethervane-summit");
     expect(init!.method).toBe("POST");
     expect(init!.headers).toEqual({ "Content-Type": "application/json", Accept: "application/json" });
     expect(init!.credentials).toBe("same-origin");
     expect(JSON.parse(init!.body as string)).toEqual({
       first_name: "Anna",
       last_name: "Kowalska",
-      email: "anna.kowalska@contoso.example",
-      company: "Contoso Ltd",
+      email: "anna.kowalska@cavelmoor.example",
+      company: "Cavelmoor Ltd",
       custom_data: { day: "Both days", parking: "true", plate: "WA 12345", badge: "false" },
       terms: true,
       consents: ["photos"],
@@ -284,7 +284,7 @@ describe("what is sent", () => {
     const page = boot({ model: { questions: [question({ key: "plate", label: "Plate", type: "text" })] } });
     type(page, "f-first_name", "Anna");
     type(page, "f-last_name", "Kowalska");
-    type(page, "f-email", "anna@contoso.example");
+    type(page, "f-email", "anna@cavelmoor.example");
     tick(page, "f-terms");
     solve(page);
     send(page);
@@ -327,7 +327,7 @@ describe("what is sent", () => {
     });
     type(page, "f-first_name", "Anna");
     type(page, "f-last_name", "Kowalska");
-    type(page, "f-email", "anna@contoso.example");
+    type(page, "f-email", "anna@cavelmoor.example");
     type(page, "f-q0", "one");
     type(page, "f-q1", "two");
     tick(page, "f-terms");
@@ -434,7 +434,7 @@ describe("a long text, a date, a date and time and a phone number", () => {
       const page = boot({ model: { questions: requiredNewKinds() } });
       type(page, "f-first_name", "Anna");
       type(page, "f-last_name", "Kowalska");
-      type(page, "f-email", "anna@contoso.example");
+      type(page, "f-email", "anna@cavelmoor.example");
       tick(page, "f-terms");
       solve(page);
       return page;
@@ -544,7 +544,7 @@ describe("a long text, a date, a date and time and a phone number", () => {
       const page = boot({ model: { questions: requiredNewKinds() }, fetchMock: stubFetch(refuse("why", "checkin", "flight", "extension")) });
       type(page, "f-first_name", "Anna");
       type(page, "f-last_name", "Kowalska");
-      type(page, "f-email", "anna@contoso.example");
+      type(page, "f-email", "anna@cavelmoor.example");
       type(page, "f-q0", "A reason of more than twenty characters");
       type(page, "f-q1", "2027-05-13");
       type(page, "f-q2", "2027-05-15T07:45");
@@ -606,10 +606,10 @@ describe("what the server answers", () => {
     const page = boot({ fetchMock: stubFetch(() => pending) });
     fillValid(page);
     send(page);
-    type(page, "f-email", "someone.else@contoso.example");
+    type(page, "f-email", "someone.else@cavelmoor.example");
     release({ status: 200, body: { ok: true } });
     await until(() => expect(page.doc.getElementById("reg-done").hidden).toBe(false));
-    expect(page.doc.getElementById("reg-done-email").textContent).toBe("anna.kowalska@contoso.example");
+    expect(page.doc.getElementById("reg-done-email").textContent).toBe("anna.kowalska@cavelmoor.example");
   });
 
   it("shows Check your inbox for ok, with the address as text, and moves focus there", async () => {
@@ -617,7 +617,7 @@ describe("what the server answers", () => {
     fillValid(page);
     send(page);
     await until(() => expect(page.doc.getElementById("reg-done").hidden).toBe(false));
-    expect(page.doc.getElementById("reg-done-email").textContent).toBe("anna.kowalska@contoso.example");
+    expect(page.doc.getElementById("reg-done-email").textContent).toBe("anna.kowalska@cavelmoor.example");
     expect(page.doc.activeElement.id).toBe("reg-done-title");
     for (const region of page.doc.querySelectorAll("[data-hide-when-done]")) expect(region.hidden).toBe(true);
     expect(page.doc.getElementById("reg-error").hidden).toBe(true);
@@ -627,7 +627,7 @@ describe("what the server answers", () => {
   it("does not run an address that looks like markup", async () => {
     const page = boot();
     fillValid(page);
-    type(page, "f-email", "a<img/src=x/onerror=alert(1)>@contoso.example");
+    type(page, "f-email", "a<img/src=x/onerror=alert(1)>@cavelmoor.example");
     send(page);
     await until(() => expect(page.doc.getElementById("reg-done").hidden).toBe(false));
     expect(page.doc.getElementById("reg-done-email").querySelector("*")).toBeNull();
@@ -780,7 +780,7 @@ describe("a form whose bot protection is not used", () => {
     const page = boot({ model: withoutCheck });
     type(page, "f-first_name", "Anna");
     type(page, "f-last_name", "Kowalska");
-    type(page, "f-email", "anna.kowalska@contoso.example");
+    type(page, "f-email", "anna.kowalska@cavelmoor.example");
     tick(page, "f-terms");
 
     send(page);

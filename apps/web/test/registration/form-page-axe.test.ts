@@ -20,7 +20,7 @@ async function violations(window: { eval: (code: string) => void; axe: { run: Fu
 }
 
 function open(html: string) {
-  const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: "https://tickets.example.com/r/northwind-summit" });
+  const dom = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: "https://tickets.example.com/r/nethervane-summit" });
   return dom.window;
 }
 
@@ -41,7 +41,7 @@ function fillValid(window: ReturnType<typeof open>) {
   };
   set("f-first_name", "Anna");
   set("f-last_name", "Kowalska");
-  set("f-email", "anna.kowalska@contoso.example");
+  set("f-email", "anna.kowalska@cavelmoor.example");
   set("f-q0", "Both days");
   set("f-q4", "true");
   window.document.getElementById("f-terms").checked = true;
@@ -112,7 +112,7 @@ describe("axe-core finds nothing to report", { timeout: 30_000 }, () => {
     };
     set("f-first_name", "Anna");
     set("f-last_name", "Kowalska");
-    set("f-email", "anna.kowalska@contoso.example");
+    set("f-email", "anna.kowalska@cavelmoor.example");
     set("f-q0", "A reason of more than twenty characters");
     set("f-q1", "2027-05-13");
     set("f-q2", "2027-05-15T07:45");
@@ -170,7 +170,7 @@ describe("axe-core finds nothing to report on the password screen of an event wh
     goOn(window);
     window.document.getElementById("f-first_name").value = "Anna";
     window.document.getElementById("f-last_name").value = "Kowalska";
-    window.document.getElementById("f-email").value = "anna.kowalska@contoso.example";
+    window.document.getElementById("f-email").value = "anna.kowalska@cavelmoor.example";
     window.document.getElementById("f-terms").checked = true;
     window.admittoTurnstileDone("token");
     window.document.getElementById("reg-submit").click();

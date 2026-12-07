@@ -38,7 +38,7 @@ describe("ssoClaimNameProblem", () => {
 });
 
 describe("ssoClaimValueProblem", () => {
-  it.each(["8c6b1c0e-3f1a-4b8e-9a53-0e4f7c1d2b90", "Northwind Traders", "Zażółć gęślą jaźń", "v".repeat(SSO_CLAIM_VALUE_MAX)])(
+  it.each(["8c6b1c0e-3f1a-4b8e-9a53-0e4f7c1d2b90", "Nethervane Traders", "Zażółć gęślą jaźń", "v".repeat(SSO_CLAIM_VALUE_MAX)])(
     "accepts %s",
     (value) => {
       expect(ssoClaimValueProblem(value)).toBeNull();

@@ -2,7 +2,7 @@
  * callers pass whatever the provider returned; missing fields fall through to a shorter
  * label or an empty string rather than inventing placeholders. */
 export interface CompactAddressParts {
-  /** Localized POI / venue name when the match is a named place (e.g. "Złote Tarasy"). */
+  /** Localized POI / venue name when the match is a named place (e.g. "Wrzosowe Tarasy"). */
   name?: string | null;
   housenumber?: string | null;
   street?: string | null;
@@ -29,7 +29,7 @@ export function formatStreetLine(parts: Pick<CompactAddressParts, "street" | "ho
 
 /**
  * Compact display address for the Location tab:
- * - Named place: `Country, City - Name` (e.g. "Polska, Warszawa - Złote Tarasy")
+ * - Named place: `Country, City - Name` (e.g. "Polska, Warszawa - Wrzosowe Tarasy")
  * - Bare street: `Country, City - Street Number` (e.g. "Polska, Warszawa - Marywilska 62")
  * - Fallback: first two comma-separated segments of `label`, or the whole label if short
  *

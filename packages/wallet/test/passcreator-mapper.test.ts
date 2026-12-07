@@ -506,7 +506,7 @@ describe("isVenueOrAddressFieldRelevant", () => {
 
   it("formatted_address is not relevant to a maps-url placeholder while venue_name is currently set (it's never read - venue_name wins)", () => {
     expect(
-      isVenueOrAddressFieldRelevant("formatted_address", { g: "google_maps_url" }, { ...noOverride, venueName: "ICE Kraków" }),
+      isVenueOrAddressFieldRelevant("formatted_address", { g: "google_maps_url" }, { ...noOverride, venueName: "Mossgate" }),
     ).toBe(false);
   });
 

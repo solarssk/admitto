@@ -250,12 +250,12 @@ describe("PassCreatorClient.describeTemplate", () => {
       expect(init?.method).toBe("GET");
       return jsonResponse(200, {
         success: true,
-        data: { name: "Cybersecurity Awareness", expiration: { expirationDateDifferentForEachPass: false } },
+        data: { name: "Valdrenn Safety", expiration: { expirationDateDifferentForEachPass: false } },
       });
     });
     const client = new PassCreatorClient(CONFIG, fetchMock as unknown as typeof fetch);
     await expect(client.describeTemplate()).resolves.toEqual({
-      name: "Cybersecurity Awareness",
+      name: "Valdrenn Safety",
       perPassExpirationReady: false,
     });
   });

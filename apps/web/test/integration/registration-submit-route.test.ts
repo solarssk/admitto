@@ -63,7 +63,7 @@ describe("what a submission becomes", () => {
     const slug = nextSlug("confirm");
     const eventId = await seeder.addEvent(slug, { settings: { mode: "automatic", verify_email: true } });
     const h = harness({ prisma });
-    const payload = h.body(slug, { first_name: "  Ada ", last_name: "Example-Lovelace", email: "  Ada.Example@Example.COM " });
+    const payload = h.body(slug, { first_name: "  Ada ", last_name: "Example-Halvorsen", email: "  Ada.Example@Example.COM " });
     const before = Date.now();
 
     const res = await h.post(slug, payload);
@@ -75,8 +75,8 @@ describe("what a submission becomes", () => {
     expect(row).toMatchObject({
       status: "awaiting_email",
       first_name: "Ada",
-      last_name: "Example-Lovelace",
-      name: "Ada Example-Lovelace",
+      last_name: "Example-Halvorsen",
+      name: "Ada Example-Halvorsen",
       attendee_id: null,
       email_verified_at: null,
       decided_by: null,

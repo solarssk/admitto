@@ -44,15 +44,15 @@ describe("extractClaims", () => {
   });
 
   it("composes name from given_name + family_name when the combined name claim is absent", () => {
-    const payload = { given_name: "Ada", family_name: "Lovelace" } as JWTPayload;
+    const payload = { given_name: "Ada", family_name: "Halvorsen" } as JWTPayload;
 
-    expect(extractClaims(payload, provider).name).toBe("Ada Lovelace");
+    expect(extractClaims(payload, provider).name).toBe("Ada Halvorsen");
   });
 
   it("prefers the combined name claim over given_name/family_name when both are present", () => {
-    const payload = { name: "Ada L.", given_name: "Ada", family_name: "Lovelace" } as JWTPayload;
+    const payload = { name: "Ada H.", given_name: "Ada", family_name: "Halvorsen" } as JWTPayload;
 
-    expect(extractClaims(payload, provider).name).toBe("Ada L.");
+    expect(extractClaims(payload, provider).name).toBe("Ada H.");
   });
 
   it("leaves name undefined when neither the combined nor given/family name claims are present", () => {

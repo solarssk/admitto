@@ -878,7 +878,7 @@ export function GraphCard({
             disabled={isDisabled("mailbox")}
             onChange={(e) => updateDraft({ mailbox: e.target.value })}
             error={errors.mailbox}
-            placeholder="shared@contoso.com"
+            placeholder="shared@example.com"
             {...NO_AUTOFILL_PROPS}
           />
           <Input

@@ -46,7 +46,7 @@ beforeEach(() => {
 describe("WizardStep4Event", () => {
   it("creates an event with the selected location's geocoding fields", async () => {
     const result = {
-      name: "Palace of Culture",
+      name: "Quillgate Palace",
       formatted_address: "1 Parade Square, Warsaw",
       latitude: 52.2319,
       longitude: 21.0067,
@@ -59,7 +59,7 @@ describe("WizardStep4Event", () => {
       slug: "test-event",
       date: "2026-09-29",
       timezone: "Europe/Warsaw",
-      location: "Palace of Culture",
+      location: "Quillgate Palace",
       organization_id: "org-1",
       archived_at: null,
     });
@@ -75,13 +75,13 @@ describe("WizardStep4Event", () => {
     fireEvent.change(date, { target: { value: "09/29/2026" } });
     fireEvent.blur(date);
     const location = screen.getByLabelText("Location (optional)");
-    fireEvent.change(location, { target: { value: "Palace of Culture" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Palace of Culture/ }));
+    fireEvent.change(location, { target: { value: "Quillgate Palace" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Quillgate Palace/ }));
 
     await expect(ref.current?.createAndContinue()).resolves.toBe(true);
     expect(mockCreateEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        venue_name: "Palace of Culture",
+        venue_name: "Quillgate Palace",
         formatted_address: "1 Parade Square, Warsaw",
         latitude: 52.2319,
         longitude: 21.0067,
@@ -323,7 +323,7 @@ describe("WizardStep4Event", () => {
 
   it("drops a selected suggestion's coordinates after manually editing the location", async () => {
     const result = {
-      name: "Palace of Culture",
+      name: "Quillgate Palace",
       formatted_address: "1 Parade Square, Warsaw",
       latitude: 52.2319,
       longitude: 21.0067,
@@ -361,10 +361,10 @@ describe("WizardStep4Event", () => {
     });
     fireEvent.blur(date);
     const location = screen.getByLabelText("Location (optional)");
-    fireEvent.change(location, { target: { value: "Palace of Culture" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Palace of Culture/ }));
+    fireEvent.change(location, { target: { value: "Quillgate Palace" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Quillgate Palace/ }));
 
-    fireEvent.change(location, { target: { value: "Palace of Culture Annex" } });
+    fireEvent.change(location, { target: { value: "Quillgate Palace Annex" } });
     await act(async () => {
       await expect(ref.current?.createAndContinue()).resolves.toBe(true);
     });
@@ -374,7 +374,7 @@ describe("WizardStep4Event", () => {
         title: "Test Event",
         date: "2026-09-29",
         timezone: expect.any(String),
-        venue_name: "Palace of Culture Annex",
+        venue_name: "Quillgate Palace Annex",
         formatted_address: undefined,
         latitude: undefined,
         longitude: undefined,
@@ -414,7 +414,7 @@ describe("WizardStep4Event", () => {
       results: [
         {
           name: "Convention Center",
-          formatted_address: "3150 Paradise Rd, Las Vegas",
+          formatted_address: "3150 Fernway Rd, Las Vegas",
           latitude: 36.1292,
           longitude: -115.1536,
           provider: "nominatim",
@@ -448,7 +448,7 @@ describe("WizardStep4Event", () => {
       results: [
         {
           name: "Convention Center",
-          formatted_address: "3150 Paradise Rd, Las Vegas",
+          formatted_address: "3150 Fernway Rd, Las Vegas",
           latitude: 36.1292,
           longitude: -115.1536,
           provider: "nominatim",

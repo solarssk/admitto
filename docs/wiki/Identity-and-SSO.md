@@ -68,7 +68,7 @@ A local password always keeps working as a fallback, unless the account has no l
 
    | Field in Admitto | What it is | Example |
    |---|---|---|
-   | Display name | The name shown on the "Sign in with…" button | `Contoso SSO` |
+   | Display name | The name shown on the "Sign in with…" button | `Cavelmoor SSO` |
    | Issuer URL | Your identity provider's base URL (see the first note under this table) | `https://login.microsoftonline.com/<tenant-id>/v2.0` |
    | Client ID | The application/client ID your identity provider assigned when you registered Admitto there | `1a2b3c4d-...` |
    | Client secret | The client secret your identity provider generated for that same registration | *(paste once; never shown again)* |

@@ -4,7 +4,7 @@ import { renderRegistrationFormPage } from "../../src/registration/form-page.js"
 import type { FormQuestion, RegistrationFormModel } from "../../src/registration/form-model.js";
 import { formModel, type Dom } from "./registration-form-fixtures.js";
 
-export const PAGE_URL = "https://tickets.example.com/r/northwind-summit";
+export const PAGE_URL = "https://tickets.example.com/r/nethervane-summit";
 const NONCE = "bm9uY2U=";
 
 export type ScriptPage = ReturnType<typeof bootPage>;
@@ -69,7 +69,7 @@ export function chooseOption(page: ScriptPage, id: string, value: string): void 
 export function fillFixedFields(page: ScriptPage): void {
   typeInto(page, "f-first_name", "Anna");
   typeInto(page, "f-last_name", "Kowalska");
-  typeInto(page, "f-email", "anna.kowalska@contoso.example");
+  typeInto(page, "f-email", "anna.kowalska@cavelmoor.example");
   tickBox(page, "f-terms");
   page.win.admittoTurnstileDone("token");
 }

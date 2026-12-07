@@ -89,7 +89,7 @@ async function seedFixture(client: PrismaClient): Promise<void> {
     data: {
       id: ATTENDEE_A,
       event_id: EVENT_A,
-      email: "jan@firma.pl",
+      email: "jan@firma.example.com",
       name: "Jan Kowalski",
       token_hash: hashToken(token),
       company: "Firma Sp. z o.o.",
@@ -106,7 +106,7 @@ async function seedFixture(client: PrismaClient): Promise<void> {
     data: {
       id: ATTENDEE_B,
       event_id: EVENT_B,
-      email: "anna@firma.pl",
+      email: "anna@firma.example.com",
       name: "Anna Nowak",
       token_hash: hashToken(tokenB),
     },
@@ -199,7 +199,7 @@ function postWithMissingAuditSession(body: Record<string, unknown>) {
 
 describe("POST /api/checkin/lookup (Lock #3)", () => {
   it("returns matches without email in response", async () => {
-    const res = await post("/api/checkin/lookup", { eventId: EVENT_A, q: "jan@firma.pl" });
+    const res = await post("/api/checkin/lookup", { eventId: EVENT_A, q: "jan@firma.example.com" });
     expect(res.status).toBe(200);
     const json = (await res.json()) as { results: Array<Record<string, unknown>> };
     expect(json.results.length).toBeGreaterThan(0);
@@ -207,7 +207,7 @@ describe("POST /api/checkin/lookup (Lock #3)", () => {
     for (const row of json.results) {
       expect(row).not.toHaveProperty("email");
     }
-    expect(JSON.stringify(json)).not.toContain("jan@firma.pl");
+    expect(JSON.stringify(json)).not.toContain("jan@firma.example.com");
   });
 
   it("operator wrong event → 403", async () => {
@@ -273,7 +273,7 @@ describe("POST /api/checkin/items/:itemKey", () => {
       });
       await prisma.attendeeCompanion.create({ data: { attendee_id: attendeeId, slot: 1, name: COMPANION_NAME } });
       const alone = await prisma.attendee.create({
-        data: { id: "attendee-op-routes-alone", event_id: EVENT_A, email: "alone@firma.pl", name: "Alone Guest", token_hash: hashToken(generateToken()) },
+        data: { id: "attendee-op-routes-alone", event_id: EVENT_A, email: "alone@firma.example.com", name: "Alone Guest", token_hash: hashToken(generateToken()) },
       });
       try {
         await work(alone.id);
@@ -372,7 +372,7 @@ describe("POST /api/checkin/admit — session_id audit (Lock #5)", () => {
       },
     });
     expect(JSON.stringify(entry)).not.toContain("unrecognized-test-ticket");
-    expect(JSON.stringify(entry)).not.toContain("jan@firma.pl");
+    expect(JSON.stringify(entry)).not.toContain("jan@firma.example.com");
   });
 
   it("records a rejected bearer scan with its device but no staff identity", async () => {
@@ -446,7 +446,7 @@ describe("POST /api/checkin/admit — session_id audit (Lock #5)", () => {
   it("records a session scan failure with the verified operator and no raw scan data", async () => {
     const userLookupSpy = vi.spyOn(prisma.user, "findUnique");
     const spy = vi.spyOn(ticketOperations, "checkInScan").mockRejectedValueOnce(
-      new Error("database failed for jan@firma.pl"),
+      new Error("database failed for jan@firma.example.com"),
     );
     try {
       const res = await post("/api/checkin/scan", {
@@ -465,7 +465,7 @@ describe("POST /api/checkin/admit — session_id audit (Lock #5)", () => {
       });
       expect(JSON.stringify(entry)).not.toContain("database failed");
       expect(JSON.stringify(entry)).not.toContain("private-session-ticket");
-      expect(JSON.stringify(entry)).not.toContain("jan@firma.pl");
+      expect(JSON.stringify(entry)).not.toContain("jan@firma.example.com");
       expect(userLookupSpy).not.toHaveBeenCalled();
     } finally {
       spy.mockRestore();
@@ -475,7 +475,7 @@ describe("POST /api/checkin/admit — session_id audit (Lock #5)", () => {
 
   it("omits actorEmail from a session scan failure when audit enrichment cannot read the session", async () => {
     const spy = vi.spyOn(ticketOperations, "checkInScan").mockRejectedValueOnce(
-      new Error("database failed for jan@firma.pl"),
+      new Error("database failed for jan@firma.example.com"),
     );
     try {
       const res = await postWithMissingAuditSession({
@@ -497,7 +497,7 @@ describe("POST /api/checkin/admit — session_id audit (Lock #5)", () => {
 
   it("records a bearer admit failure with only the safe device context", async () => {
     const spy = vi.spyOn(ticketOperations, "admitAttendee")
-      .mockRejectedValueOnce(new Error("database failed for jan@firma.pl"))
+      .mockRejectedValueOnce(new Error("database failed for jan@firma.example.com"))
       .mockRejectedValueOnce(new Error("database failed without a device id"));
     try {
       const res = await postBearer("/api/checkin/admit", {
@@ -515,7 +515,7 @@ describe("POST /api/checkin/admit — session_id audit (Lock #5)", () => {
       expect(entry?.fields).not.toHaveProperty("actorUserId");
       expect(entry?.fields).not.toHaveProperty("actorEmail");
       expect(JSON.stringify(entry)).not.toContain("database failed");
-      expect(JSON.stringify(entry)).not.toContain("jan@firma.pl");
+      expect(JSON.stringify(entry)).not.toContain("jan@firma.example.com");
 
       const withoutDevice = await postBearer("/api/checkin/admit", {
         eventId: EVENT_A,
@@ -613,7 +613,7 @@ describe("POST /api/checkin/notes (Lock #8)", () => {
 
   it("records unexpected note failures without its content or attendee PII", async () => {
     const spy = vi.spyOn(ticketOperations, "addAttendeeNote").mockRejectedValueOnce(
-      new Error("database failed for jan@firma.pl"),
+      new Error("database failed for jan@firma.example.com"),
     );
     try {
       const res = await post("/api/checkin/notes", {
@@ -630,7 +630,7 @@ describe("POST /api/checkin/notes (Lock #8)", () => {
       });
       expect(JSON.stringify(entry)).not.toContain("database failed");
       expect(JSON.stringify(entry)).not.toContain("private note");
-      expect(JSON.stringify(entry)).not.toContain("jan@firma.pl");
+      expect(JSON.stringify(entry)).not.toContain("jan@firma.example.com");
     } finally {
       spy.mockRestore();
     }
@@ -638,7 +638,7 @@ describe("POST /api/checkin/notes (Lock #8)", () => {
 
   it("records unexpected undo failures without raw exception data", async () => {
     const spy = vi.spyOn(ticketOperations, "undoLastCheckIn").mockRejectedValueOnce(
-      new Error("database failed for jan@firma.pl"),
+      new Error("database failed for jan@firma.example.com"),
     );
     try {
       const res = await post("/api/checkin/undo", { eventId: EVENT_A, deviceId: "spoofed-tablet" });
@@ -649,7 +649,7 @@ describe("POST /api/checkin/notes (Lock #8)", () => {
         fields: { eventId: EVENT_A, actorUserId: USER_OP_A, actorEmail: "op-routes@example.com" },
       });
       expect(JSON.stringify(entry)).not.toContain("database failed");
-      expect(JSON.stringify(entry)).not.toContain("jan@firma.pl");
+      expect(JSON.stringify(entry)).not.toContain("jan@firma.example.com");
     } finally {
       spy.mockRestore();
     }

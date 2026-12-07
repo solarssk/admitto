@@ -57,18 +57,18 @@ describe("redactRequestPath", () => {
   });
 
   it("redacts the link of a registration's confirmation mail, whatever follows it, and keeps the slug", () => {
-    expect(redactRequestPath(`/r/northwind-summit/confirm/${CONFIRM_TOKEN}`)).toBe("/r/northwind-summit/confirm/[redacted]");
-    expect(redactRequestPath(`/r/northwind-summit/confirm/${CONFIRM_TOKEN}/`)).toBe("/r/northwind-summit/confirm/[redacted]");
-    expect(redactRequestPath("/r/northwind-summit/confirm/")).toBe("/r/northwind-summit/confirm/[redacted]");
+    expect(redactRequestPath(`/r/nethervane-summit/confirm/${CONFIRM_TOKEN}`)).toBe("/r/nethervane-summit/confirm/[redacted]");
+    expect(redactRequestPath(`/r/nethervane-summit/confirm/${CONFIRM_TOKEN}/`)).toBe("/r/nethervane-summit/confirm/[redacted]");
+    expect(redactRequestPath("/r/nethervane-summit/confirm/")).toBe("/r/nethervane-summit/confirm/[redacted]");
     expect(redactRequestPath(`/r//confirm/${CONFIRM_TOKEN}`)).toBe("/r//confirm/[redacted]");
   });
 
   it("leaves the other registration paths as they are", () => {
-    for (const path of ["/r/northwind-summit", "/r/northwind-summit/confirm", "/r/northwind-summit/sso/start", "/legal/northwind-summit/privacy"]) {
+    for (const path of ["/r/nethervane-summit", "/r/nethervane-summit/confirm", "/r/nethervane-summit/sso/start", "/legal/nethervane-summit/privacy"]) {
       expect(redactRequestPath(path)).toBe(path);
     }
     // Not a confirmation link: the word is a slug here, and a path of a ticket keeps its own rule.
-    expect(redactRequestPath("/r/confirm/northwind-summit")).toBe("/r/confirm/northwind-summit");
+    expect(redactRequestPath("/r/confirm/nethervane-summit")).toBe("/r/confirm/nethervane-summit");
     expect(redactRequestPath("/t/r/x/confirm/token")).toBe("/t/[redacted]");
   });
 });
@@ -89,16 +89,16 @@ describe("requestPathRef", () => {
   it("is undefined for token-free paths", () => {
     expect(requestPathRef("/login")).toBeUndefined();
     expect(requestPathRef("/api/admin/events")).toBeUndefined();
-    expect(requestPathRef("/r/northwind-summit")).toBeUndefined();
-    expect(requestPathRef("/r/northwind-summit/confirm")).toBeUndefined();
+    expect(requestPathRef("/r/nethervane-summit")).toBeUndefined();
+    expect(requestPathRef("/r/nethervane-summit/confirm")).toBeUndefined();
   });
 
   it("is a stable ref for a confirmation link, the same for its page and its button, that holds none of the link", () => {
-    const path = `/r/northwind-summit/confirm/${CONFIRM_TOKEN}`;
+    const path = `/r/nethervane-summit/confirm/${CONFIRM_TOKEN}`;
     const ref = requestPathRef(path);
     expect(ref).toMatch(/^[0-9a-f]{8}$/);
     expect(ref).toBe(requestPathRef(path));
-    expect(ref).not.toBe(requestPathRef("/r/northwind-summit/confirm/cm0other.OTHER-SIGNATURE"));
+    expect(ref).not.toBe(requestPathRef("/r/nethervane-summit/confirm/cm0other.OTHER-SIGNATURE"));
     for (const part of CONFIRM_TOKEN.split(".")) expect(ref).not.toContain(part);
   });
 
@@ -160,14 +160,14 @@ describe("createRequestLogMiddleware", () => {
     app.get("/r/:slug/confirm/:token", (c) => c.text("page"));
     app.post("/r/:slug/confirm/:token", (c) => c.text("confirmed"));
 
-    await app.request(`/r/northwind-summit/confirm/${CONFIRM_TOKEN}?utm=x`);
-    await app.request(`/r/northwind-summit/confirm/${CONFIRM_TOKEN}`, { method: "POST" });
+    await app.request(`/r/nethervane-summit/confirm/${CONFIRM_TOKEN}?utm=x`);
+    await app.request(`/r/nethervane-summit/confirm/${CONFIRM_TOKEN}`, { method: "POST" });
 
     const log = lines.join("\n");
     for (const part of CONFIRM_TOKEN.split(".")) expect(log).not.toContain(part);
     const [page, button] = lines.map((line) => JSON.parse(line) as { method: string; path: string; ref: string });
-    expect(page).toMatchObject({ method: "GET", path: "/r/northwind-summit/confirm/[redacted]" });
-    expect(button).toMatchObject({ method: "POST", path: "/r/northwind-summit/confirm/[redacted]" });
+    expect(page).toMatchObject({ method: "GET", path: "/r/nethervane-summit/confirm/[redacted]" });
+    expect(button).toMatchObject({ method: "POST", path: "/r/nethervane-summit/confirm/[redacted]" });
     // One link, one ref, whichever of the two requests it came with.
     expect(page?.ref).toMatch(/^[0-9a-f]{8}$/);
     expect(button?.ref).toBe(page?.ref);

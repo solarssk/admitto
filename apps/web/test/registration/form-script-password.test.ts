@@ -132,7 +132,7 @@ describe("where the password goes", () => {
     await until(() => expect(page.fetchMock).toHaveBeenCalledOnce());
     const [address, init] = page.fetchMock.mock.calls[0]!;
     expect(sentBody(page).password).toBe(typed);
-    expect(address).toBe("/r/northwind-summit");
+    expect(address).toBe("/r/nethervane-summit");
     expect(JSON.stringify([address, init!.headers, init!.method, init!.credentials])).not.toContain("spaced");
   });
 
@@ -214,7 +214,7 @@ describe("the answer that turns the password away (403 access_denied)", () => {
 
     expect(box(page).value).toBe("wrong-password");
     expect(page.doc.getElementById("f-first_name").value).toBe("Anna");
-    expect(page.doc.getElementById("f-email").value).toBe("anna.kowalska@contoso.example");
+    expect(page.doc.getElementById("f-email").value).toBe("anna.kowalska@cavelmoor.example");
     expect(page.doc.getElementById("f-terms").checked).toBe(true);
     const submit = page.doc.getElementById("reg-submit");
     expect(submit.disabled).toBe(false);

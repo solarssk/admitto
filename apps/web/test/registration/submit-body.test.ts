@@ -117,7 +117,7 @@ describe("readEnvelope", () => {
 describe("checkSubmission: a form that is fine", () => {
   it("stores the names, the address and the time the terms were accepted, as the boundary normalises them", () => {
     const checked = checkSubmission(
-      envelopeOf({ first_name: "  Ada ", last_name: "Lovelace-Example", email: "  Ada.Example@Example.COM " }),
+      envelopeOf({ first_name: "  Ada ", last_name: "Halvorsen-Example", email: "  Ada.Example@Example.COM " }),
       rules(),
     );
 
@@ -125,7 +125,7 @@ describe("checkSubmission: a form that is fine", () => {
       kind: "valid",
       registrant: {
         first_name: "Ada",
-        last_name: "Lovelace-Example",
+        last_name: "Halvorsen-Example",
         email: "ada.example@example.com",
         accepted_at: NOW,
         consents: {},

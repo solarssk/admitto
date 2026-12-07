@@ -27,9 +27,9 @@ describe("the form's structure follows the mockup, with the product's own classe
   it("is the ticket card with the brand header, a hero, the form and the footer", () => {
     expect(doc.querySelector("main.ticket.ticket--registration")).not.toBeNull();
     expect(textOf(doc.querySelector(".ticket__top small"))).toBe("Registration");
-    expect(textOf(doc.querySelector("h1.reg-hero__title"))).toBe("Northwind Partner Summit 2027");
+    expect(textOf(doc.querySelector("h1.reg-hero__title"))).toBe("Nethervane Partner Summit 2027");
     expect([...doc.querySelectorAll(".reg-meta span")].map(textOf)).toEqual(["14 May 2027, 09:00 - 17:00 CEST", "Expo Centre, Warsaw"]);
-    expect(textOf(doc.querySelector(".reg-foot-line"))).toBe("Questions? Contact Anna Kowalska at events@northwind.example");
+    expect(textOf(doc.querySelector(".reg-foot-line"))).toBe("Questions? Contact Anna Kowalska at events@nethervane.example");
     expect(textOf(doc.querySelector(".ticket__foot > div"))).toBe("Powered by Admitto");
   });
 
@@ -428,7 +428,7 @@ describe("the terms, the consents and the links to the legal texts", () => {
     expect(terms.getAttribute("data-required")).toBe("");
     expect(terms.querySelector("input[type=checkbox]").hasAttribute("required")).toBe(true);
     expect(terms.querySelector("input").checked).toBe(false);
-    expect(terms.querySelector("a").getAttribute("href")).toBe("/legal/northwind-summit/event-terms");
+    expect(terms.querySelector("a").getAttribute("href")).toBe("/legal/nethervane-summit/event-terms");
   });
 
   it("has an optional checkbox for each extra consent, labelled with its title and linking its text", () => {
@@ -437,12 +437,12 @@ describe("the terms, the consents and the links to the legal texts", () => {
     expect(consent.checked).toBe(false);
     const label = consent.closest("label");
     expect(textOf(label)).toContain("Photos in the newsletter");
-    expect(label.querySelector("a").getAttribute("href")).toBe("/legal/northwind-summit/consent-photos");
+    expect(label.querySelector("a").getAttribute("href")).toBe("/legal/nethervane-summit/consent-photos");
   });
 
   it("links the privacy notice below the button, with no checkbox of its own", () => {
     const fine = doc.querySelector(".reg-fine");
-    expect(fine.querySelector("a").getAttribute("href")).toBe("/legal/northwind-summit/privacy-notice");
+    expect(fine.querySelector("a").getAttribute("href")).toBe("/legal/nethervane-summit/privacy-notice");
     expect(doc.querySelectorAll("input[type=checkbox]:not([data-control]):not([data-consent])")).toHaveLength(0);
   });
 
@@ -474,8 +474,8 @@ describe("the Turnstile widget", () => {
   it("carries the public key and the cdata the server requires back", () => {
     const widget = doc.querySelector(".cf-turnstile");
     expect(widget.getAttribute("data-sitekey")).toBe("1x00000000000000000000AA");
-    expect(widget.getAttribute("data-cdata")).toBe(botChallengeCData("northwind-summit"));
-    expect(widget.getAttribute("data-cdata")).toBe("reg-northwind-summit");
+    expect(widget.getAttribute("data-cdata")).toBe(botChallengeCData("nethervane-summit"));
+    expect(widget.getAttribute("data-cdata")).toBe("reg-nethervane-summit");
   });
 
   it("gives the page script its three callbacks and keeps the token out of the form", () => {
@@ -556,7 +556,7 @@ describe("scripts, nonce and what the page loads", () => {
     const doc = documentOf(render());
     const form = doc.querySelector("form#reg-form");
     expect(form.getAttribute("method")).toBe("post");
-    expect(form.getAttribute("action")).toBe("/r/northwind-summit");
+    expect(form.getAttribute("action")).toBe("/r/nethervane-summit");
     expect(form.hasAttribute("novalidate")).toBe(true);
     expect(doc.querySelector("#reg-submit").hasAttribute("disabled")).toBe(true);
     expect(doc.querySelector("noscript")?.textContent).toContain("This form needs JavaScript");
@@ -638,7 +638,7 @@ describe("the brand and the footer", () => {
   it("shows the event's logo, else the Admitto mark", () => {
     const withLogo = documentOf(render({ event: { ...formModel().event, logoUrl: "https://cdn.example.com/logo.png" } }));
     expect(withLogo.querySelector(".ticket__brand img").getAttribute("src")).toBe("https://cdn.example.com/logo.png");
-    expect(withLogo.querySelector(".ticket__brand img").getAttribute("alt")).toBe("Northwind Partner Summit 2027");
+    expect(withLogo.querySelector(".ticket__brand img").getAttribute("alt")).toBe("Nethervane Partner Summit 2027");
     const without = documentOf(render());
     expect(without.querySelector(".ticket__brand img").getAttribute("src")).toBe("/assets/admitto-mark.svg");
   });
@@ -651,8 +651,8 @@ describe("the brand and the footer", () => {
   });
 
   it("names a contact that has no name by its address alone", () => {
-    const doc = documentOf(render({ contact: { name: "", email: "events@northwind.example" } }));
-    expect(textOf(doc.querySelector(".reg-foot-line"))).toBe("Questions? Contact events@northwind.example");
+    const doc = documentOf(render({ contact: { name: "", email: "events@nethervane.example" } }));
+    expect(textOf(doc.querySelector(".reg-foot-line"))).toBe("Questions? Contact events@nethervane.example");
   });
 });
 
@@ -690,7 +690,7 @@ describe("a page for an event that is over", () => {
 
   it("says registration is closed, with the event and the contact, as in the mockup", () => {
     expect(textOf(doc.querySelector("h1"))).toBe("Registration is closed");
-    expect(textOf(doc.querySelector(".reg-center p"))).toBe("Registration for Northwind Partner Summit 2027 has ended.");
+    expect(textOf(doc.querySelector(".reg-center p"))).toBe("Registration for Nethervane Partner Summit 2027 has ended.");
     expect(doc.querySelector(".reg-badge--muted use").getAttribute("href")).toBe("#i-calendar-off");
     expect(textOf(doc.querySelector(".ticket__foot"))).toContain("Anna Kowalska");
   });
@@ -701,7 +701,7 @@ describe("a page for an event that is over", () => {
   });
 
   it("is titled for the event", () => {
-    expect(doc.querySelector("title").textContent).toBe("Registration closed - Northwind Partner Summit 2027");
+    expect(doc.querySelector("title").textContent).toBe("Registration closed - Nethervane Partner Summit 2027");
   });
 });
 
@@ -715,6 +715,6 @@ describe("the head of both pages", () => {
 
 describe("the form's title", () => {
   it("names the event", () => {
-    expect(documentOf(render()).querySelector("title").textContent).toBe("Registration - Northwind Partner Summit 2027");
+    expect(documentOf(render()).querySelector("title").textContent).toBe("Registration - Nethervane Partner Summit 2027");
   });
 });

@@ -96,8 +96,8 @@ describe("NominatimProvider.search", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
-            label: "Złote Tarasy, 59, Złota, Śródmieście, Warszawa, Polska",
+            name: "Wrzosowe Tarasy",
+            label: "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, Polska",
             street: "Złota",
             housenumber: "59",
             city: "Warszawa",
@@ -123,13 +123,13 @@ describe("NominatimProvider.search", () => {
     );
     expect(results).toEqual([
       {
-        name: "Złote Tarasy",
-        formatted_address: "Polska, Warszawa - Złote Tarasy",
+        name: "Wrzosowe Tarasy",
+        formatted_address: "Polska, Warszawa - Wrzosowe Tarasy",
         latitude: 52.2297,
         longitude: 21.0028,
         provider: "nominatim",
         components: {
-          object_name: "Złote Tarasy",
+          object_name: "Wrzosowe Tarasy",
           street: "Złota 59",
           postcode: null,
           city: "Warszawa",
@@ -220,8 +220,8 @@ describe("NominatimProvider.search", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
-            label: "Złote Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, Polska",
+            name: "Wrzosowe Tarasy",
+            label: "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, Polska",
             coordinates: [21.0028, 52.2297],
           },
         ]),
@@ -229,7 +229,7 @@ describe("NominatimProvider.search", () => {
     );
     const results = await makeProvider(fetchFn).search("zlote");
     expect(results[0]?.components).toEqual({
-      object_name: "Złote Tarasy",
+      object_name: "Wrzosowe Tarasy",
       street: "Złota 59",
       postcode: null,
       city: "Warszawa",
@@ -498,12 +498,12 @@ describe("NominatimProvider.reverse", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
+            name: "Wrzosowe Tarasy",
             street: "Złota",
             housenumber: "59",
             city: "Warszawa",
             country: "Polska",
-            label: "Złote Tarasy, 59, Złota, Warszawa, Polska",
+            label: "Wrzosowe Tarasy, 59, Złota, Warszawa, Polska",
             // Centroid deliberately different from the clicked pin.
             coordinates: [21.0, 52.0],
           },
@@ -514,13 +514,13 @@ describe("NominatimProvider.reverse", () => {
     const result = await makeProvider(fetchFn).reverse(52.2297, 21.0028);
 
     expect(result).toEqual({
-      name: "Złote Tarasy",
-      formatted_address: "Polska, Warszawa - Złote Tarasy",
+      name: "Wrzosowe Tarasy",
+      formatted_address: "Polska, Warszawa - Wrzosowe Tarasy",
       latitude: 52.2297,
       longitude: 21.0028,
       provider: "nominatim",
       components: {
-        object_name: "Złote Tarasy",
+        object_name: "Wrzosowe Tarasy",
         street: "Złota 59",
         postcode: null,
         city: "Warszawa",
@@ -814,26 +814,26 @@ describe("NominatimProvider system-log coverage", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
+            name: "Wrzosowe Tarasy",
             street: "Złota",
             housenumber: "59",
             city: "Warszawa",
             country: "Polska",
-            label: "Złote Tarasy, 59, Złota, Warszawa, Polska",
+            label: "Wrzosowe Tarasy, 59, Złota, Warszawa, Polska",
             coordinates: [21.0, 52.0],
           },
         ]),
       ),
     );
-    await makeProvider(fetchFn).search("Złote Tarasy Warszawa");
+    await makeProvider(fetchFn).search("Wrzosowe Tarasy Warszawa");
 
     const [entry] = querySystemLogs({ source: "external" });
     expect(entry).toMatchObject({
       level: "info",
       message: "geocoding_search_ok",
-      fields: { provider: "nominatim", query_length: "Złote Tarasy Warszawa".length, results: 1 },
+      fields: { provider: "nominatim", query_length: "Wrzosowe Tarasy Warszawa".length, results: 1 },
     });
-    expect(JSON.stringify(entry)).not.toContain("Złote Tarasy Warszawa");
+    expect(JSON.stringify(entry)).not.toContain("Wrzosowe Tarasy Warszawa");
   });
 
   it("logs a warn-level entry on a failed search", async () => {
@@ -849,12 +849,12 @@ describe("NominatimProvider system-log coverage", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
+            name: "Wrzosowe Tarasy",
             street: "Złota",
             housenumber: "59",
             city: "Warszawa",
             country: "Polska",
-            label: "Złote Tarasy, 59, Złota, Warszawa, Polska",
+            label: "Wrzosowe Tarasy, 59, Złota, Warszawa, Polska",
             coordinates: [21.0, 52.0],
           },
         ]),

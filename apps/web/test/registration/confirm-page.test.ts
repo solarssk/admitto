@@ -40,10 +40,10 @@ describe("a confirmation page follows the status screens of the mockup, in the c
     expect(doc.querySelectorAll("h1")).toHaveLength(1);
     expect(textOf(doc.querySelector(".reg-center h1"))).toBe(title);
     expect(confirmScreenTitle(screen)).toBe(title);
-    expect(doc.title).toBe(`${title} - Northwind Partner Summit 2027`);
+    expect(doc.title).toBe(`${title} - Nethervane Partner Summit 2027`);
     expect(doc.querySelector(".reg-badge")?.className).toBe(badge === "" ? "reg-badge" : `reg-badge reg-badge--${badge}`);
     expect(doc.querySelector(".reg-badge use")?.getAttribute("href")).toBe(icon);
-    expect(textOf(doc.querySelector(".reg-foot-line"))).toBe("Questions? Contact Anna Kowalska at events@northwind.example");
+    expect(textOf(doc.querySelector(".reg-foot-line"))).toBe("Questions? Contact Anna Kowalska at events@nethervane.example");
     expect(textOf(doc.querySelector(".ticket__foot > div"))).toBe("Powered by Admitto");
     // Nothing runs on the page, and nothing can be sent but the form of the button.
     expect(doc.querySelectorAll("script")).toHaveLength(0);
@@ -95,7 +95,7 @@ describe("the button", () => {
     expect(textOf(doc.querySelector(".reg-fine"))).toBe(
       "Did not register? Close this page. Nothing is confirmed until you select the button, and the request is deleted after 24 hours.",
     );
-    expect(textOf(doc.querySelector(".reg-center p"))).toBe("Select the button to confirm your address for Northwind Partner Summit 2027.");
+    expect(textOf(doc.querySelector(".reg-center p"))).toBe("Select the button to confirm your address for Nethervane Partner Summit 2027.");
   });
 
   it.each(SCREENS.filter(({ screen }) => !POSTING.has(screen.kind) && screen.kind !== "expired"))(
@@ -109,7 +109,7 @@ describe("the button", () => {
   it("sends a guest whose link ran out back to the registration form of the event, as a link", () => {
     const doc = documentOf(renderConfirmPage({ kind: "expired" }, model()));
     const link = doc.querySelector("a.at-btn.at-btn--primary");
-    expect(link?.getAttribute("href")).toBe("/r/northwind-summit");
+    expect(link?.getAttribute("href")).toBe("/r/nethervane-summit");
     expect(textOf(link)).toBe("Register again");
     expect(doc.querySelectorAll("form")).toHaveLength(0);
     expect(textOf(doc.querySelector(".reg-center p"))).toBe("Confirmation links work for 24 hours. Register again and we will send you a new one.");
@@ -176,7 +176,7 @@ describe("everything the organiser wrote is escaped", () => {
 
 describe("axe-core finds nothing to report", () => {
   async function violations(html: string) {
-    const window = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: "https://tickets.example.com/r/northwind-summit/confirm/token" }).window;
+    const window = new JSDOM(html, { runScripts: "outside-only", pretendToBeVisual: true, url: "https://tickets.example.com/r/nethervane-summit/confirm/token" }).window;
     window.eval(AXE_SOURCE);
     const results = await (window as unknown as { axe: { run: Function } }).axe.run(window.document, { rules: { "color-contrast": { enabled: false } } });
     return (results.violations as Array<{ id: string; help: string; nodes: Array<{ target: unknown }> }>).map(

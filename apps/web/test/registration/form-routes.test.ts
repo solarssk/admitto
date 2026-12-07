@@ -20,7 +20,7 @@ const db = {} as PrismaClient;
 const app = new Hono();
 app.get("/r/:slug", (c) => handleGetRegistrationForm(c, { db, loadTheme: loadTheme as never, serverError }));
 
-const get = (path = "/r/northwind-summit") => app.request(`https://tickets.example.com${path}`);
+const get = (path = "/r/nethervane-summit") => app.request(`https://tickets.example.com${path}`);
 
 type Answer = ResolvedRegistration | { kind: "open"; form: ReturnType<typeof formModel> };
 
@@ -96,7 +96,7 @@ describe("an open form", () => {
 
   it("sends no HSTS over plain HTTP", async () => {
     answer({ kind: "open", form: formModel() });
-    const res = await app.request("http://tickets.example.com/r/northwind-summit");
+    const res = await app.request("http://tickets.example.com/r/nethervane-summit");
     expect(res.headers.get("strict-transport-security")).toBeNull();
   });
 
@@ -134,7 +134,7 @@ describe("an event that is over", () => {
 describe("when the page cannot be loaded", () => {
   it("answers the server error and logs the class of the failure, never its message", async () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    loadPage.mockRejectedValue(new Error("connect to anna.kowalska@contoso.example failed"));
+    loadPage.mockRejectedValue(new Error("connect to anna.kowalska@cavelmoor.example failed"));
     const res = await get();
     expect(res.status).toBe(500);
     expect(serverError).toHaveBeenCalledTimes(1);

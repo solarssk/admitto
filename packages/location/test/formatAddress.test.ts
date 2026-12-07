@@ -21,14 +21,14 @@ describe("formatCompactAddress", () => {
   it("formats a named POI as Country, City - Name", () => {
     expect(
       formatCompactAddress({
-        name: "Złote Tarasy",
+        name: "Wrzosowe Tarasy",
         street: "Złota",
         housenumber: "59",
         city: "Warszawa",
         country: "Polska",
-        label: "Złote Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, 00-120, Polska",
+        label: "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, 00-120, Polska",
       }),
-    ).toBe("Polska, Warszawa - Złote Tarasy");
+    ).toBe("Polska, Warszawa - Wrzosowe Tarasy");
   });
 
   it("formats a bare street address as Country, City - Street Number", () => {
@@ -75,7 +75,7 @@ describe("formatDirectionsAddress", () => {
   it("prefers street + locality over the POI name", () => {
     expect(
       formatDirectionsAddress({
-        name: "Sheraton Grand Bangalore Hotel at Brigade Gateway",
+        name: "Larkspur Grand Bangalore Hotel at Mossgate Gateway",
         street: "Dr. Rajkumar Road",
         housenumber: "26/1",
         postcode: "560055",
@@ -121,8 +121,8 @@ describe("formatDirectionsAddress", () => {
 
 describe("formatVenueName", () => {
   it("prefers the POI name", () => {
-    expect(formatVenueName({ name: "Złote Tarasy", street: "Złota", housenumber: "59" })).toBe(
-      "Złote Tarasy",
+    expect(formatVenueName({ name: "Wrzosowe Tarasy", street: "Złota", housenumber: "59" })).toBe(
+      "Wrzosowe Tarasy",
     );
   });
 

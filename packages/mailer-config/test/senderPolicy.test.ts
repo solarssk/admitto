@@ -43,7 +43,7 @@ describe("senderPolicy", () => {
         secure: false,
         user: "u",
         password: "p",
-        fromAddress: "from@other.com",
+        fromAddress: "from@other.example.net",
         requireTLS: true,
         tlsRejectUnauthorized: true,
         pool: true,

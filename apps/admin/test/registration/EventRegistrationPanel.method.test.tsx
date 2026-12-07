@@ -30,7 +30,7 @@ vi.mock("@admitto/ui", async (importOriginal) => {
 });
 
 const NO_PROVIDER = "No identity provider is turned on. Add one under Identity.";
-const ENTRA = { id: "idp-entra", state: "ready", display_name: "Contoso Entra", kind: "entra" } as const;
+const ENTRA = { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra" } as const;
 const ONLY_ENTRA = [PROVIDERS[0] as (typeof PROVIDERS)[number]];
 const ONLY_GOOGLE = [PROVIDERS[1] as (typeof PROVIDERS)[number]];
 
@@ -158,12 +158,12 @@ describe("the identity provider of Company SSO, in Event settings", () => {
     fireEvent.click(radio("Company SSO"));
 
     fireEvent.click(trigger());
-    const options = screen.getAllByRole("button", { name: /^Contoso / });
-    expect(options.map((option) => option.getAttribute("aria-label"))).toEqual(["Contoso Entra", "Contoso Google"]);
+    const options = screen.getAllByRole("button", { name: /^Cavelmoor / });
+    expect(options.map((option) => option.getAttribute("aria-label"))).toEqual(["Cavelmoor Entra", "Cavelmoor Google"]);
     expect(options.map((option) => option.querySelector("i")?.className)).toEqual(["ti ti-brand-azure", "ti ti-brand-google"]);
     fireEvent.click(options[1] as HTMLElement);
 
-    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Google");
+    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Google");
   });
 
   it("sends the method and the provider together in one request", async () => {
@@ -171,7 +171,7 @@ describe("the identity provider of Company SSO, in Event settings", () => {
     saved({});
 
     fireEvent.click(radio("Company SSO"));
-    pickProvider("Contoso Entra");
+    pickProvider("Cavelmoor Entra");
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { access_methods: ["sso"], sso_provider_id: "idp-entra", expected_sso_provider_id: null }));
@@ -183,7 +183,7 @@ describe("the identity provider of Company SSO, in Event settings", () => {
     saved({ sso_claim_name: "tid", sso_claim_values: ["aaa-111"] });
 
     fireEvent.click(radio("Company SSO"));
-    pickProvider("Contoso Entra");
+    pickProvider("Cavelmoor Entra");
     fireEvent.change(screen.getByLabelText("Claim name"), { target: { value: "tid" } });
     fireEvent.change(screen.getByLabelText("Allowed values"), { target: { value: "aaa-111" } });
     fireEvent.click(saveButton());
@@ -196,9 +196,9 @@ describe("the identity provider of Company SSO, in Event settings", () => {
 
   it("sends only the provider when only the provider changed", async () => {
     await renderPanel(ssoSettings());
-    saved({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Contoso Google", kind: "google" } });
+    saved({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Cavelmoor Google", kind: "google" } });
 
-    pickProvider("Contoso Google");
+    pickProvider("Cavelmoor Google");
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_provider_id: "idp-google", expected_sso_provider_id: "idp-entra" }));
@@ -206,19 +206,19 @@ describe("the identity provider of Company SSO, in Event settings", () => {
 
   it("takes the provider of the answer of a save, so that one that is turned off meanwhile is marked", async () => {
     await renderPanel(settings({ sso_providers: ONLY_ENTRA }));
-    saved({ sso_providers: ONLY_ENTRA, sso_provider_id: "idp-google", sso_provider: { id: "idp-google", state: "disabled", display_name: "Contoso Google", kind: "google" } });
+    saved({ sso_providers: ONLY_ENTRA, sso_provider_id: "idp-google", sso_provider: { id: "idp-google", state: "disabled", display_name: "Cavelmoor Google", kind: "google" } });
     fireEvent.click(radio("Company SSO"));
-    pickProvider("Contoso Entra");
+    pickProvider("Cavelmoor Entra");
     fireEvent.click(saveButton());
 
-    await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Google (turned off)"));
+    await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Google (turned off)"));
   });
 
   it("sends only the method when it is changed away from Company SSO, because the server clears the provider and the restriction", async () => {
     await renderPanel(ssoSettings({ sso_claim_name: "tid", sso_claim_values: ["aaa-111"] }));
     api.saveRegistrationSettings.mockResolvedValue(settings());
 
-    pickProvider("Contoso Google");
+    pickProvider("Cavelmoor Google");
     fireEvent.click(radio("Link"));
     fireEvent.click(saveButton());
 
@@ -229,27 +229,27 @@ describe("the identity provider of Company SSO, in Event settings", () => {
 
   it("changes nothing when the method that is chosen is pressed again: the provider and the claim in the form stay", async () => {
     await renderPanel(ssoSettings());
-    pickProvider("Contoso Google");
+    pickProvider("Cavelmoor Google");
     fireEvent.change(screen.getByLabelText("Claim name"), { target: { value: "tid" } });
 
     fireEvent.click(radio("Company SSO"));
 
-    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Google");
+    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Google");
     expect((screen.getByLabelText("Claim name") as HTMLInputElement).value).toBe("tid");
     // The same on a method that is only in the draft, with the provider that was picked for it.
     cleanup();
     await renderPanel(settings());
     fireEvent.click(radio("Company SSO"));
-    pickProvider("Contoso Entra");
+    pickProvider("Cavelmoor Entra");
     fireEvent.click(radio("Company SSO"));
-    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Entra");
+    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Entra");
   });
 
   it("empties the greyed picker and sends no provider after Link, Company SSO and Link again", async () => {
     await renderPanel(settings({ sso_providers: ONLY_ENTRA }));
 
     fireEvent.click(radio("Company SSO"));
-    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Entra");
+    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Entra");
     fireEvent.click(radio("Link"));
 
     expect(trigger().disabled).toBe(true);
@@ -264,7 +264,7 @@ describe("the identity provider of Company SSO, in Event settings", () => {
     fireEvent.click(radio("Link"));
     expect(trigger().getAttribute("aria-label")).toBe("Identity provider, none selected");
     fireEvent.click(radio("Company SSO"));
-    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Entra");
+    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Entra");
     expect(isOff(saveButton())).toBe(true);
 
     api.saveRegistrationSettings.mockResolvedValue(settings());
@@ -278,7 +278,7 @@ describe("the identity provider of Company SSO, in Event settings", () => {
 
     fireEvent.click(radio("Company SSO"));
 
-    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Entra");
+    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Entra");
     cleanup();
 
     await renderPanel(settings());
@@ -293,15 +293,15 @@ describe("the identity provider of Company SSO, in Event settings", () => {
     expect(noticeText()).toBe("Choose an identity provider. Until you do, the form stays closed.");
     expect(ssoCard().querySelector(".access-provider .at-notice--warning")).not.toBeNull();
 
-    pickProvider("Contoso Entra");
+    pickProvider("Cavelmoor Entra");
     expect(ssoCard().querySelector(".access-provider .at-notice")).toBeNull();
   });
 
   it("keeps a provider that was turned off in the list, marked, and says how to open the form again", async () => {
     await renderPanel(ssoSettings({ sso_providers: ONLY_GOOGLE, sso_provider: { ...ENTRA, state: "disabled" } as RegistrationSettingsDto["sso_provider"] }));
 
-    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Entra (turned off)");
-    expect(noticeText()).toBe("Contoso Entra is turned off, so the form stays closed. Choose another provider or turn it on under Identity.");
+    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Entra (turned off)");
+    expect(noticeText()).toBe("Cavelmoor Entra is turned off, so the form stays closed. Choose another provider or turn it on under Identity.");
     expect(ssoCard().querySelector(".access-provider .at-notice--warning")).not.toBeNull();
     expect(isOff(saveButton())).toBe(true);
   });
@@ -317,17 +317,17 @@ describe("the identity provider of Company SSO, in Event settings", () => {
     await renderPanel(ssoSettings());
     expect(noticeText()).not.toMatch(/sign in again/);
 
-    pickProvider("Contoso Google");
+    pickProvider("Cavelmoor Google");
 
     expect(noticeText()).toBe("Guests who are filling in the form will have to sign in again.");
-    pickProvider("Contoso Entra");
+    pickProvider("Cavelmoor Entra");
     expect(noticeText()).not.toMatch(/sign in again/);
   });
 
   it("does not warn about signing in again when Company SSO is chosen for the first time", async () => {
     await renderPanel(settings());
     fireEvent.click(radio("Company SSO"));
-    pickProvider("Contoso Entra");
+    pickProvider("Cavelmoor Entra");
 
     expect(noticeText()).not.toMatch(/sign in again/);
   });
@@ -335,12 +335,12 @@ describe("the identity provider of Company SSO, in Event settings", () => {
   it("takes the form back to what is saved with Reset, and sends nothing", async () => {
     await renderPanel(ssoSettings());
 
-    pickProvider("Contoso Google");
+    pickProvider("Cavelmoor Google");
     fireEvent.click(radio("Link"));
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
 
     expect(radio("Company SSO").getAttribute("aria-checked")).toBe("true");
-    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Entra");
+    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Entra");
     expect(api.saveRegistrationSettings).not.toHaveBeenCalled();
   });
 
@@ -348,7 +348,7 @@ describe("the identity provider of Company SSO, in Event settings", () => {
     await renderPanel(settings());
     api.saveRegistrationSettings.mockRejectedValue(new ApiError(422, "sso_provider_not_available"));
     fireEvent.click(radio("Company SSO"));
-    pickProvider("Contoso Entra");
+    pickProvider("Cavelmoor Entra");
     api.fetchRegistrationSettings.mockClear();
 
     fireEvent.click(saveButton());
@@ -359,9 +359,9 @@ describe("the identity provider of Company SSO, in Event settings", () => {
 
   it("sends the provider that was last read, not the one in the form, with every save", async () => {
     await renderPanel(ssoSettings());
-    saved({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Contoso Google", kind: "google" } });
+    saved({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Cavelmoor Google", kind: "google" } });
 
-    pickProvider("Contoso Google");
+    pickProvider("Cavelmoor Google");
     fireEvent.click(saveButton());
 
     await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_provider_id: "idp-google", expected_sso_provider_id: "idp-entra" }));
@@ -370,7 +370,7 @@ describe("the identity provider of Company SSO, in Event settings", () => {
   it("keeps sending the provider the form was made from when a later read finds another one, so the save is refused and not applied to it", async () => {
     await renderPanel(ssoSettings());
     // Somebody else moves the event to Google; a refused save reads the settings again.
-    api.fetchRegistrationSettings.mockResolvedValue(ssoSettings({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Contoso Google", kind: "google" } }));
+    api.fetchRegistrationSettings.mockResolvedValue(ssoSettings({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Cavelmoor Google", kind: "google" } }));
     api.saveRegistrationSettings.mockRejectedValueOnce(new ApiError(409, "registration_not_ready"));
     fireEvent.click(screen.getByRole("radio", { name: "Link" }));
     fireEvent.click(saveButton());
@@ -388,8 +388,8 @@ describe("the identity provider of Company SSO, in Event settings", () => {
 
   it("sends the provider of the answer of the last save as the one that was read", async () => {
     await renderPanel(ssoSettings());
-    saved({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Contoso Google", kind: "google" } });
-    pickProvider("Contoso Google");
+    saved({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Cavelmoor Google", kind: "google" } });
+    pickProvider("Cavelmoor Google");
     fireEvent.click(saveButton());
     await waitFor(() => expect(isOff(saveButton())).toBe(true));
     api.saveRegistrationSettings.mockClear();
@@ -408,12 +408,12 @@ describe("the identity provider of Company SSO, in Event settings", () => {
     fireEvent.change(screen.getByLabelText("Claim name"), { target: { value: "tid" } });
     fireEvent.change(screen.getByLabelText("Allowed values"), { target: { value: "a" } });
     api.fetchRegistrationSettings.mockClear();
-    api.fetchRegistrationSettings.mockResolvedValue(ssoSettings({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Contoso Google", kind: "google" } }));
+    api.fetchRegistrationSettings.mockResolvedValue(ssoSettings({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Cavelmoor Google", kind: "google" } }));
 
     fireEvent.click(saveButton());
 
     expect((await screen.findByRole("alert")).textContent).toBe("The identity provider of this event was changed meanwhile. Reload the page and check the restriction.");
-    await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Google"));
+    await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Google"));
     expect((screen.getByLabelText("Claim name") as HTMLInputElement).value).toBe("");
     expect(api.fetchRegistrationSettings).toHaveBeenCalledTimes(1);
     expect(api.saveRegistrationSettings).toHaveBeenCalledTimes(1);
@@ -429,7 +429,7 @@ describe("the identity provider of Company SSO, in Event settings", () => {
   });
 
   describe("when the provider was changed by somebody else, and the registration was changed too", () => {
-    const google = { id: "idp-google", display_name: "Contoso Google", kind: "google" as const };
+    const google = { id: "idp-google", display_name: "Cavelmoor Google", kind: "google" as const };
     async function refuseOnce(latest: Partial<RegistrationSettingsDto>) {
       await renderPanel(ssoSettings({ mode: "approval" }));
       fireEvent.click(toggle("Approve requests by hand"));
@@ -438,7 +438,7 @@ describe("the identity provider of Company SSO, in Event settings", () => {
       api.saveRegistrationSettings.mockRejectedValueOnce(new ApiError(409, "sso_provider_changed"));
       api.fetchRegistrationSettings.mockResolvedValue(ssoSettings({ sso_provider_id: google.id, sso_provider: { ...ENTRA, ...google }, ...latest }));
       fireEvent.click(saveButton());
-      await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Google"));
+      await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Google"));
       api.saveRegistrationSettings.mockClear();
       api.saveRegistrationSettings.mockResolvedValue(ssoSettings({ sso_provider_id: google.id }));
     }
@@ -477,14 +477,14 @@ describe("the identity provider of Company SSO, in Event settings", () => {
 
       fireEvent.click(saveButton());
 
-      await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Google"));
+      await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Google"));
       expect(toggle("Approve requests by hand").checked).toBe(false);
     });
   });
 
   it("shows what the newest read found, not an older read that answers last, when the provider changed twice in a row", async () => {
     await renderPanel(ssoSettings());
-    const google = ssoSettings({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Contoso Google", kind: "google" } });
+    const google = ssoSettings({ sso_provider_id: "idp-google", sso_provider: { ...ENTRA, id: "idp-google", display_name: "Cavelmoor Google", kind: "google" } });
     const older = deferred<RegistrationSettingsDto>();
     api.fetchRegistrationSettings.mockReset();
     api.fetchRegistrationSettings.mockReturnValueOnce(older.promise).mockResolvedValue(google);
@@ -496,10 +496,10 @@ describe("the identity provider of Company SSO, in Event settings", () => {
     await waitFor(() => expect(api.fetchRegistrationSettings).toHaveBeenCalledTimes(1));
     fireEvent.change(screen.getByLabelText("Claim name"), { target: { value: "tid2" } });
     fireEvent.click(saveButton());
-    await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Google"));
+    await waitFor(() => expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Google"));
     await act(async () => older.resolve(ssoSettings()));
 
-    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Contoso Google");
+    expect(trigger().getAttribute("aria-label")).toBe("Identity provider, Cavelmoor Google");
   });
 
   it("is told when the server refuses a change of the access method because registration is not ready, and reads the settings again", async () => {
