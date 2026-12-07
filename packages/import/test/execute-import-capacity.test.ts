@@ -9,6 +9,7 @@ import { assertTestDatabaseUrl } from "@admitto/db/test-db-guard";
 import { executeImportCommit, ImportCapacityExceededError, ImportStoppedError } from "../src/executeImportCommit.js";
 import { reclaimStaleImportJobs, parseImportJobStaleRunningMs } from "../src/reclaimStaleImportJobs.js";
 import type { StorageAdapter } from "@admitto/storage";
+import { SYNTHETIC_COMPANIES } from "@admitto/shared/synthetic-data";
 import type { ExecuteImportCommitParams } from "../src/executeImportCommit.js";
 
 const schema = `import_execute_capacity_${randomUUID().replaceAll("-", "")}`;
@@ -188,5 +189,47 @@ describe("import of the long text, date, phone and rule-bound fields of the regi
     expect(result.invalidCount).toBe(1);
     const row = await db.attendee.findFirstOrThrow({ where: { event_id: f.event.id, email: "types-update@example.com" } });
     expect(row.custom_data).toEqual({ plate: "123" });
+  });
+});
+
+describe("import of a company or a department over the limit (real migrated PostgreSQL)", () => {
+  const HEADER = "first_name,last_name,email,company,department";
+  // The admin API takes 200 characters. The catalog holds a value of exactly that length; one more is derived.
+  const atTheLimit = SYNTHETIC_COMPANIES.max200;
+  const overTheLimit = `${SYNTHETIC_COMPANIES.max200}x`;
+
+  it("creates the rows that fit and stores nothing of the rows that do not", async () => {
+    const f = await fixture(10);
+    const csv = [
+      HEADER,
+      `Ann,One,length-1@example.com,${atTheLimit},${atTheLimit}`,
+      `Bob,Two,length-2@example.com,${overTheLimit},`,
+      `Cy,Three,length-3@example.com,,${overTheLimit}`,
+    ].join("\n");
+
+    const result = await executeImportCommit(db, { ...f.params, csv });
+
+    expect(result).toMatchObject({ created: 1, invalidCount: 2 });
+    expect(result.invalidRows.map((row) => row.reason)).toEqual([
+      "Company is longer than 200 characters",
+      "Department is longer than 200 characters",
+    ]);
+    const stored = await db.attendee.findMany({ where: { event_id: f.event.id } });
+    expect(stored.map((a) => a.email)).toEqual(["length-1@example.com"]);
+    expect(stored[0]).toMatchObject({ company: atTheLimit, department: atTheLimit });
+  });
+
+  it("leaves an existing attendee as it is when the overwriting row's company is too long", async () => {
+    const f = await fixture(10);
+    await db.attendee.create({
+      data: { event_id: f.event.id, email: "length-update@example.com", name: "Up Date", company: SYNTHETIC_COMPANIES.oneWord },
+    });
+    const csv = [HEADER, `Up,Date,length-update@example.com,${overTheLimit},`].join("\n");
+
+    const result = await executeImportCommit(db, { ...f.params, csv, overwrite: true });
+
+    expect(result).toMatchObject({ updated: 0, invalidCount: 1 });
+    const row = await db.attendee.findFirstOrThrow({ where: { event_id: f.event.id, email: "length-update@example.com" } });
+    expect(row.company).toBe(SYNTHETIC_COMPANIES.oneWord);
   });
 });

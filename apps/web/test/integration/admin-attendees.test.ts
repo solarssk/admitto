@@ -40,6 +40,7 @@ import {
 import { createRateLimitStore, InMemoryRateLimitStore } from "../../src/rate-limit/index.js";
 import { CAPACITY_EXCLUDED_STATUSES } from "../../src/admin/event-capacity.js";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
+import { SYNTHETIC_COMPANIES } from "@admitto/shared/synthetic-data";
 import { sessionCookieFor } from "../helpers/session-cookie.js";
 import { seedOrgAndEvent, createAdminAndOp } from "../helpers/seed-org-and-event.js";
 import { walletSnapshot } from "../helpers/wallet-snapshot.js";
@@ -6513,6 +6514,73 @@ describe("PATCH /api/admin/events/:eventId/attendees/:id", () => {
     expect(cd.company).toBe("New Admin Co");
   });
 
+  describe("a company or a department over 200 characters", () => {
+    const ATT_LONG = "att-admin-over-limit";
+    // The catalog holds a value of exactly 200 characters; one more is derived.
+    const atTheLimit = SYNTHETIC_COMPANIES.max200;
+    const overTheLimit = `${SYNTHETIC_COMPANIES.max200}x`;
+
+    beforeEach(async () => {
+      // What a file import stored before it checked the length.
+      await prisma.attendee.create({
+        data: {
+          id: ATT_LONG,
+          event_id: EVENT_A,
+          email: "over-limit@example.com",
+          name: "Over Limit",
+          first_name: "Over",
+          last_name: "Limit",
+          company: overTheLimit,
+          department: overTheLimit,
+        },
+      });
+    });
+
+    afterEach(async () => {
+      await prisma.attendee.deleteMany({ where: { id: ATT_LONG } });
+    });
+
+    async function patchLong(body: Record<string, unknown>): Promise<Response> {
+      return app.request(`/api/admin/events/${EVENT_A}/attendees/${ATT_LONG}`, {
+        method: "PATCH",
+        headers: { Cookie: adminCookie, ...sameOrigin, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, expected_updated_at: await currentUpdatedAt(ATT_LONG) }),
+      });
+    }
+
+    it("still lets staff edit the attendee when the edit leaves the long values alone", async () => {
+      const res = await patchLong({ first_name: "Renamed" });
+
+      expect(res.status).toBe(200);
+      const row = await prisma.attendee.findUniqueOrThrow({ where: { id: ATT_LONG } });
+      expect(row).toMatchObject({ first_name: "Renamed", company: overTheLimit, department: overTheLimit });
+    });
+
+    it("refuses an edit that keeps a company or a department over the limit, and changes nothing", async () => {
+      for (const body of [{ company: overTheLimit }, { department: overTheLimit }]) {
+        const res = await patchLong(body);
+        expect(res.status).toBe(400);
+        expect(await res.json()).toEqual({ error: "validation_failed" });
+      }
+      const row = await prisma.attendee.findUniqueOrThrow({ where: { id: ATT_LONG } });
+      expect(row).toMatchObject({ company: overTheLimit, department: overTheLimit });
+    });
+
+    it("takes a company and a department cut to exactly 200 characters", async () => {
+      const res = await patchLong({ company: atTheLimit, department: atTheLimit });
+
+      expect(res.status).toBe(200);
+      const row = await prisma.attendee.findUniqueOrThrow({ where: { id: ATT_LONG } });
+      expect(row).toMatchObject({ company: atTheLimit, department: atTheLimit });
+    });
+
+    it("counts an emoji as one character, the way the import does", async () => {
+      const rocket = "\u{1F680}";
+      expect((await patchLong({ company: rocket.repeat(201) })).status).toBe(400);
+      expect((await patchLong({ company: rocket.repeat(200) })).status).toBe(200);
+    });
+  });
+
   it("returns 409 stale_write when expected_updated_at is stale", async () => {
     const staleUpdatedAt = await currentUpdatedAt(ATT_A2);
 
@@ -11024,6 +11092,22 @@ describe("POST /api/admin/events/:eventId/attendees/bulk-set-field", () => {
       body: "{not json",
     });
     expect(malformed.status).toBe(400);
+  });
+
+  it("refuses a value over 200 characters for a company or a department, and takes one of exactly 200", async () => {
+    const id = "att-bulk-setfield-length";
+    await seedSetField(id, { company: null });
+
+    const atTheLimit = SYNTHETIC_COMPANIES.max200;
+    const overTheLimit = `${SYNTHETIC_COMPANIES.max200}x`;
+
+    for (const field of ["company", "department"] as const) {
+      expect((await postBulkSetField(EVENT_A, { attendeeIds: [id], field, value: overTheLimit })).status).toBe(400);
+    }
+    const fits = await postBulkSetField(EVENT_A, { attendeeIds: [id], field: "company", value: atTheLimit });
+
+    expect(fits.status).toBe(200);
+    expect((await prisma.attendee.findUniqueOrThrow({ where: { id } })).company).toBe(atTheLimit);
   });
 
   it("silently ignores an id from a different event instead of failing the whole request", async () => {

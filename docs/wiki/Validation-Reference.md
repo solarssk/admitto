@@ -158,6 +158,7 @@ Restoring a revoked attendee checks the event's capacity limit again, the same a
 | A CSV file that is not valid UTF-8 is read as Windows-1250 | A warning in the preview: "This file is not saved as UTF-8, so Admitto read it as Windows-1250. Check that names with accented letters look right in the sample rows. If they do not, save the file as CSV UTF-8 and upload it again." |
 | Up to 50,000 data rows per file | "File exceeds the row limit. Split the file and import in parts." |
 | A row needs a first name, a last name and a valid, non-empty email | "Both first_name and last_name are required." / "Missing email." / "Invalid email: ..." |
+| A company or a department can have up to 200 characters, the same as when you add or edit an attendee. A longer one fails that row, not the whole import | "Company is longer than 200 characters." / "Department is longer than 200 characters." |
 | The same email, agency ID or QR payload can't appear twice **within one file** | "Duplicate email in file: ..." (and similarly for the others) |
 | An unrecognised ticket type, or a custom-field answer that does not fit its field's type or format rules, fails that row, not the whole import | "Unknown ticket type: ..." / "Invalid value for {field} (expected one of: ...)" / "Invalid value for {field} (expected a date as YYYY-MM-DD)" |
 | In an XLSX file, a date or date and time cell is read as the date it shows. In a CSV file, write a date as `YYYY-MM-DD` and a date and time as `YYYY-MM-DDTHH:mm` | No message. This is by design |
