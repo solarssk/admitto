@@ -8,8 +8,8 @@ const SAMPLE_RESULTS: GeocodingResult[] = [
 ];
 
 const SAMPLE_REVERSE: GeocodingResult = {
-  name: "Marywilska 62",
-  formatted_address: "Polska, Warszawa — Marywilska 62",
+  name: "Żwirowa 8",
+  formatted_address: "Polska, Warszawa — Żwirowa 8",
   latitude: 52.3,
   longitude: 21.05,
   provider: "nominatim",
