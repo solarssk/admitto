@@ -83,7 +83,7 @@ export const SYNTHETIC_VENUES = {
   congressCentre: "Mossgate Congress Centre",
   exhibitionHall: "Orrinsgate Exhibition Hall",
   arena: "Valdrenn Arena",
-  gallery: "Wrzosowe Tarasy",
+  gallery: "Szafirowe Zakątki",
 } as const;
 
 export const SYNTHETIC_EVENTS = {

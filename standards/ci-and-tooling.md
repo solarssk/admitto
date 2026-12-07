@@ -49,7 +49,8 @@ Read when a change touches CI workflows, SonarCloud, ESLint, Vitest, workspace p
 - Take names from `@admitto/shared/synthetic-data`: companies, departments, people, venues and events, each keyed by a shape (one letter, 100 and 200 characters, quotes, a leading `=`, other scripts). `it.each(Object.entries(...))` puts the shape in the test title. Add a shape to the catalog rather than a one-off name.
 - Microsoft's own fictional sample names (Contoso, Fabrikam, Northwind) are fine too.
 - Anything you invent yourself needs a web search first. A name that looks invented can be a real brand or event.
-- Addresses use `example.com`, `example.org`, `example.net` or a subdomain of them. `packages/shared/test/fixtureAddresses.test.ts` fails on a real-looking domain in a test, end-to-end or seed file.
+- Email addresses and URLs use `example.com`, `example.org`, `example.net` or a subdomain of them. A service the code really calls (a sign-in provider, map tiles, a webhook) is listed with its reason in `SERVICE_HOSTS` of `packages/shared/test/fixtureAddresses.test.ts`, which fails on any other real-looking host in a test, end-to-end or seed file.
+- A street, a postcode and a phone number are invented too. A real address stays recognisable after the name beside it is replaced, so replace both.
 - Never copy a company, name or address from a real event, customer or acquaintance into a fixture, a comment, a screenshot or a pull request.
 
 **Integration tests sharing a package's `*_test` database run one file at a time.** Their configs set `fileParallelism: false`.

@@ -1028,7 +1028,7 @@ describe("UserEditModal sign-in security", () => {
           user_id: "usr-1",
           user_email: "staff@example.com",
           user_display_name: "Staff User",
-          ip: "81.190.22.4",
+          ip: "203.0.113.4",
           country: { kind: "resolved", countryCode: "DE" },
           metadata: null,
           created_at: "2026-01-01T00:00:00.000Z",
@@ -1047,7 +1047,7 @@ describe("UserEditModal sign-in security", () => {
       );
     });
     expect(await screen.findByText("Recent logins")).toBeTruthy();
-    expect(screen.getByText("81.190.22.4")).toBeTruthy();
+    expect(screen.getByText("203.0.113.4")).toBeTruthy();
   });
 
   it("says that the recent logins could not be loaded, with a Retry, instead of claiming there were none or sticking on a placeholder", async () => {
