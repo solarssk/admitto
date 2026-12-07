@@ -89,7 +89,11 @@ The rules below follow from that.
 - `pass_voided` re-reads the pass through the same reconciliation.
 - **200** means dealt with, including "not ours" and "already inactive".
 - **503** means the re-read could not be completed (a provider error, or a no-match that survived the retry), so PassCreator redelivers.
-- 503 also answers a report that the provider genuinely gives as voided, but that falls inside the consistency window right after Admitto's own last Void or Restore (`suppressedByRecentCommand`). It might be a stale search-index read of the state from before that command, or a second, real void landing in the same window. The two are indistinguishable from timestamps alone. So it is answered like an inconclusive read rather than acknowledged. Acknowledging it would lose a real void forever on an archived or switched-off event.
+- 503 also answers a report that the provider genuinely gives as voided, but that falls inside the consistency window right after Admitto's own last Void or Restore (`suppressedByRecentCommand`).
+  - It might be a stale search-index read of the state from before that command, or a second, real void landing in the same window.
+  - The two are indistinguishable from timestamps alone.
+  - So it is answered like an inconclusive read rather than acknowledged.
+  - Acknowledging it would lose a real void forever on an archived or switched-off event.
 - Registration webhooks only ever update counts.
 - `expired` is irreversible. The public Add-to-Wallet flow never tries to recreate or recover it, because PassCreator's own duplicate-rejection would recover into a false "active" without ever clearing the provider-side expiration. The admin UI offers only Delete wallet pass and Remove from provider for it, never Restore.
 - The receiver resolves the provider from the event's credentials alone, not the wallet master switch. Switching Wallet off does not unsubscribe the hooks, so deliveries for existing passes keep arriving.

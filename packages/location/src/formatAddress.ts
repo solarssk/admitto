@@ -2,7 +2,7 @@
  * callers pass whatever the provider returned; missing fields fall through to a shorter
  * label or an empty string rather than inventing placeholders. */
 export interface CompactAddressParts {
-  /** Localized POI / venue name when the match is a named place (e.g. "Złote Tarasy"). */
+  /** Localized POI / venue name when the match is a named place (e.g. "Szafirowe Zakątki"). */
   name?: string | null;
   housenumber?: string | null;
   street?: string | null;
@@ -19,7 +19,7 @@ function clean(value: string | null | undefined): string | null {
   return trimmed;
 }
 
-/** "Marywilska 62" (street before number — common European order) or just the street / number. */
+/** "Żwirowa 8" (street before number — common European order) or just the street / number. */
 export function formatStreetLine(parts: Pick<CompactAddressParts, "street" | "housenumber">): string | null {
   const street = clean(parts.street);
   const housenumber = clean(parts.housenumber);
@@ -29,8 +29,8 @@ export function formatStreetLine(parts: Pick<CompactAddressParts, "street" | "ho
 
 /**
  * Compact display address for the Location tab:
- * - Named place: `Country, City - Name` (e.g. "Polska, Warszawa - Złote Tarasy")
- * - Bare street: `Country, City - Street Number` (e.g. "Polska, Warszawa - Marywilska 62")
+ * - Named place: `Country, City - Name` (e.g. "Polska, Warszawa - Szafirowe Zakątki")
+ * - Bare street: `Country, City - Street Number` (e.g. "Polska, Warszawa - Żwirowa 8")
  * - Fallback: first two comma-separated segments of `label`, or the whole label if short
  *
  * A spaced hyphen separates the place/street from the locality so a hyphen inside a street
