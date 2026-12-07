@@ -22,12 +22,12 @@ export const EMPTY_ADDRESS_COMPONENTS: AddressComponents = {
 
 const COMPONENT_MAX_LENGTH = 200;
 
-/** PL `00-120`, generic 4–6 digit, UK-ish outward codes — enough for Nominatim labels. */
+/** PL `00-731`, generic 4–6 digit, UK-ish outward codes — enough for Nominatim labels. */
 const POSTCODE_RE = /^(?:\d{2}-\d{3}|\d{4,6}|[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})$/i;
 const REGION_RE = /województwo|voivodeship|province|canton|oblast|région|region\b|state of/i;
 /** Standalone house-number token: `12`, `12A`, `12/14`, `1-3`. */
 const HOUSE_NUMBER_RE = /^(?:\d+[a-zA-Z]?|\d+[a-zA-Z]?[/-]\d+[a-zA-Z]?)$/;
-/** "Wybrzeże Szczecińskie 1" - number glued to the street name in one Nominatim segment. The
+/** "Nabrzeże Żeglarskie 1" - number glued to the street name in one Nominatim segment. The
  * trailing number is the same grammar as {@link HOUSE_NUMBER_RE}, written as an optional group
  * here - change one, change the other. */
 // Anchored, so it has a single start position: the unsafe-regex heuristic flags the `.*\S\s+` shape,
@@ -126,7 +126,7 @@ export function preferNumberedStreet(
  * Best-effort parse of a Nominatim comma-separated `label` when GeocodeJSON omits structured
  * street/city fields (common for amenity POIs that only carry `name` + hierarchical label).
  *
- * Example: "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, Polska"
+ * Example: "Szafirowe Zakątki, 24, Łąkowa, Śródmieście, Warszawa, województwo mazowieckie, Polska"
  */
 export function addressComponentsFromNominatimLabel(
   label: string,

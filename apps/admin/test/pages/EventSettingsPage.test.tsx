@@ -1900,7 +1900,7 @@ describe("EventSettingsPage tabs", () => {
       venue_entrance_door: "Door 3",
       venue_entrance_gate: "Gate B",
       venue_entrance_portal: "North Portal",
-      venue_phone_number: "+91 80 4252 1000",
+      venue_phone_number: "+44 20 7946 0958",
       venue_place_id: "I4CCAB9B9CD77B6BA",
       venue_open_time: "08:00",
       venue_close_time: "23:00",
@@ -1952,7 +1952,7 @@ describe("EventSettingsPage tabs", () => {
     await waitFor(() => expect(hoverTooltipOf("Entrance gate").textContent).toBe("Gate B"));
     await waitFor(() => expect(hoverTooltipOf("Entrance portal").textContent).toBe("North Portal"));
     await waitFor(() =>
-      expect(hoverTooltipOf("Venue phone number").textContent).toBe("+91 80 4252 1000"),
+      expect(hoverTooltipOf("Venue phone number").textContent).toBe("+44 20 7946 0958"),
     );
     await waitFor(() =>
       expect(hoverTooltipOf("Venue place ID").textContent).toBe("I4CCAB9B9CD77B6BA"),

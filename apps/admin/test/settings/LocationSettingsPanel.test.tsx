@@ -144,8 +144,8 @@ function searchResult(overrides: Partial<GeocodingResultDto> = {}): GeocodingRes
   return {
     name: "10 Quillgate Street",
     formatted_address: "10 Quillgate Street, London",
-    latitude: 51.5034,
-    longitude: -0.1276,
+    latitude: 51.5100,
+    longitude: -0.1300,
     provider: "nominatim",
     ...overrides,
   };
@@ -530,8 +530,8 @@ describe("LocationSettingsPanel — venue search", () => {
       ...EMPTY_LOCATION,
       venue_name: "10 Quillgate Street",
       formatted_address: "10 Quillgate Street, London",
-      latitude: 51.5034,
-      longitude: -0.1276,
+      latitude: 51.5100,
+      longitude: -0.1300,
       geocoding_provider: "nominatim",
     });
     renderPanel();
@@ -543,7 +543,7 @@ describe("LocationSettingsPanel — venue search", () => {
 
     expect(await screen.findByDisplayValue("10 Quillgate Street")).toBeTruthy();
     expect(await screen.findByText("From OpenStreetMap")).toBeTruthy();
-    expect(await screen.findByText("51.50340, -0.12760")).toBeTruthy();
+    expect(await screen.findByText("51.51000, -0.13000")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -553,8 +553,8 @@ describe("LocationSettingsPanel — venue search", () => {
         expect.objectContaining({
           venue_name: "10 Quillgate Street",
           formatted_address: "10 Quillgate Street, London",
-          latitude: 51.5034,
-          longitude: -0.1276,
+          latitude: 51.5100,
+          longitude: -0.1300,
           geocoding_provider: "nominatim",
           address_components: {
             object_name: "10 Quillgate Street",
@@ -731,8 +731,8 @@ describe("LocationSettingsPanel — venue search", () => {
       ...EMPTY_LOCATION,
       venue_name: "10 Quillgate Street",
       formatted_address: "10 Quillgate Street, London",
-      latitude: 51.5034,
-      longitude: -0.1276,
+      latitude: 51.5100,
+      longitude: -0.1300,
       geocoding_provider: "nominatim",
     });
     renderPanel();
@@ -742,7 +742,7 @@ describe("LocationSettingsPanel — venue search", () => {
     fireEvent.click(await screen.findByRole("button", { name: /10 Quillgate Street/ }));
 
     expect(await screen.findByDisplayValue("10 Quillgate Street")).toBeTruthy();
-    expect(await screen.findByText("51.50340, -0.12760")).toBeTruthy();
+    expect(await screen.findByText("51.51000, -0.13000")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
@@ -750,8 +750,8 @@ describe("LocationSettingsPanel — venue search", () => {
         "evt-1",
         expect.objectContaining({
           venue_name: "10 Quillgate Street",
-          latitude: 51.5034,
-          longitude: -0.1276,
+          latitude: 51.5100,
+          longitude: -0.1300,
           geocoding_provider: "nominatim",
         }),
       ),
@@ -1439,7 +1439,7 @@ describe("LocationSettingsPanel — editable fields", () => {
       venue_entrance_door: "Door 3",
       venue_entrance_gate: "Gate B",
       venue_entrance_portal: "North Portal",
-      venue_phone_number: "+91 80 4252 1000",
+      venue_phone_number: "+44 20 7946 0958",
       venue_place_id: "I4CCAB9B9CD77B6BA",
     });
     renderPanel();
@@ -1450,7 +1450,7 @@ describe("LocationSettingsPanel — editable fields", () => {
     fireEvent.change(screen.getByLabelText("Entrance gate"), { target: { value: "Gate B" } });
     fireEvent.change(screen.getByLabelText("Entrance portal"), { target: { value: "North Portal" } });
     fireEvent.change(screen.getByLabelText("Venue phone number"), {
-      target: { value: "+91 80 4252 1000" },
+      target: { value: "+44 20 7946 0958" },
     });
     fireEvent.change(screen.getByLabelText("Venue Place ID"), {
       target: { value: "I4CCAB9B9CD77B6BA" },
@@ -1464,7 +1464,7 @@ describe("LocationSettingsPanel — editable fields", () => {
         venue_entrance_door: "Door 3",
         venue_entrance_gate: "Gate B",
         venue_entrance_portal: "North Portal",
-        venue_phone_number: "+91 80 4252 1000",
+        venue_phone_number: "+44 20 7946 0958",
         venue_place_id: "I4CCAB9B9CD77B6BA",
       }),
     );

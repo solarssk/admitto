@@ -22,8 +22,8 @@ function makeResult(overrides: Partial<GeocodingResultDto> = {}): GeocodingResul
   return {
     name: "10 Quillgate Street",
     formatted_address: "10 Quillgate Street, London",
-    latitude: 51.5034,
-    longitude: -0.1276,
+    latitude: 51.5100,
+    longitude: -0.1300,
     provider: "nominatim",
     ...overrides,
   };

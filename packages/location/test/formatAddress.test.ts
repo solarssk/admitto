@@ -8,12 +8,12 @@ import {
 
 describe("formatStreetLine", () => {
   it("joins street and housenumber in European order", () => {
-    expect(formatStreetLine({ street: "Marywilska", housenumber: "62" })).toBe("Marywilska 62");
+    expect(formatStreetLine({ street: "Żwirowa", housenumber: "8" })).toBe("Żwirowa 8");
   });
 
   it("returns whichever side is present alone", () => {
-    expect(formatStreetLine({ street: "Marywilska" })).toBe("Marywilska");
-    expect(formatStreetLine({ housenumber: "62" })).toBe("62");
+    expect(formatStreetLine({ street: "Żwirowa" })).toBe("Żwirowa");
+    expect(formatStreetLine({ housenumber: "8" })).toBe("8");
   });
 });
 
@@ -21,34 +21,34 @@ describe("formatCompactAddress", () => {
   it("formats a named POI as Country, City - Name", () => {
     expect(
       formatCompactAddress({
-        name: "Wrzosowe Tarasy",
-        street: "Złota",
-        housenumber: "59",
+        name: "Szafirowe Zakątki",
+        street: "Łąkowa",
+        housenumber: "24",
         city: "Warszawa",
         country: "Polska",
-        label: "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, 00-120, Polska",
+        label: "Szafirowe Zakątki, 24, Łąkowa, Śródmieście, Warszawa, województwo mazowieckie, 00-731, Polska",
       }),
-    ).toBe("Polska, Warszawa - Wrzosowe Tarasy");
+    ).toBe("Polska, Warszawa - Szafirowe Zakątki");
   });
 
   it("formats a bare street address as Country, City - Street Number", () => {
     expect(
       formatCompactAddress({
-        street: "Marywilska",
-        housenumber: "62",
+        street: "Żwirowa",
+        housenumber: "8",
         city: "Warszawa",
         country: "Polska",
-        label: "62, Marywilska, Żerań, Białołęka, Warszawa, województwo mazowieckie, 03-042, Polska",
+        label: "8, Żwirowa, Kawęczyn, Rembertów, Warszawa, województwo mazowieckie, 04-379, Polska",
       }),
-    ).toBe("Polska, Warszawa - Marywilska 62");
+    ).toBe("Polska, Warszawa - Żwirowa 8");
   });
 
   it("falls back to the first two label segments when structured fields are missing", () => {
     expect(
       formatCompactAddress({
-        label: "62, Marywilska, Żerań Wschodni, Żerań, Białołęka, Warszawa, Polska",
+        label: "8, Żwirowa, Kawęczyn Zachodni, Kawęczyn, Rembertów, Warszawa, Polska",
       }),
-    ).toBe("62, Marywilska");
+    ).toBe("8, Żwirowa");
   });
 
   it.each([
@@ -75,14 +75,14 @@ describe("formatDirectionsAddress", () => {
   it("prefers street + locality over the POI name", () => {
     expect(
       formatDirectionsAddress({
-        name: "Larkspur Grand Bangalore Hotel at Mossgate Gateway",
-        street: "Dr. Rajkumar Road",
-        housenumber: "26/1",
-        postcode: "560055",
+        name: "Larkspur Suites at Mossgate Court",
+        street: "Dr. Sunil Raman Road",
+        housenumber: "14/2",
+        postcode: "560034",
         city: "Bengaluru",
         country: "India",
       }),
-    ).toBe("Dr. Rajkumar Road 26/1, 560055 Bengaluru, India");
+    ).toBe("Dr. Sunil Raman Road 14/2, 560034 Bengaluru, India");
   });
 
   it("falls back to compact address when there is no street line", () => {
@@ -121,14 +121,14 @@ describe("formatDirectionsAddress", () => {
 
 describe("formatVenueName", () => {
   it("prefers the POI name", () => {
-    expect(formatVenueName({ name: "Wrzosowe Tarasy", street: "Złota", housenumber: "59" })).toBe(
-      "Wrzosowe Tarasy",
+    expect(formatVenueName({ name: "Szafirowe Zakątki", street: "Łąkowa", housenumber: "24" })).toBe(
+      "Szafirowe Zakątki",
     );
   });
 
   it("uses street+number when there is no POI name", () => {
-    expect(formatVenueName({ street: "Marywilska", housenumber: "62", city: "Warszawa" })).toBe(
-      "Marywilska 62",
+    expect(formatVenueName({ street: "Żwirowa", housenumber: "8", city: "Warszawa" })).toBe(
+      "Żwirowa 8",
     );
   });
 

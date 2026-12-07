@@ -14,13 +14,13 @@ describe("normalizeEventLocationInput", () => {
   it("trims text fields and passes through valid values", () => {
     const result = normalizeEventLocationInput({
       venue_name: "  Mossgate Congress Centre  ",
-      formatted_address: "  Mossgate, ul. Marii Konopnickiej 17  ",
+      formatted_address: "  Mossgate, ul. Pogodna 9  ",
       directions_text: "  Enter via gate B  ",
       accessibility_text: "  Step-free access  ",
     });
     expect(result).toEqual({
       venue_name: "Mossgate Congress Centre",
-      formatted_address: "Mossgate, ul. Marii Konopnickiej 17",
+      formatted_address: "Mossgate, ul. Pogodna 9",
       directions_text: "Enter via gate B",
       accessibility_text: "Step-free access",
     });

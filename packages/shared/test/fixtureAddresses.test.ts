@@ -5,11 +5,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * A fixture never holds the mail domain of a real organisation. An address in a test, an end-to-end spec, a seed or a data file (CSV,
+ * A fixture never holds the mail domain or the web host of a real organisation. An address in a test, an end-to-end spec, a seed or a data file (CSV,
  * JSON, SQL) uses a reserved domain (`example.com`, `example.org`, `example.net`, their subdomains, a name ending in `.test` or `.invalid`), so no fixture
- * names a company that could object and none could ever send a mail to one. This test reads those files the way `time-look.test.ts`
- * in the admin reads the stylesheets, as text: an address that a test assembles in code is out of its reach. The invented names to
- * use instead are in `syntheticData.ts`.
+ * names a company that could object and none could ever send a mail to one. A URL does the same, or names a service that Admitto itself
+ * calls (`SERVICE_HOSTS`). This test reads those files the way `time-look.test.ts` in the admin reads the stylesheets, as text: an address
+ * or a URL that a test assembles in code is out of its reach. The invented names to use instead are in `syntheticData.ts`.
  */
 
 const THIS_FILE = fileURLToPath(import.meta.url);
@@ -27,6 +27,40 @@ const ALLOWED: Readonly<Record<string, string>> = {
 /** Single addresses that are the case under test, wherever they stand. Each one says why; one that no file holds any more fails the second test. */
 const ALLOWED_ADDRESSES: ReadonlyMap<string, string> = new Map([
   ["sender@example.co", "the mail form must accept a two-character top level, and no reserved name has one"],
+]);
+
+/**
+ * The hosts of services that Admitto itself calls or links to. A URL in a fixture may point at one, because the code under test does.
+ * Each one says what for, and covers its subdomains; one that no fixture uses any more fails the third test of "the URLs in fixtures".
+ */
+const SERVICE_HOSTS: Readonly<Record<string, string>> = {
+  "google.com": "Google sign-in and Maps links",
+  "googleapis.com": "Google sign-in and APIs",
+  "goo.gl": "short Google Maps links",
+  "microsoft.com": "Microsoft Graph and sign-in claims",
+  "microsoftonline.com": "Microsoft Entra sign-in",
+  "windows.net": "Microsoft token issuer",
+  "azure.com": "Power Automate and Azure webhooks",
+  "cloudflare.com": "Cloudflare Turnstile and the page security policy",
+  "cloudflareaccess.com": "Cloudflare Access sign-in",
+  "cloudflareinsights.com": "Cloudflare beacon in the page security policy",
+  "open-meteo.com": "weather forecast",
+  "met.no": "weather forecast",
+  "openstreetmap.org": "Nominatim search and map tiles",
+  "carto.com": "map tiles",
+  "cartocdn.com": "map tiles",
+  "apple.com": "Apple Maps links",
+  "github.com": "GitHub API in the repository scripts",
+  "slack.com": "Slack webhooks",
+  "discord.com": "Discord webhooks",
+  "jsdelivr.net": "a CDN origin in the page security policy",
+  "w3.org": "an XML namespace",
+  "openxmlformats.org": "an XLSX namespace",
+};
+
+/** Single hosts that are neither reserved nor a service. Each one says why; one that no file holds any more fails the same test. */
+const ALLOWED_HOSTS: ReadonlyMap<string, string> = new Map([
+  ["auth.example.lan", "the private-network example of SSO_PRIVATE_DESTINATION_ALLOWLIST in .env.example; .lan is not a delegated top level"],
 ]);
 
 /** The names RFC 2606 keeps for examples. Each one, and every subdomain of it, belongs to no organisation. */
@@ -107,6 +141,44 @@ function unreservedIn(text: string): Array<[number, string]> {
 function unreservedAddresses(file: string): string[] {
   const name = relative(ROOT, file).replaceAll("\\", "/");
   return unreservedIn(readFileSync(file, "utf8")).map(([line, address]) => `${name}:${line} ${address}`);
+}
+
+/** The host of a URL, behind a scheme and an optional login: `https://host`, `https://user:secret@host:8443/path`. A host that a template cuts short (`https://${host}`) does not match. */
+const URL_HOST = /\b[a-z][a-z0-9+.-]*:\/\/(?:[^\s/@'"`]*@)?([a-z0-9][a-z0-9._-]*)/gi;
+
+/** A host that a sentence or a template cuts short ends in a dot or a hyphen (`tickets.example.com.`, `forecast-${id}`); neither belongs to the name. */
+function withoutTrailingDotsAndHyphens(host: string): string {
+  let end = host.length;
+  while (end > 0 && (host.charAt(end - 1) === "." || host.charAt(end - 1) === "-")) end -= 1;
+  return host.slice(0, end);
+}
+
+function isServiceHost(host: string): boolean {
+  return Object.keys(SERVICE_HOSTS).some((service) => host === service || host.endsWith(`.${service}`));
+}
+
+/** True for a host that names no organisation: a single word (`localhost`, `app`), an IP number, a reserved domain, a service of Admitto or a listed host. */
+function isAllowedHost(host: string): boolean {
+  if (!host.includes(".") || /^[\d.]+$/.test(host)) return true;
+  return isReservedDomain(host) || ALLOWED_HOSTS.has(host) || isServiceHost(host);
+}
+
+/** Every URL host in a text, as `[line, host]`. */
+function hostsIn(text: string): Array<[number, string]> {
+  return text.split("\n").flatMap((line, index) =>
+    [...line.matchAll(URL_HOST)].map((match): [number, string] => [index + 1, withoutTrailingDotsAndHyphens(match[1]!.toLowerCase())]),
+  );
+}
+
+/** Every URL host in a text that no organisation owns and no service of Admitto uses, as `[line, host]`. */
+function unlistedHostsIn(text: string): Array<[number, string]> {
+  return hostsIn(text).filter(([, host]) => !isAllowedHost(host));
+}
+
+/** Every such host in a file, as `file:line host`. */
+function unlistedHosts(file: string): string[] {
+  const name = relative(ROOT, file).replaceAll("\\", "/");
+  return unlistedHostsIn(readFileSync(file, "utf8")).map(([line, host]) => `${name}:${line} ${host}`);
 }
 
 describe("the addresses in fixtures", () => {
@@ -244,5 +316,57 @@ describe("the files it reads", () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the URLs in fixtures", () => {
+  const FILES = fixtureFiles();
+
+  it("point at a reserved domain or at a service of Admitto, except where a host is listed with a reason", () => {
+    expect(
+      FILES.flatMap(unlistedHosts),
+      "Use a host at example.com, example.org or example.net (a subdomain is fine). A service that Admitto itself calls goes into SERVICE_HOSTS with what it is for.",
+    ).toEqual([]);
+  });
+
+  it("are the only reason for each listed service and host", () => {
+    const hosts = FILES.filter((file) => file !== THIS_FILE).flatMap((file) => hostsIn(readFileSync(file, "utf8")).map(([, host]) => host));
+    const unusedServices = Object.keys(SERVICE_HOSTS).filter((service) => !hosts.some((host) => host === service || host.endsWith(`.${service}`)));
+    expect(unusedServices, "No fixture uses these services any more: take them out of SERVICE_HOSTS.").toEqual([]);
+    const unusedHosts = [...ALLOWED_HOSTS.keys()].filter((host) => !hosts.includes(host));
+    expect(unusedHosts, "No fixture holds these hosts any more: take them out of ALLOWED_HOSTS.").toEqual([]);
+  });
+});
+
+/** `https://host`, assembled here so that this file holds no URL with a real-looking host of its own. */
+const url = (host: string, rest = "/") => `https://${host}${rest}`;
+
+describe("the URL hosts it finds", () => {
+  it("finds a real-looking host, also behind a login, a port or another scheme", () => {
+    const text = [url("realcompany.com"), `https://${"user:secret"}@${"mail.partner.io"}/`, url("cdn.partner.io:8443", "/x.js"), `wss://${"push.partner.io"}`].join("\n");
+    expect(unlistedHostsIn(text)).toEqual([
+      [1, "realcompany.com"],
+      [2, "mail.partner.io"],
+      [3, "cdn.partner.io"],
+      [4, "push.partner.io"],
+    ]);
+  });
+
+  it("finds a name that only looks like a service", () => {
+    const hosts = ["accounts.google.com.partner.io", "notgoogle.com", "google.com.example.co", "insecure.com"];
+    expect(unlistedHostsIn(hosts.map((host) => url(host)).join("\n")).map(([, host]) => host)).toEqual(hosts);
+  });
+
+  it("takes a dot after the host for the end of a sentence", () => {
+    expect(unlistedHostsIn(`see ${url("realcompany.com", "")}.`)).toEqual([[1, "realcompany.com"]]);
+  });
+
+  it("skips a reserved name, a service, one word, an IP number and a template placeholder", () => {
+    const skipped = ["example.com", "files.example.org", "mail.example.net.", "app.test", "db.internal", "localhost:3000", "app", "203.0.113.4", "accounts.google.com", "login.microsoftonline.com"];
+    expect(unlistedHostsIn([...skipped.map((host) => url(host)), "https://${host}/x", "https://forecast-${id}.example.com/"].join("\n"))).toEqual([]);
+  });
+
+  it("skips a host that is listed as the case under test, and only that one", () => {
+    expect(unlistedHostsIn(`${url("auth.example.lan")} ${url("other.example.lan")}`)).toEqual([[1, "other.example.lan"]]);
   });
 });

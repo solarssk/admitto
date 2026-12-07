@@ -293,8 +293,8 @@ describe("PUT /api/admin/events/:eventId/location", () => {
   it("persists and clears address_components", async () => {
     const components = {
       object_name: "Mossgate",
-      street: "Marii Konopnickiej 17",
-      postcode: "30-302",
+      street: "Pogodna 9",
+      postcode: "31-420",
       city: "Kraków",
       region: "Lesser Poland",
       country: "Poland",
@@ -344,7 +344,7 @@ describe("PUT /api/admin/events/:eventId/location", () => {
       venue_entrance_door: "Door 3",
       venue_entrance_gate: "Gate B",
       venue_entrance_portal: "North Portal",
-      venue_phone_number: "+91 80 4252 1000",
+      venue_phone_number: "+44 20 7946 0958",
       venue_place_id: "I4CCAB9B9CD77B6BA",
       venue_open_time: "08:00",
       venue_close_time: "23:00",
@@ -362,7 +362,7 @@ describe("PUT /api/admin/events/:eventId/location", () => {
       venue_entrance_door: "Door 3",
       venue_entrance_gate: "Gate B",
       venue_entrance_portal: "North Portal",
-      venue_phone_number: "+91 80 4252 1000",
+      venue_phone_number: "+44 20 7946 0958",
       venue_place_id: "I4CCAB9B9CD77B6BA",
       venue_open_time: "08:00",
       venue_close_time: "23:00",
@@ -980,8 +980,8 @@ describe("PUT /api/admin/events/:eventId/location — auto-push to already-issue
   it("does not enqueue a job when address_components are resubmitted with identical content (bot review)", async () => {
     const components = {
       object_name: "Mossgate",
-      street: "Marii Konopnickiej 17",
-      postcode: "30-302",
+      street: "Pogodna 9",
+      postcode: "31-420",
       city: "Kraków",
       region: "Lesser Poland",
       country: "Poland",

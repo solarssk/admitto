@@ -18,17 +18,17 @@ describe("addressComponentsFromParts", () => {
     expect(
       addressComponentsFromParts({
         name: "Stadion Valdrenn",
-        street: "Sokola",
-        housenumber: "1",
-        postcode: "03-724",
+        street: "Brzozowa",
+        housenumber: "3",
+        postcode: "01-835",
         city: "Warsaw",
         state: "Masovian Voivodeship",
         country: "Poland",
       }),
     ).toEqual({
       object_name: "Stadion Valdrenn",
-      street: "Sokola 1",
-      postcode: "03-724",
+      street: "Brzozowa 3",
+      postcode: "01-835",
       city: "Warsaw",
       region: "Masovian Voivodeship",
       country: "Poland",
@@ -40,12 +40,12 @@ describe("addressComponentsFromNominatimLabel", () => {
   it("parses a Polish amenity label into street/city/region/country", () => {
     expect(
       addressComponentsFromNominatimLabel(
-        "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, Polska",
-        "Wrzosowe Tarasy",
+        "Szafirowe Zakątki, 24, Łąkowa, Śródmieście, Warszawa, województwo mazowieckie, Polska",
+        "Szafirowe Zakątki",
       ),
     ).toEqual({
-      object_name: "Wrzosowe Tarasy",
-      street: "Złota 59",
+      object_name: "Szafirowe Zakątki",
+      street: "Łąkowa 24",
       postcode: null,
       city: "Warszawa",
       region: "województwo mazowieckie",
@@ -56,13 +56,13 @@ describe("addressComponentsFromNominatimLabel", () => {
   it("extracts the postcode when the label carries one", () => {
     expect(
       addressComponentsFromNominatimLabel(
-        "Wrzosowe Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, 00-120, Polska",
-        "Wrzosowe Tarasy",
+        "Szafirowe Zakątki, 24, Łąkowa, Śródmieście, Warszawa, województwo mazowieckie, 00-731, Polska",
+        "Szafirowe Zakątki",
       ),
     ).toEqual({
-      object_name: "Wrzosowe Tarasy",
-      street: "Złota 59",
-      postcode: "00-120",
+      object_name: "Szafirowe Zakątki",
+      street: "Łąkowa 24",
+      postcode: "00-731",
       city: "Warszawa",
       region: "województwo mazowieckie",
       country: "Polska",
@@ -72,12 +72,12 @@ describe("addressComponentsFromNominatimLabel", () => {
   it("uses the first leftover segment as street when no housenumber is present", () => {
     expect(
       addressComponentsFromNominatimLabel(
-        "Some Venue, Złota, Śródmieście, Warszawa, Polska",
+        "Some Venue, Łąkowa, Śródmieście, Warszawa, Polska",
         "Some Venue",
       ),
     ).toEqual({
       object_name: "Some Venue",
-      street: "Złota",
+      street: "Łąkowa",
       postcode: null,
       city: "Warszawa",
       region: null,
@@ -95,12 +95,12 @@ describe("addressComponentsFromNominatimLabel", () => {
   it("parses housenumber glued onto the street segment", () => {
     expect(
       addressComponentsFromNominatimLabel(
-        "Valdrenn Arena, Wybrzeże Szczecińskie 1, Warszawa, województwo mazowieckie, Polska",
+        "Valdrenn Arena, Nabrzeże Żeglarskie 1, Warszawa, województwo mazowieckie, Polska",
         "Valdrenn Arena",
       ),
     ).toEqual({
       object_name: "Valdrenn Arena",
-      street: "Wybrzeże Szczecińskie 1",
+      street: "Nabrzeże Żeglarskie 1",
       postcode: null,
       city: "Warszawa",
       region: "województwo mazowieckie",
@@ -110,10 +110,10 @@ describe("addressComponentsFromNominatimLabel", () => {
 
   it("parses housenumber not in the first leftover segment", () => {
     expect(
-      addressComponentsFromNominatimLabel("Venue, Złota, 12, Warszawa, Polska", "Venue"),
+      addressComponentsFromNominatimLabel("Venue, Łąkowa, 12, Warszawa, Polska", "Venue"),
     ).toEqual({
       object_name: "Venue",
-      street: "Złota 12",
+      street: "Łąkowa 12",
       postcode: null,
       city: "Warszawa",
       region: null,
@@ -147,10 +147,10 @@ describe("addressComponentsFromNominatimLabel", () => {
 
   it("keeps leading segments when the POI name is not the first label token", () => {
     expect(
-      addressComponentsFromNominatimLabel("59, Złota, Warszawa, Polska", "Other Name"),
+      addressComponentsFromNominatimLabel("24, Łąkowa, Warszawa, Polska", "Other Name"),
     ).toEqual({
       object_name: "Other Name",
-      street: "Złota 59",
+      street: "Łąkowa 24",
       postcode: null,
       city: "Warszawa",
       region: null,
@@ -161,10 +161,10 @@ describe("addressComponentsFromNominatimLabel", () => {
 
 describe("preferNumberedStreet / streetLineLooksNumbered", () => {
   it("detects a trailing house number on a street line", () => {
-    expect(streetLineLooksNumbered("Wybrzeże Szczecińskie 1")).toBe(true);
+    expect(streetLineLooksNumbered("Nabrzeże Żeglarskie 1")).toBe(true);
     expect(streetLineLooksNumbered("12 Main Street")).toBe(true);
     expect(streetLineLooksNumbered("12A")).toBe(true);
-    expect(streetLineLooksNumbered("Dr. Rajkumar Road")).toBe(false);
+    expect(streetLineLooksNumbered("Dr. Sunil Raman Road")).toBe(false);
     expect(streetLineLooksNumbered(null)).toBe(false);
     expect(streetLineLooksNumbered("   ")).toBe(false);
   });
@@ -175,18 +175,18 @@ describe("preferNumberedStreet / streetLineLooksNumbered", () => {
         {
           ...EMPTY_ADDRESS_COMPONENTS,
           object_name: "Stadium",
-          street: "Wybrzeże Szczecińskie",
+          street: "Nabrzeże Żeglarskie",
           city: "Warszawa",
           country: "Polska",
         },
         {
           ...EMPTY_ADDRESS_COMPONENTS,
-          street: "Wybrzeże Szczecińskie 1",
+          street: "Nabrzeże Żeglarskie 1",
           city: "Warszawa",
           country: "Polska",
         },
       ).street,
-    ).toBe("Wybrzeże Szczecińskie 1");
+    ).toBe("Nabrzeże Żeglarskie 1");
   });
 
   it("keeps the primary street when it is already numbered", () => {
@@ -392,16 +392,16 @@ describe("formatDirectionsAddressFromComponents", () => {
     expect(
       formatDirectionsAddressFromComponents(
         {
-          object_name: "Wrzosowe Tarasy",
+          object_name: "Szafirowe Zakątki",
           street: null,
           postcode: null,
           city: null,
           region: null,
           country: null,
         },
-        "Poland, Warszawa - Wrzosowe Tarasy",
+        "Poland, Warszawa - Szafirowe Zakątki",
       ),
-    ).toBe("Poland, Warszawa - Wrzosowe Tarasy");
+    ).toBe("Poland, Warszawa - Szafirowe Zakątki");
   });
 
   it("falls back to the POI name when sparse and no formatted_address exists", () => {
@@ -437,8 +437,8 @@ describe("house numbers and hostile segments", () => {
   );
 
   it("splits a trailing number off a street segment", () => {
-    expect(addressComponentsFromNominatimLabel("Wybrzeże Szczecińskie 1, Szczecin, 70-001, Polska").street).toBe(
-      "Wybrzeże Szczecińskie 1",
+    expect(addressComponentsFromNominatimLabel("Nabrzeże Żeglarskie 1, Szczecin, 70-001, Polska").street).toBe(
+      "Nabrzeże Żeglarskie 1",
     );
   });
 
