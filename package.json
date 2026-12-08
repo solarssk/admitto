@@ -57,6 +57,7 @@
     },
     "deepmerge-ts": "8.0.1",
     "effect": "^3.22.1",
+    "unzipper": "^0.12.5",
     "nanoid": "^3.3.17",
     "mysql2": "^3.24.2",
     "node-gyp": "^13.1.0",
