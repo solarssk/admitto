@@ -21,7 +21,6 @@ import type { SystemTemplateName } from "@admitto/mail-templates/systemTemplates
 import type { EventDto } from "../api/types.js";
 import { ARCHIVED_ACTION_TOOLTIP, ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
 import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
-import { Segmented, type SegmentedOption } from "../components/Segmented.js";
 import "./communication.css";
 import { SYSTEM_TEMPLATE_COMMON_NOTE, systemTemplateDescription } from "./systemTemplates.js";
 import {
@@ -30,7 +29,6 @@ import {
   placeholderDescription,
   svgDataUri,
   type ActiveField,
-  type TemplateFormat,
 } from "../pages/CommunicationPage.js";
 
 /** Groups the insert-placeholder chips into readable sections instead of one long flat row -
@@ -63,11 +61,6 @@ const PLACEHOLDER_GROUPS: ReadonlyArray<{ label: string; names: readonly string[
   },
   { label: "Wallet", names: ["apple_wallet_url", "google_wallet_url"] },
   { label: "Branding", names: ["logo_url"] },
-];
-
-const TEMPLATE_FORMAT_OPTIONS: ReadonlyArray<SegmentedOption<TemplateFormat>> = [
-  { value: "mjml", label: "MJML" },
-  { value: "html", label: "HTML" },
 ];
 
 /** A real-looking (but not scannable) QR pattern: the three corner finder squares every QR code
@@ -265,7 +258,7 @@ function PlaceholderChips({
   );
 }
 
-/** Placeholder chips, subject/format/body editor fields, validation errors, and the
+/** Placeholder chips, subject/body editor fields, validation errors, and the
  * preview/save actions row for the currently selected template.
  *
  * Lazy-loaded from CommunicationPage (see the `lazy(() => import(...))` there): this is the only
@@ -286,8 +279,6 @@ export function TemplateEditorCard({
   setSubject,
   setActiveField,
   editorSnapshotMissing,
-  format,
-  onRequestFormat,
   bodyRef,
   body,
   setBody,
@@ -314,8 +305,6 @@ export function TemplateEditorCard({
   setSubject: Dispatch<SetStateAction<string>>;
   setActiveField: Dispatch<SetStateAction<ActiveField>>;
   editorSnapshotMissing: boolean;
-  format: TemplateFormat;
-  onRequestFormat: (next: TemplateFormat) => void;
   bodyRef: RefObject<ReactCodeMirrorRef | null>;
   body: string;
   setBody: Dispatch<SetStateAction<string>>;
@@ -352,7 +341,7 @@ export function TemplateEditorCard({
     [allowedPlaceholders, imagePlaceholders],
   );
 
-  // Recomputed only when `format`/`knownPlaceholders`/`placeholderCompletionItems` change, not on
+  // Recomputed only when `knownPlaceholders`/`placeholderCompletionItems` change, not on
   // every keystroke (`body` re-renders this component on every keystroke too) - a fresh
   // extensions array reference on every render would make CodeMirror reconfigure itself
   // constantly instead of just applying the controlled `value`. Content edits alone still re-lint
@@ -390,7 +379,7 @@ export function TemplateEditorCard({
       }),
       EditorView.contentAttributes.of({
         id: "communication-body",
-        "aria-label": format === "mjml" ? "MJML body" : "HTML body",
+        "aria-label": "MJML body",
         // A read-only editor is still a contenteditable element, which raises the on-screen keyboard
         // on a phone, with nothing to type into.
         ...(archived ? { inputmode: "none" } : {}),
@@ -414,38 +403,17 @@ export function TemplateEditorCard({
         },
       ]),
     ],
-    [format, knownPlaceholders, placeholderCompletionItems, archived],
+    [knownPlaceholders, placeholderCompletionItems, archived],
   );
 
   return (
-    <Card
-      title={activeTemplateName === "ticket" ? "Ticket template" : "Template"}
-      actions={
-        <Tooltip content={archived ? ARCHIVED_ACTION_TOOLTIP : undefined}>
-          <Segmented
-            ariaLabel="Template format"
-            className="communication-format-toggle"
-            disabled={archived}
-            value={format}
-            onChange={onRequestFormat}
-            options={TEMPLATE_FORMAT_OPTIONS}
-          />
-        </Tooltip>
-      }
-    >
+    <Card title={activeTemplateName === "ticket" ? "Ticket template" : "Template"}>
       {systemTemplateName && (
         <div className="at-flow at-flow--end">
           <Notice variant="info">
             {systemTemplateDescription(systemTemplateName)} {SYSTEM_TEMPLATE_COMMON_NOTE}
           </Notice>
         </div>
-      )}
-
-      {!archived && (
-        <p className="communication-format-hint muted">
-          Changing format does not convert the template body. Switching a non-empty template asks
-          for confirmation first.
-        </p>
       )}
 
       <PlaceholderChips
@@ -496,11 +464,11 @@ export function TemplateEditorCard({
               className="at-label"
               onClick={() => bodyRef.current?.view?.focus()}
             >
-              {format === "mjml" ? "MJML body" : "HTML body"}
+              MJML body
             </span>
             <CodeMirror
               // Forces a fresh EditorView (and with it, a fresh undo history) whenever the admin
-              // switches to a different template or toggles MJML/HTML format - @uiw/react-codemirror
+              // switches to a different template - @uiw/react-codemirror
               // otherwise keeps the SAME instance across a controlled `value` swap (it applies the
               // new value as just another transaction, same as any edit), so Ctrl+Z right after
               // switching templates could undo straight through into the PREVIOUS template's body -
@@ -514,7 +482,7 @@ export function TemplateEditorCard({
               // CommunicationPage.placeholders.test.tsx, which passes with or without event.id in
               // this key (verified both ways; a second bot-review report of this same finding is a
               // false positive for that reason).
-              key={`${activeKey}-${format}`}
+              key={activeKey}
               ref={bodyRef}
               className={[
                 "communication-code-editor",

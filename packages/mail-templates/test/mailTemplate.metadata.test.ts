@@ -9,7 +9,6 @@ describe("updateMailTemplateMetadata", () => {
       label: "Final reminder",
       icon: "bell",
       description: "Sent 1h before doors open.",
-      template_format: "mjml",
       subject_template: "Before {{event_name}}",
       updated_at: new Date("2026-01-03T00:00:00.000Z"),
     };
@@ -39,7 +38,6 @@ describe("updateMailTemplateMetadata", () => {
         label: true,
         icon: true,
         description: true,
-        template_format: true,
         subject_template: true,
         updated_at: true,
       },
@@ -54,7 +52,6 @@ describe("updateMailTemplateMetadata", () => {
       label: "Reminder",
       icon: null,
       description: null,
-      template_format: "mjml",
       subject_template: "Hi",
       updated_at: new Date("2026-01-03T00:00:00.000Z"),
     });
@@ -76,7 +73,6 @@ describe("updateMailTemplateMetadata", () => {
       label: "Only label",
       icon: "bell",
       description: "Kept",
-      template_format: "mjml",
       subject_template: "Hi",
       updated_at: new Date("2026-01-03T00:00:00.000Z"),
     });

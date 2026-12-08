@@ -38,7 +38,6 @@ beforeEach(() => {
     image_placeholders: [],
     subject_template: "Hello",
     body_template: "<p>Hi</p>",
-    template_format: "html" as const,
   });
   fetchEventOverview.mockResolvedValue({ email_bounced: 0, email_failed: 0, email_sent: 0, email_queued: 0 });
   fetchEventDeliveries.mockResolvedValue({ items: [acceptedRow, failedRow], total: 2 });

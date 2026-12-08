@@ -27,6 +27,7 @@ import {
   systemTemplateLabel,
   validateTemplate,
 } from "../src/index.js";
+import { mjmlBody } from "./mjmlBody.js";
 
 const EVENT = { id: "evt-1", organization_id: "org-1" };
 
@@ -41,7 +42,6 @@ function fakePrisma(rows: Record<string, { name: string }> = {}) {
             label: `Label ${key.name}`,
             subject_template: "S",
             compiled_html_template: "<p>C</p>",
-            template_format: "html",
           }
         : null;
     },
@@ -149,7 +149,6 @@ describe("built-in registry", () => {
 
     const compiled = await getBuiltinTemplate(name);
     expect(compiled.source).toBe("builtin");
-    expect(compiled.templateFormat).toBe("mjml");
     expect(compiled.compiledHtmlTemplate.toLowerCase()).toContain("<table");
     expect(defaultTemplateLabel(name)).toBe(source.label);
     const rendered = renderTemplate(
@@ -240,22 +239,22 @@ describe("setMailTemplate on a system name", () => {
 
   it("refuses {{ticket_url}}", async () => {
     await expect(
-      setMailTemplate(scope, { subject: "S", body: '<a href="{{ticket_url}}">x</a>', format: "html" }, prisma),
+      setMailTemplate(scope, { subject: "S", body: '<a href="{{ticket_url}}">x</a>' }, prisma),
     ).rejects.toBeInstanceOf(UnknownPlaceholdersError);
     expect(upsert).not.toHaveBeenCalled();
   });
 
   it("refuses confirm_url outside registration-confirm", async () => {
     await expect(
-      setMailTemplate(scope, { subject: "S", body: '<a href="{{confirm_url}}">x</a>', format: "html" }, prisma),
+      setMailTemplate(scope, { subject: "S", body: '<a href="{{confirm_url}}">x</a>' }, prisma),
     ).rejects.toBeInstanceOf(UnknownPlaceholdersError);
     await expect(
-      setMailTemplate({ ...scope, name: "ticket" }, { subject: "S", body: "{{contact_line}}", format: "html" }, prisma),
+      setMailTemplate({ ...scope, name: "ticket" }, { subject: "S", body: "{{contact_line}}" }, prisma),
     ).rejects.toBeInstanceOf(UnknownPlaceholdersError);
   });
 
   it("accepts the contact line and gives a new row its built-in label", async () => {
-    await setMailTemplate(scope, { subject: "S", body: "<p>{{contact_line}}</p>", format: "html" }, prisma);
+    await setMailTemplate(scope, { subject: "S", body: mjmlBody("<p>{{contact_line}}</p>") }, prisma);
     expect(upsert).toHaveBeenCalledTimes(1);
     const arg = upsert.mock.calls[0] as unknown as [{ create: { label: string } }];
     expect(arg[0].create.label).toBe("Registration: received");
@@ -264,7 +263,7 @@ describe("setMailTemplate on a system name", () => {
   it("still lets the ticket name use ticket_url", async () => {
     await setMailTemplate(
       { ...scope, name: "ticket" },
-      { subject: "S", body: '<a href="{{ticket_url}}">x</a>', format: "html" },
+      { subject: "S", body: mjmlBody('<a href="{{ticket_url}}">x</a>') },
       prisma,
     );
     expect(upsert).toHaveBeenCalledTimes(1);

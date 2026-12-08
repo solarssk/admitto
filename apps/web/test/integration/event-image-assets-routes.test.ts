@@ -7,6 +7,7 @@ import { PrismaClient } from "@admitto/db";
 import { createTestPrismaClient } from "@admitto/db/testing";
 import { createSession, hashPassword, SESSION_STAGE } from "@admitto/auth";
 import { encryptTotpSecret, generateTotpSecret } from "@admitto/auth/testing";
+import { mjmlBody } from "../helpers/mjml-body.js";
 import { createApp } from "../../src/app.js";
 import { createRateLimitStore } from "../../src/rate-limit/index.js";
 
@@ -827,7 +828,6 @@ describe("DELETE /api/admin/events/:eventId/image-assets/:assetId", () => {
         label: "Ticket email",
         subject_template: "Subject",
         body_template: '<p><img src="{{in_use_logo}}" alt="" /></p>',
-        template_format: "html",
         compiled_html_template: '<p><img src="{{in_use_logo}}" alt="" /></p>',
       },
     });
@@ -882,10 +882,10 @@ describe("DELETE /api/admin/events/:eventId/image-assets/:assetId", () => {
           // Required placeholders (REQUIRED_URL_PLACEHOLDERS) must be present or
           // collectTemplateSourceErrors rejects the request before it ever reaches the
           // locked transaction, and the test would pass without exercising the race at all.
-          body_template:
+          body_template: mjmlBody(
             '<p><a href="{{ticket_url}}">Ticket</a><img src="{{qr_image_url}}" alt="" />' +
-            '<img src="{{race_ref_logo}}" alt="" /></p>',
-          template_format: "html",
+              '<img src="{{race_ref_logo}}" alt="" /></p>',
+          ),
         }),
       }),
     ]);

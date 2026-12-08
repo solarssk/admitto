@@ -75,7 +75,6 @@ const ticketDto = {
   image_placeholders: ["logo_url", "qr_image_url"],
   subject_template: "Your ticket for {{event_name}}",
   body_template: "<p>Ticket</p>",
-  template_format: "html" as const,
   logo_url: "",
   header_image_url: "",
 };
@@ -83,14 +82,12 @@ const ticketDto = {
 const BUILTIN_CONFIRM = {
   subject_template: "Confirm your email for {{event_name}}",
   body_template: '<mjml><mj-body><mj-section><mj-column><mj-button href="{{confirm_url}}">Confirm</mj-button></mj-column></mj-section></mj-body></mjml>',
-  template_format: "mjml" as const,
   source: "builtin" as const,
 };
 
 const BUILTIN_WAITLIST = {
   subject_template: "You are on the waiting list for {{event_name}}",
   body_template: "<mjml><mj-body><mj-section><mj-column><mj-text>{{contact_line}}</mj-text></mj-column></mj-section></mj-body></mjml>",
-  template_format: "mjml" as const,
   source: "builtin" as const,
 };
 
@@ -100,7 +97,6 @@ const reminderRow = {
   label: "Reminder",
   icon: null,
   description: null,
-  template_format: "html" as const,
   subject_template: "Reminder subject",
   updated_at: "2026-01-02T00:00:00.000Z",
 };
@@ -112,7 +108,6 @@ const confirmRow = {
   label: "Registration: confirm email",
   icon: null,
   description: null,
-  template_format: "html" as const,
   subject_template: "Please confirm {{event_name}}",
   updated_at: "2026-01-03T00:00:00.000Z",
   is_system: true,
@@ -329,7 +324,6 @@ describe("opening a registration mail that runs on the default", () => {
     expect(previewEventSystemTemplate).toHaveBeenLastCalledWith("evt-comm", "registration-confirm", {
       subject_template: BUILTIN_CONFIRM.subject_template,
       body_template: BUILTIN_CONFIRM.body_template,
-      template_format: "mjml",
     });
     await waitFor(() => expect(screen.getByText("Preview subject")).toBeTruthy());
   });
@@ -369,7 +363,7 @@ describe("the placeholder lint of a registration mail", () => {
   it("flags the contact placeholders in the ticket email, as the server refuses them there, and still accepts its ticket link", async () => {
     await openTemplatesTab();
     await waitFor(() => expect(screen.getByDisplayValue(ticketDto.subject_template)).toBeTruthy());
-    const view = getBodyView("HTML body");
+    const view = getBodyView();
     setBodyValue(view, "<p>{{contact_line}} {{confirm_url}} {{ticket_url}}</p>");
     expect(await lintMessages(view)).toEqual([
       "Unknown placeholder: contact_line",
@@ -396,7 +390,6 @@ describe("saving a registration mail for the first time", () => {
     expect(saveEventSystemTemplate).toHaveBeenCalledWith("evt-comm", "registration-confirm", {
       subject_template: "Please confirm {{event_name}}",
       body_template: BUILTIN_CONFIRM.body_template,
-      template_format: "mjml",
     });
     expect(await screen.findByText("Template saved.")).toBeTruthy();
     // It is the saved row now: last edited instead of default, the picker's entry is the row, and it can go back.

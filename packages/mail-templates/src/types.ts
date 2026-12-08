@@ -1,5 +1,3 @@
-export type TemplateFormat = "mjml" | "html";
-
 export type TemplateScopeType = "organization" | "event";
 
 export interface TemplateScope {
@@ -14,7 +12,6 @@ export type TemplateSource = "event" | "organization" | "builtin";
 export interface ResolvedTemplate {
   subjectTemplate: string;
   compiledHtmlTemplate: string;
-  templateFormat: TemplateFormat;
   source: TemplateSource;
   /** Set when resolved from a MailTemplate row (for EmailDelivery.template_id). */
   templateId?: string;
@@ -72,12 +69,11 @@ export interface BrandingUrls {
 export interface SetMailTemplateInput {
   subject: string;
   body: string;
-  format: TemplateFormat;
   label?: string;
 }
 
 /** Identity-only fields (name/icon/description) - distinct from SetMailTemplateInput, which is
- * content (subject/body/format) and goes through MJML compilation + placeholder validation.
+ * content (subject/body) and goes through MJML compilation + placeholder validation.
  * `undefined` means "leave unchanged"; `null` (icon/description only) means "clear to default". */
 export interface UpdateMailTemplateMetadataInput {
   label?: string;

@@ -107,7 +107,6 @@ const TemplateEditorCard = lazy(() =>
 );
 
 export type ActiveField = "subject" | "body";
-export type TemplateFormat = "mjml" | "html";
 
 /** Result of the last "Send test" attempt. `template`/`subject` are only meaningful on success -
  * they name exactly what got sent, since "Test email sent." alone doesn't say which template or
@@ -188,11 +187,9 @@ function imagePlaceholderAltText(name: string): string {
 /** Markup inserted for an image placeholder — a ready-to-use image element, not a bare
  * `{{name}}` token. A bare token never displays a picture on its own; it needs to be the `src`
  * of an actual image element, so the picker inserts one directly. */
-function imagePlaceholderMarkup(name: string, format: TemplateFormat): string {
+function imagePlaceholderMarkup(name: string): string {
   const alt = imagePlaceholderAltText(name);
-  return format === "mjml"
-    ? `<mj-image src="{{${name}}}" alt="${alt}" width="200px" />`
-    : `<img src="{{${name}}}" alt="${alt}" width="200" style="max-width:100%;" />`;
+  return `<mj-image src="{{${name}}}" alt="${alt}" width="200px" />`;
 }
 
 /** The real wallet badge PNGs (see PlaceholderChips' `samples`/apps/web/src/wallet-badges.ts),
@@ -209,22 +206,16 @@ const WALLET_BADGE_ASSET: Record<string, { src: string; alt: string }> = {
  * itself goes in `href`, not `src` - a wallet placeholder is a link value, the badge graphic is a
  * fixed asset, not something the placeholder resolves to. Relative `/assets/...` src values are
  * absolutized at render/send time via `BASE_URL` (see absolutizeBundledTicketAssetUrls). */
-export function walletButtonMarkup(name: string, format: TemplateFormat): string {
+export function walletButtonMarkup(name: string): string {
   const badge = WALLET_BADGE_ASSET[name];
   if (!badge) return `{{${name}}}`;
-  return format === "mjml"
-    ? `<mj-image href="{{${name}}}" src="${badge.src}" alt="${badge.alt}" width="200px" />`
-    : `<a href="{{${name}}}"><img src="${badge.src}" alt="${badge.alt}" width="200" style="max-width:100%;" /></a>`;
+  return `<mj-image href="{{${name}}}" src="${badge.src}" alt="${badge.alt}" width="200px" />`;
 }
 
 /** Body insert for a placeholder chip: image markup, wallet badge button, or a bare token. */
-export function bodyPlaceholderInsert(
-  name: string,
-  format: TemplateFormat,
-  imagePlaceholders: readonly string[],
-): string {
-  if (imagePlaceholders.includes(name)) return imagePlaceholderMarkup(name, format);
-  if (WALLET_PLACEHOLDERS.has(name)) return walletButtonMarkup(name, format);
+export function bodyPlaceholderInsert(name: string, imagePlaceholders: readonly string[]): string {
+  if (imagePlaceholders.includes(name)) return imagePlaceholderMarkup(name);
+  if (WALLET_PLACEHOLDERS.has(name)) return walletButtonMarkup(name);
   return `{{${name}}}`;
 }
 
@@ -364,7 +355,6 @@ type TemplateDetailSnapshot = {
   name: string;
   subject_template: string;
   body_template: string;
-  template_format: TemplateFormat;
 };
 
 type DeleteRecoveryContext = {
@@ -579,7 +569,6 @@ type TemplateSelectionLoad =
         name: string;
         subject_template: string;
         body_template: string;
-        template_format: TemplateFormat;
       };
     };
 
@@ -738,7 +727,6 @@ function SendTab({
   isActive,
   savedSubject,
   savedBody,
-  savedFormat,
   previewHtml,
   previewSubject,
   previewLoading,
@@ -760,7 +748,6 @@ function SendTab({
   /** Last-saved template content - Send preview must match what bulk/test send will deliver. */
   savedSubject: string;
   savedBody: string;
-  savedFormat: TemplateFormat;
   previewHtml: string | null;
   previewSubject: string | null;
   previewLoading: boolean;
@@ -780,7 +767,7 @@ function SendTab({
     void onPreview();
     // onPreview is a fresh function every render; only these primitives should re-trigger it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey, eventId, isActive, activeIsSystem, savedSubject, savedBody, savedFormat]);
+  }, [activeKey, eventId, isActive, activeIsSystem, savedSubject, savedBody]);
 
   const templateDescription = activeTemplateDescription(activeKey, templates);
 
@@ -1364,10 +1351,8 @@ function CommunicationPageBody({
   const [brandingLogoUrl, setBrandingLogoUrl] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  const [format, setFormat] = useState<TemplateFormat>("mjml");
   const [savedSubject, setSavedSubject] = useState("");
   const [savedBody, setSavedBody] = useState("");
-  const [savedFormat, setSavedFormat] = useState<TemplateFormat>("mjml");
   const [activeField, setActiveField] = useState<ActiveField>("body");
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -1411,7 +1396,6 @@ function CommunicationPageBody({
   const [pendingDirtyAction, setPendingDirtyAction] = useState<DirtyProtectedAction | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
-  const [pendingFormat, setPendingFormat] = useState<TemplateFormat | null>(null);
   const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
   /** Why a revert failed, shown in its confirmation (the dialog has the focus, so the error belongs in it). */
   const [revertError, setRevertError] = useState<string | null>(null);
@@ -1424,31 +1408,14 @@ function CommunicationPageBody({
     if (pickerFocusRequests > 0) document.getElementById(TEMPLATES_PICKER_ID)?.focus();
   }, [pickerFocusRequests]);
 
-  const isDirty = isTemplateDirty(
-    { subject, body, format },
-    { subject: savedSubject, body: savedBody, format: savedFormat },
-  );
+  const isDirty = isTemplateDirty({ subject, body }, { subject: savedSubject, body: savedBody });
   const localConfirmOpen =
     dirtyConfirmOpen ||
     editModalOpen ||
     createDialogOpen ||
     overrideConfirmOpen ||
-    revertConfirmOpen ||
-    pendingFormat !== null;
+    revertConfirmOpen;
 
-  /** Switching MJML<->HTML never converts the body, so it's blind data loss on a non-empty
-   * template - gate it behind an explicit confirm instead of flipping state on click. */
-  const requestFormatChange = useCallback(
-    (next: TemplateFormat) => {
-      if (next === format) return;
-      if (body.trim() === "" && subject.trim() === "") {
-        setFormat(next);
-        return;
-      }
-      setPendingFormat(next);
-    },
-    [format, body, subject],
-  );
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       isDirty &&
@@ -1460,9 +1427,8 @@ function CommunicationPageBody({
     () => ({
       subject_template: subject,
       body_template: body,
-      template_format: format,
     }),
-    [subject, body, format],
+    [subject, body],
   );
 
   /** Payload for Send-tab preview / anything that must match bulk send (saved template only). */
@@ -1470,9 +1436,8 @@ function CommunicationPageBody({
     () => ({
       subject_template: savedSubject,
       body_template: savedBody,
-      template_format: savedFormat,
     }),
-    [savedSubject, savedBody, savedFormat],
+    [savedSubject, savedBody],
   );
 
   const applyLegacyTemplate = useCallback((data: EventTemplateSourceDto, name = "ticket") => {
@@ -1480,10 +1445,8 @@ function CommunicationPageBody({
     setSource(data.source);
     setSubject(data.subject_template);
     setBody(data.body_template);
-    setFormat(data.template_format);
     setSavedSubject(data.subject_template);
     setSavedBody(data.body_template);
-    setSavedFormat(data.template_format);
     setActiveTemplateName(name);
   }, []);
 
@@ -1491,17 +1454,14 @@ function CommunicationPageBody({
     name: string;
     subject_template: string;
     body_template: string;
-    template_format: TemplateFormat;
   }) => {
     setEditorSnapshotMissing(false);
     setSource("event");
     setActiveTemplateName(detail.name);
     setSubject(detail.subject_template);
     setBody(detail.body_template);
-    setFormat(detail.template_format);
     setSavedSubject(detail.subject_template);
     setSavedBody(detail.body_template);
-    setSavedFormat(detail.template_format);
   }, []);
 
   const loadTemplateSelection = useCallback(
@@ -1568,10 +1528,7 @@ function CommunicationPageBody({
     const seq = ++createTemplateSeqRef.current;
     setTemplateActionBusy(true);
     try {
-      const created = await createEventTemplate(eventId, {
-        label,
-        template_format: "mjml",
-      });
+      const created = await createEventTemplate(eventId, { label });
       if (seq !== createTemplateSeqRef.current) return;
       setTemplates((prev) => sortTemplates([...prev, created]));
       applyDetailTemplate(created);
@@ -1924,9 +1881,7 @@ function CommunicationPageBody({
     let { from: start, to: end } = view.state.selection.main;
     let insertion = token;
 
-    if (format === "mjml") {
-      ({ start, end, insertion } = resolveMjmlInsertion(value, start, end, token, bareToken));
-    }
+    ({ start, end, insertion } = resolveMjmlInsertion(value, start, end, token, bareToken));
 
     view.dispatch({
       changes: { from: start, to: end, insert: insertion },
@@ -1945,7 +1900,7 @@ function CommunicationPageBody({
     const bareToken = `{{${name}}}`;
     const token =
       activeField === "body"
-        ? bodyPlaceholderInsert(name, format, imagePlaceholders)
+        ? bodyPlaceholderInsert(name, imagePlaceholders)
         : bareToken;
     if (activeField === "subject") {
       insertTokenIntoField(subjectRef.current, token, setSubject);
@@ -1956,11 +1911,7 @@ function CommunicationPageBody({
     insertTokenIntoBody(view, token, bareToken);
   };
 
-  const runPreview = async (payload: {
-    subject_template: string;
-    body_template: string;
-    template_format: TemplateFormat;
-  }) => {
+  const runPreview = async (payload: { subject_template: string; body_template: string }) => {
     if (!eventId || editorSnapshotMissing) return;
     const scopeEventId = eventId;
     const seq = ++previewSeqRef.current;
@@ -2017,11 +1968,11 @@ function CommunicationPageBody({
       void handlePreview();
     }, 500);
     return () => window.clearTimeout(t);
-    // handlePreview closes over live subject/body/format/activeKey state and is a fresh function
+    // handlePreview closes over live subject/body/activeKey state and is a fresh function
     // every render (same reasoning as SendTab's own preview-on-switch effect) - only these
     // primitives should actually restart the debounce timer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, subject, body, format, activeKey, editorSnapshotMissing, pageReady]);
+  }, [tab, subject, body, activeKey, editorSnapshotMissing, pageReady]);
 
   const toastSaveFailure = (err: unknown) => {
     const fallback = "Save failed.";
@@ -2212,7 +2163,6 @@ function CommunicationPageBody({
           isActive={tab === "send"}
           savedSubject={savedSubject}
           savedBody={savedBody}
-          savedFormat={savedFormat}
           previewHtml={previewHtml}
           previewSubject={previewSubject}
           previewLoading={previewLoading}
@@ -2271,8 +2221,6 @@ function CommunicationPageBody({
                 setSubject={setSubject}
                 setActiveField={setActiveField}
                 editorSnapshotMissing={editorSnapshotMissing}
-                format={format}
-                onRequestFormat={requestFormatChange}
                 bodyRef={bodyRef}
                 body={body}
                 setBody={setBody}
@@ -2393,21 +2341,6 @@ function CommunicationPageBody({
           revertButtonRef.current?.focus();
         }}
         onConfirm={() => void executeRevertSystemTemplate()}
-      />
-      <ConfirmDialog
-        open={pendingFormat !== null}
-        title={`Switch to ${pendingFormat === "html" ? "HTML" : "MJML"}?`}
-        message="Changing format does not convert the template body - the current content will likely stop rendering correctly and this can't be undone automatically."
-        confirmLabel="Switch format"
-        confirmVariant="danger"
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          // Dialog only opens while pendingFormat is set, so the cast is safe and avoids a
-          // branch Codecov would otherwise flag as a forever-false partial.
-          setFormat(pendingFormat as TemplateFormat);
-          setPendingFormat(null);
-        }}
-        onCancel={() => setPendingFormat(null)}
       />
       <ConfirmDialog
         open={blocker.state === "blocked" && !localConfirmOpen}

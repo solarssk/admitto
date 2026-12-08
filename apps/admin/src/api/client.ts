@@ -1905,7 +1905,7 @@ export async function updateEventTemplateMetadata(
 /** Create a new event-scoped mail template. */
 export async function createEventTemplate(
   eventId: string,
-  body: { label: string; template_format: "mjml" | "html"; subject_template?: string; body_template?: string },
+  body: { label: string; subject_template?: string; body_template?: string },
 ): Promise<MailTemplateDetail> {
   const res = await fetch(
     `/api/admin/events/${encodeURIComponent(eventId)}/templates`,

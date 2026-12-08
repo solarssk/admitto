@@ -56,7 +56,6 @@ async function makeTemplate(name: string, label: string) {
       label,
       subject_template: "Subject",
       body_template: "<p>Body</p>",
-      template_format: "html",
       compiled_html_template: "<p>Body</p>",
     },
   });

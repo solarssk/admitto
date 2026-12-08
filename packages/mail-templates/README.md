@@ -4,7 +4,7 @@ Outlook-safe mail template renderer for Admitto ticket emails.
 
 ## Flow
 
-1. **Save:** `body_template` (MJML or HTML) → `compileTemplate` → `compiled_html_template` (placeholders preserved).
+1. **Save:** `body_template` (MJML) → `compileTemplate` → `compiled_html_template` (placeholders preserved).
 2. **Send:** the compiled template + attendee vars are rendered with `renderTemplateTrustedForStorage` into a frozen `{ subject, html }` snapshot (link placeholders stay literal).
    - At delivery time, `materializeStoredDeliveryMessage` fills in the per-attendee links for `@admitto/mailer`.
    - `renderTemplate` (with full placeholder validation) is what preview and test-send use.
@@ -62,10 +62,9 @@ What the worker fills in when it sends a registration mail (`drainRegistrationMa
 - Until an address is confirmed, anyone can type any text for any address. So an unconfirmed guest's names never reach a subject or a body, even from an edited template. The built-in mails greet with "Hello," for that reason. Write an edited greeting so that it reads well without a name.
 - A registration mail is rendered with `renderTemplate`, the full placeholder check, at the moment it is sent, from the template as it is then. A template that cannot be rendered fails that one row.
 
-## Template formats
+## Template format
 
-- **`mjml`** (default) - compiled on save via MJML → table-based, inline CSS HTML.
-- **`html`** (advanced) - passthrough; author is responsible for Outlook-safe markup.
+A body is MJML, compiled on save to table-based, inline-CSS HTML. There is no second format: a template saved as HTML before 0.8 was wrapped in `<mj-raw>` by the migration `20261208120000_mail_template_mjml_only`.
 
 Built-in default is MJML, text-only header (no `{{logo_url}}` section).
 
@@ -83,7 +82,7 @@ Empty optional URL placeholders strip `src`, `href`, `action`, and `background` 
 - `previewTemplate(eventId, prisma, sampleVars?, { baseUrl?, env? })` takes no time zone.
 - `formatEventDate(date, timeZone)` (`YYYY-MM-DD`, default from `ADMITTO_DEFAULT_EVENT_TIMEZONE` or `UTC`) is exported for report and overview date bucketing. It is not used for template variables.
 
-## Outlook Classic rules (advanced HTML mode)
+## Outlook Classic rules (HTML written by hand in `mj-raw`)
 
 Target **Outlook Classic (Word engine)** on Windows. Outlook New/Mac/web use a web engine and are more forgiving.
 
@@ -113,7 +112,7 @@ Target **Outlook Classic (Word engine)** on Windows. Outlook New/Mac/web use a w
 
 - DPI fix: `<o:OfficeDocumentSettings><o:AllowPNG/><o:PixelsPerInch>96</o:PixelsPerInch>`.
 
-MJML handles most of the above automatically; custom HTML authors must follow this list.
+MJML handles most of the above automatically; HTML written by hand inside `<mj-raw>` must follow this list.
 
 ## API
 

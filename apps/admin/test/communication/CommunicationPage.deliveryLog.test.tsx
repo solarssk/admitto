@@ -51,7 +51,6 @@ const templatePayload = {
   image_placeholders: [],
   subject_template: "Hello",
   body_template: "<p>Hi</p>",
-  template_format: "html" as const,
 };
 
 /** Same data as `failedRow` but explicitly a resend - the "current" row viewed in the Delivery
@@ -408,7 +407,6 @@ describe("CommunicationPage delivery log - filters, search, pagination", () => {
         id: "tmpl-1",
         name: "vip",
         label: "VIP invite",
-        template_format: "mjml",
         subject_template: "You're on the list",
         updated_at: "2026-01-01T00:00:00.000Z",
       },
@@ -443,7 +441,6 @@ describe("CommunicationPage delivery log - filters, search, pagination", () => {
         id: "tmpl-1",
         name: "vip",
         label: "VIP invite",
-        template_format: "mjml",
         subject_template: "You're on the list",
         updated_at: "2026-01-01T00:00:00.000Z",
       },
@@ -451,7 +448,6 @@ describe("CommunicationPage delivery log - filters, search, pagination", () => {
         id: "tmpl-confirm",
         name: "registration-confirm",
         label: "Registration: confirm email",
-        template_format: "mjml",
         subject_template: "Confirm",
         updated_at: "2026-01-02T00:00:00.000Z",
         is_system: true,

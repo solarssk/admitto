@@ -138,7 +138,6 @@ async function createEventTemplateRequest(eventId: string) {
     headers: { Cookie: superCookie, ...sameOrigin, "Content-Type": "application/json" },
     body: JSON.stringify({
       label: "Concurrent reminder",
-      template_format: "mjml",
     }),
   });
 }
@@ -348,7 +347,6 @@ describe("DELETE /api/admin/events/:eventId", () => {
         label: "Ticket email",
         subject_template: "Subject",
         body_template: "Body",
-        template_format: "html",
         compiled_html_template: "<p>Body</p>",
       },
     });
@@ -426,7 +424,6 @@ describe("DELETE /api/admin/events/:eventId", () => {
         label: "Reminder",
         subject_template: "Subject",
         body_template: "Body",
-        template_format: "html",
         compiled_html_template: "<p>Body</p>",
       },
     });
