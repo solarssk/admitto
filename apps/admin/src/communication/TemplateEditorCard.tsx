@@ -23,6 +23,7 @@ import { ARCHIVED_ACTION_TOOLTIP, ArchivedGuard, isEventArchived } from "../comp
 import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
 import "./communication.css";
 import { SYSTEM_TEMPLATE_COMMON_NOTE, systemTemplateDescription } from "./systemTemplates.js";
+import { InsertVariableMenu } from "./InsertVariableMenu.js";
 import {
   HIDDEN_PLACEHOLDERS,
   WALLET_PLACEHOLDERS,
@@ -175,7 +176,8 @@ function PlaceholderChip({
 
 /** Insert-placeholder chips, grouped into readable sections (Attendee/Event/Ticket & QR/Wallet/
  * Branding) instead of one long flat row - a placeholder outside every fixed group (a custom
- * per-event image asset token) falls into its own trailing "Images" group. */
+ * per-event image asset token) falls into its own trailing "Images" group. They are the content
+ * of the Insert variable menu, narrowed to what its search box holds. */
 function PlaceholderChips({
   allowedPlaceholders,
   imagePlaceholders,
@@ -184,12 +186,15 @@ function PlaceholderChips({
   eventId,
   logoUrl,
   disabled,
+  query,
 }: Readonly<{
   allowedPlaceholders: string[];
   imagePlaceholders: string[];
   requiredPlaceholders: string[];
   onInsertPlaceholder: (name: string) => void;
   eventId: string;
+  /** The text of the menu's search box: only the names that contain it are listed. */
+  query: string;
   /** An archived event's template is read-only, so inserting into it is off (the chips stay as a reference). */
   disabled: boolean;
   /** Resolved real branding (event -> organization -> "") - shown as-is when configured; no
@@ -206,6 +211,13 @@ function PlaceholderChips({
   groups.forEach((g) => g.names.forEach((n) => grouped.add(n)));
   const custom = allowedPlaceholders.filter((n) => !grouped.has(n));
   if (custom.length > 0) groups.push({ label: "Images", names: custom });
+  // A group left with no name that matches the search is not drawn at all.
+  const needle = query.trim().toLowerCase();
+  const shown = needle
+    ? groups
+        .map((g) => ({ label: g.label, names: g.names.filter((n) => n.toLowerCase().includes(needle)) }))
+        .filter((g) => g.names.length > 0)
+    : groups;
 
   // Only for placeholders that actually render as <img src>, i.e. IMAGE_PLACEHOLDERS (see
   // packages/mail-templates/src/placeholders.ts) - apple_wallet_url/google_wallet_url are link
@@ -224,11 +236,12 @@ function PlaceholderChips({
   };
   if (logoUrl) samples.logo_url = logoUrl;
 
-  const showWalletNotice = !disabled && groups.some((g) => g.label === "Wallet");
+  const showWalletNotice = !disabled && shown.some((g) => g.label === "Wallet");
 
   return (
     <>
-      {groups.map((group) => (
+      {shown.length === 0 && <p className="communication-ph-empty">No matching variables</p>}
+      {shown.map((group) => (
         <div key={group.label} className="communication-ph-row">
           <span className="communication-overline">{group.label}</span>
           <div className="communication-chips">
@@ -416,16 +429,6 @@ export function TemplateEditorCard({
         </div>
       )}
 
-      <PlaceholderChips
-        allowedPlaceholders={allowedPlaceholders}
-        imagePlaceholders={imagePlaceholders}
-        requiredPlaceholders={requiredPlaceholders}
-        onInsertPlaceholder={onInsertPlaceholder}
-        eventId={event.id}
-        logoUrl={brandingLogoUrl}
-        disabled={archived}
-      />
-
       <Tooltip
         content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
         className="communication-editor-fieldset-wrapper"
@@ -444,28 +447,55 @@ export function TemplateEditorCard({
         </fieldset>
       </Tooltip>
 
+      {/* The bar sits outside the Tooltip below: that one explains an archived event's read-only editor, and would
+          also pop up over the Insert variable menu, which is a child of this bar. A contenteditable div is not a
+          labelable element, so a `<label for>` pointing at the editor is a DevTools "incorrect use of label" error;
+          the caption is a span with an explicit onClick instead. */}
+      <div className="communication-body-bar">
+        <div className="communication-body-bar__text">
+          <span // NOSONAR - onClick is a mouse-only convenience that focuses the editor on a click on its caption (see comment above); the editor itself is an independently keyboard-focusable role="textbox" with its own aria-label, so nothing here is keyboard-inaccessible
+            className="at-label"
+            onClick={() => bodyRef.current?.view?.focus()}
+          >
+            MJML body
+          </span>
+          <span className="at-hint">
+            Type <code>{"{{"}</code> for suggestions
+          </span>
+        </div>
+        <InsertVariableMenu requiredPlaceholders={requiredPlaceholders}>
+          {({ query, close }) => (
+            <PlaceholderChips
+              allowedPlaceholders={allowedPlaceholders}
+              imagePlaceholders={imagePlaceholders}
+              requiredPlaceholders={requiredPlaceholders}
+              onInsertPlaceholder={(name) => {
+                close();
+                onInsertPlaceholder(name);
+              }}
+              eventId={event.id}
+              logoUrl={brandingLogoUrl}
+              disabled={archived}
+              query={query}
+            />
+          )}
+        </InsertVariableMenu>
+      </div>
+
       <Tooltip
         content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
         className="communication-editor-fieldset-wrapper"
         anchor=".cm-editor"
       >
         <div className="communication-editor-fieldset">
-          <div className="communication-body-field at-field">
+          <div className="at-field">
             {/* No `<fieldset disabled>` around this field: it would only reach native form controls,
                 and CodeMirror's contenteditable root isn't one, so the archived/missing-snapshot
                 states below are wired explicitly instead - while the same fieldset would also
                 disable the inputs of the editor's own search panel. An archived event's body stays
                 focusable and read-only (`readOnly`, not `editable={false}`), so its text can be
                 selected and copied and Ctrl/Cmd+F opens that search - the editor only draws the
-                lines in view, so the browser's find cannot see the rest. A contenteditable div
-                is not a labelable element, so a `<label for>` pointing at it is a DevTools "incorrect
-                use of label" error; the caption is a span with an explicit onClick instead. */}
-            <span // NOSONAR - onClick is a mouse-only convenience that focuses the editor on a click on its caption (see comment above); the editor itself is an independently keyboard-focusable role="textbox" with its own aria-label, so nothing here is keyboard-inaccessible
-              className="at-label"
-              onClick={() => bodyRef.current?.view?.focus()}
-            >
-              MJML body
-            </span>
+                lines in view, so the browser's find cannot see the rest. */}
             <CodeMirror
               // Forces a fresh EditorView (and with it, a fresh undo history) whenever the admin
               // switches to a different template - @uiw/react-codemirror

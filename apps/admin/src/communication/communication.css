@@ -89,6 +89,41 @@
   }
 }
 
+/* The Templates tab is the one page that uses the whole width of the screen: an editor and a mail preview side by
+   side need more than the --container-max the shell gives every other page. (The Wallets tab has the same split and
+   keeps the default width and the stretch above, hence the selectors that name this tab.) */
+.content:has(.communication-templates-tab) {
+  max-width: none;
+}
+
+/* Side by side (the rule above stacks them from 960px down): the editor gets the larger share. The preview does not
+   stretch to the editor's height: it keeps its own and stays in view while the page scrolls past the editor, so that a
+   long body can be edited with the result next to it. */
+@media (min-width: 961px) {
+  .communication-templates-tab .communication-templates-split {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .communication-templates-tab .communication-templates-preview {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+.communication-templates-tab .communication-templates-preview {
+  height: auto;
+}
+
+.communication-templates-tab .communication-templates-preview .communication-mail-client {
+  flex: none;
+}
+
+.communication-templates-tab .communication-templates-preview .communication-preview-frame {
+  flex: none;
+  height: clamp(480px, calc(100vh - 300px), 820px);
+}
+
 /* Matches --control-h - the same height as the picker's own SearchableSelect trigger and a
    default (non-sm) Button, so every control on this row shares one consistent height instead
    of mixing --control-h and --control-h-sm. */
@@ -236,6 +271,14 @@
   margin-bottom: var(--space-3);
 }
 
+/* What the Insert variable menu shows when nothing matches its search. */
+.communication-ph-empty {
+  margin: 0;
+  padding: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
 .communication-overline {
   display: block;
   margin-bottom: var(--space-2);
@@ -335,10 +378,29 @@
 
 /* Cancels the margin-top above when this field is already a flex-gap sibling inside
    .settings-card-stack (Wallets tab) - otherwise the stack's own gap and this margin stack on
-   top of each other, doubling the space below the intro paragraph. Templates' own body field
-   sits in a plain (non-gapped) fieldset stack, so it still needs and keeps its own margin. */
+   top of each other, doubling the space below the intro paragraph. */
 .settings-card-stack .communication-body-field {
   margin-top: 0;
+}
+
+/* Above the body editor: its caption and the hint about "{{" on the left, the Insert variable button on the
+   right. On a phone the button goes under the text instead of squeezing it. */
+.communication-body-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.communication-body-bar__text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
 }
 
 .communication-textarea {
@@ -383,6 +445,12 @@
   font-family: var(--font-mono, ui-monospace, 'SFMono-Regular', 'Menlo', 'Consolas', monospace);
   font-size: var(--fs-sm);
   background: var(--surface-card);
+}
+
+/* A body is written at length on the Templates tab, so its editor is as tall as the screen allows (never below 30rem,
+   never above 56rem) instead of the 260px of the other code editors. It can still be dragged. */
+.communication-templates-tab .communication-code-editor .cm-editor {
+  height: clamp(30rem, calc(100vh - 440px), 56rem);
 }
 
 .communication-code-editor .cm-editor.cm-focused {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { undo } from "@codemirror/commands";
@@ -7,6 +7,7 @@ import { CommunicationPage } from "../../src/pages/CommunicationPage.js";
 import { renderWithToast } from "../test-utils.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
 import { bodyValue, focusBodyAtEnd, getBodyView, setBodyCursor } from "./codeMirrorTestUtils.js";
+import { openVariableMenu, queryVariableChip, variableChip } from "./insertVariableMenu.js";
 
 const { fetchEventTemplates, fetchEventTemplate, fetchEventOverview } = communicationApiMocks;
 
@@ -99,7 +100,7 @@ async function insertPlaceholderChip(templateOverrides: Record<string, unknown>,
   fetchEventTemplate.mockResolvedValue({ ...legacyTemplate, ...templateOverrides });
   const view = await renderAndGetBodyField();
   focusBodyAtEnd(view);
-  fireEvent.click(screen.getByRole("button", { name: chipName }));
+  fireEvent.click(variableChip(chipName));
   return view;
 }
 
@@ -133,12 +134,10 @@ describe("CommunicationPage placeholder chip insertion", () => {
     const view = await renderAndGetBodyField();
     focusBodyAtEnd(view);
 
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
-    // Fire 3 clicks back-to-back, with no `await`/act flush in between — the fastest possible
-    // repeated click a test can express, standing in for "faster than a browser can repaint".
-    fireEvent.click(chip);
-    fireEvent.click(chip);
-    fireEvent.click(chip);
+    // Fire 3 insertions back-to-back, with no `await`/act flush in between — the fastest possible
+    // repeated use a test can express, standing in for "faster than a browser can repaint". The
+    // menu closes after each insertion, so every click opens it again first.
+    for (let i = 0; i < 3; i += 1) fireEvent.click(variableChip("{{logo_url}}"));
 
     const oneImage = '<mj-image src="{{logo_url}}" alt="Logo" width="200px" />';
     expect(bodyValue(view)).toBe(`<p>Hi</p>${oneImage}${oneImage}${oneImage}`);
@@ -148,9 +147,7 @@ describe("CommunicationPage placeholder chip insertion", () => {
     const view = await renderAndGetBodyField();
     focusBodyAtEnd(view);
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
-    fireEvent.click(chip);
-    fireEvent.click(chip);
+    for (let i = 0; i < 2; i += 1) fireEvent.click(variableChip("{{first_name}}"));
 
     expect(bodyValue(view)).toBe("<p>Hi</p>{{first_name}}{{first_name}}");
   });
@@ -164,7 +161,7 @@ describe("CommunicationPage placeholder chip insertion", () => {
     const subjectInput = screen.getByLabelText("Subject") as HTMLInputElement;
     focusAtEnd(subjectInput);
 
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+    const chip = variableChip("{{logo_url}}");
     fireEvent.click(chip);
 
     expect(subjectInput.value).toBe("Hello{{logo_url}}");
@@ -198,7 +195,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     // bug: the user's first action on the page is clicking a placeholder chip, so CodeMirror's
     // default initial selection of 0 (a fresh document always starts there) would otherwise
     // place new markup before <mjml>, same as an unfocused textarea's default selectionStart/End.
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+    const chip = variableChip("{{logo_url}}");
     fireEvent.click(chip);
 
     expect(bodyValue(view)).toBe(
@@ -211,7 +208,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     fetchEventTemplate.mockResolvedValue(mjmlTemplate);
     const view = await renderAndGetBodyField();
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     expect(bodyValue(view)).toBe(
@@ -229,7 +226,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const insideRootPos = bodyValue(view).indexOf("{{event_name}}") + "{{event_name}}".length;
     setBodyCursor(view, insideRootPos);
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     // Cursor was already inside the root, so the token lands right there, exactly where the user
@@ -251,7 +248,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const insideTextPos = bodyValue(view).indexOf("{{event_name}}") + "{{event_name}}".length;
     setBodyCursor(view, insideTextPos);
 
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+    const chip = variableChip("{{logo_url}}");
     fireEvent.click(chip);
 
     // Must land after </mj-text>, inside <mj-column> but not nested inside the <mj-text> — not
@@ -275,7 +272,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const insideSrcPos = bodyValue(view).indexOf('src="') + 'src="'.length;
     setBodyCursor(view, insideSrcPos);
 
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+    const chip = variableChip("{{logo_url}}");
     fireEvent.click(chip);
 
     // Bare {{logo_url}} filled into the existing src="" — not a second <mj-image> spliced inside
@@ -290,7 +287,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const view = await renderAndGetBodyField();
     focusBodyAtEnd(view);
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     expect(bodyValue(view)).toBe(
@@ -311,7 +308,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const afterSectionPos = bodyValue(view).indexOf("</mj-section>") + "</mj-section>".length;
     setBodyCursor(view, afterSectionPos);
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     // Must redirect into the last <mj-column>, wrapped in its own <mj-text> — same as the
@@ -329,7 +326,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     });
     const view = await renderAndGetBodyField();
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     // No </mj-column> exists anywhere, so there's no safe place to redirect to — falls back to
@@ -353,8 +350,8 @@ describe("CommunicationPage placeholder chip list", () => {
     });
     await renderAndGetBodyField();
 
-    expect(screen.getByRole("button", { name: "{{logo_url}}" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "{{header_image_url}}" })).toBeNull();
+    expect(variableChip("{{logo_url}}")).toBeTruthy();
+    expect(queryVariableChip("{{header_image_url}}")).toBeNull();
   });
 
   it("inserts event_map_url with Event location map alt text", async () => {
@@ -402,6 +399,8 @@ describe("CommunicationPage placeholder chip list", () => {
       allowed_placeholders: ["first_name", "apple_wallet_url"],
     });
     renderPage();
+    await screen.findByRole("button", { name: "Insert variable" });
+    openVariableMenu();
     expect(
       await screen.findByText(/Wallet chips insert an Add to Wallet badge button/i),
     ).toBeTruthy();
@@ -421,7 +420,7 @@ describe("CommunicationPage placeholder chip list", () => {
 
     renderPageWithEventSwitch();
     await waitFor(() => {
-      const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+      const chip = variableChip("{{logo_url}}");
       expect(chip.querySelector("img.communication-chip-thumb")?.getAttribute("src")).toBe(
         "https://cdn.example.com/logo-a.png",
       );
@@ -429,7 +428,7 @@ describe("CommunicationPage placeholder chip list", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Switch event" }));
     await waitFor(() => {
-      const nextChip = screen.getByRole("button", { name: "{{logo_url}}" });
+      const nextChip = variableChip("{{logo_url}}");
       expect(nextChip.querySelector("img.communication-chip-thumb")?.getAttribute("src")).toBe(
         "https://cdn.example.com/logo-b.png",
       );
@@ -494,6 +493,83 @@ describe("CommunicationPage placeholder chip list", () => {
 
     fireEvent.click(screen.getByText("MJML body"));
 
+    expect(view.hasFocus).toBe(true);
+  });
+});
+
+// The variable chips are in a menu of their own (opened with "Insert variable") so that the list
+// does not push the editor down the page; the menu narrows them to what its search box holds.
+describe("CommunicationPage Insert variable menu", () => {
+  const richTemplate = {
+    allowed_placeholders: ["first_name", "event_name", "ticket_url", "apple_wallet_url", "sponsor_banner"],
+    required_url_placeholders: ["ticket_url"],
+    image_placeholders: ["sponsor_banner"],
+  };
+
+  async function renderRichPage() {
+    fetchEventTemplate.mockResolvedValue({ ...legacyTemplate, ...richTemplate });
+    return renderAndGetBodyField();
+  }
+
+  const search = (text: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name: "Search variables" }), { target: { value: text } });
+
+  it("keeps the chips out of the page until the menu is opened, and names what the template requires under them", async () => {
+    await renderRichPage();
+    expect(screen.queryByRole("button", { name: "{{first_name}}" })).toBeNull();
+
+    const menu = openVariableMenu();
+
+    expect(within(menu).getByRole("button", { name: "{{first_name}}" })).toBeTruthy();
+    expect(within(menu).getByText(/Required in this template/)).toBeTruthy();
+    expect(within(menu).getByText("ticket_url")).toBeTruthy();
+  });
+
+  it("narrows the chips to the names that contain what is typed, whatever its case, and drops a heading with nothing left", async () => {
+    await renderRichPage();
+    const menu = openVariableMenu();
+    for (const heading of ["Attendee", "Event", "Ticket & QR", "Wallet", "Images"]) {
+      expect(within(menu).getByText(heading), heading).toBeTruthy();
+    }
+    expect(within(menu).getByText(/Wallet chips insert an Add to Wallet badge button/)).toBeTruthy();
+
+    search(" NAME ");
+
+    expect(within(menu).getByRole("button", { name: "{{first_name}}" })).toBeTruthy();
+    expect(within(menu).getByRole("button", { name: "{{event_name}}" })).toBeTruthy();
+    for (const name of ["ticket_url", "apple_wallet_url", "sponsor_banner"]) {
+      expect(within(menu).queryByRole("button", { name: `{{${name}}}` }), name).toBeNull();
+    }
+    expect(within(menu).getByText("Attendee")).toBeTruthy();
+    expect(within(menu).getByText("Event")).toBeTruthy();
+    for (const heading of ["Ticket & QR", "Wallet", "Images"]) {
+      expect(within(menu).queryByText(heading), heading).toBeNull();
+    }
+    // The advice is about the wallet chips, so it goes with them.
+    expect(within(menu).queryByText(/Wallet chips insert/)).toBeNull();
+  });
+
+  it("says so when no variable matches, and lists them all again once the search is cleared", async () => {
+    await renderRichPage();
+    const menu = openVariableMenu();
+
+    search("zzz");
+    expect(within(menu).getByText("No matching variables")).toBeTruthy();
+    expect(within(menu).queryByRole("button", { name: "{{first_name}}" })).toBeNull();
+
+    search("");
+    expect(within(menu).queryByText("No matching variables")).toBeNull();
+    expect(within(menu).getByRole("button", { name: "{{first_name}}" })).toBeTruthy();
+  });
+
+  it("closes once a variable is inserted and leaves the cursor in the body", async () => {
+    const view = await renderRichPage();
+    focusBodyAtEnd(view);
+
+    fireEvent.click(variableChip("{{first_name}}"));
+
+    expect(bodyValue(view)).toBe("<p>Hi</p>{{first_name}}");
+    expect(screen.queryByRole("group", { name: "Insert variable" })).toBeNull();
     expect(view.hasFocus).toBe(true);
   });
 });
