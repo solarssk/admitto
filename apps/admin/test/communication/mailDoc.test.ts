@@ -234,6 +234,11 @@ describe("what Write refuses, and why", () => {
     ["text before the root", `hello ${frame("")}`, "the root element is not <mjml>"],
     ["a doctype", `<!DOCTYPE html>${frame("")}`, "<!DOCTYPE>"],
     ["a comment", frame("        <!-- note -->"), "comments"],
+    ["a comment before the root, which the parser keeps outside the body", `<!-- note -->${frame("")}`, "comments"],
+    ["a comment after the root", `${frame("")}<!-- note -->`, "comments"],
+    ["a style before the root, which the parser keeps in the head", `<style>a{}</style>${frame("")}`, "content outside <mjml>"],
+    ["an attribute on <html>", `<html lang="en">${frame("")}</html>`, "content outside <mjml>"],
+    ["an attribute on <body>", `<body class="x">${frame("")}</body>`, "content outside <mjml>"],
     ["an element it does not know", frame(`        <mj-spacer height="20px" />`), "<mj-spacer> is not supported"],
     ["a raw HTML block (a migrated HTML template)", frame("        <mj-raw><p>x</p></mj-raw>"), "<mj-raw> is not supported"],
     ["a second column", frame("").replace("</mj-column>", "</mj-column><mj-column></mj-column>"), "one plain <mj-column>"],
@@ -263,9 +268,9 @@ describe("what Write refuses, and why", () => {
     ["markup in a button", frame("        <mj-button><b>x</b></mj-button>"), "<mj-button> contains markup"],
     ["content in an image", frame("        <mj-image>x</mj-image>"), "<mj-image> has content"],
     ["content in a divider", frame("        <mj-divider><b>x</b></mj-divider>"), "<mj-divider> has content"],
-    ["bold written around a link, which Write would write the other way round", frame('        <mj-text><b><a href="#">x</a></b></mj-text>'), "Write would change mj-text"],
-    ["bold inside bold", frame("        <mj-text><b><b>x</b></b></mj-text>"), "Write would change mj-text"],
-    ["bold written in two pieces, which Write would write as one", frame("        <mj-text><b>a</b><b>b</b></mj-text>"), "Write would change mj-text"],
+    ["bold written around a link, which Write would write the other way round", frame('        <mj-text><b><a href="#">x</a></b></mj-text>'), "Write would change <mj-text>"],
+    ["bold inside bold", frame("        <mj-text><b><b>x</b></b></mj-text>"), "Write would change <mj-text>"],
+    ["bold written in two pieces, which Write would write as one", frame("        <mj-text><b>a</b><b>b</b></mj-text>"), "Write would change <mj-text>"],
     ["a tag that is never closed", "<mjml><mj-head", "there is no <mj-body>"],
   ];
 
@@ -273,9 +278,24 @@ describe("what Write refuses, and why", () => {
     expect(reasonOf(src)).toContain(reason);
   });
 
-  it("names the line it would change, cut at 70 characters", () => {
-    const long = "a".repeat(100);
-    expect(reasonOf(frame(`        <mj-text><b><b>${long}</b></b></mj-text>`)).length).toBeLessThan("Write would change ".length + 71);
+  it("names the element it would change and nothing of what is in it (its text, its attribute values)", () => {
+    const src = frame('        <mj-text align="alex@example.com"><b><b>Write to alex@example.com</b></b></mj-text>');
+    expect(reasonOf(src)).toBe("Write would change <mj-text>");
+  });
+
+  // To an HTML parser `<alex@example.com>` is a tag and `alex@example.com="x"` an attribute, and neither is repeated in a reason.
+  const odd: ReadonlyArray<[string, string, string]> = [
+    ["a tag in a text", frame("        <mj-text>Write to <alex@example.com></mj-text>"), "<mj-text> contains a tag with an unusual name"],
+    ["an attribute on a mark", frame('        <mj-text><b alex@example.com="x">b</b></mj-text>'), "<b> has an attribute with an unusual name"],
+    ["an attribute on a list", frame('        <mj-text><ul alex@example.com="x"><li>a</li></ul></mj-text>'), "<ul> has an attribute with an unusual name"],
+    ["an attribute on a list item", frame('        <mj-text><ul><li alex@example.com="x">a</li></ul></mj-text>'), "<li> has an attribute with an unusual name"],
+    ["a block", frame("        <alex@example.com></alex@example.com>"), "a tag with an unusual name is not supported"],
+    ["a part beside head and body", frame("").replace("</mjml>", "<alex@example.com></alex@example.com></mjml>"), "a tag with an unusual name is not supported here"],
+    ["an attribute on the section", frame("").replace('padding="24px"', 'padding="24px" alex@example.com="x"'), "<mj-section> has an attribute with an unusual name"],
+  ];
+
+  it.each(odd)("leaves a name that does not look like one out of the reason: %s", (_name, src, reason) => {
+    expect(reasonOf(src)).toBe(reason);
   });
 
   it("lets an error that is not a refusal through", () => {

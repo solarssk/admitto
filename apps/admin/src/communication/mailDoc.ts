@@ -249,6 +249,12 @@ function refuse(reason: string): never {
   throw new Refusal(reason);
 }
 
+// A reason names a tag or an attribute and never what the author wrote: to an HTML parser `<alex@example.com>` is a tag, and a
+// text or an attribute value can be anything. A name that does not look like a name is left out.
+const PLAIN_NAME = /^[a-z][a-z0-9-]*$/i;
+const tagIn = (name: string): string => (PLAIN_NAME.test(name) ? `<${name}>` : "a tag with an unusual name");
+const attributeIn = (name: string): string => (PLAIN_NAME.test(name) ? name : "an attribute with an unusual name");
+
 /** The index after the `>` that ends the tag whose name ends at `from`, a `>` inside quotes not counted. */
 function tagEnd(src: string, from: number): number {
   let quote = "";
@@ -371,9 +377,9 @@ function inlineNodes(node: Node, marks: MailMark[]): MailInline[] {
   const el = node as Element;
   const name = el.localName;
   if (name === "ul") return refuse("a list inside bold, italic or link text");
-  if (!INLINE_TAGS.has(name)) return refuse(`<mj-text> contains <${name}>`);
+  if (!INLINE_TAGS.has(name)) return refuse(`<mj-text> contains ${tagIn(name)}`);
   const extra = Array.from(el.attributes).find((attribute) => !(name === "a" && attribute.name === "href"));
-  if (extra) return refuse(`<${name}> has ${extra.name}`);
+  if (extra) return refuse(`<${name}> has ${attributeIn(extra.name)}`);
   if (name === "br") return [withMarks({ type: "hardBreak" }, marks)];
   let mark: MailMark;
   if (name === "a") {
@@ -397,14 +403,14 @@ function settleLine(nodes: MailInline[]): MailInline[] {
 
 function listFrom(ul: Element): MailBulletList {
   const extra = ul.attributes.item(0);
-  if (extra) refuse(`<ul> has ${extra.name}`);
+  if (extra) refuse(`<ul> has ${attributeIn(extra.name)}`);
   const items: MailListItem[] = [];
   for (const child of Array.from(ul.childNodes)) {
     if (isText(child) && !/\S/.test(child.data)) continue;
     if (child.nodeType !== ELEMENT || (child as Element).localName !== "li") refuse("<ul> contains something other than list items");
     const li = child as Element;
     const attribute = li.attributes.item(0);
-    if (attribute) refuse(`<li> has ${attribute.name}`);
+    if (attribute) refuse(`<li> has ${attributeIn(attribute.name)}`);
     const content = textChildren(li);
     // An item starts with a paragraph, even when its text is a list of its own.
     items.push({ type: "listItem", content: content.at(0)?.type === "paragraph" ? content : [{ type: "paragraph" }, ...content] });
@@ -445,21 +451,25 @@ function blockFrom(el: Element): MailBlock {
       if (el.children.length > 0 || hasStrayText(el)) return refuse(`<${el.localName}> has content`);
       return { type: el.localName === "mj-image" ? "mailImage" : "mailDivider", attrs: { mj } };
     default:
-      return refuse(`<${el.localName}> is not supported`);
+      return refuse(`${tagIn(el.localName)} is not supported`);
   }
 }
 
 function docFrom(src: string): { doc: MailDoc; root: Element } {
   const body = parseMarkup(src.trim());
+  const page = body.ownerDocument;
   const root = body.firstElementChild;
   if (root?.localName !== "mjml" || body.children.length !== 1 || hasStrayText(body)) return refuse("the root element is not <mjml>");
-  if (body.ownerDocument.doctype) return refuse("it has a <!DOCTYPE>, which Write would drop");
-  if (body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_COMMENT).nextNode()) return refuse("it has comments, which Write would drop");
+  if (page.doctype) return refuse("it has a <!DOCTYPE>, which Write would drop");
+  // The whole page, not the body: the parser puts a comment that stands before <mjml> outside the body, and it is dropped just the same.
+  if (page.createTreeWalker(page, NodeFilter.SHOW_COMMENT).nextNode()) return refuse("it has comments, which Write would drop");
+  // Only <mjml> is written back. What stands before it (a <style> or a <title>) lands in the head, and an attribute of <html> or <body> stays on them.
+  if (page.head.hasChildNodes() || page.documentElement.attributes.length > 0 || body.attributes.length > 0) return refuse("it has content outside <mjml>, which Write would drop");
   const parts = Array.from(root.children);
   const head = parts.find((part) => part.localName === "mj-head");
   const main = parts.find((part) => part.localName === "mj-body");
   const other = parts.find((part) => part !== head && part !== main);
-  if (other) return refuse(`<${other.localName}> is not supported here`);
+  if (other) return refuse(`${tagIn(other.localName)} is not supported here`);
   if (!main) return refuse("there is no <mj-body>");
   if (!head) return refuse("there is no <mj-head> with the standard font and text size");
   if (!isStandardHead(head)) return refuse("a custom <mj-head> (fonts, colours or styles)");
@@ -469,7 +479,7 @@ function docFrom(src: string): { doc: MailDoc; root: Element } {
   if (sections.length !== 1 || section?.localName !== "mj-section") return refuse("more than one section (Write handles one section with one column)");
   if (!hasAttributes(section, SECTION)) {
     const extra = Object.keys(attributesOf(section)).find((name) => !Object.hasOwn(SECTION, name));
-    return refuse(`<mj-section> has ${extra ?? "custom colours or padding"}`);
+    return refuse(`<mj-section> has ${extra === undefined ? "custom colours or padding" : attributeIn(extra)}`);
   }
   const columns = Array.from(section.children);
   const [column] = columns;
@@ -490,7 +500,8 @@ export function parseMailMjml(src: string): MailParseResult {
     // (mailDocToMjml always starts with <mjml>, so the root is there.)
     const now = elementLines(parseMarkup(mailDocToMjml(doc)).firstElementChild as Element);
     for (const [at, line] of elementLines(root).entries()) {
-      if (line !== now.at(at)) return refuse(`Write would change ${line.slice(0, 70)}`);
+      // Names the element and nothing of what is in it: a line holds the text and the attribute values of the template.
+      if (line !== now.at(at)) return refuse(`Write would change ${tagIn(line.slice(0, line.search(/ |$/)))}`);
     }
     return { ok: true, doc };
   } catch (error) {
