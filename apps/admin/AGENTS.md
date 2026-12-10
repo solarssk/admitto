@@ -52,3 +52,4 @@ Do not put `ApiError.message` into a toast or an inline string. Use `operatorApi
 - Check `src/components/` (`SearchableSelect`, `MultiSelect`, `PhoneCountrySelect`, `CopyField`) before writing a dropdown, a phone field or a read only box with a copy button. A block of a form that comes and goes (by type, by a switch) goes in `<Reveal open>`, so it slides instead of jumping.
 - A `ConfirmDialog` opened over a modal must suspend the parent's focus trap. Test it with Escape.
 - Fonts bundled by the app are woff2 only. A `var(--token, #hex)` fallback must equal the token.
+- An address is on this site only when it resolves there: `new URL(value, document.baseURI).origin === window.location.origin`. `startsWith("/")` is not that test: `//host/x` and `/\host/x` start with a slash and name another host.
