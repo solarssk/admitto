@@ -84,7 +84,11 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
   useEffect(() => {
     editor.setOptions({
       editorProps: {
-        handlePaste: (_view, event) => pastePlainText(editor, (event.clipboardData as DataTransfer).getData("text/plain")),
+        handlePaste: (_view, event) => {
+          pastePlainText(editor, (event.clipboardData as DataTransfer).getData("text/plain"));
+          // Always taken, wherever the selection is: a paste on a field block must not replace the block with text.
+          return true;
+        },
         attributes: { "aria-label": ariaLabel, "aria-multiline": "true", ...(readOnly ? { "aria-readonly": "true" } : {}) },
       },
     });
