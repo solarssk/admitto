@@ -285,7 +285,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
       const view = await renderMigrated();
       setBodyCursor(view, bodyValue(view).indexOf("</p>"));
 
-      fireEvent.click(screen.getByRole("button", { name: "{{logo_url}}" }));
+      fireEvent.click(variableChip("{{logo_url}}"));
 
       expect(bodyValue(view)).toBe(wrap(raw + logo));
     });
@@ -294,7 +294,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
       const view = await renderMigrated();
       setBodyCursor(view, bodyValue(view).indexOf("</p>"));
 
-      fireEvent.click(screen.getByRole("button", { name: "{{apple_wallet_url}}" }));
+      fireEvent.click(variableChip("{{apple_wallet_url}}"));
 
       expect(bodyValue(view)).toBe(wrap(raw + appleBadge));
     });
@@ -303,7 +303,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
       const view = await renderMigrated();
       setBodyCursor(view, bodyValue(view).indexOf("</p>"));
 
-      fireEvent.click(screen.getByRole("button", { name: "{{first_name}}" }));
+      fireEvent.click(variableChip("{{first_name}}"));
 
       expect(bodyValue(view)).toBe(wrap("<mj-raw><p>Hello {{first_name}}</p></mj-raw>"));
     });
@@ -312,7 +312,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
       const view = await renderMigrated(footer);
       setBodyCursor(view, bodyValue(view).indexOf("</mj-raw>") + "</mj-raw>".length);
 
-      fireEvent.click(screen.getByRole("button", { name: "{{logo_url}}" }));
+      fireEvent.click(variableChip("{{logo_url}}"));
 
       expect(bodyValue(view)).toBe(wrap(raw + logo, footer));
     });
