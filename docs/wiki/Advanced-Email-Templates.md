@@ -25,7 +25,7 @@ The preview renders without validation errors, required ticket values are presen
 
 ## Important decisions
 
-- Templates are written in MJML only. A template that was saved as HTML in an earlier version keeps its text, wrapped in `<mj-raw>`. Mail already sent or queued does not change; the wrapped text is compiled the next time you save the template.
+- Templates are written in MJML only. A template that was saved as HTML in an earlier version keeps its text, wrapped in `<mj-raw>`. The update itself changes no email. The wrapped text is compiled the next time you save the template; from then on, emails not sent yet use that version. Emails already sent do not change.
 - MJML is compiled before sending. Invalid nesting, such as an image inside `<mj-text>`, can fail validation.
 - `ticket_url` and `qr_image_url` are required for a usable ticket message.
 - Unknown or malformed `{{placeholders}}` are rejected. Do not invent variable names.
