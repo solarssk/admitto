@@ -625,6 +625,102 @@ describe("CommunicationPage Insert variable menu", () => {
     expect(within(menu).getByRole("button", { name: "{{first_name}}" })).toBeTruthy();
   });
 
+  describe("the larger picture of an image chip", () => {
+    const LOGO = "https://cdn.example.com/logo.png";
+    const preview = () => document.querySelector<HTMLElement>(".communication-chip-preview");
+
+    async function renderLogoPage() {
+      fetchEventTemplate.mockResolvedValue({ ...legacyTemplate, logo_url: LOGO });
+      await renderAndGetBodyField();
+      const menu = openVariableMenu();
+      return { menu, chip: within(menu).getByRole("button", { name: "{{logo_url}}" }) };
+    }
+
+    // The panel scrolls, so a picture inside it is clipped at its top edge: the chip in the first row, right under the search
+    // box, had no room above it for the picture. jsdom does no layout, so this checks where the picture is drawn.
+    it("is drawn in the page body, outside the scrolling panel, while the chip is hovered", async () => {
+      const { menu, chip } = await renderLogoPage();
+      expect(preview()).toBeNull();
+
+      fireEvent.mouseEnter(chip);
+
+      const shown = preview();
+      expect(shown).not.toBeNull();
+      expect(menu.contains(shown)).toBe(false);
+      expect(shown!.parentElement).toBe(document.body);
+      expect(shown!.querySelector("img")?.getAttribute("src")).toBe(LOGO);
+      // Hidden until Floating UI has placed it, then fixed against the screen.
+      expect(shown!.style.opacity).toBe("0");
+      await waitFor(() => expect(shown!.style.opacity).toBe(""));
+      expect(shown!.style.position).toBe("fixed");
+
+      fireEvent.mouseLeave(chip);
+      expect(preview()).toBeNull();
+    });
+
+    it("opens on keyboard focus too, and closes when the chip is left", async () => {
+      const { chip } = await renderLogoPage();
+
+      fireEvent.focus(chip);
+      const shown = preview();
+      expect(shown).not.toBeNull();
+      await waitFor(() => expect(shown!.style.opacity).toBe(""));
+
+      fireEvent.blur(chip);
+      expect(preview()).toBeNull();
+    });
+
+    // jsdom does no layout: the chip's own position is what the test moves.
+    const chipRect = (top: number) => ({ top, left: 40, bottom: top + 22, right: 190, width: 150, height: 22, x: 40, y: top, toJSON: () => ({}) }) as DOMRect;
+
+    it("closes when the list scrolls and moves the chip out from under it", async () => {
+      const { menu, chip } = await renderLogoPage();
+      const position = vi.spyOn(chip, "getBoundingClientRect").mockReturnValue(chipRect(300));
+      fireEvent.mouseEnter(chip);
+      const shown = preview();
+      await waitFor(() => expect(shown!.style.opacity).toBe(""));
+
+      position.mockReturnValue(chipRect(180));
+      fireEvent.scroll(menu);
+
+      expect(preview()).toBeNull();
+    });
+
+    // Focusing a chip scrolls it into view before its picture opens, and the scroll event for that arrives after.
+    it("stays open through a scroll that does not move the chip", async () => {
+      const { menu, chip } = await renderLogoPage();
+      vi.spyOn(chip, "getBoundingClientRect").mockReturnValue(chipRect(300));
+      fireEvent.focus(chip);
+      const shown = preview();
+      await waitFor(() => expect(shown!.style.opacity).toBe(""));
+
+      fireEvent.scroll(menu);
+
+      expect(preview()).toBe(shown);
+    });
+
+    it("leaves nothing behind when the chip is left before the picture has been placed", async () => {
+      const { chip } = await renderLogoPage();
+
+      fireEvent.mouseEnter(chip);
+      fireEvent.mouseLeave(chip);
+      // Let the placement that was already under way finish: it must not draw the picture again.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(preview()).toBeNull();
+    });
+
+    it("is not drawn for a chip that has no picture", async () => {
+      await renderLogoPage();
+      const chip = within(openVariableMenu()).getByRole("button", { name: "{{first_name}}" });
+
+      fireEvent.mouseEnter(chip);
+      fireEvent.focus(chip);
+
+      expect(preview()).toBeNull();
+    });
+  });
+
   it("closes once a variable is inserted and leaves the cursor in the body", async () => {
     const view = await renderRichPage();
     focusBodyAtEnd(view);

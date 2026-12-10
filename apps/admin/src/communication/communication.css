@@ -290,7 +290,6 @@
 }
 
 .communication-chip {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -331,25 +330,17 @@
   object-fit: contain;
 }
 
-/* Larger image preview shown above the chip on hover/focus - CSS-only reveal (no JS state).
-   Opens upward: every chip with a sample image (qr_image_url, logo_url, header_image_url,
-   event_map_url) lives at least one row below the placeholder list's own top edge, so there's
-   always room above; unlike a chip in the very first row, which would have nowhere to render it. */
+/* Larger image preview shown next to the chip on hover/focus. ChipPreview draws it in the page body and
+   useFloatingPlacement places it (`position`, `left`, `top` and `transform` are inline): the Insert variable panel scrolls,
+   and a preview inside it was cut off at the top of the panel for a chip in the first row. It stands above the panel. */
 .communication-chip-preview {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-dropdown);
+  z-index: var(--z-tooltip);
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   box-shadow: var(--shadow-lg);
-  opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 .communication-chip-preview img {
@@ -358,13 +349,6 @@
   height: 100px;
   object-fit: contain;
 }
-
-.communication-chip:hover .communication-chip-preview,
-.communication-chip:focus-visible .communication-chip-preview {
-  opacity: 1;
-  visibility: visible;
-}
-
 
 .communication-body-field {
   margin-top: var(--space-3);

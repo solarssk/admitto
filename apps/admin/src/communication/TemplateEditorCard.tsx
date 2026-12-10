@@ -1,5 +1,6 @@
 import {
   useMemo,
+  useRef,
   useState,
   useEffect,
   type Dispatch,
@@ -23,6 +24,7 @@ import { ARCHIVED_ACTION_TOOLTIP, ArchivedGuard, isEventArchived } from "../comp
 import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
 import "./communication.css";
 import { SYSTEM_TEMPLATE_COMMON_NOTE, systemTemplateDescription } from "./systemTemplates.js";
+import { ChipPreview } from "./ChipPreview.js";
 import { InsertVariableMenu } from "./InsertVariableMenu.js";
 import {
   HIDDEN_PLACEHOLDERS,
@@ -108,7 +110,8 @@ const CHIP_QR_SAMPLE_DATA_URI = sampleQrDataUri();
  * description once there are several image placeholders to tell apart, and required-ness still
  * reads from the chip's own outline styling either way. It's always visible as a small
  * thumbnail (not hover-only - a hidden-until-hover preview is easy to miss entirely), plus a
- * larger version on hover/focus for anyone who wants a closer look. A sample that fails to load
+ * larger version on hover/focus for anyone who wants a closer look (ChipPreview, drawn in the page
+ * body: the Insert variable panel scrolls, and would clip it). A sample that fails to load
  * (event_map_url 404s when the event has no location set) falls back to the plain icon+tooltip
  * presentation, same as a chip with no sample at all. Chips without a (working) sample - plain
  * text/link placeholders, and per-event custom image tokens with no fixed sample - keep the
@@ -133,12 +136,24 @@ function PlaceholderChip({
     setSampleFailed(false);
   }, [sample]);
   const showSample = !!sample && !sampleFailed;
+  // The larger picture exists only while the person is on the chip, and is placed against the chip's own element.
+  const chipRef = useRef<HTMLButtonElement>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const previewEvents = showSample
+    ? {
+        onMouseEnter: () => setPreviewing(true),
+        onMouseLeave: () => setPreviewing(false),
+        onFocus: () => setPreviewing(true),
+        onBlur: () => setPreviewing(false),
+      }
+    : undefined;
   const titleParts = [
     isRequired && "Required placeholder",
     placeholderDescription(name, isImage),
   ].filter((part): part is string => Boolean(part));
   const chip = (
     <button
+      ref={chipRef}
       type="button"
       className={["communication-chip", isRequired && "communication-chip--required"]
         .filter(Boolean)
@@ -149,6 +164,7 @@ function PlaceholderChip({
       onClick={() => {
         if (!disabled) onInsert(name);
       }}
+      {...previewEvents}
     >
       {showSample ? (
         <img
@@ -164,10 +180,8 @@ function PlaceholderChip({
       )}
       {WALLET_PLACEHOLDERS.has(name) && <i className="ti ti-ticket" aria-hidden="true" />}
       {`{{${name}}}`}
-      {showSample && (
-        <span className="communication-chip-preview" aria-hidden="true">
-          <img src={sample} alt="" width={100} height={100} />
-        </span>
+      {showSample && previewing && (
+        <ChipPreview anchorRef={chipRef} src={sample} onClose={() => setPreviewing(false)} />
       )}
     </button>
   );
