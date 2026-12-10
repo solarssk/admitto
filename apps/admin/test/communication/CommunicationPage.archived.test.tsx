@@ -51,14 +51,12 @@ const legacyTemplate = {
   image_placeholders: [],
   subject_template: "Hello",
   body_template: "<p>Hi</p>",
-  template_format: "html" as const,
 };
 
 const ticketRow = {
   id: "tpl-ticket",
   name: "ticket",
   label: "Ticket email",
-  template_format: "html" as const,
   subject_template: "Ticket",
   updated_at: "2026-01-01T00:00:00.000Z",
 };
@@ -67,7 +65,6 @@ const reminderRow = {
   id: "tpl-rem",
   name: "reminder",
   label: "Reminder",
-  template_format: "mjml" as const,
   subject_template: "Reminder subject",
   updated_at: "2026-01-02T00:00:00.000Z",
 };
@@ -167,26 +164,20 @@ describe("CommunicationPage archived lockdown", () => {
     expect(editorFieldset?.disabled).toBe(true);
     expect(getTooltipText(editorFieldset as HTMLElement)).toBe(ARCHIVED_ACTION_TOOLTIP);
 
-    // The body is read-only, so inserting a placeholder or switching MJML/HTML would only make
+    // The body is read-only, so inserting a placeholder would only make
     // the draft dirty (Templates *, an unsaved-changes prompt) with nothing that can be saved.
     // The chips stay a reference list: off (aria-disabled), but still reachable by keyboard.
     const chip = screen.getByRole("button", { name: "{{first_name}}" });
     expect(isOff(chip)).toBe(true);
     expect((chip as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByRole("radio", { name: "MJML" }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole("radio", { name: "HTML" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(getTooltipText(screen.getByRole("radiogroup", { name: "Template format" }))).toBe(
-      ARCHIVED_ACTION_TOOLTIP,
-    );
-    // Nothing explains a switch that cannot be used, and the wallet badge advice is about inserting.
-    expect(screen.queryByText(/Switching a non-empty template asks/)).toBeNull();
+    // The wallet badge advice is about inserting, so it is not shown either.
     expect(screen.queryByText(/Wallet chips insert/)).toBeNull();
   });
 
   it("does not insert a placeholder into the read-only body when a chip is clicked", async () => {
     renderPage();
-    await screen.findByLabelText("HTML body");
-    const view = getBodyView("HTML body");
+    await screen.findByLabelText("MJML body");
+    const view = getBodyView();
     const before = bodyValue(view);
 
     fireEvent.click(screen.getByRole("button", { name: "{{first_name}}" }));
@@ -210,8 +201,8 @@ describe("CommunicationPage archived lockdown", () => {
 describe("CommunicationPage archived body editor", () => {
   async function renderBodyView() {
     renderPage();
-    await screen.findByLabelText("HTML body");
-    return getBodyView("HTML body");
+    await screen.findByLabelText("MJML body");
+    return getBodyView();
   }
 
   it("keeps the body read-only but focusable, outside any disabled fieldset", async () => {

@@ -474,7 +474,6 @@ async function seed(client: PrismaClient) {
       label: "Wallet nudge",
       subject_template: "Don't forget your pass",
       body_template: "<p>{{apple_wallet_url}}</p>",
-      template_format: "html",
       compiled_html_template: "<p>{{apple_wallet_url}}</p>",
     },
   });
@@ -548,7 +547,6 @@ async function seed(client: PrismaClient) {
       label: "Wallet nudge",
       subject_template: "Don't forget your pass",
       body_template: "<p>{{apple_wallet_url}}</p>",
-      template_format: "html",
       compiled_html_template: "<p>{{apple_wallet_url}}</p>",
     },
   });
@@ -1051,7 +1049,6 @@ async function seed(client: PrismaClient) {
       label: "Reminder",
       subject_template: "Reminder",
       body_template: "<mjml><mj-body></mj-body></mjml>",
-      template_format: "mjml",
       compiled_html_template: "<html></html>",
     },
   });
@@ -1377,7 +1374,6 @@ async function seed(client: PrismaClient) {
       label: "Welcome",
       subject_template: "Welcome",
       body_template: "<mjml><mj-body></mj-body></mjml>",
-      template_format: "mjml",
       compiled_html_template: "<html></html>",
     },
   });
@@ -1389,7 +1385,6 @@ async function seed(client: PrismaClient) {
       label: "Announcement",
       subject_template: "Announcement A",
       body_template: "<mjml><mj-body></mj-body></mjml>",
-      template_format: "mjml",
       compiled_html_template: "<html></html>",
     },
   });
@@ -1401,7 +1396,6 @@ async function seed(client: PrismaClient) {
       label: "Announcement",
       subject_template: "Announcement B",
       body_template: "<mjml><mj-body></mj-body></mjml>",
-      template_format: "mjml",
       compiled_html_template: "<html></html>",
     },
   });
@@ -1417,7 +1411,6 @@ async function seed(client: PrismaClient) {
       label: "Farewell",
       subject_template: "Farewell",
       body_template: "<mjml><mj-body></mj-body></mjml>",
-      template_format: "mjml",
       compiled_html_template: "<html></html>",
     },
   });
@@ -1429,7 +1422,6 @@ async function seed(client: PrismaClient) {
       label: "Closing",
       subject_template: "Closing A",
       body_template: "<mjml><mj-body></mj-body></mjml>",
-      template_format: "mjml",
       compiled_html_template: "<html></html>",
     },
   });
@@ -1441,7 +1433,6 @@ async function seed(client: PrismaClient) {
       label: "Closing",
       subject_template: "Closing B",
       body_template: "<mjml><mj-body></mj-body></mjml>",
-      template_format: "mjml",
       compiled_html_template: "<html></html>",
     },
   });

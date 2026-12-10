@@ -20,7 +20,6 @@ function row(id: string, name: string): MailTemplateListItem {
     label: name,
     icon: null,
     description: null,
-    template_format: "html",
     subject_template: "S",
     updated_at: "2026-01-01T00:00:00.000Z",
   };

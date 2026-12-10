@@ -28,6 +28,7 @@ import {
   MAX_TEMPLATE_TEST_SEND_BODY_BYTES,
 } from "../../src/admin/communication-api-routes.js";
 import { createRateLimitStore } from "../../src/rate-limit/index.js";
+import { mjmlBody } from "../helpers/mjml-body.js";
 import { sessionCookieFor } from "../helpers/session-cookie.js";
 import { seedOrgAndEvent, createAdminAndOp } from "../helpers/seed-org-and-event.js";
 import { enrollConfirmedTotp } from "../helpers/enroll-confirmed-totp.js";
@@ -95,7 +96,6 @@ let vipTemplateId = "";
 const validTemplate = {
   subject_template: DEFAULT_SUBJECT_TEMPLATE,
   body_template: DEFAULT_BODY_MJML,
-  template_format: "mjml" as const,
 };
 
 async function seed(client: PrismaClient) {
@@ -235,7 +235,6 @@ async function seed(client: PrismaClient) {
       label: "VIP invite",
       subject_template: DEFAULT_SUBJECT_TEMPLATE,
       body_template: DEFAULT_BODY_MJML,
-      template_format: "mjml",
       compiled_html_template: DEFAULT_BODY_MJML,
     },
   });
@@ -558,7 +557,7 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       headers: { Cookie: adminCookie, ...sameOrigin, "Content-Type": "application/json" },
       body: JSON.stringify({
         ...validTemplate,
-        body_template: '<p><a href="{{apple_wallet_url}}">Add to Apple Wallet</a></p>',
+        body_template: mjmlBody('<p><a href="{{apple_wallet_url}}">Add to Apple Wallet</a></p>'),
       }),
     });
     expect(res.status).toBe(400);
@@ -573,8 +572,7 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       body: JSON.stringify({
         subject_template: "Ticket for {{event_name}}",
         body_template:
-          '<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}"><p><a href="{{google_wallet_url}}">Add to Google Wallet</a></p>',
-        template_format: "html",
+          mjmlBody('<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}"><p><a href="{{google_wallet_url}}">Add to Google Wallet</a></p>'),
       }),
     });
     expect(res.status).toBe(200);
@@ -586,8 +584,7 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       headers: { Cookie: adminCookie, ...sameOrigin, "Content-Type": "application/json" },
       body: JSON.stringify({
         subject_template: "Ticket for {{event_name}}",
-        body_template: "<p>Hi {{first_name}}</p>",
-        template_format: "html",
+        body_template: mjmlBody("<p>Hi {{first_name}}</p>"),
       }),
     });
     expect(res.status).toBe(400);
@@ -603,7 +600,6 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       body: JSON.stringify({
         subject_template: "Subject",
         body_template: "x".repeat(260_000),
-        template_format: "html",
       }),
     });
     expect(res.status).toBe(400);
@@ -617,7 +613,6 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       body: JSON.stringify({
         subject_template: "Subject",
         body_template: "x".repeat(oversizeChars),
-        template_format: "html",
       }),
     });
     expect(res.status).toBe(400);
@@ -717,8 +712,7 @@ describe("POST /api/admin/events/:eventId/template/preview", () => {
       body: JSON.stringify({
         subject_template: "Ticket for {{event_name}}",
         body_template:
-          '<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}"><p><a href="{{apple_wallet_url}}">Add to Apple Wallet</a></p>',
-        template_format: "html",
+          mjmlBody('<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}"><p><a href="{{apple_wallet_url}}">Add to Apple Wallet</a></p>'),
       }),
     });
     expect(res.status).toBe(200);
@@ -742,8 +736,7 @@ describe("POST /api/admin/events/:eventId/template/preview", () => {
       body: JSON.stringify({
         subject_template: "{{event_location}}",
         body_template:
-          '<img src="{{event_map_url}}" alt="Map" /><p>{{event_address}}</p><p>{{directions_text}}</p><p>{{accessibility_text}}</p><a href="{{google_maps_url}}">Google</a><a href="{{apple_maps_url}}">Apple</a><a href="{{ticket_url}}">Ticket</a><img src="{{qr_image_url}}" alt="QR" />',
-        template_format: "html",
+          mjmlBody('<img src="{{event_map_url}}" alt="Map" /><p>{{event_address}}</p><p>{{directions_text}}</p><p>{{accessibility_text}}</p><a href="{{google_maps_url}}">Google</a><a href="{{apple_maps_url}}">Apple</a><a href="{{ticket_url}}">Ticket</a><img src="{{qr_image_url}}" alt="QR" />'),
       }),
     });
 
@@ -811,11 +804,11 @@ describe("POST /api/admin/events/:eventId/template/preview", () => {
 
     const logoTemplate = {
       subject_template: "Logo preview {{event_name}}",
-      body_template:
+      body_template: mjmlBody(
         '<p><img src="{{logo_url}}" alt="Logo" width="120" height="40" /></p>' +
-        '<p><a href="{{ticket_url}}">Ticket</a></p>' +
-        '<p><img src="{{qr_image_url}}" alt="QR" width="80" height="80" /></p>',
-      template_format: "html" as const,
+          '<p><a href="{{ticket_url}}">Ticket</a></p>' +
+          '<p><img src="{{qr_image_url}}" alt="QR" width="80" height="80" /></p>',
+      ),
     };
 
     try {

@@ -253,7 +253,6 @@ describe("sendTicketEmails", () => {
         body_template: "<p>{{event_address}}</p>",
         compiled_html_template:
           '<img src="{{event_map_url}}" alt="Map" /><p>{{event_address}}</p><p>{{directions_text}}</p><p>{{accessibility_text}}</p><a href="{{google_maps_url}}">Google</a><a href="{{apple_maps_url}}">Apple</a>',
-        template_format: "html",
       },
     });
     await prisma.attendee.create({
@@ -311,7 +310,6 @@ describe("sendTicketEmails", () => {
         subject_template: "{{event_location}}",
         body_template: "<p>{{event_address}}</p>",
         compiled_html_template: '<img src="{{event_map_url}}" alt="Map" />',
-        template_format: "html",
       },
     });
     await prisma.attendee.create({
@@ -348,7 +346,6 @@ describe("sendTicketEmails", () => {
         subject_template: "Add your pass",
         body_template: '<a href="{{apple_wallet_url}}">Add to Apple Wallet</a>',
         compiled_html_template: '<a href="{{apple_wallet_url}}">Add to Apple Wallet</a>',
-        template_format: "html",
       },
     });
     const plainTemplate = await prisma.mailTemplate.create({
@@ -360,7 +357,6 @@ describe("sendTicketEmails", () => {
         subject_template: "Hello",
         body_template: "<p>Hello {{first_name}}</p>",
         compiled_html_template: "<p>Hello {{first_name}}</p>",
-        template_format: "html",
       },
     });
     await prisma.attendee.createMany({
@@ -406,7 +402,6 @@ describe("sendTicketEmails", () => {
         subject_template: "Hello",
         body_template: "<!-- {{apple_wallet_url}} --><p>Hello {{first_name}}</p>",
         compiled_html_template: "<!-- {{apple_wallet_url}} --><p>Hello {{first_name}}</p>",
-        template_format: "html",
       },
     });
     await prisma.attendee.create({
@@ -697,7 +692,6 @@ describe("sendTicketEmails", () => {
         subject_template: "{{ticket_type}} - {{event_hours}}",
         body_template: "<p>{{ticket_type}} {{event_hours}}</p>",
         compiled_html_template: "<p>{{ticket_type}} {{event_hours}}</p>",
-        template_format: "html",
       },
     });
 
@@ -737,7 +731,6 @@ describe("sendTicketEmails", () => {
         subject_template: "[{{ticket_type}}] [{{event_hours}}]",
         body_template: "<p>{{ticket_type}} {{event_hours}}</p>",
         compiled_html_template: "<p>{{ticket_type}} {{event_hours}}</p>",
-        template_format: "html",
       },
     });
 
@@ -889,7 +882,6 @@ describe("resendTicketEmail", () => {
         label: "Resend specific",
         subject_template: "Specific {{first_name}}",
         body_template: "<p>Specific body {{ticket_url}}</p>",
-        template_format: "html",
         compiled_html_template: "<p>Specific body {{ticket_url}}</p>",
       },
     });

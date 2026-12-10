@@ -113,7 +113,6 @@ export { buildEventLocationTemplateVars } from "./locationVars.js";
 export type { EventLocationForTemplateVars } from "./locationVars.js";
 export { formatEventDate, resolvePreviewEventTimeZone } from "./formatEventDate.js";
 export type {
-  TemplateFormat,
   TemplateScope,
   TemplateScopeType,
   TemplateSource,

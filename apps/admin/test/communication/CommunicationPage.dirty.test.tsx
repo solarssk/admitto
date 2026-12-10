@@ -4,7 +4,6 @@ import { isTemplateDirty } from "../../src/communication/templateDirty.js";
 const saved = {
   subject: "Hello",
   body: "<mjml></mjml>",
-  format: "mjml" as const,
 };
 
 describe("isTemplateDirty", () => {

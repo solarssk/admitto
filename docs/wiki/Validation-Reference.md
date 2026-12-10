@@ -390,7 +390,7 @@ The editor also checks the content itself while you type. It validates again abo
 - **Only known placeholders are allowed.** These are `{{first_name}}`, `{{ticket_url}}` and about 20 others, plus that event's own branding-image tokens. An unrecognised placeholder is flagged by name.
 - **The ticket template must contain `{{ticket_url}}` and `{{qr_image_url}}`.** Both must appear somewhere in the subject and body together. A ticket template that never shows the ticket link or the QR code is rejected, even if every placeholder it does use is valid. Any other named template (a reminder, an announcement) can be saved without either.
 - **A placeholder inside an HTML comment, or unquoted inside an HTML attribute, is rejected.** Both would fail silently in a real mail client.
-- **An MJML template is compiled and checked for structural errors:** an invalid attribute, an unknown element, wrong nesting or a missing title. The message explains the problem in plain language and gives the line number. HTML templates skip this check.
+- **An MJML template is compiled and checked for structural errors:** an invalid attribute, an unknown element, wrong nesting or a missing title. The message explains the problem in plain language and gives the line number.
 - **An event can have up to 10 saved templates.** A new template's internal name must be unique within the event. Admitto creates it automatically from the label you type.
 
 ### Sending (Communication → Send)

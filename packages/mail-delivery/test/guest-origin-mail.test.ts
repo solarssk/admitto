@@ -61,7 +61,6 @@ beforeAll(async () => {
       subject_template: "Confirm your address",
       body_template: confirmBody,
       compiled_html_template: confirmBody,
-      template_format: "html",
     },
   });
   for (const event of [EVENT_A, EVENT_B, EVENT_PLAIN]) {
@@ -74,7 +73,6 @@ beforeAll(async () => {
         subject_template: "Your ticket",
         body_template: body,
         compiled_html_template: body,
-        template_format: "html",
       },
     });
     templateIds.set(event.id, template.id);

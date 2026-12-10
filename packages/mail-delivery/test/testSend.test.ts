@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setMailTemplate } from "@admitto/mail-templates";
 import { setMailSettings } from "@admitto/mailer-config";
 import type { ExportPayload } from "@admitto/mailer";
+import { mjmlBody } from "./mjmlBody.js";
 import { resetDb } from "./resetDb.js";
 import { sendTestEmail } from "../src/testSend.js";
 
@@ -90,8 +91,7 @@ describe("sendTestEmail", () => {
       { scopeType: "event", scopeId: EVENT_ID },
       {
         subject: "Test",
-        body: '<img src="{{event_map_url}}" alt="Map" />',
-        format: "html",
+        body: mjmlBody('<img src="{{event_map_url}}" alt="Map" />'),
       },
       prisma,
     );
@@ -165,7 +165,7 @@ describe("sendTestEmail for a system mail by name", () => {
   it("renders the event's own row of that name in preference to the built-in default", async () => {
     await setMailTemplate(
       { scopeType: "event", scopeId: EVENT_ID, name: "registration-rejected" },
-      { subject: "Sorry about {{event_name}}", body: "<p>Not this time.</p>", format: "html" },
+      { subject: "Sorry about {{event_name}}", body: mjmlBody("<p>Not this time.</p>") },
       prisma,
     );
     const message = await sendByName("registration-rejected");
@@ -176,7 +176,7 @@ describe("sendTestEmail for a system mail by name", () => {
   it("falls back to the organization's row before the built-in default", async () => {
     await setMailTemplate(
       { scopeType: "organization", scopeId: "org-test-send", name: "registration-confirm" },
-      { subject: "Org confirm {{event_name}}", body: '<p>Org text <a href="{{confirm_url}}">go</a></p>', format: "html" },
+      { subject: "Org confirm {{event_name}}", body: mjmlBody('<p>Org text <a href="{{confirm_url}}">go</a></p>') },
       prisma,
     );
     expect((await sendByName("registration-confirm")).subject).toBe("Org confirm Test Send Event");

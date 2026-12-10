@@ -39,7 +39,6 @@ const legacyTemplate = {
   image_placeholders: ["logo_url"],
   subject_template: "Hello",
   body_template: "<p>Hi</p>",
-  template_format: "mjml" as const,
   logo_url: "",
   header_image_url: "",
 };
@@ -84,12 +83,12 @@ function focusAtEnd(el: HTMLInputElement) {
 /** Renders the page and returns the body editor's `EditorView` once it's mounted - the "arrange"
  * every chip-insertion test below starts from, before diverging into its own cursor
  * position/click scenario. */
-async function renderAndGetBodyField(labelText: "MJML body" | "HTML body" = "MJML body") {
+async function renderAndGetBodyField() {
   renderPage();
   await waitFor(() => {
-    expect(screen.getByLabelText(labelText)).toBeTruthy();
+    expect(screen.getByLabelText("MJML body")).toBeTruthy();
   });
-  return getBodyView(labelText);
+  return getBodyView();
 }
 
 /** Renders with `templateOverrides` applied on top of `legacyTemplate`, focuses the end of the
@@ -189,7 +188,6 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     subject_template: "Hello",
     body_template:
       '<mjml><mj-body><mj-section><mj-column><mj-text>{{event_name}}</mj-text></mj-column></mj-section></mj-body></mjml>',
-    template_format: "mjml" as const,
   };
 
   it("redirects an image chip click to inside <mj-column> when the body was never focused (cursor defaults to 0, before <mjml>)", async () => {
@@ -262,6 +260,65 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
       '<mjml><mj-body><mj-section><mj-column><mj-text>{{event_name}}</mj-text>' +
         '<mj-image src="{{logo_url}}" alt="Logo" width="200px" /></mj-column></mj-section></mj-body></mjml>',
     );
+  });
+
+  // Regression (bot review): the migration of an old HTML template keeps its body inside
+  // <mj-raw>, and MJML passes raw content through uncompiled. An image or wallet chip clicked
+  // from inside that block used to splice in an <mj-image> that reached the email as literal
+  // text, so it has to land outside the block, as it does for <mj-text>.
+  describe("inside the <mj-raw> block of a migrated HTML template", () => {
+    const wrap = (inner: string, after = "") =>
+      `<mjml><mj-body><mj-section><mj-column>${inner}</mj-column></mj-section>${after}</mj-body></mjml>`;
+    const raw = "<mj-raw><p>Hello </p></mj-raw>";
+    const logo = '<mj-image src="{{logo_url}}" alt="Logo" width="200px" />';
+    const appleBadge =
+      '<mj-image href="{{apple_wallet_url}}" src="/assets/apple-wallet-badge.png" alt="Add to Apple Wallet" width="200px" />';
+    const footer = "<mj-section><mj-column><mj-text>Footer</mj-text></mj-column></mj-section>";
+
+    function renderMigrated(after = "") {
+      fetchEventTemplate.mockResolvedValue({
+        ...mjmlTemplate,
+        allowed_placeholders: ["first_name", "logo_url", "apple_wallet_url"],
+        body_template: wrap(raw, after),
+      });
+      return renderAndGetBodyField();
+    }
+
+    it("moves an image chip click out of the block", async () => {
+      const view = await renderMigrated();
+      setBodyCursor(view, bodyValue(view).indexOf("</p>"));
+
+      fireEvent.click(screen.getByRole("button", { name: "{{logo_url}}" }));
+
+      expect(bodyValue(view)).toBe(wrap(raw + logo));
+    });
+
+    it("moves a wallet chip click out of the block", async () => {
+      const view = await renderMigrated();
+      setBodyCursor(view, bodyValue(view).indexOf("</p>"));
+
+      fireEvent.click(screen.getByRole("button", { name: "{{apple_wallet_url}}" }));
+
+      expect(bodyValue(view)).toBe(wrap(raw + appleBadge));
+    });
+
+    it("leaves a plain-text chip where the cursor is", async () => {
+      const view = await renderMigrated();
+      setBodyCursor(view, bodyValue(view).indexOf("</p>"));
+
+      fireEvent.click(screen.getByRole("button", { name: "{{first_name}}" }));
+
+      expect(bodyValue(view)).toBe(wrap("<mj-raw><p>Hello {{first_name}}</p></mj-raw>"));
+    });
+
+    it("does not move an image chip clicked just after the block, in an earlier column", async () => {
+      const view = await renderMigrated(footer);
+      setBodyCursor(view, bodyValue(view).indexOf("</mj-raw>") + "</mj-raw>".length);
+
+      fireEvent.click(screen.getByRole("button", { name: "{{logo_url}}" }));
+
+      expect(bodyValue(view)).toBe(wrap(raw + logo, footer));
+    });
   });
 
   // Regression (bot review): filling in an existing image element's src (a common edit — the
@@ -395,26 +452,6 @@ describe("CommunicationPage placeholder chip list", () => {
 
     expect(bodyValue(view)).toContain(
       '<mj-image href="{{google_wallet_url}}" src="/assets/google-wallet-badge.png" alt="Add to Google Wallet" width="200px" />',
-    );
-  });
-
-  it("inserts HTML wallet badge markup when the template format is HTML", async () => {
-    fetchEventTemplate.mockResolvedValue({
-      ...legacyTemplate,
-      template_format: "html",
-      body_template: "<p>Hi</p>",
-      allowed_placeholders: ["first_name", "apple_wallet_url", "google_wallet_url"],
-    });
-    const view = await renderAndGetBodyField("HTML body");
-    focusBodyAtEnd(view);
-    fireEvent.click(screen.getByRole("button", { name: "{{apple_wallet_url}}" }));
-    expect(bodyValue(view)).toContain(
-      '<a href="{{apple_wallet_url}}"><img src="/assets/apple-wallet-badge.png" alt="Add to Apple Wallet" width="200" style="max-width:100%;" /></a>',
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "{{google_wallet_url}}" }));
-    expect(bodyValue(view)).toContain(
-      '<a href="{{google_wallet_url}}"><img src="/assets/google-wallet-badge.png" alt="Add to Google Wallet" width="200" style="max-width:100%;" /></a>',
     );
   });
 

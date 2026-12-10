@@ -53,7 +53,6 @@ const templatePayload = {
   image_placeholders: [],
   subject_template: "Hello",
   body_template: "<p>Hi</p>",
-  template_format: "html" as const,
 };
 
 /** A single bounced EmailDelivery row - the shared shape every bounce-actions test below starts

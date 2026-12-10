@@ -57,7 +57,6 @@ vi.mock("../../src/api/client.js", async (importOriginal) => ({
       id: "tpl-ticket",
       name: "ticket",
       label: "Ticket",
-      template_format: "html",
       subject_template: "",
       updated_at: "2026-01-01T00:00:00.000Z",
     },

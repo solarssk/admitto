@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { CommunicationPage, recoverLegacyAfterDelete, resolveTestSendTemplateLabel } from "../../src/pages/CommunicationPage.js";
 import { makeEmailPreviewInert } from "../../src/communication/inertEmailPreview.js";
-import { advanceTimers, clickKeepEditing, deferred, getTooltipText, hangUntilAborted, isOff, renderWithToast } from "../test-utils.js";
+import { advanceTimers, deferred, getTooltipText, hangUntilAborted, isOff, renderWithToast } from "../test-utils.js";
 import { TemplateEditorFallback } from "../../src/communication/CommunicationSkeleton.js";
 import { reportApiError } from "../../src/connection/ConnectionStateProvider.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
@@ -83,7 +83,6 @@ const legacyTemplate = {
   image_placeholders: [],
   subject_template: "Hello",
   body_template: "<p>Hi</p>",
-  template_format: "html" as const,
 };
 
 const ticketRow = {
@@ -92,7 +91,6 @@ const ticketRow = {
   label: "Ticket email",
   icon: null,
   description: null,
-  template_format: "html" as const,
   subject_template: "Ticket",
   updated_at: "2026-01-01T00:00:00.000Z",
 };
@@ -103,7 +101,6 @@ const reminderRow = {
   label: "Reminder",
   icon: null,
   description: null,
-  template_format: "mjml" as const,
   subject_template: "Reminder subject",
   updated_at: "2026-01-02T00:00:00.000Z",
 };
@@ -114,7 +111,6 @@ const announcementRow = {
   label: "Announcement",
   icon: null,
   description: null,
-  template_format: "mjml" as const,
   subject_template: "Announcement subject",
   updated_at: "2026-01-03T00:00:00.000Z",
 };
@@ -519,7 +515,7 @@ describe("CommunicationPage templates", () => {
     fireEvent.change(subjectInput, { target: { value: "New subject" } });
     expect(subjectInput).toHaveProperty("value", "New subject");
 
-    const view = getBodyView("HTML body");
+    const view = getBodyView();
     setBodyValue(view, "<p>New body</p>");
     expect(bodyValue(view)).toBe("<p>New body</p>");
   });
@@ -998,7 +994,6 @@ describe("CommunicationPage templates", () => {
       id: "tpl-new",
       name: "announcement",
       label: "Announcement",
-      template_format: "mjml",
       subject_template: "Announcement",
       body_template: "<mjml></mjml>",
       updated_at: "2026-01-03T00:00:00.000Z",
@@ -1025,7 +1020,6 @@ describe("CommunicationPage templates", () => {
     await waitFor(() => {
       expect(createEventTemplate).toHaveBeenCalledWith("evt-comm", {
         label: "Announcement",
-        template_format: "mjml",
       });
       expect(screen.getByDisplayValue("Announcement")).toBeTruthy();
     });
@@ -1079,7 +1073,7 @@ describe("CommunicationPage templates", () => {
     expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
     expect(await screen.findByText("Initial subject", {}, { timeout: 2000 })).toBeTruthy();
 
-    setBodyValue(getBodyView("HTML body"), "<p>New body</p>");
+    setBodyValue(getBodyView(), "<p>New body</p>");
 
     expect(await screen.findByText("Updated subject", {}, { timeout: 2000 })).toBeTruthy();
   });
@@ -1094,7 +1088,6 @@ describe("CommunicationPage templates", () => {
       image_placeholders: [],
       subject_template: "Ticket",
       body_template: "<mjml></mjml>",
-      template_format: "mjml" as const,
     });
     previewEventTemplateById.mockRejectedValue(new ApiError(500, "secret_internal"));
 
@@ -1108,7 +1101,7 @@ describe("CommunicationPage templates", () => {
     );
   });
 
-  it("switches formats and renders a successful compiled preview", async () => {
+  it("renders a successful compiled preview", async () => {
     fetchEventTemplates.mockResolvedValue([ticketRow]);
     previewEventTemplateById.mockResolvedValue({
       subject: "Preview subject",
@@ -1120,50 +1113,10 @@ describe("CommunicationPage templates", () => {
       expect(screen.getByDisplayValue("Ticket")).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("radio", { name: "MJML" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Switch format" }));
-    expect(screen.getByLabelText("MJML body")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Switch format" }));
-    expect(screen.getByLabelText("HTML body")).toBeTruthy();
-
     expect(await screen.findByText("Preview subject", {}, { timeout: 2000 })).toBeTruthy();
     expect(screen.getByTitle("Email preview").getAttribute("srcdoc")).toBe(
       makeEmailPreviewInert("<p>Rendered preview</p>"),
     );
-  });
-
-  it("keeps the format unchanged when the switch-format confirmation is cancelled", async () => {
-    fetchEventTemplates.mockResolvedValue([ticketRow]);
-
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByDisplayValue("Ticket")).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByRole("radio", { name: "MJML" }));
-    await clickKeepEditing();
-    expect(screen.getByLabelText("HTML body")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Switch format" })).toBeNull();
-  });
-
-  it("switches format without confirmation when the body is empty", async () => {
-    fetchEventTemplates.mockResolvedValue([ticketRow]);
-    fetchEventTemplateById.mockResolvedValue({
-      ...ticketRow,
-      subject_template: "",
-      body_template: "",
-      compiled_html_template: "",
-    });
-
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByLabelText("Subject")).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByRole("radio", { name: "MJML" }));
-    expect(screen.getByLabelText("MJML body")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Switch format" })).toBeNull();
   });
 
   it("renders inline validation errors returned by preview", async () => {
@@ -1570,7 +1523,6 @@ describe("CommunicationPage templates", () => {
       id: "tpl-new",
       name: "announcement",
       label: "Announcement",
-      template_format: "mjml",
       subject_template: "Announcement",
       body_template: "<mjml></mjml>",
       updated_at: "2026-01-03T00:00:00.000Z",
@@ -2112,17 +2064,6 @@ describe("CommunicationPage templates", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "{{qr_image_url}}" }));
     fireEvent.click(screen.getByRole("button", { name: "{{apple_wallet_url}}" }));
-  });
-
-  it("no-ops when the already-selected format radio is clicked again", async () => {
-    fetchEventTemplates.mockResolvedValue([ticketRow]);
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByLabelText("HTML body")).toBeTruthy();
-    });
-    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
-    expect(screen.getByLabelText("HTML body")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Switch format" })).toBeNull();
   });
 
   it("reports the previewed subject on a clean test send and hides it while dirty", async () => {

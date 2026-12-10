@@ -8,6 +8,7 @@ import { encryptTotpSecret, generateTotpSecret } from "@admitto/auth/testing";
 import { setMailSettings } from "@admitto/mailer-config";
 import type { ExportPayload } from "@admitto/mailer";
 import { SYSTEM_TEMPLATE_NAMES, getBuiltinTemplateSource, resolveTemplateForEvent } from "@admitto/mail-templates";
+import { mjmlBody } from "../helpers/mjml-body.js";
 import { sessionCookieFor } from "../helpers/session-cookie.js";
 import { createApp } from "../../src/app.js";
 import { countEventActivitySignals, isEventDeletable } from "../../src/admin/event-deletion.js";
@@ -42,7 +43,6 @@ async function insertSystemRow(name: string, body = "{{first_name}}") {
       label: name,
       subject_template: "Subject {{event_name}}",
       body_template: body,
-      template_format: "html",
       compiled_html_template: `<p>${body}</p>`,
     },
   });
@@ -166,13 +166,13 @@ describe("system (registration-*) mail templates", () => {
     for (let i = 1; i <= 10; i++) {
       const res = await api("/templates", {
         method: "POST",
-        body: { label: `Free ${i}`, template_format: "mjml" },
+        body: { label: `Free ${i}` },
       });
       expect(res.status).toBe(201);
     }
     const eleventh = await api("/templates", {
       method: "POST",
-      body: { label: "Free 11", template_format: "mjml" },
+      body: { label: "Free 11" },
     });
     expect(eleventh.status).toBe(422);
     expect(await eleventh.json()).toMatchObject({ error: "template_limit_reached", limit: 10 });
@@ -224,7 +224,7 @@ describe("system (registration-*) mail templates", () => {
     (placeholder) => {
       it("is refused on save and on preview, as an unknown placeholder", async () => {
         const row = await insertSystemRow("registration-received");
-        const body = { body_template: `<p>Hi {{first_name}} <a href="{{${placeholder}}}">x</a></p>`, template_format: "html" };
+        const body = { body_template: mjmlBody(`<p>Hi {{first_name}} <a href="{{${placeholder}}}">x</a></p>`) };
 
         const put = await api(`/templates/${row.id}`, { method: "PUT", body });
         expect(put.status).toBe(400);
@@ -243,7 +243,7 @@ describe("system (registration-*) mail templates", () => {
 
   it("refuses {{ticket_type}} on a registration-* template too: a guest has no ticket type yet, so it would render blank", async () => {
     const row = await insertSystemRow("registration-received");
-    const body = { body_template: "<p>Hi {{first_name}}, your {{ticket_type}} place</p>", template_format: "html" };
+    const body = { body_template: mjmlBody("<p>Hi {{first_name}}, your {{ticket_type}} place</p>") };
 
     const put = await api(`/templates/${row.id}`, { method: "PUT", body });
     expect(put.status).toBe(400);
@@ -255,7 +255,7 @@ describe("system (registration-*) mail templates", () => {
 
   it("refuses a registration-confirm template without its link, on save and on preview: the mail would be of no use", async () => {
     const confirm = await insertSystemRow("registration-confirm");
-    const body = { body_template: "<p>Hi {{first_name}}, please confirm your address.</p>", template_format: "html" };
+    const body = { body_template: mjmlBody("<p>Hi {{first_name}}, please confirm your address.</p>") };
 
     const put = await api(`/templates/${confirm.id}`, { method: "PUT", body });
     expect(put.status).toBe(400);
@@ -279,8 +279,7 @@ describe("system (registration-*) mail templates", () => {
       body: {
         subject_template: "Confirm {{event_name}}",
         body_template:
-          '<p>Hi {{first_name}}, <a href="{{confirm_url}}">confirm</a>. Ask {{contact_name}} ({{contact_email}}).</p>',
-        template_format: "html",
+          mjmlBody('<p>Hi {{first_name}}, <a href="{{confirm_url}}">confirm</a>. Ask {{contact_name}} ({{contact_email}}).</p>'),
       },
     });
     expect(res.status).toBe(200);
@@ -291,20 +290,19 @@ describe("system (registration-*) mail templates", () => {
       method: "POST",
       body: {
         label: "Free with contact",
-        template_format: "html",
         subject_template: "Hello",
-        body_template: "<p>{{contact_line}} {{confirm_url}}</p>",
+        body_template: mjmlBody("<p>{{contact_line}} {{confirm_url}}</p>"),
       },
     });
     expect(res.status).toBe(400);
   });
 
   describe("the by-name routes of the registration mails (/system-templates/:name)", () => {
-    const CONFIRM_BODY = '<p>Hello, <a href="{{confirm_url}}">confirm</a> for {{event_name}}.</p>';
+    const CONFIRM_INNER = '<p>Hello, <a href="{{confirm_url}}">confirm</a> for {{event_name}}.</p>';
+    const CONFIRM_BODY = mjmlBody(CONFIRM_INNER);
     const draft = (body: string, subject = "About {{event_name}}") => ({
       subject_template: subject,
       body_template: body,
-      template_format: "html",
     });
     const rowOf = (name: string, scope = EVENT, scopeType = "event") =>
       prisma.mailTemplate.findUnique({
@@ -319,7 +317,6 @@ describe("system (registration-*) mail templates", () => {
         expect(await res.json()).toEqual({
           subject_template: builtin.subject,
           body_template: builtin.body,
-          template_format: "mjml",
           source: "builtin",
         });
         expect(await prisma.mailTemplate.count({ where: { scope_id: { in: [EVENT, ORG] } } })).toBe(0);
@@ -335,7 +332,6 @@ describe("system (registration-*) mail templates", () => {
             label: name,
             subject_template: "Org subject",
             body_template: "<p>Org body</p>",
-            template_format: "html",
             compiled_html_template: "<p>Org body</p>",
           },
         });
@@ -343,7 +339,6 @@ describe("system (registration-*) mail templates", () => {
           source: "organization",
           subject_template: "Org subject",
           body_template: "<p>Org body</p>",
-          template_format: "html",
         });
 
         await insertSystemRow(name, "Event body");
@@ -359,8 +354,8 @@ describe("system (registration-*) mail templates", () => {
         async (name) => {
           for (const [method, path, body] of [
             ["GET", `/system-templates/${name}`, undefined],
-            ["PUT", `/system-templates/${name}`, draft("<p>x</p>")],
-            ["POST", `/system-templates/${name}/preview`, draft("<p>x</p>")],
+            ["PUT", `/system-templates/${name}`, draft(mjmlBody("<p>x</p>"))],
+            ["POST", `/system-templates/${name}/preview`, draft(mjmlBody("<p>x</p>"))],
           ] as const) {
             const res = await api(path, { method, body });
             expect(res.status, `${method} ${path}`).toBe(404);
@@ -433,7 +428,6 @@ describe("system (registration-*) mail templates", () => {
           label: "Registration: confirm email",
           icon: null,
           description: null,
-          template_format: "html",
           subject_template: "Please confirm {{event_name}}",
           body_template: CONFIRM_BODY,
           is_system: true,
@@ -443,13 +437,13 @@ describe("system (registration-*) mail templates", () => {
 
         const second = await api("/system-templates/registration-confirm", {
           method: "PUT",
-          body: draft(`${CONFIRM_BODY}<p>Thanks</p>`),
+          body: draft(mjmlBody(`${CONFIRM_INNER}<p>Thanks</p>`)),
         });
         expect(second.status).toBe(200);
         expect(((await second.json()) as { id: string }).id).toBe(created["id"]);
         const rows = await prisma.mailTemplate.findMany({ where: { scope_id: EVENT } });
         expect(rows).toHaveLength(1);
-        expect(rows[0]?.body_template).toBe(`${CONFIRM_BODY}<p>Thanks</p>`);
+        expect(rows[0]?.body_template).toBe(mjmlBody(`${CONFIRM_INNER}<p>Thanks</p>`));
         expect(rows[0]?.compiled_html_template).toContain("Thanks");
       });
 
@@ -459,7 +453,7 @@ describe("system (registration-*) mail templates", () => {
 
         const res = await api("/system-templates/registration-received", {
           method: "PUT",
-          body: draft("<p>We have your registration for {{event_name}}.</p>", "Got it: {{event_name}}"),
+          body: draft(mjmlBody("<p>We have your registration for {{event_name}}.</p>"), "Got it: {{event_name}}"),
         });
         expect(res.status).toBe(200);
         const resolved = await resolveTemplateForEvent(event, prisma, "registration-received");
@@ -471,13 +465,13 @@ describe("system (registration-*) mail templates", () => {
       it("records the save by the name of the mail and its format, with no text of the mail", async () => {
         await api("/system-templates/registration-rejected", {
           method: "PUT",
-          body: draft("<p>Secret wording {{event_name}}</p>"),
+          body: draft(mjmlBody("<p>Secret wording {{event_name}}</p>")),
         });
         const log = await prisma.attendeeActionLog.findFirstOrThrow({
           where: { event_id: EVENT, action_type: "mail_template_updated" },
         });
         expect(log.attendee_id).toBeNull();
-        expect(log.metadata).toEqual({ template_name: "registration-rejected", format: "html" });
+        expect(log.metadata).toEqual({ template_name: "registration-rejected" });
       });
 
       it.each([
@@ -487,7 +481,7 @@ describe("system (registration-*) mail templates", () => {
         ["no {{confirm_url}} in registration-confirm", "registration-confirm", "<p>Please confirm</p>", ["Missing required placeholder: confirm_url"]],
         ["an unknown placeholder", "registration-received", "<p>{{nope}}</p>", ["Unknown placeholder: nope"]],
       ])("refuses %s with 400 and saves nothing", async (_label, name, body, errors) => {
-        const res = await api(`/system-templates/${name}`, { method: "PUT", body: draft(body) });
+        const res = await api(`/system-templates/${name}`, { method: "PUT", body: draft(mjmlBody(body)) });
         expect(res.status).toBe(400);
         expect(await res.json()).toEqual({ error: "template_validation_failed", errors });
         expect(await prisma.mailTemplate.count({ where: { scope_id: EVENT } })).toBe(0);
@@ -497,16 +491,16 @@ describe("system (registration-*) mail templates", () => {
       it("accepts the contact placeholders in any registration mail", async () => {
         const res = await api("/system-templates/registration-waitlist", {
           method: "PUT",
-          body: draft("<p>{{contact_line}} {{contact_name}} {{contact_email}}</p>"),
+          body: draft(mjmlBody("<p>{{contact_line}} {{contact_name}} {{contact_email}}</p>")),
         });
         expect(res.status).toBe(200);
       });
 
       it.each([
         ["a body that is not an object", "[]"],
-        ["a field the route does not know (a label to set)", JSON.stringify({ ...draft("<p>x</p>"), label: "Mine" })],
-        ["no subject", JSON.stringify({ body_template: "<p>x</p>", template_format: "html" })],
-        ["a format that does not exist", JSON.stringify({ ...draft("<p>x</p>"), template_format: "docx" })],
+        ["a field the route does not know (a label to set)", JSON.stringify({ ...draft(mjmlBody("<p>x</p>")), label: "Mine" })],
+        ["no subject", JSON.stringify({ body_template: mjmlBody("<p>x</p>") })],
+        ["a format field (the HTML format is gone, so is the choice)", JSON.stringify({ ...draft(mjmlBody("<p>x</p>")), template_format: "mjml" })],
         ["text that is not JSON", "{not json"],
       ])("answers 400 validation_failed for %s", async (_label, raw) => {
         const res = await app.request(`/api/admin/events/${EVENT}/system-templates/registration-received`, {
@@ -538,7 +532,7 @@ describe("system (registration-*) mail templates", () => {
         const preview = async () =>
           ((await (await api("/system-templates/registration-received/preview", {
             method: "POST",
-            body: draft("<p>{{contact_line}}|{{contact_name}}|{{contact_email}}</p>"),
+            body: draft(mjmlBody("<p>{{contact_line}}|{{contact_name}}|{{contact_email}}</p>")),
           })).json()) as { html: string }).html;
 
         const without = await preview();
@@ -553,7 +547,7 @@ describe("system (registration-*) mail templates", () => {
       it("refuses what a save would refuse, as 400 with the same errors", async () => {
         const ticket = await api("/system-templates/registration-waitlist/preview", {
           method: "POST",
-          body: draft('<p><a href="{{ticket_url}}">t</a></p>'),
+          body: draft(mjmlBody('<p><a href="{{ticket_url}}">t</a></p>')),
         });
         expect(ticket.status).toBe(400);
         expect(await ticket.json()).toEqual({
@@ -562,7 +556,7 @@ describe("system (registration-*) mail templates", () => {
         });
         const noLink = await api("/system-templates/registration-confirm/preview", {
           method: "POST",
-          body: draft("<p>no link</p>"),
+          body: draft(mjmlBody("<p>no link</p>")),
         });
         expect(noLink.status).toBe(400);
         expect(await noLink.json()).toEqual({
@@ -577,7 +571,6 @@ describe("system (registration-*) mail templates", () => {
           body: {
             subject_template: "S",
             body_template: "<mjml><mj-body><mj-nope></mj-nope></mj-body></mjml>",
-            template_format: "mjml",
           },
         });
         expect(res.status).toBe(400);
@@ -606,7 +599,7 @@ describe("system (registration-*) mail templates", () => {
       it("sends the text the event saved when it has saved one", async () => {
         await api("/system-templates/registration-waitlist", {
           method: "PUT",
-          body: draft("<p>Waiting list wording</p>", "Wait for {{event_name}}"),
+          body: draft(mjmlBody("<p>Waiting list wording</p>"), "Wait for {{event_name}}"),
         });
         exported.length = 0;
         const res = await api("/system-templates/registration-waitlist/test-send", {
@@ -652,7 +645,6 @@ describe("system (registration-*) mail templates", () => {
             label: "org",
             subject_template: "Org waitlist",
             body_template: "<p>Org</p>",
-            template_format: "html",
             compiled_html_template: "<p>Org</p>",
           },
         });
@@ -684,7 +676,7 @@ describe("system (registration-*) mail templates", () => {
 
         const put = await api(`/templates/${row.id}`, {
           method: "PUT",
-          body: { ...draft("<p>Changed {{event_name}}</p>"), label: "Mine" },
+          body: { ...draft(mjmlBody("<p>Changed {{event_name}}</p>")), label: "Mine" },
         });
         expect(put.status).toBe(200);
         const stored = await prisma.mailTemplate.findUniqueOrThrow({ where: { id: row.id } });
@@ -699,7 +691,7 @@ describe("system (registration-*) mail templates", () => {
         expect(patch.status).toBe(200);
         const put = await api(`/templates/${row.id}`, {
           method: "PUT",
-          body: { ...draft("<p>Hi {{first_name}}</p>"), label: "Reminder again" },
+          body: { ...draft(mjmlBody("<p>Hi {{first_name}}</p>")), label: "Reminder again" },
         });
         expect(put.status).toBe(200);
         expect((await prisma.mailTemplate.findUniqueOrThrow({ where: { id: row.id } })).label).toBe("Reminder again");
@@ -711,14 +703,13 @@ describe("system (registration-*) mail templates", () => {
     const row = await insertSystemRow("ticket");
     const without = await api(`/templates/${row.id}`, {
       method: "PUT",
-      body: { body_template: "<p>No links</p>", template_format: "html" },
+      body: { body_template: mjmlBody("<p>No links</p>") },
     });
     expect(without.status).toBe(400);
     const withLinks = await api(`/templates/${row.id}`, {
       method: "PUT",
       body: {
-        body_template: '<a href="{{ticket_url}}"><img src="{{qr_image_url}}" alt="QR"></a>',
-        template_format: "html",
+        body_template: mjmlBody('<a href="{{ticket_url}}"><img src="{{qr_image_url}}" alt="QR"></a>'),
       },
     });
     expect(withLinks.status).toBe(200);

@@ -34,7 +34,6 @@ import {
   resolveTemplateById,
   TemplateNotFoundError,
   type SystemTemplateName,
-  type TemplateFormat,
   type TemplateSource,
 } from "@admitto/mail-templates";
 import { enabledWalletPlatforms, type EventWalletToggles } from "@admitto/shared";
@@ -95,7 +94,6 @@ const templateBodySchema = z
   .object({
     subject_template: z.string().trim().min(1).max(TEMPLATE_SUBJECT_CHAR_LIMIT),
     body_template: z.string().min(1).max(TEMPLATE_BODY_CHAR_LIMIT),
-    template_format: z.enum(["mjml", "html"]),
   })
   .strict();
 
@@ -118,7 +116,6 @@ const testSendBodySchema = z
 export type EventTemplateDto = {
   subject_template: string;
   body_template: string;
-  template_format: TemplateFormat;
   source: TemplateSource;
   allowed_placeholders: string[];
   required_url_placeholders: string[];
@@ -136,7 +133,7 @@ export type EventTemplateDto = {
  * lists to it; a system mail's `GET /system-templates/:name` is just this. */
 export type EventTemplateSourceDto = Pick<
   EventTemplateDto,
-  "subject_template" | "body_template" | "template_format" | "source"
+  "subject_template" | "body_template" | "source"
 >;
 
 /** Paginated delivery log response for GET /deliveries. */
@@ -282,13 +279,12 @@ function mjmlCompileErrorResponse(c: Context, err: MjmlCompileError): Response {
 }
 
 function editorSource(
-  row: { subject_template: string; body_template: string; template_format: string },
+  row: { subject_template: string; body_template: string },
   source: "event" | "organization",
 ): EventTemplateSourceDto {
   return {
     subject_template: row.subject_template,
     body_template: row.body_template,
-    template_format: row.template_format as TemplateFormat,
     source,
   };
 }
@@ -323,7 +319,6 @@ async function resolveEventTemplateForEditor(
   return {
     subject_template: builtin.subject,
     body_template: builtin.body,
-    template_format: builtin.format,
     source: "builtin",
   };
 }
@@ -335,14 +330,11 @@ async function renderDraftPreview(
   eventId: string,
   subject: string,
   body: string,
-  format: TemplateFormat,
   baseUrl: string,
   name: string = DEFAULT_TEMPLATE_NAME,
 ) {
-  const compiledHtml = await compileTemplate(body, format);
-  if (format === "mjml") {
-    assertRenderableCompiledHtml(compiledHtml);
-  }
+  const compiledHtml = await compileTemplate(body);
+  assertRenderableCompiledHtml(compiledHtml);
 
   const event = await db.event.findUniqueOrThrow({
     where: { id: eventId },
@@ -418,13 +410,13 @@ async function requireManagedEventId(c: Context, db: PrismaClient): Promise<stri
 }
 
 /** A template source as the save and preview routes receive it. */
-type TemplateDraft = { subject: string; body: string; format: TemplateFormat };
+type TemplateDraft = { subject: string; body: string };
 
-/** Reads the posted template source: the same three fields for every save and preview route. */
+/** Reads the posted template source: the same two fields for every save and preview route. */
 async function readTemplateDraft(c: Context): Promise<TemplateDraft | Response> {
   try {
     const body = templateBodySchema.parse(await c.req.json());
-    return { subject: body.subject_template, body: body.body_template, format: body.template_format };
+    return { subject: body.subject_template, body: body.body_template };
   } catch {
     return c.json({ error: "validation_failed" }, 400);
   }
@@ -463,7 +455,7 @@ async function saveEventTemplateByName(
         event_id: eventId,
         action_type: "mail_template_updated",
         audit: adminAuditFromContext(c),
-        metadata: name === DEFAULT_TEMPLATE_NAME ? { format: draft.format } : { template_name: name, format: draft.format },
+        metadata: name === DEFAULT_TEMPLATE_NAME ? {} : { template_name: name },
       });
       return tx.mailTemplate.findUniqueOrThrow({
         where: { scope_type_scope_id_name: { scope_type: "event", scope_id: eventId, name } },
@@ -512,7 +504,7 @@ async function previewTemplateDraft(
   if (baseUrlOrRes instanceof Response) return baseUrlOrRes;
 
   try {
-    const rendered = await renderDraftPreview(db, eventId, draft.subject, draft.body, draft.format, baseUrlOrRes, name);
+    const rendered = await renderDraftPreview(db, eventId, draft.subject, draft.body, baseUrlOrRes, name);
     return c.json({ subject: rendered.subject, html: rendered.html });
   } catch (err) {
     const response = eventTemplateWriteErrorResponse(c, err);
@@ -1048,7 +1040,6 @@ function isPrismaUniqueViolation(err: unknown): boolean {
 const createTemplateBodySchema = z
   .object({
     label: z.string().trim().min(1).max(120),
-    template_format: z.enum(["mjml", "html"]),
     subject_template: z.string().trim().min(1).max(TEMPLATE_SUBJECT_CHAR_LIMIT).optional(),
     body_template: z.string().min(1).max(TEMPLATE_BODY_CHAR_LIMIT).optional(),
   })
@@ -1059,7 +1050,6 @@ const updateTemplateBodySchema = z
     label: z.string().trim().min(1).max(120).optional(),
     subject_template: z.string().trim().min(1).max(TEMPLATE_SUBJECT_CHAR_LIMIT).optional(),
     body_template: z.string().min(1).max(TEMPLATE_BODY_CHAR_LIMIT).optional(),
-    template_format: z.enum(["mjml", "html"]).optional(),
   })
   .strict();
 
@@ -1093,7 +1083,6 @@ const EMPTY_TEMPLATE_BODY_MJML = `<mjml>
     </mj-section>
   </mj-body>
 </mjml>`;
-const EMPTY_TEMPLATE_BODY_HTML = "<p>Hi {{first_name}},</p><p>Edit this template before sending.</p>";
 
 function slugifyTemplateLabel(label: string): string {
   const slug = label
@@ -1189,7 +1178,6 @@ export type EventTemplateListItemDto = {
   label: string;
   icon: string | null;
   description: string | null;
-  template_format: TemplateFormat;
   subject_template: string;
   updated_at: string;
   /** A system mail (registration-*): not a free template, so not counted toward the cap and not
@@ -1208,7 +1196,6 @@ function toEventTemplateDetailDto(row: {
   label: string;
   icon: string | null;
   description: string | null;
-  template_format: string;
   subject_template: string;
   body_template: string;
   compiled_html_template: string;
@@ -1220,7 +1207,6 @@ function toEventTemplateDetailDto(row: {
     label: row.label,
     icon: row.icon,
     description: row.description,
-    template_format: row.template_format as TemplateFormat,
     subject_template: row.subject_template,
     body_template: row.body_template,
     compiled_html_template: row.compiled_html_template,
@@ -1246,7 +1232,6 @@ export async function handleListEventTemplates(c: Context, db: PrismaClient): Pr
       label: true,
       icon: true,
       description: true,
-      template_format: true,
       subject_template: true,
       updated_at: true,
     },
@@ -1258,7 +1243,6 @@ export async function handleListEventTemplates(c: Context, db: PrismaClient): Pr
     label: row.label,
     icon: row.icon,
     description: row.description,
-    template_format: row.template_format as TemplateFormat,
     subject_template: row.subject_template,
     updated_at: row.updated_at.toISOString(),
     is_system: isSystemTemplateName(row.name),
@@ -1284,7 +1268,7 @@ export async function handleGetEventTemplateById(c: Context, db: PrismaClient): 
 
 /** Shared preamble for the two named-template-by-id write endpoints (save, preview): resolve
  * eventId/access, load the existing row (404 if it's gone), parse the request body against
- * `updateTemplateBodySchema`, and merge it over the existing subject/body/format. Returns a
+ * `updateTemplateBodySchema`, and merge it over the existing subject/body. Returns a
  * `Response` to send as-is on any early exit - callers check `instanceof Response` the same way
  * `requireEventId` itself is already checked elsewhere in this file. Extracted to keep this
  * identical block from also duplicating requireTicketPlaceholders's `existing.name ===
@@ -1301,7 +1285,6 @@ async function loadEventTemplateEditRequest(
       body: z.infer<typeof updateTemplateBodySchema>;
       subject: string;
       templateBody: string;
-      format: TemplateFormat;
     }
 > {
   const eventId = requireEventId(c);
@@ -1328,7 +1311,6 @@ async function loadEventTemplateEditRequest(
     body,
     subject: body.subject_template ?? existing.subject_template,
     templateBody: body.body_template ?? existing.body_template,
-    format: (body.template_format ?? existing.template_format) as TemplateFormat,
   };
 }
 
@@ -1339,7 +1321,7 @@ export async function handlePutEventTemplateById(
 ): Promise<Response> {
   const loaded = await loadEventTemplateEditRequest(c, db);
   if (loaded instanceof Response) return loaded;
-  const { eventId, templateId, existing, body, subject, templateBody, format } = loaded;
+  const { eventId, templateId, existing, body, subject, templateBody } = loaded;
 
   const sourceErrors = await collectTemplateSourceErrors(db, eventId, subject, templateBody, {
     requireTicketPlaceholders: existing.name === DEFAULT_TEMPLATE_NAME,
@@ -1361,7 +1343,6 @@ export async function handlePutEventTemplateById(
         {
           subject,
           body: templateBody,
-          format,
           // Omit label when the PUT body did not send one so a concurrent metadata PATCH
           // (rename) is not silently overwritten by the stale `existing.label` snapshot. A registration
           // mail keeps its label whatever is sent (its PATCH is refused for the same reason).
@@ -1373,7 +1354,7 @@ export async function handlePutEventTemplateById(
         event_id: eventId,
         action_type: "mail_template_updated",
         audit: adminAuditFromContext(c),
-        metadata: { template_id: templateId, format },
+        metadata: { template_id: templateId },
       });
     });
   } catch (err) {
@@ -1428,7 +1409,6 @@ export async function handlePatchEventTemplateMetadata(
     label: updated.label,
     icon: updated.icon,
     description: updated.description,
-    template_format: updated.template_format as TemplateFormat,
     subject_template: updated.subject_template,
     updated_at: updated.updated_at.toISOString(),
     is_system: isSystemTemplateName(updated.name),
@@ -1443,7 +1423,6 @@ function createEventTemplateRow(
   baseName: string,
   subject: string,
   templateBody: string,
-  format: TemplateFormat,
   label: string,
 ) {
   return db.$transaction(async (tx) => {
@@ -1464,7 +1443,7 @@ function createEventTemplateRow(
 
     return createMailTemplate(
       { scopeType: "event", scopeId: eventId, name },
-      { subject, body: templateBody, format, label },
+      { subject, body: templateBody, label },
       tx,
     );
   });
@@ -1531,11 +1510,8 @@ export async function handleCreateEventTemplate(c: Context, db: PrismaClient): P
   }
 
   const baseName = slugifyTemplateLabel(body.label);
-  const format = body.template_format;
   const subject = body.subject_template ?? EMPTY_TEMPLATE_SUBJECT;
-  const templateBody =
-    body.body_template ??
-    (format === "mjml" ? EMPTY_TEMPLATE_BODY_MJML : EMPTY_TEMPLATE_BODY_HTML);
+  const templateBody = body.body_template ?? EMPTY_TEMPLATE_BODY_MJML;
 
   // requireTicketPlaceholders: false - a created-here template can never land on
   // DEFAULT_TEMPLATE_NAME (uniqueTemplateName reserves it, see RESERVED_CUSTOM_TEMPLATE_NAMES
@@ -1555,7 +1531,6 @@ export async function handleCreateEventTemplate(c: Context, db: PrismaClient): P
         baseName,
         subject,
         templateBody,
-        format,
         body.label,
       );
 
@@ -1621,7 +1596,7 @@ export async function handlePreviewEventTemplateById(
 ): Promise<Response> {
   const loaded = await loadEventTemplateEditRequest(c, db);
   if (loaded instanceof Response) return loaded;
-  const { eventId, existing, subject, templateBody, format } = loaded;
+  const { eventId, existing, subject, templateBody } = loaded;
 
-  return previewTemplateDraft(c, db, eventId, existing.name, { subject, body: templateBody, format }, injectedBaseUrl);
+  return previewTemplateDraft(c, db, eventId, existing.name, { subject, body: templateBody }, injectedBaseUrl);
 }

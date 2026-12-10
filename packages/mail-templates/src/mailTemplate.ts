@@ -7,7 +7,6 @@ import { resolveEventImageAssetVars } from "./branding.js";
 import type {
   ResolvedTemplate,
   SetMailTemplateInput,
-  TemplateFormat,
   TemplateScope,
   UpdateMailTemplateMetadataInput,
 } from "./types.js";
@@ -125,25 +124,18 @@ export class TemplateNotFoundError extends Error {
   }
 }
 
-function parseTemplateFormat(value: string, source: ResolvedTemplate["source"]): TemplateFormat {
-  if (value === "mjml" || value === "html") return value;
-  throw new Error(`Invalid template_format "${value}" for ${source} MailTemplate`);
-}
-
 function rowToResolved(
   row: {
     id: string;
     label: string;
     subject_template: string;
     compiled_html_template: string;
-    template_format: string;
   },
   source: "event" | "organization",
 ): ResolvedTemplate {
   return {
     subjectTemplate: row.subject_template,
     compiledHtmlTemplate: row.compiled_html_template,
-    templateFormat: parseTemplateFormat(row.template_format, source),
     source,
     templateId: row.id,
     templateLabel: row.label,
@@ -156,14 +148,13 @@ export type CreatedMailTemplateRow = {
   label: string;
   icon: string | null;
   description: string | null;
-  template_format: string;
   subject_template: string;
   body_template: string;
   compiled_html_template: string;
   updated_at: Date;
 };
 
-/** Validate placeholders, compile MJML if needed, insert a new MailTemplate row. */
+/** Validate placeholders, compile the MJML, insert a new MailTemplate row. */
 export async function createMailTemplate(
   scope: TemplateScope,
   input: SetMailTemplateInput,
@@ -176,10 +167,8 @@ export async function createMailTemplate(
     disallowedPlaceholdersForTemplate(scopeNameKey(scope).name),
   );
 
-  const compiledHtml = await compileTemplate(input.body, input.format);
-  if (input.format === "mjml") {
-    assertRenderableCompiledHtml(compiledHtml);
-  }
+  const compiledHtml = await compileTemplate(input.body);
+  assertRenderableCompiledHtml(compiledHtml);
 
   const key = scopeNameKey(scope);
 
@@ -191,13 +180,12 @@ export async function createMailTemplate(
       label: input.label ?? defaultTemplateLabel(key.name),
       subject_template: input.subject,
       body_template: input.body,
-      template_format: input.format,
       compiled_html_template: compiledHtml,
     },
   });
 }
 
-/** Validate placeholders, compile MJML if needed, upsert MailTemplate row. */
+/** Validate placeholders, compile the MJML, upsert MailTemplate row. */
 export async function setMailTemplate(
   scope: TemplateScope,
   input: SetMailTemplateInput,
@@ -210,10 +198,8 @@ export async function setMailTemplate(
     disallowedPlaceholdersForTemplate(scopeNameKey(scope).name),
   );
 
-  const compiledHtml = await compileTemplate(input.body, input.format);
-  if (input.format === "mjml") {
-    assertRenderableCompiledHtml(compiledHtml);
-  }
+  const compiledHtml = await compileTemplate(input.body);
+  assertRenderableCompiledHtml(compiledHtml);
 
   const key = scopeNameKey(scope);
 
@@ -226,14 +212,12 @@ export async function setMailTemplate(
       label: input.label ?? defaultTemplateLabel(key.name),
       subject_template: input.subject,
       body_template: input.body,
-      template_format: input.format,
       compiled_html_template: compiledHtml,
     },
     update: {
       ...(input.label !== undefined ? { label: input.label } : {}),
       subject_template: input.subject,
       body_template: input.body,
-      template_format: input.format,
       compiled_html_template: compiledHtml,
     },
   });
@@ -245,7 +229,6 @@ export type MailTemplateMetadataRow = {
   label: string;
   icon: string | null;
   description: string | null;
-  template_format: string;
   subject_template: string;
   updated_at: Date;
 };
@@ -271,7 +254,6 @@ export function updateMailTemplateMetadata(
       label: true,
       icon: true,
       description: true,
-      template_format: true,
       subject_template: true,
       updated_at: true,
     },

@@ -8,6 +8,7 @@ import { encryptTotpSecret, generateTotpSecret } from "@admitto/auth/testing";
 import { encryptToString } from "@admitto/crypto";
 import { generateToken, hashToken } from "@admitto/tickets";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
+import { mjmlBody } from "../helpers/mjml-body.js";
 import { createApp } from "../../src/app.js";
 import { createRateLimitStore } from "../../src/rate-limit/index.js";
 
@@ -511,8 +512,7 @@ describe("template previews on archived events", () => {
   // empty preview. Saving the same draft stays blocked.
   const draft = {
     subject_template: "Ticket for {{event_name}}",
-    body_template: '<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}" alt="QR">',
-    template_format: "html" as const,
+    body_template: mjmlBody('<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}" alt="QR">'),
   };
   const postJson = (path: string, method: "POST" | "PUT", payload: unknown) =>
     app.request(`/api/admin/events/${EVENT_ARCH}${path}`, {
@@ -539,15 +539,14 @@ describe("template previews on archived events", () => {
 
   it("renders POST /templates/:id/preview", async () => {
     // Created while the event is still active: creating a template is blocked once it is archived.
-    const created = await postJson("/templates", "POST", { label: "Reminder", template_format: "html" });
+    const created = await postJson("/templates", "POST", { label: "Reminder" });
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
     await archive();
 
     const res = await postJson(`/templates/${id}/preview`, "POST", {
       subject_template: "Reminder for {{event_name}}",
-      body_template: "<p>Hi {{first_name}}</p>",
-      template_format: "html",
+      body_template: mjmlBody("<p>Hi {{first_name}}</p>"),
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { subject: string; html: string };
@@ -558,8 +557,7 @@ describe("template previews on archived events", () => {
     await archive();
     const res = await postJson("/system-templates/registration-confirm/preview", "POST", {
       subject_template: "Confirm {{event_name}}",
-      body_template: '<p><a href="{{confirm_url}}">Confirm</a></p>',
-      template_format: "html",
+      body_template: mjmlBody('<p><a href="{{confirm_url}}">Confirm</a></p>'),
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { subject: string; html: string };

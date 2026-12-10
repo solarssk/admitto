@@ -194,7 +194,6 @@ describe("a registration mail", () => {
       {
         subject: "Waiting for {{event_name}}",
         body: "<mjml><mj-body><mj-section><mj-column><mj-text>Edited: {{contact_line}}</mj-text></mj-column></mj-section></mj-body></mjml>",
-        format: "mjml",
       },
       prisma,
     );
@@ -242,7 +241,6 @@ describe("the guest's own words in a registration mail", () => {
   const WITH_NAMES = {
     subject: "Hello {{first_name}} {{last_name}} about {{event_name}}",
     body: "<mjml><mj-body><mj-section><mj-column><mj-text>Dear {{first_name}} {{last_name}} ({{full_name}})</mj-text></mj-column></mj-section></mj-body></mjml>",
-    format: "mjml" as const,
   };
 
   async function sendWithEditedTemplate(registrationOptions: Parameters<typeof queuedMailFor>[3]) {
@@ -291,7 +289,6 @@ describe("a row that cannot be sent", () => {
         subject_template: "Waiting for {{event_name}}",
         body_template: '<p><a href="{{ticket_url}}">Ticket</a></p>',
         compiled_html_template: '<p><a href="{{ticket_url}}">Ticket</a></p>',
-        template_format: "html",
       },
     });
     const bad = await queuedMailFor(prisma, EVENT_ID, "registration-waitlist");
@@ -323,7 +320,6 @@ describe("a row that cannot be sent", () => {
         subject_template: "Confirm {{event_name}}",
         body_template: "<p>Welcome to {{event_name}}</p>",
         compiled_html_template: "<p>Welcome to {{event_name}}</p>",
-        template_format: "html",
       },
     });
     const { mail } = await queuedMailFor(prisma, EVENT_ID, "registration-confirm");

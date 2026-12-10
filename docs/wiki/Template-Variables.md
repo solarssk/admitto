@@ -87,4 +87,4 @@ This group is in the editor only when the event has extra named images (**Images
 ## Related pages
 
 - [Email Templates](Email-Templates)
-- [Advanced: Editing MJML and HTML](Advanced-Email-Templates)
+- [Advanced: Editing MJML](Advanced-Email-Templates)

@@ -1165,7 +1165,6 @@ model MailTemplate {
   description            String?         @db.VarChar(500)
   subject_template       String
   body_template          String          @db.Text
-  template_format        String // "mjml" | "html"
   compiled_html_template String          @db.Text
   created_at             DateTime        @default(now())
   updated_at             DateTime        @updatedAt

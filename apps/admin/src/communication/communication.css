@@ -329,11 +329,6 @@
 }
 
 
-.communication-format-hint {
-  margin: 0 0 var(--space-3);
-  font-size: var(--fs-sm);
-}
-
 .communication-body-field {
   margin-top: var(--space-3);
 }

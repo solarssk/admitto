@@ -901,7 +901,6 @@ export interface UpdateOpsConfigPatch {
 export interface EventTemplateDto {
   subject_template: string;
   body_template: string;
-  template_format: "mjml" | "html";
   source: "event" | "organization" | "builtin";
   allowed_placeholders: string[];
   required_url_placeholders: string[];
@@ -919,17 +918,16 @@ export interface EventTemplateDto {
  * the event's own, the organization's, or the built-in default. */
 export type EventTemplateSourceDto = Pick<
   EventTemplateDto,
-  "subject_template" | "body_template" | "template_format" | "source"
+  "subject_template" | "body_template" | "source"
 >;
 
 export interface SaveTemplateBody {
   subject_template: string;
   body_template: string;
-  template_format: "mjml" | "html";
 }
 
-/** Identity-only edit for PATCH .../templates/:id - label/icon/description, no content or
- * format. `null` (icon/description only) clears the field back to its picker-side default. */
+/** Identity-only edit for PATCH .../templates/:id - label/icon/description, no content.
+ * `null` (icon/description only) clears the field back to its picker-side default. */
 export interface UpdateTemplateMetadataBody {
   label?: string;
   icon?: string | null;
@@ -981,7 +979,6 @@ export interface MailTemplateListItem {
   label: string;
   icon: string | null;
   description: string | null;
-  template_format: "mjml" | "html";
   subject_template: string;
   updated_at: string;
   /** Registration system template: editable, but never offered for bulk send. */

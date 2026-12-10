@@ -12,7 +12,6 @@ import {
 const draft = {
   subject_template: "Confirm {{event_name}}",
   body_template: '<p><a href="{{confirm_url}}">Confirm</a></p>',
-  template_format: "html" as const,
 };
 
 function stubFetch(response: { ok: boolean; status?: number; json: () => Promise<unknown> }) {
@@ -27,7 +26,7 @@ afterEach(() => {
 
 describe("the client calls of a registration mail (by name)", () => {
   it("fetchEventSystemTemplate reads the editor source from the encoded event and name, with the signal", async () => {
-    const source = { subject_template: "S", body_template: "B", template_format: "mjml", source: "builtin" };
+    const source = { subject_template: "S", body_template: "B", source: "builtin" };
     const fetchMock = stubFetch({ ok: true, json: async () => source });
     const controller = new AbortController();
 

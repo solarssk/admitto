@@ -15,7 +15,7 @@ Confirm the event title, date, timezone, location, attendee data, and effective 
 1. Open **Communication**, then the **Templates** tab.
 2. Select the ticket template or another named template from the picker at the top.
 3. Edit the **Subject**.
-4. Keep the existing **MJML** or **HTML** format unless you are replacing the whole body with that format.
+4. Edit the body in the source editor. It is MJML; see [Advanced Email Templates](Advanced-Email-Templates) before changing the layout.
 5. Insert variables with the chips above the source editor, grouped as Attendee, Event, Ticket & QR, Wallet, and Branding, plus an Images group when the event has extra named images. Image and Wallet chips insert ready-to-use markup, an image or a wallet badge button, instead of plain text.
 6. Select **Preview** and resolve all validation messages.
 7. Save the template.
@@ -89,7 +89,7 @@ What is different from your other templates:
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
-| **MJML or HTML validation failed** | Read the listed errors and use [Advanced Email Templates](Advanced-Email-Templates) |
+| **MJML validation failed** | Read the listed errors and use [Advanced Email Templates](Advanced-Email-Templates) |
 | **A variable is rejected** | Use an exact variable offered by the editor. A registration email cannot use the ticket, QR, Wallet or ticket type variables, and only the confirmation email can use `{{confirm_url}}` |
 | **A registration email is not on the Email tab** | That is by design. A registration email answers one guest's registration and is never sent in bulk. Edit it on the **Templates** tab |
 | **The QR does not render** | Insert `qr_image_url` with the image chip and preview again |
@@ -107,6 +107,6 @@ The event's templates are being read from the server.
 
 ## Related pages
 
-- [Advanced: Editing MJML and HTML](Advanced-Email-Templates)
+- [Advanced: Editing MJML](Advanced-Email-Templates)
 - [Template Variables](Template-Variables)
 - [Sending Messages and Delivery](Sending-Tickets-and-Delivery)

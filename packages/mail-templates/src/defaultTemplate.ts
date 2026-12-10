@@ -1,4 +1,4 @@
-import type { ResolvedTemplate, TemplateFormat } from "./types.js";
+import type { ResolvedTemplate } from "./types.js";
 import { compileTemplate } from "./compile.js";
 import { DEFAULT_TEMPLATE_NAME, systemTemplateLabel, type SystemTemplateName } from "./systemTemplates.js";
 
@@ -92,7 +92,6 @@ export interface BuiltinTemplateSource {
   label: string;
   subject: string;
   body: string;
-  format: TemplateFormat;
 }
 
 /** Every built-in default, by template name. A Map and not an object: a lookup by a name that
@@ -109,7 +108,6 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
       label: "Ticket email",
       subject: DEFAULT_SUBJECT_TEMPLATE,
       body: DEFAULT_BODY_MJML,
-      format: "mjml",
     },
   ],
   [
@@ -124,7 +122,6 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
         ],
         button: { href: "{{confirm_url}}", label: "Confirm email address" },
       }),
-      format: "mjml",
     },
   ],
   [
@@ -138,7 +135,6 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
           IGNORE_IF_NOT_YOU,
         ],
       }),
-      format: "mjml",
     },
   ],
   [
@@ -153,7 +149,6 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
           IGNORE_IF_NOT_YOU,
         ],
       }),
-      format: "mjml",
     },
   ],
   [
@@ -166,7 +161,6 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
           "Thank you for your interest in {{event_name}}. We are sorry, but we are not able to offer you a place.",
         ],
       }),
-      format: "mjml",
     },
   ],
 ]);
@@ -195,11 +189,10 @@ export function defaultTemplateLabel(name: string): string {
 const builtinCache = new Map<string, Promise<ResolvedTemplate>>();
 
 async function compileBuiltin(source: ReturnType<typeof getBuiltinTemplateSource>): Promise<ResolvedTemplate> {
-  const compiledHtmlTemplate = await compileTemplate(source.body, source.format);
+  const compiledHtmlTemplate = await compileTemplate(source.body);
   return {
     subjectTemplate: source.subject,
     compiledHtmlTemplate,
-    templateFormat: source.format,
     source: "builtin",
   };
 }
