@@ -75,6 +75,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Add a Registration tab to Event settings for superadmins, with the Company SSO restriction and the Address for guests, moved from the Registration page ([#1928](https://github.com/solarssk/admitto/pull/1928))
 - Give the guest registration form its own colour and font in Organisation settings > Branding, drop the live preview there, and label its sections like the Filters panel ([#1960](https://github.com/solarssk/admitto/pull/1960))
 - Add a switch "Keep where a request came from" to Event settings > Registration, which saves the guest's time zone, approximate location and IP address with a new request and shows them in the request window; it is on by default for existing events after the upgrade, so review the setting and your privacy notice ([#1967](https://github.com/solarssk/admitto/pull/1967))
+- Edit a mail template in a Write view: type the text, add a button, an image or a divider, or switch the card to MJML ([#2075](https://github.com/solarssk/admitto/pull/2075))
 
 
 ### Changed
@@ -138,7 +139,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 ### Fixed
 - Keep the bounce warning on Communication the same distance from the tabs above it and the panel below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Give a notice on an attendee's page the same space above and below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
-- Put the Insert variable button in the template card's header at the standard small size, with the body hint under the editor ([#2071](https://github.com/solarssk/admitto/pull/2071))
+- Put the Insert variable button at the right end of the row above the template body, at the standard small size ([#2071](https://github.com/solarssk/admitto/pull/2071), [#2075](https://github.com/solarssk/admitto/pull/2075))
 - Refuse a company or department over 200 characters in an imported file, as adding or editing an attendee already does ([#2065](https://github.com/solarssk/admitto/pull/2065))
 - Space the notice in the Access method claim card of Event settings > Registration like every other notice, and check the distance around notices in a browser test ([#2033](https://github.com/solarssk/admitto/pull/2033))
 - Slide the notices, the event password row and the "Setup for your IT team" panel of Event settings > Registration in and out, as the Fields window does, and call the copy button "Copy instructions" ([#2033](https://github.com/solarssk/admitto/pull/2033))

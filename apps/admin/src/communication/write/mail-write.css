@@ -1,9 +1,43 @@
-/* The Write view of a mail template: the writing surface and the blocks in it. */
+/* The Write view of a mail template: the toolbar row, the writing surface and the blocks in it. */
 
 .mail-write {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+/* The toolbar at the left, the Insert variable button at the right. On a narrow card the groups of buttons go to a second row
+   as wholes, with the button at the right end of the last row. */
+.mail-write__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  /* As tall as the row of the MJML view, which has a button and a hint, so changing the view moves nothing. */
+  min-height: var(--control-h);
+}
+
+/* A native fieldset names a group of buttons for assistive technology; it has no frame here. */
+.mail-write__group {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Takes the rest of the row, so that the end of the bar stands at its right edge on whichever row the tail lands. */
+.mail-write__tail {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.mail-write__end {
+  margin-inline-start: auto;
 }
 
 /* The surface looks like the product's own input: the same border, radius and focus ring. It is as tall as the MJML editor it replaces, and grows with a longer template. */

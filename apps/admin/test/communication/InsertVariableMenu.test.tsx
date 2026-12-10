@@ -22,6 +22,12 @@ const panel = () => screen.queryByRole("group", { name: "Insert variable" });
 const searchBox = () => screen.getByRole("textbox", { name: "Search variables" }) as HTMLInputElement;
 
 describe("InsertVariableMenu", () => {
+  it("is a small button, in scale with the hint and the toolbar it stands beside", () => {
+    renderMenu();
+
+    expect(trigger().classList.contains("at-btn--sm")).toBe(true);
+  });
+
   it("keeps its list out of the page until the button is pressed", () => {
     renderMenu();
     expect(panel()).toBeNull();

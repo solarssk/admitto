@@ -1,13 +1,16 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseNode } from "@tiptap/pm/model";
-import { NodeSelection, Selection, TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
 import {
   MAIL_PRESET,
   mailTextKind,
   mailTextNodes,
   newMailBlock,
+  withMailCentered,
+  withMailTextKind,
   type MailAttrs,
   type MailBlock,
+  type MailTextKind,
 } from "../mailDoc.js";
 
 /** The selection that sits in the block starting at `start`: the block itself when it is a field block, else the caret at the start of its text. */
@@ -69,6 +72,55 @@ export function removeBlock(editor: Editor, pos: number): void {
     })
     .focus()
     .run();
+}
+
+/** The text blocks the selection touches, with where each starts. Their paragraphs and list items are not blocks of their own. */
+function selectedTextBlocks({ doc, selection }: Pick<EditorState, "doc" | "selection">): { node: ProseNode; pos: number }[] {
+  const blocks: { node: ProseNode; pos: number }[] = [];
+  doc.nodesBetween(selection.from, selection.to, (node, pos) => {
+    if (node.type.name !== "mailText") return true;
+    blocks.push({ node, pos });
+    return false;
+  });
+  return blocks;
+}
+
+/** Whether the selection touches any text block (the buttons for a text are off when it does not). */
+export function selectionInText(editor: Editor): boolean {
+  return selectedTextBlocks(editor.state).length > 0;
+}
+
+/** Whether the selection touches text blocks and every one of them passes `test`: what a toggle button shows as pressed, and what a click on it undoes. */
+export function everyTextBlock(editor: Editor, test: (mj: MailAttrs) => boolean): boolean {
+  const blocks = selectedTextBlocks(editor.state);
+  return blocks.length > 0 && blocks.every(({ node }) => test(node.attrs["mj"] as MailAttrs));
+}
+
+/** Changes the attributes of every text block the selection touches; false when it touches none. */
+function updateTextBlocks(editor: Editor, change: (mj: MailAttrs) => MailAttrs): boolean {
+  return editor
+    .chain()
+    .focus()
+    .command(({ tr, state }) => {
+      const blocks = selectedTextBlocks(state);
+      for (const { node, pos } of blocks) {
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, mj: change(node.attrs["mj"] as MailAttrs) });
+      }
+      return blocks.length > 0;
+    })
+    .run();
+}
+
+/** Makes the text blocks of the selection a title or a small text; when they all are one already, they go back to a plain text. */
+export function setTextKind(editor: Editor, kind: MailTextKind): boolean {
+  const target = everyTextBlock(editor, (mj) => mailTextKind(mj) === kind) ? "text" : kind;
+  return updateTextBlocks(editor, (mj) => withMailTextKind(mj, target));
+}
+
+/** Centres the text blocks of the selection, or puts them back to the left when all of them are centred. */
+export function toggleCentred(editor: Editor): boolean {
+  const centre = !everyTextBlock(editor, (mj) => mj["align"] === "center");
+  return updateTextBlocks(editor, (mj) => withMailCentered(mj, centre));
 }
 
 /** Enter in a line of a text starts a new block. After a title or a small text it is a plain text, so a title is not followed by another one. */

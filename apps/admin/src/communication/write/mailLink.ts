@@ -1,5 +1,4 @@
-/** What the address a person typed comes to: the `href` to set, or the message that says why it is not allowed. */
-export type MailLinkResolution = { href: string } | { error: string };
+import type { LinkResolution } from "../../components/richtext/RichTextToolbar.js";
 
 const SCHEME_AT_START = /^[a-z][a-z0-9+.-]*:/i;
 const ALLOWED_SCHEME = /^(?:https?|mailto|tel):/i;
@@ -12,7 +11,7 @@ export const MAIL_LINK_NOT_ALLOWED = "Use an https://, mailto: or tel: address, 
  * What a mail may link to: a variable (the address is filled in when the mail is sent), an http(s), mailto or tel address.
  * An address typed without a scheme gets one, as in the legal text editor: `https://`, or `mailto:` for an email address.
  */
-export function mailLinkFromInput(raw: string): MailLinkResolution {
+export function mailLinkFromInput(raw: string): LinkResolution {
   const text = raw.trim();
   if (text === "") return { error: "Enter a link address." };
   if (VARIABLE_AT_START.test(text)) return { href: text };

@@ -15,8 +15,10 @@ Confirm the event title, date, timezone, location, attendee data, and effective 
 1. Open **Communication**, then the **Templates** tab.
 2. Select the ticket template or another named template from the picker at the top.
 3. Edit the **Subject**.
-4. Edit the body in the source editor. It is MJML; see [Advanced Email Templates](Advanced-Email-Templates) before changing the layout.
-5. Select **Insert variable** in the header of the template card, search or scroll, and pick a chip. The chips are grouped as Attendee, Event, Ticket & QR, Wallet, and Branding, plus an Images group when the event has extra named images. Image and Wallet chips insert ready-to-use markup, an image or a wallet badge button, instead of plain text.
+4. Edit the body in **Write**, the view the card opens in. Type the text. The toolbar makes a title, a small text, bold, italic, a link, a bulleted list and centred text, and adds a button, an image or a divider.
+   - A selected block has arrows to move it and a bin to delete it.
+   - For a layout Write cannot make, switch to **MJML** at the top of the card; see [Advanced Email Templates](Advanced-Email-Templates).
+5. Select **Insert variable**, the button at the right end of the row above the body, search or scroll, and pick a chip. The chips are grouped as Attendee, Event, Ticket & QR, Wallet, and Branding, plus an Images group when the event has extra named images. Image and Wallet chips insert ready-to-use markup, an image or a wallet badge button, instead of plain text.
 6. Select **Preview** and resolve all validation messages.
 7. Save the template.
 8. In **Send test**, enter an approved address such as `docs.test@example.com` and select **Send test**.
@@ -31,6 +33,8 @@ The saved template previews without errors. The test message shows your layout a
 ## Important decisions
 
 - Changing the format button does not convert the source body. Switching a non-empty template asks for confirmation first.
+- A template opens in Write only when Write can write it back exactly as it is. Otherwise it opens as MJML, and a note says why, for example that it holds an element Write has no block for. Nothing is lost: the MJML stays as it was typed, and going to MJML and back changes nothing.
+- In Write a variable is a pill in the text. Pasted text is plain text, without the fonts and colours it came with.
 - Required variables are marked by the editor. Only the ticket template requires valid ticket and QR URLs; other named templates do not.
 - Image and Wallet chips insert ready-to-use markup, an image element or a wallet badge button linking to the placeholder; a bare token does not display a picture or a button by itself.
 - Select the pencil icon next to the template picker to rename the template, change its icon, or edit its description. This does not change the subject or body.

@@ -2226,6 +2226,7 @@ function CommunicationPageBody({
                   subjectRef={subjectRef}
                   subject={subject}
                   setSubject={setSubject}
+                  activeField={activeField}
                   setActiveField={setActiveField}
                   editorSnapshotMissing={editorSnapshotMissing}
                   bodyRef={bodyRef}

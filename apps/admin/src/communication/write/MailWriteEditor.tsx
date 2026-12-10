@@ -1,8 +1,20 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import type { Editor } from "@tiptap/core";
 import { Button } from "@admitto/ui";
-import { mailBlocksFromMarkup, mailDocToMjml, newMailBlock, type MailBlockKind, type MailDoc } from "../mailDoc.js";
-import { blockInsertionPoint, insertBlocks, insertVariable, pastePlainText } from "./mailWriteCommands.js";
+import { LinkForm, ToolbarButton } from "../../components/richtext/RichTextToolbar.js";
+import { mailBlocksFromMarkup, mailDocToMjml, mailTextKind, newMailBlock, type MailBlockKind, type MailDoc } from "../mailDoc.js";
+import { mailLinkFromInput } from "./mailLink.js";
+import {
+  blockInsertionPoint,
+  everyTextBlock,
+  insertBlocks,
+  insertVariable,
+  pastePlainText,
+  selectionInText,
+  setTextKind,
+  toggleCentred,
+} from "./mailWriteCommands.js";
 import { MailWriteContext } from "./mailWriteContext.js";
 import { createMailWriteExtensions } from "./mailWriteNodes.js";
 import "./mail-write.css";
@@ -27,6 +39,8 @@ export interface MailWriteEditorProps {
   ariaLabel: string;
   imagePlaceholders: readonly string[];
   imagePreviews: Readonly<Record<string, string>>;
+  /** What stands at the right end of the toolbar row: the Insert variable button. */
+  barEnd: ReactNode;
   /** The person started working in the body (the page then inserts variables here, not into the Subject). */
   onWork: () => void;
 }
@@ -45,13 +59,88 @@ function insertIntoField(field: HTMLInputElement, token: string) {
   field.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+/** A few buttons that belong together. The groups, not the buttons, are what wraps onto a second row of a narrow card. */
+function ToolGroup({ label, onWork, children }: Readonly<{ label: string; onWork: () => void; children: ReactNode }>) {
+  return (
+    <fieldset aria-label={label} className="mail-write__group" onFocusCapture={onWork}>
+      {children}
+    </fieldset>
+  );
+}
+
+function MailToolbar({
+  editor,
+  disabled,
+  onAdd,
+  onWork,
+  end,
+}: Readonly<{ editor: Editor; disabled: boolean; onAdd: (kind: MailBlockKind) => void; onWork: () => void; end: ReactNode }>) {
+  const [linkOpen, setLinkOpen] = useState(false);
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      canUndo: current.can().undo(),
+      canRedo: current.can().redo(),
+      inText: selectionInText(current),
+      title: everyTextBlock(current, (mj) => mailTextKind(mj) === "title"),
+      small: everyTextBlock(current, (mj) => mailTextKind(mj) === "small"),
+      centred: everyTextBlock(current, (mj) => mj["align"] === "center"),
+      bold: current.isActive("bold"),
+      italic: current.isActive("italic"),
+      link: current.isActive("link"),
+      bullet: current.isActive("bulletList"),
+    }),
+  });
+  const textOff = disabled || !active.inText;
+
+  function closeLink() {
+    setLinkOpen(false);
+    editor.commands.focus();
+  }
+
+  return (
+    <>
+      <div className="mail-write__bar">
+        <ToolGroup label="History" onWork={onWork}>
+          <ToolbarButton label="Undo" icon="arrow-back-up" pressed={false} disabled={disabled || !active.canUndo} onClick={() => editor.chain().focus().undo().run()} />
+          <ToolbarButton label="Redo" icon="arrow-forward-up" pressed={false} disabled={disabled || !active.canRedo} onClick={() => editor.chain().focus().redo().run()} />
+        </ToolGroup>
+        <ToolGroup label="Text type" onWork={onWork}>
+          <ToolbarButton label="Title" icon="heading" pressed={active.title} disabled={textOff} onClick={() => setTextKind(editor, "title")} />
+          <ToolbarButton label="Small text" icon="text-size" pressed={active.small} disabled={textOff} onClick={() => setTextKind(editor, "small")} />
+        </ToolGroup>
+        <ToolGroup label="Text style" onWork={onWork}>
+          <ToolbarButton label="Bold" icon="bold" pressed={active.bold} disabled={textOff} onClick={() => editor.chain().focus().toggleBold().run()} />
+          <ToolbarButton label="Italic" icon="italic" pressed={active.italic} disabled={textOff} onClick={() => editor.chain().focus().toggleMark("italic").run()} />
+          <ToolbarButton label="Link" icon="link" pressed={active.link || linkOpen} disabled={textOff} onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))} />
+        </ToolGroup>
+        <ToolGroup label="Paragraph" onWork={onWork}>
+          <ToolbarButton label="Bulleted list" icon="list" pressed={active.bullet} disabled={textOff} onClick={() => editor.chain().focus().toggleBulletList().run()} />
+          <ToolbarButton label="Centre" icon="align-center" pressed={active.centred} disabled={textOff} onClick={() => toggleCentred(editor)} />
+        </ToolGroup>
+        {/* The last group and the end of the bar wrap together: a bar too narrow for both puts them on a row of their own, not the button alone. */}
+        <div className="mail-write__tail">
+          <ToolGroup label="Add a block" onWork={onWork}>
+            <ToolbarButton label="Add button" icon="click" pressed={false} disabled={disabled} onClick={() => onAdd("button")} />
+            <ToolbarButton label="Add image" icon="photo" pressed={false} disabled={disabled} onClick={() => onAdd("image")} />
+            <ToolbarButton label="Add divider" icon="separator-horizontal" pressed={false} disabled={disabled} onClick={() => onAdd("divider")} />
+          </ToolGroup>
+          {/* Not a part of the toolbar: it is where the person works that decides what it fills, and a button here that took the focus would move that to the body. */}
+          <div className="mail-write__end">{end}</div>
+        </div>
+      </div>
+      {linkOpen && !disabled && <LinkForm editor={editor} resolve={mailLinkFromInput} onClose={closeLink} />}
+    </>
+  );
+}
+
 /**
  * The Write view of a mail template (Tiptap, on ProseMirror): the blocks of the template as one document the person types in,
- * with the fields of the button and image blocks. It writes the MJML back after every change, in the standard
+ * with a toolbar and the fields of the button and image blocks. It writes the MJML back after every change, in the standard
  * frame (see mailDoc.ts), and shows what it is given again when the template changes under it (a revert to the default).
  */
 export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>(function MailWriteEditor(
-  { body, doc, onChange, readOnly, ariaLabel, imagePlaceholders, imagePreviews, onWork },
+  { body, doc, onChange, readOnly, ariaLabel, imagePlaceholders, imagePreviews, barEnd, onWork },
   ref,
 ) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -122,6 +211,7 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
   return (
     <MailWriteContext.Provider value={context}>
       <div className="mail-write" ref={rootRef}>
+        <MailToolbar editor={editor} disabled={readOnly} onAdd={addBlock} onWork={onWork} end={barEnd} />
         <div
           className="mail-write__surface"
           onFocusCapture={(event) => {

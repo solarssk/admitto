@@ -11,7 +11,7 @@ export interface InsertVariableMenuApi {
   readonly close: () => void;
 }
 
-/** "Insert variable": one button in the header of the template card that opens the template's variables with a search box,
+/** "Insert variable": one button above the editor of the template card that opens the template's variables with a search box,
  * so that the list does not push the editor down the page. The variables themselves are the `children` (which ones there
  * are depends on the template); the names a template must contain stand under them, so that they are not missed. */
 export function InsertVariableMenu({
@@ -33,10 +33,13 @@ export function InsertVariableMenu({
 
   return (
     <div className="insert-variable" ref={rootRef}>
+      {/* Small, like the buttons in a card header: it stands in a bar next to a hint and a toolbar, where a default
+          size button is out of scale with both. */}
       <Button
         ref={triggerRef}
         type="button"
         variant="secondary"
+        size="sm"
         icon={<i className="ti ti-braces" aria-hidden="true" />}
         hasMenu
         aria-expanded={open}
