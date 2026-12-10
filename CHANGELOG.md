@@ -78,7 +78,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 
 ### Changed
-- Write mail templates in MJML only: the MJML / HTML switch is gone, and a template saved as HTML keeps its text inside `<mj-raw>` ([#2068](https://github.com/solarssk/admitto/pull/2068))
+- Write mail templates in MJML only: the HTML switch is gone and old HTML is kept in `<mj-raw>`; reload an admin tab opened before the upgrade ([#2068](https://github.com/solarssk/admitto/pull/2068))
 - Make the Templates body editor taller, keep its preview in view while you scroll, and move the variable chips into an Insert variable menu with search ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Run the database migrations inside the `app` container instead of a separate `migrate` service, so a new version can never serve on an old schema ([#2032](https://github.com/solarssk/admitto/pull/2032))
 - Make the container image about 120 MB smaller by leaving out the libraries the staff app already carries inside its own files ([#2030](https://github.com/solarssk/admitto/pull/2030))

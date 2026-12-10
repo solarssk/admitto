@@ -257,16 +257,19 @@ function isInsideMjColumn(value: string, start: number, end: number): boolean {
   return false;
 }
 
-/** True when [start, end] falls inside some `<mj-text ...>...</mj-text>` pair in `value`. A
- * bare `{{token}}` inserted there is fine (that's exactly what mj-text is for), but an image
- * element (`<mj-image>`) is not a valid child of mj-text — MJML rejects the nested markup at
- * compile time (bot review). Same sequential-scan approach as `isInsideMjColumn`. */
-function isInsideMjText(value: string, start: number, end: number): boolean {
-  const openTagPattern = /<mj-text[^>]*>/gi;
+/** True when [start, end] falls inside some `<mj-text ...>...</mj-text>` or
+ * `<mj-raw ...>...</mj-raw>` pair in `value`: the two elements that hold plain HTML, not MJML
+ * components. A bare `{{token}}` inserted there is fine, but an image element (`<mj-image>`) is
+ * not. MJML rejects it nested in mj-text at compile time (bot review), and mj-raw (where the
+ * migration keeps the body of an old HTML template) passes its content through uncompiled, so
+ * the email would carry the literal tag instead of the picture (bot review). Same
+ * sequential-scan approach as `isInsideMjColumn`. */
+function isInsideMjHtmlBlock(value: string, start: number, end: number): boolean {
+  const openTagPattern = /<(mj-text|mj-raw)[^>]*>/gi;
   let match: RegExpExecArray | null;
   while ((match = openTagPattern.exec(value))) {
     const openEnd = match.index + match[0].length;
-    const closeIdx = value.indexOf("</mj-text>", openEnd);
+    const closeIdx = value.indexOf(`</${match[1]!.toLowerCase()}>`, openEnd);
     if (closeIdx !== -1 && start >= openEnd && end <= closeIdx) return true;
   }
   return false;
@@ -314,9 +317,11 @@ function isInsideQuotedAttributeValue(value: string, index: number): boolean {
  *    (not inside any `<mj-column>`): MJML silently drops content there with no error — redirect
  *    into the template's last `<mj-column>` instead, wrapping a bare token in its own
  *    `<mj-text>` so it isn't itself dropped as loose text between components.
- * 3. Image markup specifically landing inside an existing `<mj-text>`: not silently dropped,
- *    outright invalid (`<mj-image>` can't nest inside `<mj-text>`) — redirect the same way as
- *    (2). A bare token inside `<mj-text>` is fine as-is and skips this case.
+ * 3. Image markup specifically landing inside an existing `<mj-text>` or `<mj-raw>`: wrong
+ *    either way. `<mj-image>` can't nest inside `<mj-text>` (MJML rejects it), and `<mj-raw>`
+ *    passes its content through uncompiled, so the literal tag would reach the email instead of
+ *    the picture. Redirect the same way as (2). A bare token inside either is fine as-is and
+ *    skips this case.
  *
  * Returns the unchanged selection and `token` as-is when none of the hazards apply.
  */
@@ -334,7 +339,7 @@ function resolveMjmlInsertion(
   const needsFallback =
     !isWithinMjmlRoot(value, start, end) ||
     !isInsideMjColumn(value, start, end) ||
-    (isImageMarkup && isInsideMjText(value, start, end));
+    (isImageMarkup && isInsideMjHtmlBlock(value, start, end));
   if (!needsFallback) {
     return { start, end, insertion: token };
   }
