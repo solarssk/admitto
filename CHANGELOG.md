@@ -79,6 +79,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 ### Changed
 - Write mail templates in MJML only: the HTML switch is gone and old HTML is kept in `<mj-raw>`; reload an admin tab opened before the upgrade ([#2068](https://github.com/solarssk/admitto/pull/2068))
+- Make the Templates body editor taller, keep its preview in view while you scroll, and move the variable chips into an Insert variable menu with search ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Run the database migrations inside the `app` container instead of a separate `migrate` service, so a new version can never serve on an old schema ([#2032](https://github.com/solarssk/admitto/pull/2032))
 - Make the container image about 120 MB smaller by leaving out the libraries the staff app already carries inside its own files ([#2030](https://github.com/solarssk/admitto/pull/2030))
 - Replace the up and down arrows of the Fields list with a handle you drag (or move with the arrow keys), taking the questions under a question with it ([#2026](https://github.com/solarssk/admitto/pull/2026))
@@ -135,6 +136,9 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the Wallet push history in the standard boxed table, with the three counts under the scope below 1180 px and cards below 1024 px ([#2002](https://github.com/solarssk/admitto/pull/2002))
 
 ### Fixed
+- Keep the bounce warning on Communication the same distance from the tabs above it and the panel below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
+- Give a notice on an attendee's page the same space above and below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
+- Put the Insert variable button in the template card's header at the standard small size, with the body hint under the editor ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Refuse a company or department over 200 characters in an imported file, as adding or editing an attendee already does ([#2065](https://github.com/solarssk/admitto/pull/2065))
 - Space the notice in the Access method claim card of Event settings > Registration like every other notice, and check the distance around notices in a browser test ([#2033](https://github.com/solarssk/admitto/pull/2033))
 - Slide the notices, the event password row and the "Setup for your IT team" panel of Event settings > Registration in and out, as the Fields window does, and call the copy button "Copy instructions" ([#2033](https://github.com/solarssk/admitto/pull/2033))

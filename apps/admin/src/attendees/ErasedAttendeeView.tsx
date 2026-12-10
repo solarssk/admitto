@@ -298,11 +298,14 @@ export function ErasedAttendeeView({
           </>
         }
       />
-      {error && <RefreshWarning message={error} onRetry={onRetry} landmark=".attendee-detail-page" />}
-      <Notice variant="highlight" icon="eraser" className="erased-notice">
-        {erasedNoticeText(erasedOn, erasure)}
-      </Notice>
-      {statusStrip}
+      {/* The notices and the status strip are one stack (attendees.css), as on the page of an attendee who is not erased. */}
+      <div className="attendee-detail-head">
+        {error && <RefreshWarning message={error} onRetry={onRetry} landmark=".attendee-detail-page" />}
+        <Notice variant="highlight" icon="eraser" className="erased-notice">
+          {erasedNoticeText(erasedOn, erasure)}
+        </Notice>
+        {statusStrip}
+      </div>
       {tabStrip}
       {tab === "overview" && (
         <ErasedOverviewTab

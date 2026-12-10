@@ -9,6 +9,7 @@ import { TemplateEditorFallback } from "../../src/communication/CommunicationSke
 import { reportApiError } from "../../src/connection/ConnectionStateProvider.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
 import { bodyValue, getBodyView, setBodyValue } from "./codeMirrorTestUtils.js";
+import { variableChip } from "./insertVariableMenu.js";
 
 const {
   fetchEventTemplates,
@@ -502,8 +503,8 @@ describe("CommunicationPage templates", () => {
       expect(screen.getByLabelText("Subject")).toBeTruthy();
     });
 
-    const optionalChip = screen.getByRole("button", { name: "{{first_name}}" });
-    const requiredChip = screen.getByRole("button", { name: "{{ticket_url}}" });
+    const optionalChip = variableChip("{{first_name}}");
+    const requiredChip = variableChip("{{ticket_url}}");
     expect(getTooltipText(optionalChip)).toBe("Attendee's first name.");
     expect(getTooltipText(requiredChip)).toBe(
       "Required placeholder · Link to the attendee's own ticket page.",
@@ -2049,21 +2050,21 @@ describe("CommunicationPage templates", () => {
 
     renderPage();
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "{{qr_image_url}}" })).toBeTruthy();
+      expect(variableChip("{{qr_image_url}}")).toBeTruthy();
     });
 
     expect(screen.getByText("Images")).toBeTruthy();
-    expect(getTooltipText(screen.getByRole("button", { name: "{{sponsor_banner}}" }))).toBe(
+    expect(getTooltipText(variableChip("{{sponsor_banner}}"))).toBe(
       "Custom image asset for this event.",
     );
-    expect(getTooltipText(screen.getByRole("button", { name: "{{mystery_token}}" }))).toBe(
+    expect(getTooltipText(variableChip("{{mystery_token}}"))).toBe(
       "{{mystery_token}}",
     );
-    expect(getTooltipText(screen.getByRole("button", { name: "{{apple_wallet_url}}" }))).toBe(
+    expect(getTooltipText(variableChip("{{apple_wallet_url}}"))).toBe(
       "Link to add the ticket to Apple Wallet.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "{{qr_image_url}}" }));
-    fireEvent.click(screen.getByRole("button", { name: "{{apple_wallet_url}}" }));
+    fireEvent.click(variableChip("{{qr_image_url}}"));
+    fireEvent.click(variableChip("{{apple_wallet_url}}"));
   });
 
   it("reports the previewed subject on a clean test send and hides it while dirty", async () => {

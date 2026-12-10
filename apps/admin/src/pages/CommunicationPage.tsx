@@ -2144,142 +2144,145 @@ function CommunicationPageBody({
         deliveryTotal={deliveryLog.total}
       />
 
-      <EmailBounceBanner
-        count={emailBounced}
-        onViewLog={() => {
-          setTab("log");
-          deliveryLog.showBounced();
-        }}
-      />
-
-      {/* Keep Send mounted while other tabs are open so an in-flight bulk-send poll is not torn
-          down (and the form reset) when the operator briefly opens Templates or Delivery log. */}
-      <div hidden={tab !== "send"}>
-        <SendTab
-          event={event}
-          templates={templates}
-          activeKey={activeKey}
-          source={source}
-          requestDirtyProtectedAction={requestDirtyProtectedAction}
-          eventId={eventId}
-          sendTemplateId={sendTemplateId}
-          editorSnapshotMissing={editorSnapshotMissing}
-          isDirty={isDirty}
-          isActive={tab === "send"}
-          savedSubject={savedSubject}
-          savedBody={savedBody}
-          previewHtml={previewHtml}
-          previewSubject={previewSubject}
-          previewLoading={previewLoading}
-          senderName={senderName}
-          senderAddress={senderAddress}
-          onPreview={handleSendPreview}
+      {/* The notice and the panel under the tab strip are one stack, so its gap spaces the notice from both sides (communication.css). */}
+      <div className="communication-panels">
+        <EmailBounceBanner
+          count={emailBounced}
+          onViewLog={() => {
+            setTab("log");
+            deliveryLog.showBounced();
+          }}
         />
-      </div>
 
-      {/* Same reasoning as the Send tab above: keep mounted so an in-flight wallet-message send
-          poll survives a brief detour to another tab. */}
-      <div hidden={tab !== "wallets"}>
-        <WalletsTab event={event} eventId={eventId} />
-      </div>
-
-      {tab === "templates" && (
-        <div className="communication-templates-tab">
-          <TemplatePickerBar
+        {/* Keep Send mounted while other tabs are open so an in-flight bulk-send poll is not torn
+            down (and the form reset) when the operator briefly opens Templates or Delivery log. */}
+        <div hidden={tab !== "send"}>
+          <SendTab
             event={event}
-            templateActionBusy={templateActionBusy}
-            contentSaving={saving}
             templates={templates}
             activeKey={activeKey}
             source={source}
-            onEdit={() => setEditModalOpen(true)}
             requestDirtyProtectedAction={requestDirtyProtectedAction}
-          />
-
-          <div className="communication-templates-split">
-            <Suspense fallback={<TemplateEditorFallback ticket={activeTemplateName === "ticket"} />}>
-              <TemplateEditorCard
-                event={event}
-                activeKey={activeKey}
-                activeTemplateName={activeTemplateName}
-                allowedPlaceholders={allowedPlaceholders.filter(
-                  (p) => !disallowedPlaceholdersForTemplate(activeTemplateName).has(p),
-                )}
-                imagePlaceholders={imagePlaceholders}
-                // Backend only enforces ticket_url/qr_image_url for the "ticket" template
-                // (see requireTicketPlaceholders, communication-api-routes.ts), and the link in the
-                // confirmation mail for that mail - the "required" chip outline should follow that,
-                // not apply to every other template's editor too.
-                requiredPlaceholders={
-                  activeTemplateName === "ticket"
-                    ? requiredPlaceholders
-                    : [...requiredPlaceholdersForTemplate(activeTemplateName)]
-                }
-                systemTemplateName={activeSystem}
-                canRevert={activeSystem !== null && !isVirtualKey(activeKey)}
-                onRevert={() => setRevertConfirmOpen(true)}
-                revertButtonRef={revertButtonRef}
-                onInsertPlaceholder={insertPlaceholder}
-                brandingLogoUrl={brandingLogoUrl}
-                subjectRef={subjectRef}
-                subject={subject}
-                setSubject={setSubject}
-                setActiveField={setActiveField}
-                editorSnapshotMissing={editorSnapshotMissing}
-                bodyRef={bodyRef}
-                body={body}
-                setBody={setBody}
-                validationErrors={validationErrors}
-                saving={saving}
-                templateActionBusy={templateActionBusy}
-                isDirty={isDirty}
-                onSave={handleSave}
-              />
-            </Suspense>
-
-            <TemplatesPreviewPanel
-              previewHtml={previewHtml}
-              previewSubject={previewSubject}
-              eventTitle={event.title}
-              senderName={senderName}
-              senderAddress={senderAddress}
-              previewLoading={previewLoading}
-            />
-          </div>
-
-          <SendTestCard
-            event={event}
-            testEmail={testEmail}
-            setTestEmail={setTestEmail}
-            testSending={testSending}
+            eventId={eventId}
+            sendTemplateId={sendTemplateId}
             editorSnapshotMissing={editorSnapshotMissing}
-            onTestSend={handleTestSend}
-            testStatus={testStatus}
+            isDirty={isDirty}
+            isActive={tab === "send"}
+            savedSubject={savedSubject}
+            savedBody={savedBody}
+            previewHtml={previewHtml}
+            previewSubject={previewSubject}
+            previewLoading={previewLoading}
+            senderName={senderName}
+            senderAddress={senderAddress}
+            onPreview={handleSendPreview}
           />
         </div>
-      )}
 
-      {tab === "log" && (
-        <DeliveryLogTab
-          eventId={eventId}
-          log={deliveryLog}
-          // A registration mail is never in the Delivery log, so it is not a template to filter it by.
-          templates={ownTemplates}
-          resolvedBounceRowIds={resolvedBounceRowIds}
-          onBounceRowResolved={(rowId) => setResolvedBounceRowIds((prev) => new Set(prev).add(rowId))}
-          pendingBounceRowIds={pendingBounceRowIds}
-          onBounceRowPendingChange={(rowId, pending) =>
-            setPendingBounceRowIds((prev) => {
-              const next = new Set(prev);
-              if (pending) next.add(rowId);
-              else next.delete(rowId);
-              return next;
-            })
-          }
-          onBounceHandled={loadEmailBounced}
-          archived={isEventArchived(event)}
-        />
-      )}
+        {/* Same reasoning as the Send tab above: keep mounted so an in-flight wallet-message send
+            poll survives a brief detour to another tab. */}
+        <div hidden={tab !== "wallets"}>
+          <WalletsTab event={event} eventId={eventId} />
+        </div>
+
+        {tab === "templates" && (
+          <div className="communication-templates-tab">
+            <TemplatePickerBar
+              event={event}
+              templateActionBusy={templateActionBusy}
+              contentSaving={saving}
+              templates={templates}
+              activeKey={activeKey}
+              source={source}
+              onEdit={() => setEditModalOpen(true)}
+              requestDirtyProtectedAction={requestDirtyProtectedAction}
+            />
+
+            <div className="communication-templates-split">
+              <Suspense fallback={<TemplateEditorFallback ticket={activeTemplateName === "ticket"} />}>
+                <TemplateEditorCard
+                  event={event}
+                  activeKey={activeKey}
+                  activeTemplateName={activeTemplateName}
+                  allowedPlaceholders={allowedPlaceholders.filter(
+                    (p) => !disallowedPlaceholdersForTemplate(activeTemplateName).has(p),
+                  )}
+                  imagePlaceholders={imagePlaceholders}
+                  // Backend only enforces ticket_url/qr_image_url for the "ticket" template
+                  // (see requireTicketPlaceholders, communication-api-routes.ts), and the link in the
+                  // confirmation mail for that mail - the "required" chip outline should follow that,
+                  // not apply to every other template's editor too.
+                  requiredPlaceholders={
+                    activeTemplateName === "ticket"
+                      ? requiredPlaceholders
+                      : [...requiredPlaceholdersForTemplate(activeTemplateName)]
+                  }
+                  systemTemplateName={activeSystem}
+                  canRevert={activeSystem !== null && !isVirtualKey(activeKey)}
+                  onRevert={() => setRevertConfirmOpen(true)}
+                  revertButtonRef={revertButtonRef}
+                  onInsertPlaceholder={insertPlaceholder}
+                  brandingLogoUrl={brandingLogoUrl}
+                  subjectRef={subjectRef}
+                  subject={subject}
+                  setSubject={setSubject}
+                  setActiveField={setActiveField}
+                  editorSnapshotMissing={editorSnapshotMissing}
+                  bodyRef={bodyRef}
+                  body={body}
+                  setBody={setBody}
+                  validationErrors={validationErrors}
+                  saving={saving}
+                  templateActionBusy={templateActionBusy}
+                  isDirty={isDirty}
+                  onSave={handleSave}
+                />
+              </Suspense>
+
+              <TemplatesPreviewPanel
+                previewHtml={previewHtml}
+                previewSubject={previewSubject}
+                eventTitle={event.title}
+                senderName={senderName}
+                senderAddress={senderAddress}
+                previewLoading={previewLoading}
+              />
+            </div>
+
+            <SendTestCard
+              event={event}
+              testEmail={testEmail}
+              setTestEmail={setTestEmail}
+              testSending={testSending}
+              editorSnapshotMissing={editorSnapshotMissing}
+              onTestSend={handleTestSend}
+              testStatus={testStatus}
+            />
+          </div>
+        )}
+
+        {tab === "log" && (
+          <DeliveryLogTab
+            eventId={eventId}
+            log={deliveryLog}
+            // A registration mail is never in the Delivery log, so it is not a template to filter it by.
+            templates={ownTemplates}
+            resolvedBounceRowIds={resolvedBounceRowIds}
+            onBounceRowResolved={(rowId) => setResolvedBounceRowIds((prev) => new Set(prev).add(rowId))}
+            pendingBounceRowIds={pendingBounceRowIds}
+            onBounceRowPendingChange={(rowId, pending) =>
+              setPendingBounceRowIds((prev) => {
+                const next = new Set(prev);
+                if (pending) next.add(rowId);
+                else next.delete(rowId);
+                return next;
+              })
+            }
+            onBounceHandled={loadEmailBounced}
+            archived={isEventArchived(event)}
+          />
+        )}
+      </div>
 
       <ConfirmDialog
         open={dirtyConfirmOpen}

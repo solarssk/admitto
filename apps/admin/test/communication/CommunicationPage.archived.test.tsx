@@ -7,6 +7,7 @@ import { ARCHIVED_ACTION_TOOLTIP } from "../../src/components/ArchivedGuard.js";
 import { getTooltipText, isOff, renderWithToast } from "../test-utils.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
 import { bodyValue, getBodyView, setBodyCursor } from "./codeMirrorTestUtils.js";
+import { variableChip } from "./insertVariableMenu.js";
 
 const {
   fetchEventTemplates,
@@ -167,7 +168,7 @@ describe("CommunicationPage archived lockdown", () => {
     // The body is read-only, so inserting a placeholder would only make
     // the draft dirty (Templates *, an unsaved-changes prompt) with nothing that can be saved.
     // The chips stay a reference list: off (aria-disabled), but still reachable by keyboard.
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     expect(isOff(chip)).toBe(true);
     expect((chip as HTMLButtonElement).disabled).toBe(false);
     // The wallet badge advice is about inserting, so it is not shown either.
@@ -180,7 +181,7 @@ describe("CommunicationPage archived lockdown", () => {
     const view = getBodyView();
     const before = bodyValue(view);
 
-    fireEvent.click(screen.getByRole("button", { name: "{{first_name}}" }));
+    fireEvent.click(variableChip("{{first_name}}"));
 
     expect(bodyValue(view)).toBe(before);
     expect(screen.getByRole("tab", { name: /^Templates/ }).textContent).not.toContain("*");

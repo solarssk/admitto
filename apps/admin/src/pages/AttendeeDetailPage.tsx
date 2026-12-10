@@ -3009,18 +3009,21 @@ export function AttendeeDetailPage() {
         }
       />
 
-      {/* Not shown while the Edit modal is open - that error text renders inside the modal
-          itself instead, otherwise it's stuck behind the modal's opaque backdrop, invisible
-          (bot review), and duplicated in the DOM behind it if left unconditional here. */}
-      {error && !editMode && <Notice variant="error" role="alert">{error}</Notice>}
-      {itemsWarning && <Notice variant="warning">{itemsWarning}</Notice>}
+      {/* The notices and the status strip are one stack (attendees.css), so a notice keeps the same step from the header and from the strip. */}
+      <div className="attendee-detail-head">
+        {/* Not shown while the Edit modal is open - that error text renders inside the modal
+            itself instead, otherwise it's stuck behind the modal's opaque backdrop, invisible
+            (bot review), and duplicated in the DOM behind it if left unconditional here. */}
+        {error && !editMode && <Notice variant="error" role="alert">{error}</Notice>}
+        {itemsWarning && <Notice variant="warning">{itemsWarning}</Notice>}
 
-      <AttendeeStatusStrip
-        detail={detail}
-        lastMail={lastMail}
-        admissionParts={admissionParts}
-        walletPlatforms={walletPlatforms}
-      />
+        <AttendeeStatusStrip
+          detail={detail}
+          lastMail={lastMail}
+          admissionParts={admissionParts}
+          walletPlatforms={walletPlatforms}
+        />
+      </div>
 
       {tabStrip}
 

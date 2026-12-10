@@ -1,5 +1,6 @@
 import {
   useMemo,
+  useRef,
   useState,
   useEffect,
   type Dispatch,
@@ -16,13 +17,15 @@ import { html } from "@codemirror/lang-html";
 import { placeholderHighlightViewPlugin } from "./placeholderHighlightViewPlugin.js";
 import { createUnknownPlaceholderLinter } from "./placeholderUnknownLint.js";
 import { createPlaceholderAutocomplete, placeholderBracesConfig } from "./placeholderAutocomplete.js";
-import { Button, Card, Input, Notice, Tooltip } from "@admitto/ui";
+import { Button, Card, EmptyState, Input, Notice, Tooltip } from "@admitto/ui";
 import type { SystemTemplateName } from "@admitto/mail-templates/systemTemplates";
 import type { EventDto } from "../api/types.js";
 import { ARCHIVED_ACTION_TOOLTIP, ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
 import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
 import "./communication.css";
 import { SYSTEM_TEMPLATE_COMMON_NOTE, systemTemplateDescription } from "./systemTemplates.js";
+import { ChipPreview } from "./ChipPreview.js";
+import { InsertVariableMenu } from "./InsertVariableMenu.js";
 import {
   HIDDEN_PLACEHOLDERS,
   WALLET_PLACEHOLDERS,
@@ -107,7 +110,8 @@ const CHIP_QR_SAMPLE_DATA_URI = sampleQrDataUri();
  * description once there are several image placeholders to tell apart, and required-ness still
  * reads from the chip's own outline styling either way. It's always visible as a small
  * thumbnail (not hover-only - a hidden-until-hover preview is easy to miss entirely), plus a
- * larger version on hover/focus for anyone who wants a closer look. A sample that fails to load
+ * larger version on hover/focus for anyone who wants a closer look (ChipPreview, drawn in the page
+ * body: the Insert variable panel scrolls, and would clip it). A sample that fails to load
  * (event_map_url 404s when the event has no location set) falls back to the plain icon+tooltip
  * presentation, same as a chip with no sample at all. Chips without a (working) sample - plain
  * text/link placeholders, and per-event custom image tokens with no fixed sample - keep the
@@ -132,12 +136,24 @@ function PlaceholderChip({
     setSampleFailed(false);
   }, [sample]);
   const showSample = !!sample && !sampleFailed;
+  // The larger picture exists only while the person is on the chip, and is placed against the chip's own element.
+  const chipRef = useRef<HTMLButtonElement>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const previewEvents = showSample
+    ? {
+        onMouseEnter: () => setPreviewing(true),
+        onMouseLeave: () => setPreviewing(false),
+        onFocus: () => setPreviewing(true),
+        onBlur: () => setPreviewing(false),
+      }
+    : undefined;
   const titleParts = [
     isRequired && "Required placeholder",
     placeholderDescription(name, isImage),
   ].filter((part): part is string => Boolean(part));
   const chip = (
     <button
+      ref={chipRef}
       type="button"
       className={["communication-chip", isRequired && "communication-chip--required"]
         .filter(Boolean)
@@ -148,6 +164,7 @@ function PlaceholderChip({
       onClick={() => {
         if (!disabled) onInsert(name);
       }}
+      {...previewEvents}
     >
       {showSample ? (
         <img
@@ -163,10 +180,8 @@ function PlaceholderChip({
       )}
       {WALLET_PLACEHOLDERS.has(name) && <i className="ti ti-ticket" aria-hidden="true" />}
       {`{{${name}}}`}
-      {showSample && (
-        <span className="communication-chip-preview" aria-hidden="true">
-          <img src={sample} alt="" width={100} height={100} />
-        </span>
+      {showSample && previewing && (
+        <ChipPreview anchorRef={chipRef} src={sample} onClose={() => setPreviewing(false)} />
       )}
     </button>
   );
@@ -175,7 +190,8 @@ function PlaceholderChip({
 
 /** Insert-placeholder chips, grouped into readable sections (Attendee/Event/Ticket & QR/Wallet/
  * Branding) instead of one long flat row - a placeholder outside every fixed group (a custom
- * per-event image asset token) falls into its own trailing "Images" group. */
+ * per-event image asset token) falls into its own trailing "Images" group. They are the content
+ * of the Insert variable menu, narrowed to what its search box holds. */
 function PlaceholderChips({
   allowedPlaceholders,
   imagePlaceholders,
@@ -184,12 +200,15 @@ function PlaceholderChips({
   eventId,
   logoUrl,
   disabled,
+  query,
 }: Readonly<{
   allowedPlaceholders: string[];
   imagePlaceholders: string[];
   requiredPlaceholders: string[];
   onInsertPlaceholder: (name: string) => void;
   eventId: string;
+  /** The text of the menu's search box: only the names that contain it are listed. */
+  query: string;
   /** An archived event's template is read-only, so inserting into it is off (the chips stay as a reference). */
   disabled: boolean;
   /** Resolved real branding (event -> organization -> "") - shown as-is when configured; no
@@ -206,6 +225,13 @@ function PlaceholderChips({
   groups.forEach((g) => g.names.forEach((n) => grouped.add(n)));
   const custom = allowedPlaceholders.filter((n) => !grouped.has(n));
   if (custom.length > 0) groups.push({ label: "Images", names: custom });
+  // A group left with no name that matches the search is not drawn at all.
+  const needle = query.trim().toLowerCase();
+  const shown = needle
+    ? groups
+        .map((g) => ({ label: g.label, names: g.names.filter((n) => n.toLowerCase().includes(needle)) }))
+        .filter((g) => g.names.length > 0)
+    : groups;
 
   // Only for placeholders that actually render as <img src>, i.e. IMAGE_PLACEHOLDERS (see
   // packages/mail-templates/src/placeholders.ts) - apple_wallet_url/google_wallet_url are link
@@ -224,11 +250,18 @@ function PlaceholderChips({
   };
   if (logoUrl) samples.logo_url = logoUrl;
 
-  const showWalletNotice = !disabled && groups.some((g) => g.label === "Wallet");
+  const showWalletNotice = !disabled && shown.some((g) => g.label === "Wallet");
 
   return (
     <>
-      {groups.map((group) => (
+      {shown.length === 0 && (
+        <EmptyState
+          icon={<i className="ti ti-search-off" aria-hidden="true" />}
+          title="No matching variables"
+          description="Try a different search."
+        />
+      )}
+      {shown.map((group) => (
         <div key={group.label} className="communication-ph-row">
           <span className="communication-overline">{group.label}</span>
           <div className="communication-chips">
@@ -407,7 +440,31 @@ export function TemplateEditorCard({
   );
 
   return (
-    <Card title={activeTemplateName === "ticket" ? "Ticket template" : "Template"}>
+    <Card
+      title={activeTemplateName === "ticket" ? "Ticket template" : "Template"}
+      // In the header, where the slot makes the button the small standard one: it fills the Subject and the body alike (the
+      // last field the admin touched), so it belongs to neither field's label row, and outside the Tooltips below it never
+      // pops one up over its own menu.
+      actions={
+        <InsertVariableMenu requiredPlaceholders={requiredPlaceholders}>
+          {({ query, close }) => (
+            <PlaceholderChips
+              allowedPlaceholders={allowedPlaceholders}
+              imagePlaceholders={imagePlaceholders}
+              requiredPlaceholders={requiredPlaceholders}
+              onInsertPlaceholder={(name) => {
+                close();
+                onInsertPlaceholder(name);
+              }}
+              eventId={event.id}
+              logoUrl={brandingLogoUrl}
+              disabled={archived}
+              query={query}
+            />
+          )}
+        </InsertVariableMenu>
+      }
+    >
       {systemTemplateName && (
         <div className="at-flow at-flow--end">
           <Notice variant="info">
@@ -416,101 +473,98 @@ export function TemplateEditorCard({
         </div>
       )}
 
-      <PlaceholderChips
-        allowedPlaceholders={allowedPlaceholders}
-        imagePlaceholders={imagePlaceholders}
-        requiredPlaceholders={requiredPlaceholders}
-        onInsertPlaceholder={onInsertPlaceholder}
-        eventId={event.id}
-        logoUrl={brandingLogoUrl}
-        disabled={archived}
-      />
-
-      <Tooltip
-        content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
-        className="communication-editor-fieldset-wrapper"
-        anchor=".at-input"
-      >
-        <fieldset className="communication-editor-fieldset" disabled={isEventArchived(event)}>
-          <Input
-            ref={subjectRef}
-            label="Subject"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            onFocus={() => setActiveField("subject")}
-            onClick={() => setActiveField("subject")}
-            disabled={editorSnapshotMissing}
-          />
-        </fieldset>
-      </Tooltip>
-
-      <Tooltip
-        content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
-        className="communication-editor-fieldset-wrapper"
-        anchor=".cm-editor"
-      >
-        <div className="communication-editor-fieldset">
-          <div className="communication-body-field at-field">
-            {/* No `<fieldset disabled>` around this field: it would only reach native form controls,
-                and CodeMirror's contenteditable root isn't one, so the archived/missing-snapshot
-                states below are wired explicitly instead - while the same fieldset would also
-                disable the inputs of the editor's own search panel. An archived event's body stays
-                focusable and read-only (`readOnly`, not `editable={false}`), so its text can be
-                selected and copied and Ctrl/Cmd+F opens that search - the editor only draws the
-                lines in view, so the browser's find cannot see the rest. A contenteditable div
-                is not a labelable element, so a `<label for>` pointing at it is a DevTools "incorrect
-                use of label" error; the caption is a span with an explicit onClick instead. */}
-            <span // NOSONAR - onClick is a mouse-only convenience that focuses the editor on a click on its caption (see comment above); the editor itself is an independently keyboard-focusable role="textbox" with its own aria-label, so nothing here is keyboard-inaccessible
-              className="at-label"
-              onClick={() => bodyRef.current?.view?.focus()}
-            >
-              MJML body
-            </span>
-            <CodeMirror
-              // Forces a fresh EditorView (and with it, a fresh undo history) whenever the admin
-              // switches to a different template - @uiw/react-codemirror
-              // otherwise keeps the SAME instance across a controlled `value` swap (it applies the
-              // new value as just another transaction, same as any edit), so Ctrl+Z right after
-              // switching templates could undo straight through into the PREVIOUS template's body -
-              // which could then get saved over the one actually being edited (real bot-review find).
-              // A switch to a DIFFERENT event doesn't need event.id here too, even though activeKey
-              // alone can stay unchanged across one (e.g. both events fall back to the same default
-              // virtual-ticket template): CommunicationPage is keyed by its event, so every eventId
-              // change replaces this entire subtree, which already forces a fresh CodeMirror mount
-              // with a blank undo history - proven by
-              // "resets the body editor's undo history on an event switch" in
-              // CommunicationPage.placeholders.test.tsx, which passes with or without event.id in
-              // this key (verified both ways; a second bot-review report of this same finding is a
-              // false positive for that reason).
-              key={activeKey}
-              ref={bodyRef}
-              className={[
-                "communication-code-editor",
-                (isEventArchived(event) || editorSnapshotMissing) && "communication-code-editor--disabled",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              value={body}
-              // Height comes from CSS (.communication-code-editor .cm-editor), not this prop -
-              // it's drag-resizable there (`resize: vertical`), which a prop-set fixed height
-              // would fight against.
-              theme="light"
-              // Turns off basicSetup's own autocompletion instance, which would source
-              // suggestions from @codemirror/lang-html's language data - built for standard HTML
-              // tags/attributes, not MJML's custom <mj-*> elements, so wrong/noisy here.
-              // createPlaceholderAutocomplete (in bodyExtensions above) brings autocompletion back
-              // as its own separate instance, scoped to only ever suggest {{placeholder}} tokens.
-              basicSetup={CODE_EDITOR_BASIC_SETUP}
-              extensions={bodyExtensions}
-              editable={!editorSnapshotMissing}
-              readOnly={isEventArchived(event)}
-              indentWithTab={false}
-              onChange={setBody}
-              onFocus={() => setActiveField("body")}
+      {/* The two fields are blocks of one stack, so the stack's gap (12px) spaces them and no block writes a margin of its own. */}
+      <div className="settings-card-stack">
+        <Tooltip
+          content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
+          className="communication-editor-fieldset-wrapper"
+          anchor=".at-input"
+        >
+          <fieldset className="communication-editor-fieldset" disabled={isEventArchived(event)}>
+            <Input
+              ref={subjectRef}
+              label="Subject"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              onFocus={() => setActiveField("subject")}
+              onClick={() => setActiveField("subject")}
+              disabled={editorSnapshotMissing}
             />
+          </fieldset>
+        </Tooltip>
+
+        <Tooltip
+          content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
+          className="communication-editor-fieldset-wrapper"
+          anchor=".cm-editor"
+        >
+          <div className="communication-editor-fieldset">
+            {/* Label, editor, hint, one `--space-1` apart, like the Subject block above. A contenteditable div is not a
+                labelable element, so a `<label for>` pointing at the editor is a DevTools "incorrect use of label" error;
+                the caption is a span with an explicit onClick instead. */}
+            <div className="at-field">
+              <span // NOSONAR - onClick is a mouse-only convenience that focuses the editor on a click on its caption (see comment above); the editor itself is an independently keyboard-focusable role="textbox" with its own aria-label, so nothing here is keyboard-inaccessible
+                className="at-label"
+                onClick={() => bodyRef.current?.view?.focus()}
+              >
+                MJML body
+              </span>
+              {/* No `<fieldset disabled>` around this field: it would only reach native form controls,
+                  and CodeMirror's contenteditable root isn't one, so the archived/missing-snapshot
+                  states below are wired explicitly instead - while the same fieldset would also
+                  disable the inputs of the editor's own search panel. An archived event's body stays
+                  focusable and read-only (`readOnly`, not `editable={false}`), so its text can be
+                  selected and copied and Ctrl/Cmd+F opens that search - the editor only draws the
+                  lines in view, so the browser's find cannot see the rest. */}
+              <CodeMirror
+                // Forces a fresh EditorView (and with it, a fresh undo history) whenever the admin
+                // switches to a different template - @uiw/react-codemirror
+                // otherwise keeps the SAME instance across a controlled `value` swap (it applies the
+                // new value as just another transaction, same as any edit), so Ctrl+Z right after
+                // switching templates could undo straight through into the PREVIOUS template's body -
+                // which could then get saved over the one actually being edited (real bot-review find).
+                // A switch to a DIFFERENT event doesn't need event.id here too, even though activeKey
+                // alone can stay unchanged across one (e.g. both events fall back to the same default
+                // virtual-ticket template): CommunicationPage is keyed by its event, so every eventId
+                // change replaces this entire subtree, which already forces a fresh CodeMirror mount
+                // with a blank undo history - proven by
+                // "resets the body editor's undo history on an event switch" in
+                // CommunicationPage.placeholders.test.tsx, which passes with or without event.id in
+                // this key (verified both ways; a second bot-review report of this same finding is a
+                // false positive for that reason).
+                key={activeKey}
+                ref={bodyRef}
+                className={[
+                  "communication-code-editor",
+                  (isEventArchived(event) || editorSnapshotMissing) && "communication-code-editor--disabled",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                value={body}
+                // Height comes from CSS (.communication-code-editor .cm-editor), not this prop -
+                // it's drag-resizable there (`resize: vertical`), which a prop-set fixed height
+                // would fight against.
+                theme="light"
+                // Turns off basicSetup's own autocompletion instance, which would source
+                // suggestions from @codemirror/lang-html's language data - built for standard HTML
+                // tags/attributes, not MJML's custom <mj-*> elements, so wrong/noisy here.
+                // createPlaceholderAutocomplete (in bodyExtensions above) brings autocompletion back
+                // as its own separate instance, scoped to only ever suggest {{placeholder}} tokens.
+                basicSetup={CODE_EDITOR_BASIC_SETUP}
+                extensions={bodyExtensions}
+                editable={!editorSnapshotMissing}
+                readOnly={isEventArchived(event)}
+                indentWithTab={false}
+                onChange={setBody}
+                onFocus={() => setActiveField("body")}
+              />
+              <span className="at-hint">
+                Type <code>{"{{"}</code> for suggestions
+              </span>
+            </div>
           </div>
-        </div>
-      </Tooltip>
+        </Tooltip>
+      </div>
 
       {validationErrors.length > 0 && (
         <div className="at-flow at-flow--start at-flow--end">

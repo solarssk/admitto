@@ -11,9 +11,10 @@ import type { CommunicationTabId } from "./CommunicationHeader.js";
 import "./communication.css";
 
 /** The template editor's card (the same as the editor's own, which is why the lazy chunk's fallback draws it too): the
- * ticket template is the one the first read opens, and is titled as such. */
+ * ticket template is the one the first read opens, and is titled as such. 698px is the body of the real card on a 1280 by
+ * 800 screen, where the code editor is at its least height (a taller screen gives it more). */
 function editorCard(ticket: boolean): SettingsSkeletonCard {
-  return { id: "template", title: ticket ? "Ticket template" : "Template", rows: 1, rowHeight: 516 };
+  return { id: "template", title: ticket ? "Ticket template" : "Template", rows: 1, rowHeight: 698 };
 }
 
 /** The cards of each tab that is a plain stack of cards, while the page's first read is on its way (their real titles, and a

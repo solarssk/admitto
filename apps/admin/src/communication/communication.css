@@ -1,3 +1,11 @@
+/* The bounce notice and the panel under the tab strip are one stack, so the notice keeps the same step from the panel as from the tab
+   strip. As two children of `.screen` (gap 18px) it sat 12px under the tabs and 18px above the panel. */
+.communication-panels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .bounce-banner__link {
   padding: 0;
   border: none;
@@ -87,6 +95,35 @@
   .communication-templates-split {
     grid-template-columns: 1fr;
   }
+}
+
+/* Side by side (the rule above stacks them from 960px down): the editor gets the larger share. The preview does not
+   stretch to the editor's height: it keeps its own and stays in view while the page scrolls past the editor, so that a
+   long body can be edited with the result next to it. The page keeps the width of every other page (--container-max of
+   the shell): the Wallets tab has the same split, hence the selectors that name this tab. */
+@media (min-width: 961px) {
+  .communication-templates-tab .communication-templates-split {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .communication-templates-tab .communication-templates-preview {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+.communication-templates-tab .communication-templates-preview {
+  height: auto;
+}
+
+.communication-templates-tab .communication-templates-preview .communication-mail-client {
+  flex: none;
+}
+
+.communication-templates-tab .communication-templates-preview .communication-preview-frame {
+  flex: none;
+  height: clamp(480px, calc(100vh - 300px), 820px);
 }
 
 /* Matches --control-h - the same height as the picker's own SearchableSelect trigger and a
@@ -253,7 +290,6 @@
 }
 
 .communication-chip {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -294,25 +330,17 @@
   object-fit: contain;
 }
 
-/* Larger image preview shown above the chip on hover/focus - CSS-only reveal (no JS state).
-   Opens upward: every chip with a sample image (qr_image_url, logo_url, header_image_url,
-   event_map_url) lives at least one row below the placeholder list's own top edge, so there's
-   always room above; unlike a chip in the very first row, which would have nowhere to render it. */
+/* Larger image preview shown next to the chip on hover/focus. ChipPreview draws it in the page body and
+   useFloatingPlacement places it (`position`, `left`, `top` and `transform` are inline): the Insert variable panel scrolls,
+   and a preview inside it was cut off at the top of the panel for a chip in the first row. It stands above the panel. */
 .communication-chip-preview {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-dropdown);
+  z-index: var(--z-tooltip);
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   box-shadow: var(--shadow-lg);
-  opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 .communication-chip-preview img {
@@ -322,21 +350,13 @@
   object-fit: contain;
 }
 
-.communication-chip:hover .communication-chip-preview,
-.communication-chip:focus-visible .communication-chip-preview {
-  opacity: 1;
-  visibility: visible;
-}
-
-
 .communication-body-field {
   margin-top: var(--space-3);
 }
 
 /* Cancels the margin-top above when this field is already a flex-gap sibling inside
    .settings-card-stack (Wallets tab) - otherwise the stack's own gap and this margin stack on
-   top of each other, doubling the space below the intro paragraph. Templates' own body field
-   sits in a plain (non-gapped) fieldset stack, so it still needs and keeps its own margin. */
+   top of each other, doubling the space below the intro paragraph. */
 .settings-card-stack .communication-body-field {
   margin-top: 0;
 }
@@ -383,6 +403,14 @@
   font-family: var(--font-mono, ui-monospace, 'SFMono-Regular', 'Menlo', 'Consolas', monospace);
   font-size: var(--fs-sm);
   background: var(--surface-card);
+}
+
+/* A body is written at length on the Templates tab, so its editor is as tall as the screen allows (never below 30rem,
+   never above 56rem) instead of the 260px of the other code editors. It can still be dragged. The cap of the shared rule
+   (70vh) would hold it under 30rem on a screen lower than about 690px, so here the cap never goes under that floor. */
+.communication-templates-tab .communication-code-editor .cm-editor {
+  height: clamp(30rem, calc(100vh - 440px), 56rem);
+  max-height: max(70vh, 30rem);
 }
 
 .communication-code-editor .cm-editor.cm-focused {

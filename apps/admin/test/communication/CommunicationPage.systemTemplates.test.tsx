@@ -9,6 +9,7 @@ import { ApiError } from "../../src/api/client.js";
 import { deferred, getTooltipText, isOff, renderWithToast } from "../test-utils.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
 import { bodyValue, getBodyView, setBodyValue } from "./codeMirrorTestUtils.js";
+import { queryVariableChip } from "./insertVariableMenu.js";
 
 const { fetchEventTemplates, fetchEventTemplate, fetchEventTemplateById, fetchEventSystemTemplate, fetchEventOverview } =
   communicationApiMocks;
@@ -149,7 +150,7 @@ async function openDefault(label: string, subject: string) {
 }
 
 function chip(name: string): HTMLElement | null {
-  return screen.queryByRole("button", { name: `{{${name}}}` });
+  return queryVariableChip(`{{${name}}}`);
 }
 
 /** The entries of the open picker, in order. */
