@@ -272,6 +272,27 @@ describe("AttendeeDetailPage — Revoke pass / Restore pass (consolidated confir
     });
   });
 
+  it("shows the failed reload in the head of the page, with the status strip, when the reload after a stale-write conflict fails", async () => {
+    mockLoad(baseDetail());
+    loadAttendeeDetailData.mockRejectedValueOnce(new Error("offline"));
+    renderPage();
+    await screen.findByRole("heading", { name: "Anna" });
+
+    const { ApiError } = await import("../../src/api/client.js");
+    updateAttendee.mockRejectedValue(new ApiError(409, "stale_write", "stale_write"));
+
+    clickRevokePassMenuItem();
+    const dialog = screen.getByRole("dialog", { name: "Revoke pass?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+    // The Edit modal is closed, so the error is not hidden inside it: it sits in the notices
+    // stack of the page, one step from the header and from the strip below it.
+    const message = await screen.findByText("Failed to reload. Please try again.");
+    const head = message.closest(".attendee-detail-head");
+    expect(head).not.toBeNull();
+    expect(head?.querySelector(".attendee-status-strip")).not.toBeNull();
+  });
+
   it("lets a superadmin override the capacity block and retries with force: true", async () => {
     mockAssignments = [makeSuperadminAssignment()];
     mockLoad(baseDetail({ status: "revoked" }));
