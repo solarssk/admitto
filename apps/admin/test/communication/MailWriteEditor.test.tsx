@@ -271,6 +271,19 @@ describe("MailWriteEditor: the blocks", () => {
     expect(captions).toEqual(["https://cdn.example.com/a.png", "No picture"]);
   });
 
+  // Each of these starts with a slash, and the browser takes each to another host (it reads a backslash as a slash and drops a tab).
+  it.each([
+    ["a protocol-relative address", "//tracker.example.net/p.png"],
+    ["a backslash for the second slash", "/\\tracker.example.net/p.png"],
+    ["a tab between the slashes", "/\t/tracker.example.net/p.png"],
+    ["an address that does not parse", "//"],
+  ])("does not load an image from another host: %s", async (_case, src) => {
+    await renderWrite(frame(imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", src))));
+
+    expect(document.querySelectorAll("img")).toHaveLength(0);
+    expect(document.querySelector(".mail-image__empty")?.textContent).toContain(src);
+  });
+
   it("changes where an image comes from with its Source and describes it with its Alt text", async () => {
     const { onChange } = await renderWrite(frame(imageBlock(IMAGE_ATTRS)));
 

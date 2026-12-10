@@ -3,7 +3,9 @@ import type { LinkResolution } from "../../components/richtext/RichTextToolbar.j
 const SCHEME_AT_START = /^[a-z][a-z0-9+.-]*:/i;
 const ALLOWED_SCHEME = /^(?:https?|mailto|tel):/i;
 const VARIABLE_AT_START = /^\{\{[a-z][a-z0-9_]*\}\}/;
-const EMAIL = /^[^\s@{}]+@[^\s@{}]+\.[^\s@{}]+$/;
+// The part after the @ stops at its first dot, so an address matches in one way only (a pattern that may split at any dot takes
+// quadratic time on a long address).
+const EMAIL = /^[^\s@{}]+@[^\s@{}.]+\.[^\s@{}]+$/;
 
 export const MAIL_LINK_NOT_ALLOWED = "Use an https://, mailto: or tel: address, or a variable such as {{ticket_url}}.";
 

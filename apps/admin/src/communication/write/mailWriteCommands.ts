@@ -166,13 +166,14 @@ export function insertVariable(editor: Editor, name: string): void {
 
 /**
  * A paste is plain text, whatever was copied: the template holds nothing but what the toolbar makes, so a page pasted into it
- * would bring fonts and colours the MJML does not have. A line break in it is a line break of the text. Returns whether it
- * took the paste (it does, wherever the selection is: a paste on a field block must not replace the block with text).
+ * would bring fonts and colours the MJML does not have. A line break in it is a line break of the text. The editor takes the
+ * paste wherever the selection is (see its `handlePaste`), so this says nothing about whether it did.
  */
-export function pastePlainText(editor: Editor, text: string): boolean {
-  if (!editor.isActive("mailText")) return true;
-  const lines = text.replace(/[\r\n]+$/, "").split(/\r\n|\r|\n/);
+export function pastePlainText(editor: Editor, text: string): void {
+  if (!editor.isActive("mailText")) return;
+  const lines = text.split(/\r\n|\r|\n/);
+  // A paste that ends with a line break would end the text with an empty line.
+  while (lines.at(-1) === "") lines.pop();
   const content = lines.flatMap((line, index) => [...(index > 0 ? [{ type: "hardBreak" }] : []), ...mailTextNodes(line)]);
   editor.chain().focus().insertContent(content).run();
-  return true;
 }
