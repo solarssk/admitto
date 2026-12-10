@@ -1,0 +1,683 @@
+// @vitest-environment jsdom
+import type { Editor } from "@tiptap/core";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { createRef } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { Slice } from "@tiptap/pm/model";
+import { mailTextKind, parseMailMjml } from "../../src/communication/mailDoc.js";
+import { MailWriteEditor, type MailWriteHandle } from "../../src/communication/write/MailWriteEditor.js";
+import { stubProseMirrorLayout } from "../registration/proseMirrorJsdom.js";
+import { BUTTON_ATTRS, DIVIDER, IMAGE_ATTRS, SMALL_ATTRS, TITLE_ATTRS, buttonBlock, frame, imageBlock, textBlock } from "./mailFixtures.js";
+
+beforeAll(() => {
+  stubProseMirrorLayout();
+});
+
+afterEach(cleanup);
+
+const GREETING = frame(textBlock("Hello {{first_name}}, welcome."));
+const MIXED = frame(
+  [
+    textBlock("Welcome", TITLE_ATTRS),
+    textBlock("Your ticket is ready."),
+    buttonBlock("View ticket"),
+    imageBlock(IMAGE_ATTRS),
+    DIVIDER,
+    textBlock("See you soon", SMALL_ATTRS),
+  ].join("\n"),
+);
+
+interface Options {
+  readOnly?: boolean;
+  imagePlaceholders?: readonly string[];
+  imagePreviews?: Readonly<Record<string, string>>;
+}
+
+function propsFor(mjml: string, options: Options = {}) {
+  const parsed = parseMailMjml(mjml);
+  if (!parsed.ok) throw new Error(`Write refused: ${parsed.reason}`);
+  return {
+    body: mjml,
+    doc: parsed.doc,
+    onChange: vi.fn(),
+    readOnly: options.readOnly ?? false,
+    ariaLabel: "Mail body",
+    imagePlaceholders: options.imagePlaceholders ?? ["qr_image_url", "logo_url"],
+    imagePreviews: options.imagePreviews ?? { logo_url: "/logo.png" },
+    onWork: vi.fn(),
+  };
+}
+
+/** Renders the editor and waits for the views of its blocks, which Tiptap puts into the page a moment after it has made the editor. */
+async function renderWrite(mjml: string, options: Options = {}) {
+  const props = propsFor(mjml, options);
+  const handle = createRef<MailWriteHandle>();
+  const view = render(<MailWriteEditor ref={handle} {...props} />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  return { ...props, handle, view };
+}
+
+/** The Tiptap editor behind the writing surface (Tiptap keeps it on the element). */
+function tiptap(): Editor {
+  return (screen.getByRole("textbox", { name: "Mail body" }) as HTMLElement & { editor: Editor }).editor;
+}
+
+const lastMjml = (onChange: ReturnType<typeof vi.fn>) => onChange.mock.calls.at(-1)?.[0] as string;
+
+/** What each block of a template is: a text block by its kind (title, text or small), the others by their type. */
+function kindsOf(mjml: string): string[] {
+  const parsed = parseMailMjml(mjml);
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.doc.content.map((block) => (block.type === "mailText" ? mailTextKind(block.attrs.mj) : block.type));
+}
+
+/** How each text block of a template is aligned, read back by the model (so the order of the attributes in the MJML does not matter). */
+function alignments(mjml: string): (string | undefined)[] {
+  const parsed = parseMailMjml(mjml);
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.doc.content.flatMap((block) => (block.type === "mailText" ? [block.attrs.mj["align"]] : []));
+}
+const button = (name: string) => screen.getByRole("button", { name });
+/** A button of the row under the text, which adds a block. */
+const addRow = (name: string) => within(document.querySelector<HTMLElement>(".mail-write__add") as HTMLElement).getByRole("button", { name });
+
+/** Puts the caret at the end of the text that is in the `index`th block, as a person who clicked there would. */
+function caretAtEndOf(index: number) {
+  const editor = tiptap();
+  let at = 0;
+  editor.state.doc.forEach((block, offset, i) => {
+    if (i === index) at = offset + block.nodeSize - 2;
+  });
+  act(() => {
+    editor.commands.setTextSelection(at);
+  });
+}
+
+/** Gives the editor the focus the way a click in it does (jsdom does not make an editable element focusable by itself). */
+function focusEditor() {
+  const box = screen.getByRole("textbox", { name: "Mail body" });
+  box.setAttribute("tabindex", "0");
+  act(() => box.focus());
+}
+
+/** Selects the text from the start of the `first`th block to the end of the `last`th, as dragging over them does. */
+function selectAcross(first: number, last: number) {
+  const editor = tiptap();
+  let from = 0;
+  let to = 0;
+  editor.state.doc.forEach((block, offset, i) => {
+    if (i === first) from = offset + 2;
+    if (i === last) to = offset + block.nodeSize - 2;
+  });
+  act(() => {
+    editor.commands.setTextSelection({ from, to });
+  });
+}
+
+/** Selects the `index`th block as a whole (a field block, as a click on its picture does). */
+function selectBlock(index: number) {
+  const editor = tiptap();
+  let at = 0;
+  editor.state.doc.forEach((_block, offset, i) => {
+    if (i === index) at = offset;
+  });
+  act(() => {
+    editor.commands.setNodeSelection(at);
+  });
+}
+
+/** What the person types: the characters go through the editor's own text input, where its input rules are. */
+function typeText(text: string) {
+  const { view } = tiptap();
+  for (const character of text) {
+    const { from, to } = view.state.selection;
+    const handled = view.someProp("handleTextInput", (handle) => handle(view, from, to, character));
+    if (!handled) act(() => view.dispatch(view.state.tr.insertText(character, from, to)));
+  }
+}
+
+/** Sends a key to the editor the way the browser does; tells whether one of its key handlers took it. */
+function pressKey(key: string, modifiers: Partial<KeyboardEventInit> = {}) {
+  const { view } = tiptap();
+  const event = new KeyboardEvent("keydown", { key, cancelable: true, ...modifiers });
+  let handled = false;
+  act(() => {
+    handled = view.someProp("handleKeyDown", (handle) => handle(view, event)) === true;
+  });
+  return handled;
+}
+
+describe("MailWriteEditor: the surface", () => {
+  it("is a multi-line textbox named by its label, showing the blocks of the template", async () => {
+    await renderWrite(GREETING);
+
+    const box = screen.getByRole("textbox", { name: "Mail body" });
+    expect(box.getAttribute("aria-multiline")).toBe("true");
+    expect(box.getAttribute("aria-readonly")).toBeNull();
+    expect(box.textContent).toContain("Hello ");
+    expect(within(box).getByText("first_name")).toBeTruthy();
+  });
+
+  it("writes nothing back until the person changes something", async () => {
+    const { onChange } = await renderWrite(GREETING);
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("writes the MJML back after a change, in the standard frame", async () => {
+    const { onChange } = await renderWrite(GREETING);
+
+    act(() => {
+      tiptap().commands.insertContentAt(2, "Dear ");
+    });
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Dear Hello {{first_name}}, welcome.")));
+  });
+
+  it("shows the kind of each text block", async () => {
+    await renderWrite(MIXED);
+
+    const texts = [...document.querySelectorAll(".mail-text")].map((element) => element.className);
+    expect(texts).toEqual([
+      "mail-text mail-text--title mail-text--centre",
+      "mail-text mail-text--text",
+      "mail-text mail-text--small mail-text--centre",
+    ]);
+  });
+
+  it("is read-only for an archived event: no way to change a block, move one or add one", async () => {
+    const { onChange } = await renderWrite(MIXED, { readOnly: true });
+
+    const box = screen.getByRole("textbox", { name: "Mail body" });
+    expect(box.getAttribute("aria-readonly")).toBe("true");
+    expect(box.getAttribute("contenteditable")).toBe("false");
+    expect(document.querySelector(".mail-block__head")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Text" })).toBeNull();
+    for (const field of screen.getAllByRole("textbox", { hidden: true }).filter((element) => element instanceof HTMLInputElement)) {
+      expect((field as HTMLInputElement).disabled).toBe(true);
+    }
+    expect((screen.getByLabelText("Source") as HTMLSelectElement).disabled).toBe(true);
+    // Turning it read-only reports no change (the page would take the template for edited).
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("takes the editing back when it stops being read-only", async () => {
+    const props = propsFor(GREETING, { readOnly: true });
+    const view = render(<MailWriteEditor {...props} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("textbox", { name: "Mail body" }).getAttribute("contenteditable")).toBe("false");
+
+    view.rerender(<MailWriteEditor {...props} readOnly={false} />);
+
+    expect(screen.getByRole("textbox", { name: "Mail body" }).getAttribute("contenteditable")).toBe("true");
+    expect(props.onChange).not.toHaveBeenCalled();
+  });
+
+  it("tells the page that the person is working in the body when its text gets the focus", async () => {
+    const { onWork } = await renderWrite(GREETING);
+
+    fireEvent.focus(screen.getByRole("textbox", { name: "Mail body" }));
+
+    expect(onWork).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("MailWriteEditor: the blocks", () => {
+  it("edits a button's label and address in its own fields", async () => {
+    const { onChange } = await renderWrite(MIXED);
+
+    const fields = within(document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement);
+    // The view of the block is drawn a moment after the editor changed its node, so the change is awaited.
+    await act(async () => {
+      fireEvent.change(fields.getByLabelText("Label"), { target: { value: "Open it" } });
+    });
+    expect(lastMjml(onChange)).toContain(buttonBlock("Open it"));
+
+    await act(async () => {
+      fireEvent.change(fields.getByLabelText("Link"), { target: { value: "{{ticket_url}}" } });
+    });
+    expect(lastMjml(onChange)).toContain(buttonBlock("Open it", BUTTON_ATTRS.replace("https://example.com", "{{ticket_url}}")));
+    // The face of the button follows its colours, and says what it says.
+    const face = document.querySelector<HTMLElement>(".mail-button__face");
+    expect(face?.textContent).toBe("Open it");
+    expect(face?.style.backgroundColor).toBe("rgb(32, 107, 196)");
+  });
+
+  it("shows the picture an image variable stands for, and names the variable when there is none", async () => {
+    await renderWrite(frame([imageBlock(IMAGE_ATTRS), imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "{{qr_image_url}}"))].join("\n")));
+
+    const pictures = document.querySelectorAll<HTMLImageElement>(".mail-image__picture");
+    expect(pictures).toHaveLength(1);
+    expect(pictures[0]?.getAttribute("src")).toBe("/logo.png");
+    expect(document.querySelector(".mail-image__empty")?.textContent).toContain("qr_image_url");
+  });
+
+  it("shows an image of this site, and only names one from elsewhere (the admin loads nothing from another site)", async () => {
+    await renderWrite(frame([imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "/assets/apple-wallet-badge.png")), imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "https://cdn.example.com/a.png")), imageBlock(IMAGE_ATTRS.replace("src=\"{{logo_url}}\"", 'src=""'))].join("\n")));
+
+    expect(document.querySelector(".mail-image__picture")?.getAttribute("src")).toBe("/assets/apple-wallet-badge.png");
+    const captions = [...document.querySelectorAll(".mail-image__empty")].map((element) => element.textContent?.trim());
+    expect(captions).toEqual(["https://cdn.example.com/a.png", "No picture"]);
+  });
+
+  it("changes where an image comes from with its Source and describes it with its Alt text", async () => {
+    const { onChange } = await renderWrite(frame(imageBlock(IMAGE_ATTRS)));
+
+    const source = screen.getByLabelText("Source") as HTMLSelectElement;
+    expect([...source.options].map((option) => option.value)).toEqual(["{{qr_image_url}}", "{{logo_url}}"]);
+    fireEvent.change(source, { target: { value: "{{qr_image_url}}" } });
+    expect(lastMjml(onChange)).toContain(imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "{{qr_image_url}}")));
+
+    fireEvent.change(screen.getByLabelText("Alt text"), { target: { value: "Our logo" } });
+    expect(lastMjml(onChange)).toContain('alt="Our logo"');
+  });
+
+  it("keeps a source that is none of the image variables as a choice of its own, so that it is not lost", async () => {
+    await renderWrite(frame(imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "https://cdn.example.com/a.png"))));
+
+    const source = screen.getByLabelText("Source") as HTMLSelectElement;
+    expect([...source.options].map((option) => option.value)).toEqual(["https://cdn.example.com/a.png", "{{qr_image_url}}", "{{logo_url}}"]);
+    expect(source.value).toBe("https://cdn.example.com/a.png");
+  });
+
+  it("names an empty source None", async () => {
+    await renderWrite(frame(imageBlock(IMAGE_ATTRS.replace('src="{{logo_url}}"', 'src=""'))));
+
+    expect((screen.getByLabelText("Source") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("None");
+  });
+
+  it("marks the block whose field has the focus as the selected one", async () => {
+    await renderWrite(MIXED);
+    expect(document.querySelector(".mail-block--button")?.classList.contains("is-selected")).toBe(false);
+
+    await act(async () => {
+      fireEvent.focus(screen.getByLabelText("Label"));
+    });
+
+    expect(document.querySelector(".mail-block--button")?.classList.contains("is-selected")).toBe(true);
+  });
+
+  it("draws a divider in its colour", async () => {
+    await renderWrite(MIXED);
+
+    expect(document.querySelector<HTMLElement>(".mail-divider")?.style.borderColor).toBe("rgb(229, 231, 235)");
+  });
+});
+
+describe("MailWriteEditor: adding, moving and removing blocks", () => {
+  const WALLET = '<mj-image href="{{apple_wallet_url}}" src="/assets/apple-wallet-badge.png" alt="Add to Apple Wallet" width="180px" />';
+
+  it("adds a block with the row under the text: a text, a button, an image and a divider", async () => {
+    const { onChange } = await renderWrite(GREETING);
+    const row = document.querySelector<HTMLElement>(".mail-write__add") as HTMLElement;
+
+    for (const name of ["Text", "Button", "Image", "Divider"]) fireEvent.click(within(row).getByRole("button", { name }));
+
+    const kinds = parseMailMjml(lastMjml(onChange));
+    expect(kinds.ok && kinds.doc.content.map((block) => block.type)).toEqual(["mailText", "mailText", "mailButton", "mailImage", "mailDivider"]);
+  });
+
+  it("adds a block after the block the person is working in, when the editor has the focus", async () => {
+    const { onChange } = await renderWrite(MIXED);
+    focusEditor();
+    caretAtEndOf(1);
+
+    fireEvent.click(addRow("Divider"));
+
+    const kinds = parseMailMjml(lastMjml(onChange));
+    expect(kinds.ok && kinds.doc.content.map((block) => block.type)).toEqual(["mailText", "mailText", "mailDivider", "mailButton", "mailImage", "mailDivider", "mailText"]);
+  });
+
+  it("adds a block after the block that is selected, when the editor has the focus", async () => {
+    const { onChange } = await renderWrite(MIXED);
+    focusEditor();
+    selectBlock(2);
+
+    fireEvent.click(addRow("Image"));
+
+    const kinds = parseMailMjml(lastMjml(onChange));
+    expect(kinds.ok && kinds.doc.content.map((block) => block.type)).toEqual(["mailText", "mailText", "mailButton", "mailImage", "mailImage", "mailDivider", "mailText"]);
+  });
+
+  it("moves a block down and up with the buttons of its frame, and has no move for the first block up nor for the last one down", async () => {
+    const { onChange } = await renderWrite(frame([textBlock("One"), textBlock("Two"), textBlock("Three")].join("\n")));
+    const frames = () => [...document.querySelectorAll<HTMLElement>(".mail-block")];
+
+    // A block that moves is drawn again a moment later, so what is clicked next is looked up after the move has settled.
+    const click = async (index: number, name: string) => {
+      await act(async () => {
+        fireEvent.click(within(frames()[index] as HTMLElement).getByRole("button", { name }));
+      });
+    };
+
+    await click(0, "Move up");
+    await click(2, "Move down");
+    expect(onChange).not.toHaveBeenCalled();
+
+    await click(0, "Move down");
+    expect(lastMjml(onChange)).toBe(frame([textBlock("Two"), textBlock("One"), textBlock("Three")].join("\n")));
+
+    await click(2, "Move up");
+    expect(lastMjml(onChange)).toBe(frame([textBlock("Two"), textBlock("Three"), textBlock("One")].join("\n")));
+  });
+
+  it("takes a block out with the button of its frame, and keeps one empty text when the last block is taken out", async () => {
+    const { onChange } = await renderWrite(frame([textBlock("One"), textBlock("Two")].join("\n")));
+    const frames = () => [...document.querySelectorAll<HTMLElement>(".mail-block")];
+
+    await act(async () => {
+      fireEvent.click(within(frames()[0] as HTMLElement).getByRole("button", { name: "Delete block" }));
+    });
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Two")));
+
+    await act(async () => {
+      fireEvent.click(within(frames()[0] as HTMLElement).getByRole("button", { name: "Delete block" }));
+    });
+    const rest = parseMailMjml(lastMjml(onChange));
+    expect(rest.ok && rest.doc.content).toHaveLength(1);
+    expect(rest.ok && rest.doc.content[0]?.type).toBe("mailText");
+  });
+
+  it("puts a variable into the text at the caret", async () => {
+    const { onChange, handle } = await renderWrite(frame(textBlock("Hello")));
+    caretAtEndOf(0);
+
+    act(() => handle.current?.insertVariable("first_name", "{{first_name}}"));
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello{{first_name}}")));
+  });
+
+  it("puts a variable at the end of the last text when the selection is not in a text", async () => {
+    const { onChange, handle } = await renderWrite(MIXED);
+    selectBlock(3);
+
+    act(() => handle.current?.insertVariable("event_name", "{{event_name}}"));
+
+    expect(lastMjml(onChange)).toContain(textBlock("See you soon{{event_name}}", SMALL_ATTRS));
+  });
+
+  it("puts a variable into a text of its own when the template has no text", async () => {
+    const { onChange, handle } = await renderWrite(frame(imageBlock(IMAGE_ATTRS)));
+
+    act(() => handle.current?.insertVariable("event_name", "{{event_name}}"));
+
+    expect(lastMjml(onChange)).toBe(frame([imageBlock(IMAGE_ATTRS), textBlock("{{event_name}}")].join("\n")));
+  });
+
+  it("makes an image variable an image block and a wallet variable the badge, not text", async () => {
+    const { onChange, handle } = await renderWrite(frame(textBlock("Hello")));
+
+    act(() => handle.current?.insertVariable("qr_image_url", '<mj-image src="{{qr_image_url}}" alt="" width="200px" />'));
+    expect(lastMjml(onChange)).toContain('<mj-image src="{{qr_image_url}}" alt="" width="200px" />');
+
+    act(() => handle.current?.insertVariable("apple_wallet_url", WALLET));
+    expect(lastMjml(onChange)).toContain(WALLET);
+  });
+
+  it("puts the bare token into the text for markup it cannot show as a block", async () => {
+    const { onChange, handle } = await renderWrite(frame(textBlock("Hello")));
+    caretAtEndOf(0);
+
+    act(() => handle.current?.insertVariable("odd_url", "<mj-spacer />"));
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello{{odd_url}}")));
+  });
+
+  it("puts a variable into the field of a block that the person was typing in, at its caret", async () => {
+    const { onChange, handle } = await renderWrite(MIXED);
+    const label = screen.getByLabelText("Label") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.focus(label);
+    });
+    label.setSelectionRange(5, 5);
+
+    await act(async () => {
+      handle.current?.insertVariable("event_name", "{{event_name}}");
+    });
+
+    expect(lastMjml(onChange)).toContain(buttonBlock("View {{event_name}}ticket"));
+  });
+
+  it("puts a variable into the text, at the caret, once the field the person was in is gone", async () => {
+    const { onChange, handle } = await renderWrite(MIXED);
+    const label = screen.getByLabelText("Label") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.focus(label);
+    });
+    await act(async () => {
+      fireEvent.click(within(document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement).getByRole("button", { name: "Delete block" }));
+    });
+
+    act(() => handle.current?.insertVariable("event_name", "{{event_name}}"));
+
+    expect(lastMjml(onChange)).toContain(textBlock("Your ticket is ready.{{event_name}}"));
+  });
+});
+
+describe("MailWriteEditor: typing", () => {
+  it("starts a new text block on Enter, with what follows the caret", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("HelloWorld")));
+    act(() => {
+      tiptap().commands.setTextSelection(7);
+    });
+
+    expect(pressKey("Enter")).toBe(true);
+
+    expect(lastMjml(onChange)).toBe(frame([textBlock("Hello"), textBlock("World")].join("\n")));
+  });
+
+  it("makes the block that follows a title or a small text a plain text, and keeps a text as it is", async () => {
+    const { onChange } = await renderWrite(frame([textBlock("Title", TITLE_ATTRS), textBlock("Note", 'padding-bottom="16px" align="center"')].join("\n")));
+    caretAtEndOf(0);
+    pressKey("Enter");
+    expect(kindsOf(lastMjml(onChange))).toEqual(["title", "text", "text"]);
+
+    caretAtEndOf(2);
+    pressKey("Enter");
+    const out = lastMjml(onChange);
+    expect(kindsOf(out)).toEqual(["title", "text", "text", "text"]);
+    // A centred text stays centred in the block that follows it.
+    expect(alignments(out)).toEqual(["center", undefined, "center", "center"]);
+  });
+
+  it("replaces what is selected when Enter splits a block", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("HelloXXWorld")));
+    act(() => {
+      tiptap().commands.setTextSelection({ from: 7, to: 9 });
+    });
+
+    pressKey("Enter");
+
+    expect(lastMjml(onChange)).toBe(frame([textBlock("Hello"), textBlock("World")].join("\n")));
+  });
+
+  it("goes on with the next item on Enter in a bulleted list, and leaves the block as it is", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("<ul><li>One</li></ul>")));
+    caretAtEndOf(0);
+
+    pressKey("Enter");
+
+    const parsed = parseMailMjml(lastMjml(onChange));
+    expect(parsed.ok && parsed.doc.content).toHaveLength(1);
+    expect(parsed.ok && JSON.stringify(parsed.doc.content[0])).toContain('"type":"listItem"');
+    expect(document.querySelectorAll(".mail-text li")).toHaveLength(2);
+  });
+
+  it("makes a line break of Shift+Enter, inside the same block", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("HelloWorld")));
+    act(() => {
+      tiptap().commands.setTextSelection(7);
+    });
+
+    expect(pressKey("Enter", { shiftKey: true })).toBe(true);
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello<br />World")));
+  });
+
+  it("makes words bold with Ctrl+B", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hello")));
+    act(() => {
+      tiptap().commands.setTextSelection({ from: 2, to: 7 });
+    });
+
+    expect(pressKey("b", { ctrlKey: true })).toBe(true);
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("<strong>Hello</strong>")));
+  });
+
+  it("makes words italic with Ctrl+I", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hello")));
+    act(() => {
+      tiptap().commands.setTextSelection({ from: 2, to: 7 });
+    });
+
+    expect(pressKey("i", { ctrlKey: true })).toBe(true);
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("<em>Hello</em>")));
+  });
+
+  it("links words only to an address a mail may link to", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Read the terms")));
+    const editor = tiptap();
+    act(() => {
+      editor.commands.setTextSelection({ from: 11, to: 16 });
+    });
+
+    expect(editor.commands.setLink({ href: "javascript:alert(1)" })).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+
+    let linked = false;
+    act(() => {
+      linked = editor.commands.setLink({ href: "https://example.com/terms" });
+    });
+    expect(linked).toBe(true);
+    expect(lastMjml(onChange)).toBe(frame(textBlock('Read the <a href="https://example.com/terms">terms</a>')));
+  });
+
+  it("turns {{variable}} into a variable as the closing braces are typed, and only for a name a variable can have", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hi")));
+    caretAtEndOf(0);
+
+    typeText(" {{first_name}}");
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hi {{first_name}}")));
+    expect(tiptap().getJSON().content?.[0]?.content?.[0]?.content?.map((node) => node.type)).toEqual(["text", "variable"]);
+    expect(document.querySelector(".mail-variable")?.textContent).toBe("first_name");
+
+    typeText(" {{Not A Name}}");
+    expect(tiptap().getJSON().content?.[0]?.content?.[0]?.content?.map((node) => node.type)).toEqual(["text", "variable", "text"]);
+  });
+});
+
+describe("MailWriteEditor: paste", () => {
+  function paste(text: string): boolean {
+    const { view } = tiptap();
+    const event = { clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "<b>styled</b>") } } as unknown as ClipboardEvent;
+    let handled = false;
+    act(() => {
+      handled = view.someProp("handlePaste", (handle) => handle(view, event, Slice.empty)) === true;
+    });
+    return handled;
+  }
+
+  it("pastes the plain text of what was copied, never its styling, with its lines as line breaks", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hello")));
+    caretAtEndOf(0);
+
+    expect(paste("one\r\ntwo\nthree\n")).toBe(true);
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Helloone<br />two<br />three")));
+  });
+
+  it("pastes a variable written as {{name}} as a variable", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hi")));
+    caretAtEndOf(0);
+
+    paste(" {{first_name}}");
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hi {{first_name}}")));
+  });
+
+  it("takes a paste on a block that is not a text and puts nothing in it", async () => {
+    const { onChange } = await renderWrite(MIXED);
+    selectBlock(2);
+
+    expect(paste("text")).toBe(true);
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("MailWriteEditor: a template that changes under it", () => {
+  const flush = () =>
+    act(async () => {
+      await Promise.resolve();
+    });
+
+  it("shows the template it is given again when the MJML changes without its doing, and reports nothing for that", async () => {
+    const props = propsFor(GREETING);
+    const view = render(<MailWriteEditor {...props} />);
+    await flush();
+    const other = frame(textBlock("Goodbye"));
+    const otherDoc = parseMailMjml(other);
+    if (!otherDoc.ok) throw new Error(otherDoc.reason);
+
+    view.rerender(<MailWriteEditor {...props} body={other} doc={otherDoc.doc} />);
+    await flush();
+
+    expect(screen.getByRole("textbox", { name: "Mail body" }).textContent).toContain("Goodbye");
+    expect(screen.getByRole("textbox", { name: "Mail body" }).textContent).not.toContain("welcome");
+    expect(props.onChange).not.toHaveBeenCalled();
+  });
+
+  it("leaves the text alone when the MJML it is given is the one it wrote (the caret stays where it was)", async () => {
+    const props = propsFor(GREETING);
+    const view = render(<MailWriteEditor {...props} />);
+    await flush();
+    act(() => {
+      tiptap().commands.insertContentAt(2, "Dear ");
+    });
+    act(() => {
+      tiptap().commands.setTextSelection(6);
+    });
+    const written = lastMjml(props.onChange);
+    const writtenDoc = parseMailMjml(written);
+    if (!writtenDoc.ok) throw new Error(writtenDoc.reason);
+
+    view.rerender(<MailWriteEditor {...props} body={written} doc={writtenDoc.doc} />);
+    await flush();
+
+    expect(tiptap().state.selection.from).toBe(6);
+    expect(props.onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("MailWriteEditor: the keys of a list, and blocks written without some of their attributes", () => {
+  it("takes a list item out of its list on Shift+Tab, and leaves Tab to the browser, which moves the focus out of the editor", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("<ul><li>One</li></ul>")));
+    caretAtEndOf(0);
+
+    expect(pressKey("Tab")).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+
+    expect(pressKey("Tab", { shiftKey: true })).toBe(true);
+    expect(lastMjml(onChange)).toBe(frame(textBlock("One")));
+  });
+
+  it("shows an empty field for an attribute a block was written without, and writes nothing until a field is changed", async () => {
+    const { onChange } = await renderWrite(frame(['        <mj-button background-color="#206bc4">\n          Go\n        </mj-button>', '        <mj-image width="200px" />'].join("\n")));
+
+    const buttonFields = within(document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement);
+    expect((buttonFields.getByLabelText("Link") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Source") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("None");
+    expect((screen.getByLabelText("Alt text") as HTMLInputElement).value).toBe("");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

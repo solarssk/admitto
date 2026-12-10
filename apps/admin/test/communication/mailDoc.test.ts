@@ -6,8 +6,10 @@ import { SYSTEM_TEMPLATE_NAMES } from "@admitto/mail-templates/systemTemplates";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   MAIL_PRESET,
+  mailBlocksFromMarkup,
   mailDocToMjml,
   mailTextKind,
+  mailTextNodes,
   newMailBlock,
   parseMailMjml,
   withMailCentered,
@@ -16,25 +18,7 @@ import {
   type MailDoc,
   type MailInline,
 } from "../../src/communication/mailDoc.js";
-
-/** The standard frame the built-in templates are written in, around the given blocks. */
-function frame(blocks: string): string {
-  return `<mjml>
-  <mj-head>
-    <mj-attributes>
-      <mj-all font-family="Arial, Helvetica, sans-serif" />
-      <mj-text font-size="16px" line-height="24px" color="#333333" />
-    </mj-attributes>
-  </mj-head>
-  <mj-body background-color="#f4f4f4" width="600px">
-    <mj-section background-color="#ffffff" padding="24px">
-      <mj-column>
-${blocks}
-      </mj-column>
-    </mj-section>
-  </mj-body>
-</mjml>`;
-}
+import { frame } from "./mailFixtures.js";
 
 function read(blocks: string): MailDoc {
   const result = parseMailMjml(frame(blocks));
@@ -363,5 +347,30 @@ describe("the kind of a text block", () => {
   it("centres and un-centres", () => {
     expect(withMailCentered({ "padding-top": "4px", align: "right" }, true)).toEqual({ "padding-top": "4px", align: "center" });
     expect(withMailCentered({ "padding-top": "4px", align: "center" }, false)).toEqual({ "padding-top": "4px" });
+  });
+});
+
+describe("the pieces the Write view builds from text and markup", () => {
+  it("reads plain text with its {{variables}} as pieces of their own", () => {
+    expect(mailTextNodes("Hi {{first_name}}, welcome")).toEqual([
+      { type: "text", text: "Hi " },
+      { type: "variable", attrs: { name: "first_name" } },
+      { type: "text", text: ", welcome" },
+    ]);
+    expect(mailTextNodes("")).toEqual([]);
+    expect(mailTextNodes("{{Not A Name}}")).toEqual([{ type: "text", text: "{{Not A Name}}" }]);
+  });
+
+  it("reads the markup an Insert variable chip gives as the blocks it makes", () => {
+    expect(mailBlocksFromMarkup('<mj-image src="{{qr_image_url}}" alt="" width="200px" />')).toEqual([
+      { type: "mailImage", attrs: { mj: { src: "{{qr_image_url}}", alt: "", width: "200px" } } },
+    ]);
+    // `$&` and the like in the markup are text, not something to substitute.
+    expect(mailBlocksFromMarkup('<mj-image src="{{a}}" alt="$&" />')).toEqual([{ type: "mailImage", attrs: { mj: { src: "{{a}}", alt: "$&" } } }]);
+  });
+
+  it("gives no blocks for markup Write cannot show, and none for no markup", () => {
+    expect(mailBlocksFromMarkup("<mj-spacer />")).toBeNull();
+    expect(mailBlocksFromMarkup("")).toEqual([]);
   });
 });

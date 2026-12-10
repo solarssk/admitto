@@ -364,6 +364,11 @@ function textNodes(value: string, marks: MailMark[]): MailInline[] {
   return nodes;
 }
 
+/** A piece of plain text as the editor holds it: its `{{variables}}` are pieces of their own. */
+export function mailTextNodes(value: string): MailInline[] {
+  return textNodes(value, []);
+}
+
 const INLINE_TAGS = new Set(["br", "b", "strong", "i", "em", "a"]);
 
 function inlineNodes(node: Node, marks: MailMark[]): MailInline[] {
@@ -497,4 +502,14 @@ export function parseMailMjml(src: string): MailParseResult {
     if (error instanceof Refusal) return { ok: false, reason: error.message };
     throw error;
   }
+}
+
+/**
+ * The blocks that a few MJML elements make on their own, such as the image an Insert variable chip gives, or `null` when Write
+ * cannot show them. They are read the way a template is, in the standard frame.
+ */
+export function mailBlocksFromMarkup(markup: string): MailBlock[] | null {
+  const frame = mailDocToMjml({ type: "doc", content: [] }).replace("<mj-column>\n      </mj-column>", () => `<mj-column>${markup}</mj-column>`);
+  const result = parseMailMjml(frame);
+  return result.ok ? result.doc.content : null;
 }

@@ -1,0 +1,300 @@
+import { useContext, type ComponentType, type ReactNode } from "react";
+import { InputRule, Mark, mergeAttributes, Node, type Editor } from "@tiptap/core";
+import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
+import Bold from "@tiptap/extension-bold";
+import Document from "@tiptap/extension-document";
+import Link from "@tiptap/extension-link";
+import { BulletList, ListItem } from "@tiptap/extension-list";
+import Paragraph from "@tiptap/extension-paragraph";
+import Text from "@tiptap/extension-text";
+import { UndoRedo } from "@tiptap/extensions";
+import { IconButton, Input, Select, Tooltip } from "@admitto/ui";
+import { MAIL_PRESET, mailTextKind, type MailAttrs, type MailTextKind } from "../mailDoc.js";
+import { mailLinkFromInput } from "./mailLink.js";
+import { moveBlock, removeBlock, splitTextBlock } from "./mailWriteCommands.js";
+import { MailWriteContext } from "./mailWriteContext.js";
+import "./mail-write.css";
+
+/**
+ * What a mail template is made of in the Write view: a column of blocks (text, button, image, divider), the text with bold,
+ * italics, links, `{{variables}}` and bulleted lists. Nothing else exists here, so nothing else can be typed or pasted.
+ */
+
+const TEXT_KIND_LABEL: Record<MailTextKind, string> = { title: "Title", text: "Text", small: "Small text" };
+const TEXT_KIND_ICON: Record<MailTextKind, string> = { title: "heading", text: "align-left", small: "text-size" };
+
+/** The block's own frame: its name, and (while it is the selected one) the buttons that move it or take it out. */
+function BlockFrame({
+  kind,
+  label,
+  icon,
+  selected,
+  editor,
+  getPos,
+  fields,
+  children,
+}: Readonly<{
+  kind: string;
+  label: string;
+  icon: string;
+  selected: boolean;
+  editor: Editor;
+  getPos: () => number | undefined;
+  /** A block with fields: a click in one of them selects the block, which the editor does not see (it is not text). */
+  fields: boolean;
+  children: ReactNode;
+}>) {
+  const { readOnly } = useContext(MailWriteContext);
+  // The position is asked when a button is pressed: blocks above this one come and go, and a position kept from the render would be stale.
+  const position = () => getPos() as number;
+  return (
+    <NodeViewWrapper
+      className={`mail-block mail-block--${kind}${selected ? " is-selected" : ""}`}
+      onFocusCapture={fields ? () => editor.commands.setNodeSelection(position()) : undefined}
+    >
+      {!readOnly && (
+        <div className="mail-block__head" contentEditable={false}>
+          <span className="mail-block__tag">
+            <i className={`ti ti-${icon}`} aria-hidden="true" /> {label}
+          </span>
+          <span className="mail-block__actions">
+            <Tooltip content="Move up">
+              <IconButton size="sm" label="Move up" icon={<i className="ti ti-arrow-up" aria-hidden="true" />} onClick={() => moveBlock(editor, position(), -1)} />
+            </Tooltip>
+            <Tooltip content="Move down">
+              <IconButton size="sm" label="Move down" icon={<i className="ti ti-arrow-down" aria-hidden="true" />} onClick={() => moveBlock(editor, position(), 1)} />
+            </Tooltip>
+            <Tooltip content="Delete block">
+              <IconButton size="sm" label="Delete block" icon={<i className="ti ti-trash" aria-hidden="true" />} onClick={() => removeBlock(editor, position())} />
+            </Tooltip>
+          </span>
+        </div>
+      )}
+      {children}
+    </NodeViewWrapper>
+  );
+}
+
+function MailTextView({ node, editor, getPos, selected }: ReactNodeViewProps) {
+  const mj = node.attrs["mj"] as MailAttrs;
+  const kind = mailTextKind(mj);
+  return (
+    <BlockFrame kind="text" label={TEXT_KIND_LABEL[kind]} icon={TEXT_KIND_ICON[kind]} selected={selected} editor={editor} getPos={getPos} fields={false}>
+      <NodeViewContent className={`mail-text mail-text--${kind}${mj["align"] === "center" ? " mail-text--centre" : ""}`} />
+    </BlockFrame>
+  );
+}
+
+function MailButtonView({ node, editor, getPos, selected, updateAttributes }: ReactNodeViewProps) {
+  const { readOnly } = useContext(MailWriteContext);
+  const mj = node.attrs["mj"] as MailAttrs;
+  const label = node.attrs["label"] as string;
+  return (
+    <BlockFrame kind="button" label="Button" icon="click" selected={selected} editor={editor} getPos={getPos} fields>
+      <div className="mail-button">
+        <span
+          className="mail-button__face"
+          style={{ backgroundColor: mj["background-color"], color: mj["color"], borderRadius: mj["border-radius"] }}
+        >
+          {label}
+        </span>
+      </div>
+      <div className="mail-block__fields">
+        <Input label="Label" value={label} disabled={readOnly} onChange={(event) => updateAttributes({ label: event.target.value })} />
+        <Input
+          label="Link"
+          value={mj["href"] ?? ""}
+          disabled={readOnly}
+          onChange={(event) => updateAttributes({ mj: { ...mj, href: event.target.value } })}
+        />
+      </div>
+    </BlockFrame>
+  );
+}
+
+const IMAGE_VARIABLE = /^\{\{([a-z][a-z0-9_]*)\}\}$/;
+
+/** What an image block shows: the picture a variable stands for, or an image of this site (an address elsewhere is not loaded into the admin), and a caption for when there is none. */
+function imageOf(src: string, previews: Readonly<Record<string, string>>): { picture: string | undefined; caption: string } {
+  const variable = IMAGE_VARIABLE.exec(src)?.[1];
+  if (variable !== undefined) return { picture: previews[variable], caption: variable };
+  return { picture: src.startsWith("/") ? src : undefined, caption: src === "" ? "No picture" : src };
+}
+
+function MailImageView({ node, editor, getPos, selected, updateAttributes }: ReactNodeViewProps) {
+  const { readOnly, imagePlaceholders, imagePreviews } = useContext(MailWriteContext);
+  const mj = node.attrs["mj"] as MailAttrs;
+  const src = mj["src"] ?? "";
+  const { picture, caption } = imageOf(src, imagePreviews);
+  const options = imagePlaceholders.map((name) => ({ name, value: `{{${name}}}` }));
+  return (
+    <BlockFrame kind="image" label="Image" icon="photo" selected={selected} editor={editor} getPos={getPos} fields>
+      <div className="mail-image">
+        {picture === undefined ? (
+          <span className="mail-image__empty">
+            <i className="ti ti-photo" aria-hidden="true" /> {caption}
+          </span>
+        ) : (
+          <img className="mail-image__picture" src={picture} alt="" />
+        )}
+      </div>
+      <div className="mail-block__fields">
+        <Select label="Source" value={src} disabled={readOnly} onChange={(event) => updateAttributes({ mj: { ...mj, src: event.target.value } })}>
+          {!options.some((option) => option.value === src) && <option value={src}>{src === "" ? "None" : src}</option>}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.name}
+            </option>
+          ))}
+        </Select>
+        <Input label="Alt text" value={mj["alt"] ?? ""} disabled={readOnly} onChange={(event) => updateAttributes({ mj: { ...mj, alt: event.target.value } })} />
+      </div>
+    </BlockFrame>
+  );
+}
+
+function MailDividerView({ node, editor, getPos, selected }: ReactNodeViewProps) {
+  const mj = node.attrs["mj"] as MailAttrs;
+  return (
+    <BlockFrame kind="divider" label="Divider" icon="separator-horizontal" selected={selected} editor={editor} getPos={getPos} fields>
+      <hr className="mail-divider" style={{ borderColor: mj["border-color"] }} />
+    </BlockFrame>
+  );
+}
+
+/** A block of the template: its MJML attributes ride along untouched (`mj`), so what the toolbar does not set stays as it was written. */
+function blockNode({
+  name,
+  tag,
+  preset,
+  view,
+  content,
+  attributes,
+}: Readonly<{
+  name: string;
+  tag: string;
+  preset: MailAttrs;
+  view: ComponentType<ReactNodeViewProps>;
+  /** The blocks that hold text have content; the others are one piece, edited through their fields. */
+  content?: string;
+  attributes?: Record<string, { default: unknown }>;
+}>) {
+  return Node.create({
+    name,
+    group: "mailBlock",
+    content,
+    atom: content === undefined,
+    addAttributes() {
+      return { mj: { default: { ...preset }, rendered: false }, ...attributes };
+    },
+    parseHTML: () => [{ tag: `div[data-mail-block="${tag}"]` }],
+    renderHTML: ({ HTMLAttributes }) => ["div", mergeAttributes(HTMLAttributes, { "data-mail-block": tag }), ...(content === undefined ? [] : [0])],
+    addNodeView() {
+      return ReactNodeViewRenderer(view, { selectedOnTextSelection: true });
+    },
+  });
+}
+
+const MailText = blockNode({ name: "mailText", tag: "text", preset: MAIL_PRESET.text, view: MailTextView, content: "(paragraph | bulletList)+" }).extend({
+  // Above the editor's own Enter, which would only split the line.
+  priority: 1000,
+  addKeyboardShortcuts() {
+    return { Enter: () => splitTextBlock(this.editor) };
+  },
+});
+const MailButton = blockNode({ name: "mailButton", tag: "button", preset: MAIL_PRESET.button, view: MailButtonView, attributes: { label: { default: "Button" } } });
+const MailImage = blockNode({ name: "mailImage", tag: "image", preset: MAIL_PRESET.image, view: MailImageView });
+const MailDivider = blockNode({ name: "mailDivider", tag: "divider", preset: MAIL_PRESET.divider, view: MailDividerView });
+
+/** `{{first_name}}`, typed or read from the template, is one piece that is moved and taken out as a whole. */
+const MailVariable = Node.create({
+  name: "variable",
+  group: "inline",
+  inline: true,
+  atom: true,
+  selectable: false,
+  addAttributes() {
+    return { name: { default: "" } };
+  },
+  renderHTML: ({ node }) => {
+    const name = node.attrs["name"] as string;
+    return ["span", { class: "mail-variable", "data-variable": name }, name];
+  },
+  addInputRules() {
+    return [
+      new InputRule({
+        find: /\{\{([a-z][a-z0-9_]*)\}\}$/,
+        // The closing brace is the character being typed: it is part of the match, and not in the text yet.
+        handler: ({ state, range, match }) => {
+          state.tr.replaceWith(range.from, range.to, this.type.create({ name: match[1] }));
+        },
+      }),
+    ];
+  },
+});
+
+/** A line break inside a text (Shift+Enter), written `<br />`. Enter starts a new block instead. */
+const MailHardBreak = Node.create({
+  name: "hardBreak",
+  group: "inline",
+  inline: true,
+  selectable: false,
+  parseHTML: () => [{ tag: "br" }],
+  renderHTML: () => ["br"],
+  addKeyboardShortcuts() {
+    return { "Shift-Enter": () => this.editor.commands.insertContent({ type: this.name }) };
+  },
+});
+
+const MailItalic = Mark.create({
+  name: "italic",
+  parseHTML: () => [{ tag: "em" }, { tag: "i" }],
+  renderHTML: ({ HTMLAttributes }) => ["em", mergeAttributes(HTMLAttributes), 0],
+  addKeyboardShortcuts() {
+    return { "Mod-i": () => this.editor.commands.toggleMark(this.name) };
+  },
+});
+
+/** A list item that leaves Tab alone (Tab leaves the editor, as everywhere in the admin); Enter and Shift+Tab stay. */
+const MailListItem = ListItem.extend({
+  addKeyboardShortcuts() {
+    return {
+      Enter: () => this.editor.commands.splitListItem(this.name),
+      "Shift-Tab": () => this.editor.commands.liftListItem(this.name),
+    };
+  },
+});
+
+/** A link that carries an `href` and nothing else (that is all the MJML has), and only an allowed address. */
+const MailLink = Link.extend({
+  addAttributes() {
+    return { href: { default: null } };
+  },
+}).configure({
+  openOnClick: false,
+  autolink: false,
+  linkOnPaste: false,
+  // The link mark's own defaults (target _blank, rel, class) are switched off: configure() merges, so they are set to nothing.
+  HTMLAttributes: { target: null, rel: null, class: null },
+  isAllowedUri: (url) => "href" in mailLinkFromInput(String(url)),
+});
+
+export function createMailWriteExtensions() {
+  return [
+    Document.extend({ content: "mailBlock+" }),
+    Text,
+    Paragraph,
+    MailText,
+    MailButton,
+    MailImage,
+    MailDivider,
+    MailVariable,
+    MailHardBreak,
+    Bold,
+    MailItalic,
+    MailLink,
+    BulletList,
+    MailListItem,
+    UndoRedo,
+  ];
+}
