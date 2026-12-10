@@ -667,7 +667,10 @@ jobs:
   # no notion of "skipped is fine here") and instead checked separately, tolerating skipped.
   e2e-checkin-smoke:
     name: E2E - check-in smoke test
-    runs-on: ubuntu-latest
+    # Pinned: on 2026-12-10 ubuntu-latest began to hand out the ubuntu-26.04 image, where
+    # `playwright install --with-deps` cannot find the font packages it asks apt for. Go back to
+    # ubuntu-latest once the Playwright version in use installs on 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [changes]
     if: needs.changes.outputs.checkin == 'true'
