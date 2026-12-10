@@ -468,8 +468,8 @@ export function TemplateEditorCard({
     setTouchOf(activeTemplateName);
     setTouch(null);
   }
-  const view =
-    (touch ? touch.mode === "write" : true) && parsed.ok ? ({ mode: "write", doc: parsed.doc } as const) : ({ mode: "mjml" } as const);
+  const wantsWrite = touch ? touch.mode === "write" : true;
+  const view = wantsWrite && parsed.ok ? ({ mode: "write", doc: parsed.doc } as const) : ({ mode: "mjml" } as const);
 
   const writeRef = useRef<MailWriteHandle>(null);
   const imagePreviews = useMemo(() => placeholderSamples(event.id, brandingLogoUrl), [event.id, brandingLogoUrl]);
