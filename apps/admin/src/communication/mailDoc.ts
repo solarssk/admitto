@@ -84,8 +84,9 @@ const TEXT = 3;
 const INDENT = "        ";
 /** What an HTML parser collapses: a space, tab, line break, carriage return and form feed, and not a no-break space. */
 const HTML_SPACE = /[ \t\n\r\f]+/g;
-const LEADING = /^[ \t\n\r\f]+/;
-const TRAILING = /[ \t\n\r\f]+$/;
+// A text is collapsed before its ends are trimmed, so one space is all that can be left at an end.
+const LEADING = /^ /;
+const TRAILING = / $/;
 /** The nesting order of marks: a link outside, then bold, then italics (the order the editor's schema ranks them in). */
 const MARK_ORDER = ["link", "bold", "italic"];
 
@@ -195,8 +196,12 @@ function childrenHtml(children: readonly MailTextChild[]): string {
   return out;
 }
 
+function itemHtml(item: MailListItem): string {
+  return `<li>${childrenHtml(item.content)}</li>`;
+}
+
 function listHtml(list: MailBulletList): string {
-  return `<ul>${list.content.map((item) => `<li>${childrenHtml(item.content)}</li>`).join("")}</ul>`;
+  return `<ul>${list.content.map(itemHtml).join("")}</ul>`;
 }
 
 function blockLines(block: MailBlock): string[] {
@@ -318,9 +323,10 @@ function meaning(html: string): string {
 function lineOf(name: string, attrs: MailAttrs, inner?: string): string {
   const list = Object.entries(attrs)
     .map(([key, value]) => ` ${key}=${value}`)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join("");
-  return `${name}${list}${inner === undefined ? "" : ` | ${inner}`}`;
+  const tail = inner === undefined ? "" : ` | ${inner}`;
+  return `${name}${list}${tail}`;
 }
 
 /** One line per element. Two MJML texts that give the same lines are the same mail. */
@@ -358,14 +364,14 @@ function textNodes(value: string, marks: MailMark[]): MailInline[] {
   return nodes;
 }
 
-const INLINE_TAGS = ["br", "b", "strong", "i", "em", "a"];
+const INLINE_TAGS = new Set(["br", "b", "strong", "i", "em", "a"]);
 
 function inlineNodes(node: Node, marks: MailMark[]): MailInline[] {
   if (isText(node)) return textNodes(collapse(node.data), marks);
   const el = node as Element;
   const name = el.localName;
   if (name === "ul") return refuse("a list inside bold, italic or link text");
-  if (!INLINE_TAGS.includes(name)) return refuse(`<mj-text> contains <${name}>`);
+  if (!INLINE_TAGS.has(name)) return refuse(`<mj-text> contains <${name}>`);
   const extra = Array.from(el.attributes).find((attribute) => !(name === "a" && attribute.name === "href"));
   if (extra) return refuse(`<${name}> has ${extra.name}`);
   if (name === "br") return [withMarks({ type: "hardBreak" }, marks)];
