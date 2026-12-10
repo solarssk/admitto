@@ -65,6 +65,14 @@ describe("The Templates tab keeps the page width of every other page and keeps i
     expect(wide).toMatch(/align-items:\s*start/);
     expect(communication.replace(wide, "")).not.toMatch(/position:\s*sticky/);
   });
+
+  // The shared editor rule caps every code editor at 70vh. On a screen lower than about 690px that is less than the 30rem the
+  // Templates editor starts from, so the editor opened at 420px on a 600px screen and could not be dragged taller.
+  it("never caps the editor under the 30rem that its height starts from", () => {
+    const editor = declarations(communication, ".communication-templates-tab .communication-code-editor .cm-editor");
+    expect(editor).toMatch(/height:\s*clamp\(30rem,/);
+    expect(editor).toMatch(/max-height:\s*max\(70vh,\s*30rem\)/);
+  });
 });
 
 describe("The bounce notice keeps the same step from the tab strip and from the panel (communication.css)", () => {

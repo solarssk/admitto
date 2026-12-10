@@ -430,9 +430,11 @@
 }
 
 /* A body is written at length on the Templates tab, so its editor is as tall as the screen allows (never below 30rem,
-   never above 56rem) instead of the 260px of the other code editors. It can still be dragged. */
+   never above 56rem) instead of the 260px of the other code editors. It can still be dragged. The cap of the shared rule
+   (70vh) would hold it under 30rem on a screen lower than about 690px, so here the cap never goes under that floor. */
 .communication-templates-tab .communication-code-editor .cm-editor {
   height: clamp(30rem, calc(100vh - 440px), 56rem);
+  max-height: max(70vh, 30rem);
 }
 
 .communication-code-editor .cm-editor.cm-focused {
