@@ -273,14 +273,6 @@
   margin-bottom: var(--space-3);
 }
 
-/* What the Insert variable menu shows when nothing matches its search. */
-.communication-ph-empty {
-  margin: 0;
-  padding: var(--space-2);
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
 .communication-overline {
   display: block;
   margin-bottom: var(--space-2);

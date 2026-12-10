@@ -16,7 +16,7 @@ import { html } from "@codemirror/lang-html";
 import { placeholderHighlightViewPlugin } from "./placeholderHighlightViewPlugin.js";
 import { createUnknownPlaceholderLinter } from "./placeholderUnknownLint.js";
 import { createPlaceholderAutocomplete, placeholderBracesConfig } from "./placeholderAutocomplete.js";
-import { Button, Card, Input, Notice, Tooltip } from "@admitto/ui";
+import { Button, Card, EmptyState, Input, Notice, Tooltip } from "@admitto/ui";
 import type { SystemTemplateName } from "@admitto/mail-templates/systemTemplates";
 import type { EventDto } from "../api/types.js";
 import { ARCHIVED_ACTION_TOOLTIP, ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
@@ -240,7 +240,13 @@ function PlaceholderChips({
 
   return (
     <>
-      {shown.length === 0 && <p className="communication-ph-empty">No matching variables</p>}
+      {shown.length === 0 && (
+        <EmptyState
+          icon={<i className="ti ti-search-off" aria-hidden="true" />}
+          title="No matching variables"
+          description="Try a different search."
+        />
+      )}
       {shown.map((group) => (
         <div key={group.label} className="communication-ph-row">
           <span className="communication-overline">{group.label}</span>

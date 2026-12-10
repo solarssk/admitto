@@ -613,7 +613,11 @@ describe("CommunicationPage Insert variable menu", () => {
     const menu = openVariableMenu();
 
     search("zzz");
-    expect(within(menu).getByText("No matching variables")).toBeTruthy();
+    // The shared EmptyState (an <output>, a status that is announced politely), not a bare paragraph.
+    expect(within(menu).getByText("No matching variables").closest("output")).not.toBeNull();
+    expect(within(menu).getByText("Try a different search.")).toBeTruthy();
+    // The search box stays, so that the search can be changed or cleared.
+    expect(within(menu).getByRole("textbox", { name: "Search variables" })).toBeTruthy();
     expect(within(menu).queryByRole("button", { name: "{{first_name}}" })).toBeNull();
 
     search("");

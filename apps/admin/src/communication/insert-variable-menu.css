@@ -37,6 +37,20 @@
   padding: 0 var(--space-3) var(--space-3);
 }
 
+/* Nothing matches the search: the shared EmptyState, drawn closer in than on a page so that the panel stays short. */
+.insert-variable__list .at-empty-state {
+  padding: var(--space-4) var(--space-3);
+}
+
+.insert-variable__list .at-empty-state__icon {
+  margin-bottom: var(--space-2);
+  font-size: 1.75rem;
+}
+
+.insert-variable__list .at-empty-state__desc {
+  margin-bottom: 0;
+}
+
 /* The rows of chips carry their own gap below them; the last one needs none when nothing stands under it. */
 .insert-variable__list > .communication-ph-row:last-child {
   margin-bottom: 0;
