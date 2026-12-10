@@ -169,6 +169,38 @@ describe("CommunicationPage bounce banner", () => {
     expect(within(banner).getByRole("button", { name: "View delivery log" })).toBeTruthy();
   });
 
+  it("keeps the banner in one stack with the panel of the open tab, below the tab strip", async () => {
+    fetchEventTemplate.mockResolvedValue(templatePayload);
+    fetchEventOverview.mockResolvedValue({
+      email_bounced: 2,
+      email_failed: 0,
+      email_sent: 10,
+      email_queued: 0,
+    });
+    fetchEventDeliveries.mockResolvedValue({ items: [], total: 0 });
+
+    renderPage();
+
+    // As a direct child of the page's `.screen` (gap 18px) the banner sat 12px under the tab strip, which pulls the gap in, and 18px
+    // above the panel. In a stack with a gap of its own it keeps the same step from both (communication.css).
+    const banner = await screen.findByRole("alert");
+    const stack = banner.parentElement!;
+    expect(stack.classList.contains("communication-panels")).toBe(true);
+    expect(stack.parentElement?.classList.contains("screen")).toBe(true);
+    expect(stack.previousElementSibling?.getAttribute("role")).toBe("tablist");
+    const shown = () => [...stack.children].filter((child) => !child.hasAttribute("hidden"));
+    expect(shown()).toHaveLength(2);
+    expect(shown()[0]).toBe(banner);
+    expect(shown()[1]?.querySelector(".communication-send-tab")).not.toBeNull();
+
+    fireEvent.click(within(banner).getByRole("button", { name: "View delivery log" }));
+    await waitFor(() => {
+      expect(shown()[1]?.classList.contains("at-card")).toBe(true);
+    });
+    expect(shown()).toHaveLength(2);
+    expect(shown()[0]).toBe(banner);
+  });
+
   it("uses singular wording when exactly one email bounced", async () => {
     fetchEventTemplate.mockResolvedValue(templatePayload);
     fetchEventOverview.mockResolvedValue({

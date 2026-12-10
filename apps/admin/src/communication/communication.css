@@ -1,3 +1,11 @@
+/* The bounce notice and the panel under the tab strip are one stack, so the notice keeps the same step from the panel as from the tab
+   strip. As two children of `.screen` (gap 18px) it sat 12px under the tabs and 18px above the panel. */
+.communication-panels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .bounce-banner__link {
   padding: 0;
   border: none;

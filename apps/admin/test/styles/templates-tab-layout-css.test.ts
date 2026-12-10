@@ -67,6 +67,17 @@ describe("The Templates tab keeps the page width of every other page and keeps i
   });
 });
 
+describe("The bounce notice keeps the same step from the tab strip and from the panel (communication.css)", () => {
+  // The tab strip pulls its gap with the next block in to --space-3 (shell.css). A notice that is a child of `.screen`, whose gap is
+  // 18px, sat 12px under the strip and 18px above the panel: in a stack of its own it keeps --space-3 from both.
+  it("spaces the notice and the panels by --space-3, in a column of their own", () => {
+    const stack = declarations(communication, ".communication-panels");
+    expect(stack).toMatch(/display:\s*flex/);
+    expect(stack).toMatch(/flex-direction:\s*column/);
+    expect(stack).toMatch(/gap:\s*var\(--space-3\)/);
+  });
+});
+
 describe("The Insert variable panel scrolls itself and keeps its search box and footer in view (insert-variable-menu.css)", () => {
   // useDropdownMenu caps the height of the panel to the room on the screen, and decides whether a cap is needed from the panel's own
   // `scrollHeight`. A cap of its own in CSS, or a flex column with a scrolling list inside, makes it measure one height and apply
