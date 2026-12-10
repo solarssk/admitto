@@ -11,8 +11,8 @@ export interface InsertVariableMenuApi {
   readonly close: () => void;
 }
 
-/** "Insert variable": one button above the template editor that opens the template's variables with a search box, so
- * that the list does not push the editor down the page. The variables themselves are the `children` (which ones there
+/** "Insert variable": one button in the header of the template card that opens the template's variables with a search box,
+ * so that the list does not push the editor down the page. The variables themselves are the `children` (which ones there
  * are depends on the template); the names a template must contain stand under them, so that they are not missed. */
 export function InsertVariableMenu({
   requiredPlaceholders,

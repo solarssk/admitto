@@ -385,26 +385,6 @@
   margin-top: 0;
 }
 
-/* Above the body editor: its caption and the hint about "{{" on the left, the Insert variable button on the
-   right. On a phone the button goes under the text instead of squeezing it. */
-.communication-body-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  margin-top: var(--space-3);
-  margin-bottom: var(--space-2);
-}
-
-.communication-body-bar__text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  min-width: 0;
-}
-
 .communication-textarea {
   width: 100%;
   min-height: 220px;

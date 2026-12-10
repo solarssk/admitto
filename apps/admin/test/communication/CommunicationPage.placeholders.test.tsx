@@ -573,3 +573,35 @@ describe("CommunicationPage Insert variable menu", () => {
     expect(view.hasFocus).toBe(true);
   });
 });
+
+// The Insert variable button is not a control of one field (it fills the Subject as well as the body), so it sits in the header of
+// the template card, where the slot makes it the small standard button, and the body is a block like the Subject: label, editor and
+// hint one step apart, the two blocks one step from each other (standards/admin-spa/ui-gotchas.md, "A block of a form").
+describe("CommunicationPage template card layout", () => {
+  it("puts the Insert variable button in the header of the card, with no size of its own", async () => {
+    await renderAndGetBodyField();
+
+    const trigger = screen.getByRole("button", { name: "Insert variable" });
+    const header = trigger.closest(".at-card__header") as HTMLElement;
+    expect(trigger.closest(".at-card__actions")).not.toBeNull();
+    expect(header.querySelector(".at-card__title")?.textContent).toMatch(/template$/);
+    expect(trigger.className).not.toMatch(/at-btn--(sm|lg)/);
+  });
+
+  it("sets the body as label, editor and hint in that order, one stack with the Subject", async () => {
+    const view = await renderAndGetBodyField();
+
+    const body = view.dom.closest(".at-field") as HTMLElement;
+    const [label, editor, hint, ...rest] = [...body.children];
+    expect(label.className).toBe("at-label");
+    expect(label.textContent).toBe("MJML body");
+    expect(editor.contains(view.dom)).toBe(true);
+    expect(hint.className).toBe("at-hint");
+    expect(hint.textContent).toBe("Type {{ for suggestions");
+    expect(rest).toHaveLength(0);
+    // The stack spaces the two blocks (settings-card-stack: a column with a --space-3 gap), so neither writes a margin of its own.
+    const stack = screen.getByLabelText("Subject").closest(".settings-card-stack") as HTMLElement;
+    expect(stack).not.toBeNull();
+    expect(stack.contains(body)).toBe(true);
+  });
+});

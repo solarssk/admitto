@@ -420,49 +420,12 @@ export function TemplateEditorCard({
   );
 
   return (
-    <Card title={activeTemplateName === "ticket" ? "Ticket template" : "Template"}>
-      {systemTemplateName && (
-        <div className="at-flow at-flow--end">
-          <Notice variant="info">
-            {systemTemplateDescription(systemTemplateName)} {SYSTEM_TEMPLATE_COMMON_NOTE}
-          </Notice>
-        </div>
-      )}
-
-      <Tooltip
-        content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
-        className="communication-editor-fieldset-wrapper"
-        anchor=".at-input"
-      >
-        <fieldset className="communication-editor-fieldset" disabled={isEventArchived(event)}>
-          <Input
-            ref={subjectRef}
-            label="Subject"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            onFocus={() => setActiveField("subject")}
-            onClick={() => setActiveField("subject")}
-            disabled={editorSnapshotMissing}
-          />
-        </fieldset>
-      </Tooltip>
-
-      {/* The bar sits outside the Tooltip below: that one explains an archived event's read-only editor, and would
-          also pop up over the Insert variable menu, which is a child of this bar. A contenteditable div is not a
-          labelable element, so a `<label for>` pointing at the editor is a DevTools "incorrect use of label" error;
-          the caption is a span with an explicit onClick instead. */}
-      <div className="communication-body-bar">
-        <div className="communication-body-bar__text">
-          <span // NOSONAR - onClick is a mouse-only convenience that focuses the editor on a click on its caption (see comment above); the editor itself is an independently keyboard-focusable role="textbox" with its own aria-label, so nothing here is keyboard-inaccessible
-            className="at-label"
-            onClick={() => bodyRef.current?.view?.focus()}
-          >
-            MJML body
-          </span>
-          <span className="at-hint">
-            Type <code>{"{{"}</code> for suggestions
-          </span>
-        </div>
+    <Card
+      title={activeTemplateName === "ticket" ? "Ticket template" : "Template"}
+      // In the header, where the slot makes the button the small standard one: it fills the Subject and the body alike (the
+      // last field the admin touched), so it belongs to neither field's label row, and outside the Tooltips below it never
+      // pops one up over its own menu.
+      actions={
         <InsertVariableMenu requiredPlaceholders={requiredPlaceholders}>
           {({ query, close }) => (
             <PlaceholderChips
@@ -480,67 +443,108 @@ export function TemplateEditorCard({
             />
           )}
         </InsertVariableMenu>
-      </div>
-
-      <Tooltip
-        content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
-        className="communication-editor-fieldset-wrapper"
-        anchor=".cm-editor"
-      >
-        <div className="communication-editor-fieldset">
-          <div className="at-field">
-            {/* No `<fieldset disabled>` around this field: it would only reach native form controls,
-                and CodeMirror's contenteditable root isn't one, so the archived/missing-snapshot
-                states below are wired explicitly instead - while the same fieldset would also
-                disable the inputs of the editor's own search panel. An archived event's body stays
-                focusable and read-only (`readOnly`, not `editable={false}`), so its text can be
-                selected and copied and Ctrl/Cmd+F opens that search - the editor only draws the
-                lines in view, so the browser's find cannot see the rest. */}
-            <CodeMirror
-              // Forces a fresh EditorView (and with it, a fresh undo history) whenever the admin
-              // switches to a different template - @uiw/react-codemirror
-              // otherwise keeps the SAME instance across a controlled `value` swap (it applies the
-              // new value as just another transaction, same as any edit), so Ctrl+Z right after
-              // switching templates could undo straight through into the PREVIOUS template's body -
-              // which could then get saved over the one actually being edited (real bot-review find).
-              // A switch to a DIFFERENT event doesn't need event.id here too, even though activeKey
-              // alone can stay unchanged across one (e.g. both events fall back to the same default
-              // virtual-ticket template): CommunicationPage is keyed by its event, so every eventId
-              // change replaces this entire subtree, which already forces a fresh CodeMirror mount
-              // with a blank undo history - proven by
-              // "resets the body editor's undo history on an event switch" in
-              // CommunicationPage.placeholders.test.tsx, which passes with or without event.id in
-              // this key (verified both ways; a second bot-review report of this same finding is a
-              // false positive for that reason).
-              key={activeKey}
-              ref={bodyRef}
-              className={[
-                "communication-code-editor",
-                (isEventArchived(event) || editorSnapshotMissing) && "communication-code-editor--disabled",
-              ]
-                .filter(Boolean)
-                .join(" ")}
-              value={body}
-              // Height comes from CSS (.communication-code-editor .cm-editor), not this prop -
-              // it's drag-resizable there (`resize: vertical`), which a prop-set fixed height
-              // would fight against.
-              theme="light"
-              // Turns off basicSetup's own autocompletion instance, which would source
-              // suggestions from @codemirror/lang-html's language data - built for standard HTML
-              // tags/attributes, not MJML's custom <mj-*> elements, so wrong/noisy here.
-              // createPlaceholderAutocomplete (in bodyExtensions above) brings autocompletion back
-              // as its own separate instance, scoped to only ever suggest {{placeholder}} tokens.
-              basicSetup={CODE_EDITOR_BASIC_SETUP}
-              extensions={bodyExtensions}
-              editable={!editorSnapshotMissing}
-              readOnly={isEventArchived(event)}
-              indentWithTab={false}
-              onChange={setBody}
-              onFocus={() => setActiveField("body")}
-            />
-          </div>
+      }
+    >
+      {systemTemplateName && (
+        <div className="at-flow at-flow--end">
+          <Notice variant="info">
+            {systemTemplateDescription(systemTemplateName)} {SYSTEM_TEMPLATE_COMMON_NOTE}
+          </Notice>
         </div>
-      </Tooltip>
+      )}
+
+      {/* The two fields are blocks of one stack, so the stack's gap (12px) spaces them and no block writes a margin of its own. */}
+      <div className="settings-card-stack">
+        <Tooltip
+          content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
+          className="communication-editor-fieldset-wrapper"
+          anchor=".at-input"
+        >
+          <fieldset className="communication-editor-fieldset" disabled={isEventArchived(event)}>
+            <Input
+              ref={subjectRef}
+              label="Subject"
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              onFocus={() => setActiveField("subject")}
+              onClick={() => setActiveField("subject")}
+              disabled={editorSnapshotMissing}
+            />
+          </fieldset>
+        </Tooltip>
+
+        <Tooltip
+          content={isEventArchived(event) ? ARCHIVED_ACTION_TOOLTIP : undefined}
+          className="communication-editor-fieldset-wrapper"
+          anchor=".cm-editor"
+        >
+          <div className="communication-editor-fieldset">
+            {/* Label, editor, hint, one `--space-1` apart, like the Subject block above. A contenteditable div is not a
+                labelable element, so a `<label for>` pointing at the editor is a DevTools "incorrect use of label" error;
+                the caption is a span with an explicit onClick instead. */}
+            <div className="at-field">
+              <span // NOSONAR - onClick is a mouse-only convenience that focuses the editor on a click on its caption (see comment above); the editor itself is an independently keyboard-focusable role="textbox" with its own aria-label, so nothing here is keyboard-inaccessible
+                className="at-label"
+                onClick={() => bodyRef.current?.view?.focus()}
+              >
+                MJML body
+              </span>
+              {/* No `<fieldset disabled>` around this field: it would only reach native form controls,
+                  and CodeMirror's contenteditable root isn't one, so the archived/missing-snapshot
+                  states below are wired explicitly instead - while the same fieldset would also
+                  disable the inputs of the editor's own search panel. An archived event's body stays
+                  focusable and read-only (`readOnly`, not `editable={false}`), so its text can be
+                  selected and copied and Ctrl/Cmd+F opens that search - the editor only draws the
+                  lines in view, so the browser's find cannot see the rest. */}
+              <CodeMirror
+                // Forces a fresh EditorView (and with it, a fresh undo history) whenever the admin
+                // switches to a different template - @uiw/react-codemirror
+                // otherwise keeps the SAME instance across a controlled `value` swap (it applies the
+                // new value as just another transaction, same as any edit), so Ctrl+Z right after
+                // switching templates could undo straight through into the PREVIOUS template's body -
+                // which could then get saved over the one actually being edited (real bot-review find).
+                // A switch to a DIFFERENT event doesn't need event.id here too, even though activeKey
+                // alone can stay unchanged across one (e.g. both events fall back to the same default
+                // virtual-ticket template): CommunicationPage is keyed by its event, so every eventId
+                // change replaces this entire subtree, which already forces a fresh CodeMirror mount
+                // with a blank undo history - proven by
+                // "resets the body editor's undo history on an event switch" in
+                // CommunicationPage.placeholders.test.tsx, which passes with or without event.id in
+                // this key (verified both ways; a second bot-review report of this same finding is a
+                // false positive for that reason).
+                key={activeKey}
+                ref={bodyRef}
+                className={[
+                  "communication-code-editor",
+                  (isEventArchived(event) || editorSnapshotMissing) && "communication-code-editor--disabled",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                value={body}
+                // Height comes from CSS (.communication-code-editor .cm-editor), not this prop -
+                // it's drag-resizable there (`resize: vertical`), which a prop-set fixed height
+                // would fight against.
+                theme="light"
+                // Turns off basicSetup's own autocompletion instance, which would source
+                // suggestions from @codemirror/lang-html's language data - built for standard HTML
+                // tags/attributes, not MJML's custom <mj-*> elements, so wrong/noisy here.
+                // createPlaceholderAutocomplete (in bodyExtensions above) brings autocompletion back
+                // as its own separate instance, scoped to only ever suggest {{placeholder}} tokens.
+                basicSetup={CODE_EDITOR_BASIC_SETUP}
+                extensions={bodyExtensions}
+                editable={!editorSnapshotMissing}
+                readOnly={isEventArchived(event)}
+                indentWithTab={false}
+                onChange={setBody}
+                onFocus={() => setActiveField("body")}
+              />
+              <span className="at-hint">
+                Type <code>{"{{"}</code> for suggestions
+              </span>
+            </div>
+          </div>
+        </Tooltip>
+      </div>
 
       {validationErrors.length > 0 && (
         <div className="at-flow at-flow--start at-flow--end">

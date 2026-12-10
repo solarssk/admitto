@@ -16,7 +16,7 @@ Confirm the event title, date, timezone, location, attendee data, and effective 
 2. Select the ticket template or another named template from the picker at the top.
 3. Edit the **Subject**.
 4. Edit the body in the source editor. It is MJML; see [Advanced Email Templates](Advanced-Email-Templates) before changing the layout.
-5. Select **Insert variable** above the source editor, search or scroll, and pick a chip. The chips are grouped as Attendee, Event, Ticket & QR, Wallet, and Branding, plus an Images group when the event has extra named images. Image and Wallet chips insert ready-to-use markup, an image or a wallet badge button, instead of plain text.
+5. Select **Insert variable** in the header of the template card, search or scroll, and pick a chip. The chips are grouped as Attendee, Event, Ticket & QR, Wallet, and Branding, plus an Images group when the event has extra named images. Image and Wallet chips insert ready-to-use markup, an image or a wallet badge button, instead of plain text.
 6. Select **Preview** and resolve all validation messages.
 7. Save the template.
 8. In **Send test**, enter an approved address such as `docs.test@example.com` and select **Send test**.

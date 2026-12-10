@@ -21,6 +21,7 @@ Read this before you add a setting, a choice or a card to a settings page. It co
 - The `actions` slot of `Card` holds at most two buttons, both small and secondary, usually with an icon. The slot sets the size itself, so a call site does not repeat `size="sm"` (`card-actions-standard.test.ts`). Labels stay within about three words, since the header has a fixed height.
 - A primary (filled) button is not used in a card header. The primary action of a screen is the page's own Save, or the one button of an empty state.
 - A header holds an action or a summary, not both: a count such as "6 of 9 done" is text in the slot and no button stands beside it.
+- A control that acts on more than one field of the card (the Insert variable menu fills the Subject and the body) sits in the slot, not in a bar between a label and its field: a default-size button there pushes the label away from its field and the hint out of place.
 
 ## Colour of text
 

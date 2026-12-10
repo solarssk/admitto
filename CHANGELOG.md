@@ -137,6 +137,8 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 ### Fixed
 - Keep the bounce warning on Communication the same distance from the tabs above it and the panel below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
+- Give a notice on an attendee's page the same space above and below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
+- Put the Insert variable button in the template card's header at the standard small size, with the body hint under the editor ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Refuse a company or department over 200 characters in an imported file, as adding or editing an attendee already does ([#2065](https://github.com/solarssk/admitto/pull/2065))
 - Space the notice in the Access method claim card of Event settings > Registration like every other notice, and check the distance around notices in a browser test ([#2033](https://github.com/solarssk/admitto/pull/2033))
 - Slide the notices, the event password row and the "Setup for your IT team" panel of Event settings > Registration in and out, as the Fields window does, and call the copy button "Copy instructions" ([#2033](https://github.com/solarssk/admitto/pull/2033))

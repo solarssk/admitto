@@ -1423,6 +1423,15 @@
 .attendee-items-row__state--ok { color: var(--status-ok-fg); }
 .attendee-items-row__state--muted { color: var(--text-muted); }
 
+/* The notices of the attendee page and its status strip under the header are one stack. The header keeps `--space-5` from what
+   follows, so a notice keeps the same step on both sides. As children of `.screen` (gap 18px) it sat 24px under the header and 18px
+   above the strip. */
+.attendee-detail-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
 /* Attendee detail status strip - 5 chips (Pass/Attendance/Ticket delivery/Check-in/
    Wallet), matching the design mockup's .att-status-strip. */
 .attendee-status-strip {
