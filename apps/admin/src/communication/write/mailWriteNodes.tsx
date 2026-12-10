@@ -114,11 +114,25 @@ function MailButtonView({ node, editor, getPos, selected, updateAttributes }: Re
 
 const IMAGE_VARIABLE = /^\{\{([a-z][a-z0-9_]*)\}\}$/;
 
+/**
+ * Whether the browser would load this address from the admin's own origin. Starting with "/" does not say so: `//host/x`,
+ * `/\host/x` (a backslash counts as a slash) and `/<tab>/host/x` (the parser drops the tab) all start with it and name another
+ * host. So the address is resolved the way the browser resolves an image address, and the origin is compared.
+ */
+function isOfThisSite(src: string): boolean {
+  if (!src.startsWith("/")) return false;
+  try {
+    return new URL(src, document.baseURI).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
 /** What an image block shows: the picture a variable stands for, or an image of this site (an address elsewhere is not loaded into the admin), and a caption for when there is none. */
 function imageOf(src: string, previews: Readonly<Record<string, string>>): { picture: string | undefined; caption: string } {
   const variable = IMAGE_VARIABLE.exec(src)?.[1];
   if (variable !== undefined) return { picture: previews[variable], caption: variable };
-  return { picture: src.startsWith("/") ? src : undefined, caption: src === "" ? "No picture" : src };
+  return { picture: isOfThisSite(src) ? src : undefined, caption: src === "" ? "No picture" : src };
 }
 
 function MailImageView({ node, editor, getPos, selected, updateAttributes }: ReactNodeViewProps) {
