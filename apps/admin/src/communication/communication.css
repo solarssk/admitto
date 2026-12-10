@@ -89,16 +89,10 @@
   }
 }
 
-/* The Templates tab is the one page that uses the whole width of the screen: an editor and a mail preview side by
-   side need more than the --container-max the shell gives every other page. (The Wallets tab has the same split and
-   keeps the default width and the stretch above, hence the selectors that name this tab.) */
-.content:has(.communication-templates-tab) {
-  max-width: none;
-}
-
 /* Side by side (the rule above stacks them from 960px down): the editor gets the larger share. The preview does not
    stretch to the editor's height: it keeps its own and stays in view while the page scrolls past the editor, so that a
-   long body can be edited with the result next to it. */
+   long body can be edited with the result next to it. The page keeps the width of every other page (--container-max of
+   the shell): the Wallets tab has the same split, hence the selectors that name this tab. */
 @media (min-width: 961px) {
   .communication-templates-tab .communication-templates-split {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);

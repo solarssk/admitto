@@ -38,15 +38,20 @@ function declarations(css: string, selector: string): string {
   return found!.body;
 }
 
-/** jsdom does no layout, so these cannot be measured in a behavioural test (checked in Chrome at 1280, 1920 and 390px wide).
- * They are the rules the wide Templates tab and the Insert variable menu rest on, pinned so that a later edit cannot quietly undo
+/** jsdom does no layout, so these cannot be measured in a behavioural test (checked in Chrome at 1280, 1920, 2560 and 390px wide).
+ * They are the rules the Templates tab's split and the Insert variable menu rest on, pinned so that a later edit cannot quietly undo
  * them. */
-describe("The Templates tab uses the whole width and keeps its preview in view (communication.css)", () => {
-  it("lifts the width cap of the page only for the page that has this tab", () => {
-    expect(declarations(communication, ".content:has(.communication-templates-tab)")).toMatch(/max-width:\s*none/);
+describe("The Templates tab keeps the page width of every other page and keeps its preview in view (communication.css)", () => {
+  // The shell gives every page one container (`.content`, --container-max). A page that lifted that cap was the only one to stretch
+  // across the screen, and the title and tabs of the Communication page jumped by hundreds of pixels when the tab was changed.
+  it("leaves the width of the page to the shell: no rule here styles `.content`", () => {
+    for (const { selectors, body } of rules(communication)) {
+      for (const selector of selectors) expect(selector, body).not.toMatch(/(?:^|[\s>+~])\.content(?![\w-])/);
+    }
+    expect(communication).not.toMatch(/--container-max/);
   });
 
-  it("scopes the wide split and the sticky preview to the tab, because the Wallets tab and the loading skeleton share the split", () => {
+  it("scopes the side by side split and the sticky preview to the tab, because the Wallets tab and the loading skeleton share the split", () => {
     for (const { selectors, body } of rules(communication)) {
       if (!/position:\s*sticky|1\.15fr/.test(body)) continue;
       for (const selector of selectors) expect(selector, body).toMatch(/^\.communication-templates-tab /);
