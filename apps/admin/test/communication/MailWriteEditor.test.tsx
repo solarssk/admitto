@@ -523,7 +523,7 @@ describe("MailWriteEditor: the link", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("closes the link form with the Link button, and has no form while the editor is read-only", async () => {
+  it("closes the link form with the Link button", async () => {
     await withWordsSelected();
     fireEvent.click(button("Link"));
     expect(screen.getByLabelText("Link address")).toBeTruthy();
@@ -531,6 +531,25 @@ describe("MailWriteEditor: the link", () => {
     fireEvent.click(button("Link"));
 
     expect(screen.queryByLabelText("Link address")).toBeNull();
+  });
+
+  it("has no link form while the editor is read-only", async () => {
+    const { view, handle, ...props } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    expect(screen.getByLabelText("Link address")).toBeTruthy();
+
+    view.rerender(<MailWriteEditor ref={handle} {...props} readOnly />);
+
+    expect(screen.queryByLabelText("Link address")).toBeNull();
+  });
+
+  it("keeps the form open for a key that is neither Enter nor Escape", async () => {
+    await withWordsSelected();
+    fireEvent.click(button("Link"));
+
+    fireEvent.keyDown(screen.getByLabelText("Link address"), { key: "a" });
+
+    expect(screen.getByLabelText("Link address")).toBeTruthy();
   });
 });
 
