@@ -70,6 +70,9 @@ interface Screen {
   event: "checkin" | "registration";
   path: (id: string, seed: SeedResult) => string;
   fake?: Fake;
+  /** The text of the notice that the faked answer brings. The page can show another notice that does not wait for that answer
+   * (the default template banner of the Communication page), so the first notice in the page is not necessarily this one. */
+  notice?: string;
   /** The first notice opens its stack, so nothing above it is measured above: its step from this element is measured instead. */
   under?: { selector: string; step: number };
 }
@@ -92,6 +95,7 @@ const SCREENS: Screen[] = [
     event: "checkin",
     path: (id) => `/admin/events/${id}/communication`,
     fake: { url: OVERVIEW, patch: (body) => ({ ...body, email_bounced: 2 }) },
+    notice: "2 emails bounced",
     under: { selector: "[role='tablist']", step: IN_A_CARD },
   },
   // The attendee page shows a notice when the answer fields fail to load, and for a person who was erased: the seed has neither.
@@ -138,7 +142,7 @@ test("notices sit one standard distance from their neighbours", async ({ page, b
     for (const screen of SCREENS) {
       if (screen.fake) await installFake(page, screen.fake);
       await page.goto(screen.path(ids[screen.event], seed));
-      await page.locator(".at-notice").first().waitFor();
+      await page.locator(".at-notice", screen.notice ? { hasText: screen.notice } : undefined).first().waitFor();
       // The notice slides in (450 ms): measure after the animation of every notice has finished
       // (not of the whole page: a spinner or a skeleton elsewhere can run for ever).
       await page.waitForFunction(() =>
@@ -153,10 +157,13 @@ test("notices sit one standard distance from their neighbours", async ({ page, b
         if (notice.below !== null) expect(notice.below, `${label}: space below`).toBe(notice.expected);
       }
       if (screen.under) {
-        const step = await page.evaluate((selector) => {
-          const notice = document.querySelector(".at-notice")!.getBoundingClientRect();
-          return Math.round(notice.top - document.querySelector(selector)!.getBoundingClientRect().bottom);
-        }, screen.under.selector);
+        const step = await page.evaluate(
+          ([selector, text]) => {
+            const notice = [...document.querySelectorAll(".at-notice")].find((n) => (n.textContent ?? "").includes(text))!.getBoundingClientRect();
+            return Math.round(notice.top - document.querySelector(selector)!.getBoundingClientRect().bottom);
+          },
+          [screen.under.selector, screen.notice ?? ""] as const,
+        );
         expect(step, `${screen.name} at ${width} px: space between ${screen.under.selector} and the first notice`).toBe(screen.under.step);
       }
       if (screen.fake) await page.unroute(screen.fake.url);
