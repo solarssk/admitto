@@ -574,7 +574,7 @@ describe("VenueAutocomplete", () => {
     expect(await screen.findByRole("list", { name: "Venue suggestions" })).toBeTruthy();
   });
 
-  it("closes suggestions when an ancestor scrolls", async () => {
+  it("closes suggestions when an ancestor scrolls the field off the screen", async () => {
     mockSearch.mockResolvedValue({ results: [makeResult()], contact_configured: true });
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
@@ -582,6 +582,8 @@ describe("VenueAutocomplete", () => {
     });
     expect(await screen.findByText("10 Quillgate Street")).toBeTruthy();
 
+    // The scroll takes the anchor off the screen: a scroll that leaves it there only moves the panel along with it.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: -500, bottom: -460, left: 0, right: 10, width: 10, height: 40, x: 0, y: -500, toJSON() {} } as DOMRect);
     const scrollEvent = new Event("scroll", { bubbles: true });
     Object.defineProperty(scrollEvent, "target", { value: document.body });
     act(() => {

@@ -16,7 +16,7 @@ Confirm the event title, date, timezone, location, attendee data, and effective 
 2. Select the ticket template or another named template from the picker at the top.
 3. Edit the **Subject**.
 4. Edit the body in **Write**, the view the card opens in. Type the text. The toolbar makes a title, a small text, bold, italic, a link, a bulleted list and centred text, and adds a button, an image or a divider.
-   - A selected block has a gear for its settings (the label and link of a button, the source and alt text of an image), arrows to move it and a bin to delete it. The blocks slide into their new places.
+   - A selected block has a gear for its settings (the label and link of a button, the picture and its description for an image), arrows to move it and a bin to delete it. The blocks slide into their new places.
    - The tiles under the text add a text, a button, an image or a divider.
    - For a layout Write cannot make, switch to **MJML** at the top of the card; see [Advanced Email Templates](Advanced-Email-Templates).
 5. Select **Insert variable**, the button at the right end of the row above the body, search or scroll, and pick a chip. The chips are grouped as Attendee, Event, Ticket & QR, Wallet, and Branding, plus an Images group when the event has extra named images.

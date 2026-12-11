@@ -1040,6 +1040,7 @@ function PreviewBody({
   loading?: boolean;
 }>) {
   const [colorScheme, setColorScheme] = useState<"light" | "dark">("light");
+  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   if (!previewHtml && !loading) {
     return <div className="communication-preview-empty">Preview will appear here.</div>;
   }
@@ -1069,6 +1070,30 @@ function PreviewBody({
          * archive/trash/reply/dots icons this toolbar used to imitate a real inbox's chrome with
          * were removed - sitting next to one real, clickable control, they read as more buttons
          * that just don't work, not as decoration. */}
+        <div className="communication-mail-client__toggles">
+        <fieldset className="communication-mail-client__scheme-toggle">
+          <legend className="sr-only">Preview width</legend>
+          <button
+            type="button"
+            className="communication-mail-client__scheme-toggle-btn"
+            aria-label="Desktop"
+            title="Desktop width"
+            aria-pressed={device === "desktop"}
+            onClick={() => setDevice("desktop")}
+          >
+            <i className="ti ti-device-desktop" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="communication-mail-client__scheme-toggle-btn"
+            aria-label="Phone"
+            title="Phone width"
+            aria-pressed={device === "phone"}
+            onClick={() => setDevice("phone")}
+          >
+            <i className="ti ti-device-mobile" aria-hidden="true" />
+          </button>
+        </fieldset>
         <fieldset className="communication-mail-client__scheme-toggle">
           <legend className="sr-only">Preview color scheme</legend>
           <button
@@ -1090,6 +1115,7 @@ function PreviewBody({
             <i className="ti ti-moon" aria-hidden="true" />
           </button>
         </fieldset>
+        </div>
       </div>
       <div className="communication-mail-client__subject">{previewSubject}</div>
       <div className="communication-mail-client__from">
@@ -1114,13 +1140,13 @@ function PreviewBody({
       </div>
       {preview ? (
         <iframe
-          className={applyDarkSim ? "communication-preview-frame communication-preview-frame--dark-sim" : "communication-preview-frame"}
+          className={`communication-preview-frame${device === "phone" ? " communication-preview-frame--phone" : ""}${applyDarkSim ? " communication-preview-frame--dark-sim" : ""}`}
           title="Email preview"
           sandbox=""
           srcDoc={preview.html}
         />
       ) : (
-        <div className="communication-preview-frame communication-preview-frame--loading">
+        <div className={`communication-preview-frame communication-preview-frame--loading${device === "phone" ? " communication-preview-frame--phone" : ""}`}>
           <Spinner label="Loading preview" />
         </div>
       )}

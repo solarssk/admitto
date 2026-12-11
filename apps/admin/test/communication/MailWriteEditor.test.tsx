@@ -304,13 +304,14 @@ describe("MailWriteEditor: the blocks", () => {
     expect(face?.style.backgroundColor).toBe("rgb(32, 107, 196)");
   });
 
-  it("shows the picture an image variable stands for, and names the variable when there is none", async () => {
+  it("shows the picture an image variable stands for, and names the picture, not the variable, when there is none", async () => {
     await renderWrite(frame([imageBlock(IMAGE_ATTRS), imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "{{qr_image_url}}"))].join("\n")));
 
     const pictures = document.querySelectorAll<HTMLImageElement>(".mail-image__picture");
     expect(pictures).toHaveLength(1);
     expect(pictures[0]?.getAttribute("src")).toBe("/logo.png");
-    expect(document.querySelector(".mail-image__empty")?.textContent).toContain("qr_image_url");
+    expect(document.querySelector(".mail-image__empty")?.textContent).toContain("Ticket QR code");
+    expect(document.querySelector(".mail-image__empty")?.textContent).not.toContain("qr_image_url");
   });
 
   it("shows an image of this site, and only names one from elsewhere (the admin loads nothing from another site)", async () => {
@@ -334,31 +335,33 @@ describe("MailWriteEditor: the blocks", () => {
     expect(document.querySelector(".mail-image__empty")?.textContent).toContain(src);
   });
 
-  it("changes where an image comes from with its Source and describes it with its Alt text", async () => {
+  it("changes the picture of an image block by its name, and describes it", async () => {
     const { onChange } = await renderWrite(frame(imageBlock(IMAGE_ATTRS)));
 
     const settings = await openBlockSettings("image");
-    const source = settings.getByLabelText("Source") as HTMLSelectElement;
-    expect([...source.options].map((option) => option.value)).toEqual(["{{qr_image_url}}", "{{logo_url}}"]);
-    fireEvent.change(source, { target: { value: "{{qr_image_url}}" } });
+    // The choices carry the names a person knows, not the variables behind them.
+    fireEvent.click(settings.getByRole("button", { name: "Picture, Logo" }));
+    expect(settings.getAllByRole("button").map((button) => button.getAttribute("aria-label")).filter((name) => name === "Ticket QR code" || name === "Logo")).toEqual(["Ticket QR code", "Logo"]);
+    fireEvent.click(settings.getByRole("button", { name: "Ticket QR code" }));
     expect(lastMjml(onChange)).toContain(imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "{{qr_image_url}}")));
 
-    fireEvent.change(settings.getByLabelText("Alt text"), { target: { value: "Our logo" } });
+    fireEvent.change(settings.getByLabelText("Picture description"), { target: { value: "Our logo" } });
     expect(lastMjml(onChange)).toContain('alt="Our logo"');
   });
 
-  it("keeps a source that is none of the image variables as a choice of its own, so that it is not lost", async () => {
+  it("keeps a picture that is none of the image variables as a choice of its own, so that it is not lost", async () => {
     await renderWrite(frame(imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "https://cdn.example.com/a.png"))));
 
-    const source = (await openBlockSettings("image")).getByLabelText("Source") as HTMLSelectElement;
-    expect([...source.options].map((option) => option.value)).toEqual(["https://cdn.example.com/a.png", "{{qr_image_url}}", "{{logo_url}}"]);
-    expect(source.value).toBe("https://cdn.example.com/a.png");
+    const settings = await openBlockSettings("image");
+    expect(settings.getByRole("button", { name: "Picture, https://cdn.example.com/a.png" })).toBeTruthy();
+    fireEvent.click(settings.getByRole("button", { name: /^Picture,/ }));
+    expect(settings.getAllByRole("button").some((button) => button.getAttribute("aria-label") === "Ticket QR code")).toBe(true);
   });
 
-  it("names an empty source None", async () => {
+  it("names an empty picture No picture", async () => {
     await renderWrite(frame(imageBlock(IMAGE_ATTRS.replace('src="{{logo_url}}"', 'src=""'))));
 
-    expect(((await openBlockSettings("image")).getByLabelText("Source") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("None");
+    expect((await openBlockSettings("image")).getByRole("button", { name: "Picture, none selected" })).toBeTruthy();
   });
 
   it("marks the block whose settings are open as the selected one, and keeps it marked while they are", async () => {
@@ -1304,8 +1307,8 @@ describe("MailWriteEditor: the keys of a list, and blocks written without some o
     const buttonFields = await openBlockSettings("button");
     const imageFields = await openBlockSettings("image");
     expect((buttonFields.getByLabelText("Link") as HTMLInputElement).value).toBe("");
-    expect((imageFields.getByLabelText("Source") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("None");
-    expect((imageFields.getByLabelText("Alt text") as HTMLInputElement).value).toBe("");
+    expect(imageFields.getByRole("button", { name: "Picture, none selected" })).toBeTruthy();
+    expect((imageFields.getByLabelText("Picture description") as HTMLInputElement).value).toBe("");
     expect(onChange).not.toHaveBeenCalled();
   });
 });

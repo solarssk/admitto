@@ -238,15 +238,40 @@ describe("useFloatingPlacement", () => {
     expect(menu.style.zIndex).toBe("1100");
   });
 
-  it("asks to close when something outside the panel scrolls", async () => {
-    mockLayout({ anchor: { left: 50, top: 100, width: 100, height: 30 }, panel: { width: 200, height: 100 } });
+  const scrollOutside = () => {
+    const scroll = new Event("scroll", { bubbles: true });
+    Object.defineProperty(scroll, "target", { value: document.body });
+    act(() => {
+      window.dispatchEvent(scroll);
+    });
+  };
+
+  it("asks to close when something outside the panel scrolls the anchor off the screen", async () => {
+    const anchor = { left: 50, top: 100, width: 100, height: 30 };
+    mockLayout({ anchor, panel: { width: 200, height: 100 } });
     const onScrollClose = vi.fn();
     await renderOpen({}, onScrollClose);
 
-    const scroll = new Event("scroll", { bubbles: true });
-    Object.defineProperty(scroll, "target", { value: document.body });
-    window.dispatchEvent(scroll);
+    anchor.top = -200;
+    scrollOutside();
 
     expect(onScrollClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays open and follows the anchor while a scroll leaves it on the screen", async () => {
+    const anchor = { left: 50, top: 100, width: 100, height: 30 };
+    mockLayout({ anchor, panel: { width: 200, height: 100 } });
+    const onScrollClose = vi.fn();
+    const menu = await renderOpen({}, onScrollClose);
+    const before = menu.style.transform;
+
+    anchor.top = 160;
+    scrollOutside();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(onScrollClose).not.toHaveBeenCalled();
+    expect(menu.style.transform).not.toBe(before);
   });
 });

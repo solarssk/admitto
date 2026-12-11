@@ -404,6 +404,31 @@ describe("CommunicationPage templates", () => {
     expect(frame.srcdoc).not.toContain("hue-rotate");
   });
 
+  it("shows the mail at the width of a phone on request, and at the width of the column again after", async () => {
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockResolvedValue({ subject: "Subject", html: "<p>Body</p>" });
+
+    renderPage();
+
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Email preview");
+    expect(frame.className).not.toContain("communication-preview-frame--phone");
+    expect(screen.getByRole("button", { name: "Desktop" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Phone" }).getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Phone" }));
+
+    expect(frame.className).toContain("communication-preview-frame--phone");
+    expect(screen.getByRole("button", { name: "Desktop" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Phone" }).getAttribute("aria-pressed")).toBe("true");
+    // The width is independent of the light and dark choice.
+    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+    expect(frame.className).toContain("communication-preview-frame--phone");
+
+    fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
+
+    expect(frame.className).not.toContain("communication-preview-frame--phone");
+  });
+
   it("shows a safe initial-load error when template loading fails outside the API layer", async () => {
     fetchEventTemplates.mockRejectedValueOnce(new Error("network unavailable"));
     fetchEventTemplate.mockResolvedValue(legacyTemplate);

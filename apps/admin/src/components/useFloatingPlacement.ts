@@ -20,6 +20,8 @@ export interface FloatingPlacementOptions {
   panelRef: RefObject<HTMLElement | null>;
   /** Called when a scroll outside the panel moves the anchor out from under it. */
   onScrollClose: () => void;
+  /** False for a panel that must not outlive the pointer position it was opened for (a hover picture): every ancestor scroll then calls `onScrollClose`, as the anchor on or off the screen. Default true. */
+  followOnScroll?: boolean;
   /** Gap between anchor and panel, in px. Default 4. */
   gap?: number;
   /** "start" puts the panel's left edge under the anchor's left edge (comboboxes, pickers), "end" its
@@ -53,12 +55,13 @@ export interface FloatingPlacementOptions {
  *
  * Fixed, not absolute, so a scrolling ancestor (a modal body) neither clips the panel nor grows its
  * scroll height around it. Recomputed on open, on a window/visual viewport resize, and when the
- * panel's own size changes. Closes through `onScrollClose` when an ancestor scrolls. */
+ * panel's own size changes. Follows the anchor when an ancestor scrolls, and closes through `onScrollClose` once the anchor has left the screen. */
 export function useFloatingPlacement({
   open,
   anchorRef,
   panelRef,
   onScrollClose,
+  followOnScroll = true,
   gap = 4,
   align = "start",
   flipAlignment = false,
@@ -193,7 +196,15 @@ export function useFloatingPlacement({
     const detachOverlayLifecycle = attachFixedOverlayLifecycle(
       panel,
       () => void updatePlacement(true),
-      () => onScrollCloseRef.current(),
+      () => {
+        // A scroll that leaves the anchor on screen only carries the panel along with it: closing under a
+        // small nudge of the wheel was the complaint. Once the anchor has scrolled away, the panel goes too.
+        const rect = (getReferenceRectRef.current ?? (() => anchor.getBoundingClientRect()))();
+        const view = getFixedOverlayViewport();
+        const onScreen = rect.top + rect.height > view.top && rect.top < view.bottom && rect.left + rect.width > view.left && rect.left < view.right;
+        if (followOnScroll && onScreen) void updatePlacement(false);
+        else onScrollCloseRef.current();
+      },
     );
 
     // Re-run placement when the panel's own rendered size changes, not just on window resize: a list
@@ -223,6 +234,7 @@ export function useFloatingPlacement({
     minMaxHeight,
     zIndex,
     remeasureKey,
+    followOnScroll,
     anchorRef,
     panelRef,
     widthFloorRef,

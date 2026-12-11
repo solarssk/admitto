@@ -28,6 +28,7 @@ export function ChipPreview({
       const now = anchorRef.current!.getBoundingClientRect();
       if (now.top !== openedAt.current!.top || now.left !== openedAt.current!.left) onClose();
     },
+    followOnScroll: false,
     gap: 6,
   });
 

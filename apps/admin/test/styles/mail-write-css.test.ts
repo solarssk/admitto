@@ -8,6 +8,7 @@ const read = (file: string) => readFileSync(join(SRC, file), "utf8").replaceAll(
 const mailWrite = read("communication/write/mail-write.css");
 const staff = read("staff.css");
 const communication = read("communication/communication.css");
+const shell = readFileSync(join(SRC, "../../../packages/ui/src/styles/shell.css"), "utf8").replaceAll(/\/\*[\s\S]*?\*\//g, "");
 
 /** Every rule of a style sheet, also those inside an `@media` block. A comma inside parentheses (`:has(a, b)`) does not end a selector. */
 function rules(css: string): { selectors: string[]; body: string }[] {
@@ -118,5 +119,24 @@ describe("The row that adds a block (mail-write.css)", () => {
 describe("The preview of a draft that has an error (communication.css)", () => {
   it("dims all of it but the toolbar, which says why", () => {
     expect(declared(communication, ".communication-templates-preview--stale .communication-mail-client > :not(.communication-mail-client__toolbar)")).toContain("opacity: 0.45");
+  });
+});
+
+describe("The preview at the width of a phone (communication.css)", () => {
+  it("is 375px wide, centred, and never wider than the column", () => {
+    const phone = declared(communication, ".communication-preview-frame--phone");
+    expect(phone).toContain("width: 375px");
+    expect(phone).toContain("max-width: 100%");
+    expect(phone).toContain("margin-inline: auto");
+  });
+
+  it("changes its width by a transition", () => {
+    expect(declared(communication, ".communication-preview-frame")).toContain("transition: width");
+  });
+});
+
+describe("The scroll of a page (shell.css)", () => {
+  it("does not anchor, so that a block opening above the visible part and closing again leaves the page where it was", () => {
+    expect(declared(shell, ".main-scroll")).toContain("overflow-anchor: none");
   });
 });

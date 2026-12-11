@@ -1,4 +1,4 @@
-import { useContext, type ComponentType, type ReactNode } from "react";
+import { useContext, useId, type ComponentType, type ReactNode } from "react";
 import { InputRule, Mark, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import Bold from "@tiptap/extension-bold";
@@ -8,7 +8,8 @@ import { BulletList, ListItem } from "@tiptap/extension-list";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
-import { IconButton, Input, Select, Tooltip } from "@admitto/ui";
+import { IconButton, Input, Tooltip } from "@admitto/ui";
+import { SearchableSelect } from "../../components/SearchableSelect.js";
 import { useDropdownMenu } from "../../components/useDropdownMenu.js";
 import { MAIL_PRESET, mailTextKind, type MailAttrs, type MailTextKind } from "../mailDoc.js";
 import { mailLinkFromInput } from "./mailLink.js";
@@ -160,10 +161,26 @@ function isOfThisSite(src: string): boolean {
   }
 }
 
+/** What a person calls the picture a variable stands for. A picture the event added itself keeps its own name, read without the underscores. */
+export function imageSourceLabel(name: string): string {
+  switch (name) {
+    case "qr_image_url":
+      return "Ticket QR code";
+    case "header_image_url":
+      return "Header image";
+    case "logo_url":
+      return "Logo";
+    case "event_map_url":
+      return "Event map";
+    default:
+      return name.replace(/_url$/, "").replaceAll("_", " ");
+  }
+}
+
 /** What an image block shows: the picture a variable stands for, or an image of this site (an address elsewhere is not loaded into the admin), and a caption for when there is none. */
 function imageOf(src: string, previews: Readonly<Record<string, string>>): { picture: string | undefined; caption: string } {
   const variable = IMAGE_VARIABLE.exec(src)?.[1];
-  if (variable !== undefined) return { picture: previews[variable], caption: variable };
+  if (variable !== undefined) return { picture: previews[variable], caption: imageSourceLabel(variable) };
   return { picture: isOfThisSite(src) ? src : undefined, caption: src === "" ? "No picture" : src };
 }
 
@@ -172,18 +189,28 @@ function MailImageView({ node, editor, getPos, selected, updateAttributes }: Rea
   const mj = node.attrs["mj"] as MailAttrs;
   const src = mj["src"] ?? "";
   const { picture, caption } = imageOf(src, imagePreviews);
-  const options = imagePlaceholders.map((name) => ({ name, value: `{{${name}}}` }));
+  const pictureId = useId();
+  const options = imagePlaceholders.map((name) => ({ id: `{{${name}}}`, label: imageSourceLabel(name), icon: "photo" }));
+  if (src !== "" && !options.some((option) => option.id === src)) options.unshift({ id: src, label: src, icon: "photo" });
   const settings = (
     <div className="mail-block__form">
-      <Select label="Source" value={src} onChange={(event) => updateAttributes({ mj: { ...mj, src: event.target.value } })}>
-        {!options.some((option) => option.value === src) && <option value={src}>{src === "" ? "None" : src}</option>}
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.name}
-          </option>
-        ))}
-      </Select>
-      <Input label="Alt text" value={mj["alt"] ?? ""} onChange={(event) => updateAttributes({ mj: { ...mj, alt: event.target.value } })} />
+      <SearchableSelect
+        id={`mail-image-${pictureId}`}
+        label="Picture"
+        placeholder="No picture"
+        searchPlaceholder="Search pictures"
+        emptyLabel="No pictures"
+        value={src}
+        options={options}
+        panelMode="inline"
+        onChange={(id) => updateAttributes({ mj: { ...mj, src: id } })}
+      />
+      <Input
+        label="Picture description"
+        hint="Read aloud by screen readers and shown where mail apps block pictures."
+        value={mj["alt"] ?? ""}
+        onChange={(event) => updateAttributes({ mj: { ...mj, alt: event.target.value } })}
+      />
     </div>
   );
   return (
