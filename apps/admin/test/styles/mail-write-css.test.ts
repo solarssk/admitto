@@ -123,11 +123,15 @@ describe("The preview of a draft that has an error (communication.css)", () => {
 });
 
 describe("The preview at the width of a phone (communication.css)", () => {
-  it("is 375px wide, centred, and never wider than the column", () => {
+  it("is 375px wide and never wider than the column", () => {
     const phone = declared(communication, ".communication-preview-frame--phone");
     expect(phone).toContain("width: 375px");
     expect(phone).toContain("max-width: 100%");
-    expect(phone).toContain("margin-inline: auto");
+  });
+
+  it("is centred at every width, so that widening it again grows from the middle (`auto` cannot be eased, a phone-only margin jumps)", () => {
+    expect(declared(communication, ".communication-preview-frame")).toContain("margin-inline: auto");
+    expect(declared(communication, ".communication-preview-frame--phone")).not.toContain("margin-inline");
   });
 
   it("changes its width by a transition", () => {

@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useMemo,
   useRef,
   useState,
@@ -399,6 +400,15 @@ export function TemplateEditorCard({
   // live - that's the linter extension's own job (debounced internally), not something this
   // recompute needs to drive.
   const archived = isEventArchived(event);
+  // One function for the life of the card: @uiw/react-codemirror reconfigures the editor whenever `onChange` is a new function, which
+  // closes the search panel (Ctrl+F) on every render of the page, so it is never written inline in the markup.
+  const onBodyChange = useCallback(
+    (value: string) => {
+      setViewChoice((current) => current ?? "mjml");
+      setBody(value);
+    },
+    [setViewChoice, setBody],
+  );
   const bodyExtensions = useMemo(
     () => [
       html(),
@@ -633,10 +643,7 @@ export function TemplateEditorCard({
                     editable={!editorSnapshotMissing}
                     readOnly={archived}
                     indentWithTab={false}
-                    onChange={(value) => {
-                      setViewChoice((current) => current ?? "mjml");
-                      setBody(value);
-                    }}
+                    onChange={onBodyChange}
                     onFocus={() => setActiveField("body")}
                   />
                 </div>

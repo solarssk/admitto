@@ -3,6 +3,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { undo } from "@codemirror/commands";
+import { openSearchPanel } from "@codemirror/search";
+import { act } from "@testing-library/react";
 import { CommunicationPage } from "../../src/pages/CommunicationPage.js";
 import { renderWithToast } from "../test-utils.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
@@ -150,6 +152,20 @@ describe("CommunicationPage placeholder chip insertion", () => {
     for (let i = 0; i < 2; i += 1) fireEvent.click(variableChip("{{first_name}}"));
 
     expect(bodyValue(view)).toBe("<p>Hi</p>{{first_name}}{{first_name}}");
+  });
+
+  it("keeps the search panel (Ctrl+F) of the MJML body open when the page renders again", async () => {
+    const view = await renderAndGetBodyField();
+    act(() => void openSearchPanel(view));
+    expect(document.querySelector(".cm-search")).not.toBeNull();
+
+    // The page renders again with the same template (a preview that finished, a change of the subject): the editor must keep its search.
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hello again" } });
+    await waitFor(() => {
+      expect((screen.getByLabelText("Subject") as HTMLInputElement).value).toBe("Hello again");
+    });
+
+    expect(document.querySelector(".cm-search")).not.toBeNull();
   });
 
   it("always inserts a bare token in Subject, even for an image placeholder", async () => {
