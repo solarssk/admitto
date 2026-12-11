@@ -13,6 +13,12 @@ import {
   type MailTextKind,
 } from "../mailDoc.js";
 
+/**
+ * The meta of a transaction that moves, adds or takes out a block on purpose (the buttons of a block, the Add buttons): the Write
+ * view slides the blocks it moved (useBlockSlide). Typing, Enter and a paste do not carry it, so a line that is typed never slides.
+ */
+export const BLOCK_SLIDE = "mailBlockSlide";
+
 /** The selection that sits in the block starting at `start`: the block itself when it is a field block, else the caret at the start of its text. */
 function selectionAt(doc: ProseNode, start: number): Selection {
   return doc.nodeAt(start)?.isAtom ? NodeSelection.create(doc, start) : TextSelection.near(doc.resolve(start + 1));
@@ -32,7 +38,7 @@ export function insertBlocks(editor: Editor, blocks: MailBlock[], at: number): v
     .chain()
     .insertContentAt(at, blocks)
     .command(({ tr }) => {
-      tr.setSelection(selectionAt(tr.doc, at));
+      tr.setSelection(selectionAt(tr.doc, at)).setMeta(BLOCK_SLIDE, true);
       return true;
     })
     .focus()
@@ -51,7 +57,7 @@ export function moveBlock(editor: Editor, pos: number, direction: -1 | 1): void 
     .chain()
     .command(({ tr }) => {
       tr.delete(pos, pos + block.nodeSize).insert(start, block);
-      tr.setSelection(selectionAt(tr.doc, start));
+      tr.setSelection(selectionAt(tr.doc, start)).setMeta(BLOCK_SLIDE, true);
       return true;
     })
     .focus()
@@ -67,7 +73,7 @@ export function removeBlock(editor: Editor, pos: number): void {
     .command(({ tr }) => {
       tr.delete(pos, pos + block.nodeSize);
       // The caret goes to the end of the block before, or to the start of the one that took its place.
-      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)), -1));
+      tr.setSelection(Selection.near(tr.doc.resolve(Math.min(pos, tr.doc.content.size)), -1)).setMeta(BLOCK_SLIDE, true);
       return true;
     })
     .focus()

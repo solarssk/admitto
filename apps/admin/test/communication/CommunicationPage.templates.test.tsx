@@ -1134,6 +1134,36 @@ describe("CommunicationPage templates", () => {
     ).toBeTruthy();
   });
 
+  it("says the preview is not updated, and dims it, while the draft has an error, and takes that back once the draft draws again", async () => {
+    const { TemplateValidationError } = await import("../../src/api/client.js");
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    // The subject says which draft is asked for: the one called "Broken" cannot be drawn (a required placeholder is gone).
+    previewEventTemplateById.mockImplementation(((_eventId: string, _id: string, payload: { subject_template: string }) =>
+      payload.subject_template === "Broken"
+        ? Promise.reject(new TemplateValidationError(["Missing required placeholder: qr_image_url"]))
+        : Promise.resolve({ subject: `Drawn: ${payload.subject_template}`, html: "<p>Rendered preview</p>" })) as typeof previewEventTemplateById);
+
+    renderPage();
+    expect(await screen.findByText("Drawn: Ticket", {}, { timeout: 2000 })).toBeTruthy();
+    const panel = document.querySelector<HTMLElement>(".communication-templates-preview") as HTMLElement;
+    expect(panel.classList.contains("communication-templates-preview--stale")).toBe(false);
+    expect(screen.queryByText(/Not updated/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Broken" } });
+
+    expect(await screen.findByText("Missing required placeholder: qr_image_url", {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.getByText(/Not updated, fix the error under the editor/)).toBeTruthy();
+    expect(panel.classList.contains("communication-templates-preview--stale")).toBe(true);
+    // What stays on the screen is the last version that could be drawn.
+    expect(screen.getByText("Drawn: Ticket")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Fixed" } });
+
+    expect(await screen.findByText("Drawn: Fixed", {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.queryByText(/Not updated/)).toBeNull();
+    expect(panel.classList.contains("communication-templates-preview--stale")).toBe(false);
+  });
+
   it("lists multiple preview validation errors as a bullet list", async () => {
     const { TemplateValidationError } = await import("../../src/api/client.js");
     fetchEventTemplates.mockResolvedValue([ticketRow]);

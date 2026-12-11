@@ -7,6 +7,7 @@ import { Slice } from "@tiptap/pm/model";
 import { mailTextKind, parseMailMjml } from "../../src/communication/mailDoc.js";
 import { MailWriteEditor, type MailWriteHandle } from "../../src/communication/write/MailWriteEditor.js";
 import { stubProseMirrorLayout } from "../registration/proseMirrorJsdom.js";
+import { openBlockSettings } from "./mailWriteHelpers.js";
 import { BUTTON_ATTRS, DIVIDER, IMAGE_ATTRS, SMALL_ATTRS, TITLE_ATTRS, buttonBlock, frame, imageBlock, textBlock } from "./mailFixtures.js";
 
 beforeAll(() => {
@@ -197,10 +198,9 @@ describe("MailWriteEditor: the surface", () => {
     for (const name of ["Undo", "Title", "Bold", "Link", "Bulleted list", "Add button", "Add image", "Add divider"]) {
       expect((button(name) as HTMLButtonElement).disabled).toBe(true);
     }
-    for (const field of screen.getAllByRole("textbox", { hidden: true }).filter((element) => element instanceof HTMLInputElement)) {
-      expect((field as HTMLInputElement).disabled).toBe(true);
-    }
-    expect((screen.getByLabelText("Source") as HTMLSelectElement).disabled).toBe(true);
+    // The gear is in the head, which a read-only template does not have: there is no way into the fields of a block.
+    expect(screen.queryByRole("button", { name: /settings$/ })).toBeNull();
+    expect(document.querySelectorAll(".mail-block input, .mail-block select")).toHaveLength(0);
     // Turning it read-only reports no change (the page would take the template for edited).
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -284,10 +284,10 @@ describe("MailWriteEditor: the bar", () => {
 });
 
 describe("MailWriteEditor: the blocks", () => {
-  it("edits a button's label and address in its own fields", async () => {
+  it("edits a button's label and address in the settings behind its gear", async () => {
     const { onChange } = await renderWrite(MIXED);
 
-    const fields = within(document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement);
+    const fields = await openBlockSettings("button");
     // The view of the block is drawn a moment after the editor changed its node, so the change is awaited.
     await act(async () => {
       fireEvent.change(fields.getByLabelText("Label"), { target: { value: "Open it" } });
@@ -337,19 +337,20 @@ describe("MailWriteEditor: the blocks", () => {
   it("changes where an image comes from with its Source and describes it with its Alt text", async () => {
     const { onChange } = await renderWrite(frame(imageBlock(IMAGE_ATTRS)));
 
-    const source = screen.getByLabelText("Source") as HTMLSelectElement;
+    const settings = await openBlockSettings("image");
+    const source = settings.getByLabelText("Source") as HTMLSelectElement;
     expect([...source.options].map((option) => option.value)).toEqual(["{{qr_image_url}}", "{{logo_url}}"]);
     fireEvent.change(source, { target: { value: "{{qr_image_url}}" } });
     expect(lastMjml(onChange)).toContain(imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "{{qr_image_url}}")));
 
-    fireEvent.change(screen.getByLabelText("Alt text"), { target: { value: "Our logo" } });
+    fireEvent.change(settings.getByLabelText("Alt text"), { target: { value: "Our logo" } });
     expect(lastMjml(onChange)).toContain('alt="Our logo"');
   });
 
   it("keeps a source that is none of the image variables as a choice of its own, so that it is not lost", async () => {
     await renderWrite(frame(imageBlock(IMAGE_ATTRS.replace("{{logo_url}}", "https://cdn.example.com/a.png"))));
 
-    const source = screen.getByLabelText("Source") as HTMLSelectElement;
+    const source = (await openBlockSettings("image")).getByLabelText("Source") as HTMLSelectElement;
     expect([...source.options].map((option) => option.value)).toEqual(["https://cdn.example.com/a.png", "{{qr_image_url}}", "{{logo_url}}"]);
     expect(source.value).toBe("https://cdn.example.com/a.png");
   });
@@ -357,18 +358,85 @@ describe("MailWriteEditor: the blocks", () => {
   it("names an empty source None", async () => {
     await renderWrite(frame(imageBlock(IMAGE_ATTRS.replace('src="{{logo_url}}"', 'src=""'))));
 
-    expect((screen.getByLabelText("Source") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("None");
+    expect(((await openBlockSettings("image")).getByLabelText("Source") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("None");
   });
 
-  it("marks the block whose field has the focus as the selected one", async () => {
+  it("marks the block whose settings are open as the selected one, and keeps it marked while they are", async () => {
     await renderWrite(MIXED);
-    expect(document.querySelector(".mail-block--button")?.classList.contains("is-selected")).toBe(false);
+    const block = document.querySelector(".mail-block--button");
+    expect(block?.classList.contains("is-selected")).toBe(false);
+    expect(block?.classList.contains("has-settings")).toBe(false);
+
+    await openBlockSettings("button");
+
+    expect(block?.classList.contains("is-selected")).toBe(true);
+    expect(block?.classList.contains("has-settings")).toBe(true);
+  });
+
+  it("shows the fields of a block only in the window of its gear, which opens and closes with it and with Escape", async () => {
+    await renderWrite(MIXED);
+    const block = document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement;
+    const gear = within(block).getByRole("button", { name: "Button settings" });
+    // The block is a picture of the mail: it holds no field of its own.
+    expect(block.querySelectorAll("input, select")).toHaveLength(0);
+    expect(gear.getAttribute("aria-expanded")).toBe("false");
 
     await act(async () => {
-      fireEvent.focus(screen.getByLabelText("Label"));
+      fireEvent.click(gear);
+    });
+    expect(gear.getAttribute("aria-expanded")).toBe("true");
+    expect(within(block).getByRole("group", { name: "Button settings" }).querySelectorAll("input")).toHaveLength(2);
+
+    await act(async () => {
+      fireEvent.click(gear);
+    });
+    expect(block.querySelector(".mail-block__panel")).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(gear);
+    });
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+    });
+    expect(block.querySelector(".mail-block__panel")).toBeNull();
+    expect(document.activeElement).toBe(gear);
+  });
+
+  it("gives the gear to the blocks that have settings, and not to a text or a divider", async () => {
+    await renderWrite(MIXED);
+
+    const gears = (kind: string) => within(document.querySelector<HTMLElement>(`.mail-block--${kind}`) as HTMLElement).queryAllByRole("button", { name: /settings$/ });
+    expect(gears("button")).toHaveLength(1);
+    expect(gears("image")).toHaveLength(1);
+    expect(gears("text")).toHaveLength(0);
+    expect(gears("divider")).toHaveLength(0);
+  });
+
+  it("keeps the settings open for a press on the Insert variable button, which fills a field of them, and closes them for a press elsewhere", async () => {
+    await renderWrite(MIXED);
+    await openBlockSettings("button");
+
+    await act(async () => {
+      fireEvent.pointerDown(screen.getByRole("button", { name: "Insert variable" }));
+      fireEvent.focusIn(screen.getByRole("button", { name: "Insert variable" }));
+    });
+    expect(document.querySelector(".mail-block__panel")).not.toBeNull();
+
+    await act(async () => {
+      fireEvent.pointerDown(document.body);
+    });
+    expect(document.querySelector(".mail-block__panel")).toBeNull();
+  });
+
+  it("closes the settings of a block when the person goes to a button in the head of the block", async () => {
+    await renderWrite(MIXED);
+    await openBlockSettings("button");
+
+    await act(async () => {
+      fireEvent.pointerDown(within(document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement).getByRole("button", { name: "Move up" }));
     });
 
-    expect(document.querySelector(".mail-block--button")?.classList.contains("is-selected")).toBe(true);
+    expect(document.querySelector(".mail-block__panel")).toBeNull();
   });
 
   it("draws a divider in its colour", async () => {
@@ -791,6 +859,16 @@ describe("MailWriteEditor: adding, moving and removing blocks", () => {
     expect(kinds.ok && kinds.doc.content.map((block) => block.type)).toEqual(["mailText", "mailText", "mailButton", "mailImage", "mailDivider"]);
   });
 
+  it("offers the blocks to add as tiles, each with the icon of its kind, under a label that says what they are for", async () => {
+    await renderWrite(GREETING);
+    const row = document.querySelector<HTMLElement>(".mail-write__add") as HTMLElement;
+
+    expect(within(row).getByText("Add a block")).toBeTruthy();
+    const tiles = [...row.querySelectorAll<HTMLElement>(".mail-write__add-tile")];
+    expect(tiles.map((tile) => tile.textContent)).toEqual(["Text", "Button", "Image", "Divider"]);
+    expect(tiles.map((tile) => tile.querySelector("i")?.className)).toEqual(["ti ti-align-left", "ti ti-click", "ti ti-photo", "ti ti-separator-horizontal"]);
+  });
+
   it("adds a block after the block the person is working in, when the editor has the focus", async () => {
     const { onChange } = await renderWrite(MIXED);
     focusEditor();
@@ -899,7 +977,7 @@ describe("MailWriteEditor: adding, moving and removing blocks", () => {
 
   it("puts a variable into the field of a block that the person was typing in, at its caret", async () => {
     const { onChange, handle } = await renderWrite(MIXED);
-    const label = screen.getByLabelText("Label") as HTMLInputElement;
+    const label = (await openBlockSettings("button")).getByLabelText("Label") as HTMLInputElement;
     await act(async () => {
       fireEvent.focus(label);
     });
@@ -914,7 +992,7 @@ describe("MailWriteEditor: adding, moving and removing blocks", () => {
 
   it("puts a variable into the text, at the caret, once the field the person was in is gone", async () => {
     const { onChange, handle } = await renderWrite(MIXED);
-    const label = screen.getByLabelText("Label") as HTMLInputElement;
+    const label = (await openBlockSettings("button")).getByLabelText("Label") as HTMLInputElement;
     await act(async () => {
       fireEvent.focus(label);
     });
@@ -939,7 +1017,7 @@ describe("MailWriteEditor: adding, moving and removing blocks", () => {
 
   it("puts no variable into the field of a block once the template has become read-only", async () => {
     const { handle, onChange, view } = await renderWrite(MIXED);
-    const label = screen.getByLabelText("Label") as HTMLInputElement;
+    const label = (await openBlockSettings("button")).getByLabelText("Label") as HTMLInputElement;
     await act(async () => {
       fireEvent.focus(label);
     });
@@ -1223,10 +1301,11 @@ describe("MailWriteEditor: the keys of a list, and blocks written without some o
   it("shows an empty field for an attribute a block was written without, and writes nothing until a field is changed", async () => {
     const { onChange } = await renderWrite(frame(['        <mj-button background-color="#206bc4">\n          Go\n        </mj-button>', '        <mj-image width="200px" />'].join("\n")));
 
-    const buttonFields = within(document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement);
+    const buttonFields = await openBlockSettings("button");
+    const imageFields = await openBlockSettings("image");
     expect((buttonFields.getByLabelText("Link") as HTMLInputElement).value).toBe("");
-    expect((screen.getByLabelText("Source") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("None");
-    expect((screen.getByLabelText("Alt text") as HTMLInputElement).value).toBe("");
+    expect((imageFields.getByLabelText("Source") as HTMLSelectElement).selectedOptions[0]?.textContent).toBe("None");
+    expect((imageFields.getByLabelText("Alt text") as HTMLInputElement).value).toBe("");
     expect(onChange).not.toHaveBeenCalled();
   });
 });

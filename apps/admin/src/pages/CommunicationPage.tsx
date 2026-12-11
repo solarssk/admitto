@@ -1139,6 +1139,7 @@ function TemplatesPreviewPanel({
   senderName,
   senderAddress,
   previewLoading,
+  previewStale,
 }: Readonly<{
   previewHtml: string | null;
   previewSubject: string | null;
@@ -1146,10 +1147,13 @@ function TemplatesPreviewPanel({
   senderName: string | null;
   senderAddress: string | null;
   previewLoading: boolean;
+  /** The draft has an error, so what is shown is the last version that could be drawn, not the draft. */
+  previewStale: boolean;
 }>) {
   const updatingStatus = previewLoading ? <span className="muted"> · Updating…</span> : null;
+  const staleStatus = previewStale ? <span className="muted"> · Not updated, fix the error under the editor</span> : null;
   return (
-    <div className="communication-templates-preview">
+    <div className={previewStale ? "communication-templates-preview communication-templates-preview--stale" : "communication-templates-preview"}>
       <PreviewBody
         previewHtml={previewHtml}
         previewSubject={previewSubject}
@@ -1161,6 +1165,7 @@ function TemplatesPreviewPanel({
           <>
             <i className="ti ti-eye" aria-hidden="true" /> Preview
             {updatingStatus}
+            {staleStatus}
           </>
         }
       />
@@ -2262,6 +2267,7 @@ function CommunicationPageBody({
                 senderName={senderName}
                 senderAddress={senderAddress}
                 previewLoading={previewLoading}
+                previewStale={validationErrors.length > 0}
               />
             </div>
 

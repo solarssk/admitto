@@ -68,10 +68,11 @@ export interface UseDropdownMenuOptions {
    * handler always steps aside for what it thinks is a nested combobox - instead the dropdown's
    * bubble-phase Escape handler fires, closing the panel out from under the still-open dialog. */
   escapeSuspended?: boolean;
-  /** Asked before an outside pointer press or focus closes the panel: returning true keeps it open. For a panel that holds a control
-   * which opens a window of the system (the native colour picker): the press that dismisses that window lands on the page and must not
-   * also close the panel. */
-  ignoreOutside?: () => boolean;
+  /** Asked before an outside pointer press or focus closes the panel, with what was pressed or focused: returning true keeps it open. For
+   * a panel that holds a control which opens a window of the system (the native colour picker): the press that dismisses that window lands
+   * on the page and must not also close the panel. And for a panel whose job goes on in one place outside it (the field of a block that the
+   * Insert variable button fills): `target` says whether the press was there. */
+  ignoreOutside?: (target: EventTarget | null) => boolean;
 }
 
 /** Open/close state, click-outside, Escape-to-close, first-`menuitem` focus, and `position:
@@ -121,8 +122,8 @@ export function useDropdownMenu<
     if (reason !== "focus" && reason !== "scroll") triggerRef.current?.focus({ preventScroll: true });
   };
 
-  useClickOutside(rootRef, open, (reason) => {
-    if (ignoreOutside?.()) return;
+  useClickOutside(rootRef, open, (reason, target) => {
+    if (ignoreOutside?.(target)) return;
     close(reason);
   });
 

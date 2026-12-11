@@ -179,6 +179,16 @@
   font-size: var(--fs-xs);
 }
 
+/* The draft has an error, so the preview is the last version that could be drawn: its subject, sender and message are dimmed (the
+   toolbar, which says so, is not), so that it is not taken for what the draft looks like. */
+.communication-templates-preview .communication-mail-client > :not(.communication-mail-client__toolbar) {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.communication-templates-preview--stale .communication-mail-client > :not(.communication-mail-client__toolbar) {
+  opacity: 0.45;
+}
+
 .communication-send-tab {
   display: flex;
   flex-direction: column;
