@@ -686,3 +686,11 @@ describe("healthCheckGuidance", () => {
     expect(healthCheckGuidance(checkRow("file_storage", "degraded"))).toBe(UNRECOGNISED_STATE_GUIDANCE);
   });
 });
+
+describe("healthCheckGuidance of the registration mail", () => {
+  it("has none of its own mail advice while the row is down, not degraded", () => {
+    const guidance = healthCheckGuidance(checkRow("registration_mail", "down"));
+
+    expect(guidance?.cause ?? "").not.toContain("registration emails");
+  });
+});

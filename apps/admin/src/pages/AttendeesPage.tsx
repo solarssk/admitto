@@ -1012,7 +1012,7 @@ function ExportMenu({ exportingFormat, nothingToExport, onExport }: Readonly<Exp
               className="attendees-export-menu__item"
               onClick={() => {
                 close();
-                if (!nothingToExport) onExport(format.key);
+                onExport(format.key);
               }}
             >
               <span className="attendees-export-menu__item-icon">

@@ -80,6 +80,8 @@ const quoted = (name: string): string => `“${name}”`;
 function dependentsWithAnswers(dependents: readonly EventCustomFieldDto[], fields: readonly EventCustomFieldDto[]): string {
   return joinWithAnd(
     dependents.map((field) => {
+      // A field that depends on another always has the condition; the empty text is for the type only.
+      /* v8 ignore next */
       const answer = field.rules?.show_when ? ` (for ${answerLabel(field.rules.show_when.value)})` : "";
       return `${quoted(fieldNameIn(field, fields))}${answer}`;
     }),

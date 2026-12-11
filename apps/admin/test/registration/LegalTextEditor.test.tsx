@@ -586,6 +586,29 @@ describe("LegalTextEditor: publishing", () => {
     expect(button("Publish")).toBeTruthy();
   });
 
+  it("says that it could not publish a text when the server fails, and leaves it a draft", async () => {
+    publishLegalDocument.mockRejectedValue(new Error("network down"));
+    renderEditor();
+    await textbox();
+
+    fireEvent.click(button("Publish"));
+
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith("Could not publish this text.", "error"));
+    expect(screen.getByText("Draft")).toBeTruthy();
+  });
+
+  it("says that it could not unpublish a text when the server fails, and leaves it published", async () => {
+    fetchLegalDocument.mockResolvedValue(stored({ published: true, published_at: "2026-10-20T10:00:00.000Z" }));
+    unpublishLegalDocument.mockRejectedValue(new Error("network down"));
+    renderEditor();
+    await textbox();
+
+    fireEvent.click(button("Unpublish"));
+
+    await waitFor(() => expect(addToast).toHaveBeenCalledWith("Could not unpublish this text.", "error"));
+    expect(button("Unpublish")).toBeTruthy();
+  });
+
   it("says that registration needs a text it cannot unpublish, and leaves it published", async () => {
     fetchLegalDocument.mockResolvedValue(stored({ published: true, published_at: "2026-10-20T10:00:00.000Z" }));
     unpublishLegalDocument.mockRejectedValue(new ApiError(409, "legal_document_in_use", "legal_document_in_use"));

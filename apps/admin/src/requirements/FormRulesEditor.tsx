@@ -139,6 +139,8 @@ function ConditionControls({
           disabled={disabled || controller?.type !== "select"}
           invalid={missingAnswer !== undefined}
           describedBy="cf-show-when-note"
+          // The answer box is shown only for a condition that names a field; the null is for the type only.
+          /* v8 ignore next */
           onChange={(value) => onChange({ ...draft, showWhen: draft.showWhen ? { field: draft.showWhen.field, value } : null })}
         />
       </div>

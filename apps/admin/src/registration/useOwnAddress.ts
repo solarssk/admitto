@@ -71,6 +71,8 @@ export function useOwnAddress({ eventId, saved, instanceHost, onChanged, onArchi
     const state = await run(() => saveCustomDomain(eventId, judged.domain), "Could not set the address.");
     setSaving(false);
     if (state === null) return;
+    // The server answers a saved state with the address that was sent; null is the removed address, which the box shows empty.
+    /* v8 ignore next */
     setTyped(state.custom_domain ?? "");
     addToast("Address set. Check it once IT has set it up.", "success");
     onChanged(state);

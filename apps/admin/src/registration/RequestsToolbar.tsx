@@ -72,6 +72,8 @@ export function RequestsToolbar({
             emptyLabel="No statuses found"
             value={status}
             options={requestStatusOptions(counts)}
+            // The select offers only known statuses; "all" is the answer to an id it never sends.
+            /* v8 ignore next */
             onChange={(id) => onStatusChange(id === "all" || isRequestStatus(id) ? id : "all")}
             panelMode="inline"
           />
@@ -85,6 +87,8 @@ export function RequestsToolbar({
             emptyLabel="No options found"
             value={age}
             options={REQUEST_AGE_SELECT_OPTIONS}
+            // The select offers only known ages; "any" is the answer to an id it never sends.
+            /* v8 ignore next */
             onChange={(id) => onAgeChange(isRequestAge(id) ? id : "any")}
             panelMode="inline"
           />

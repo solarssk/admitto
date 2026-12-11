@@ -89,7 +89,7 @@ function DateTimeInput({ field, value, disabled, onChange, eventTimeZone }: Read
           }}
         />
       </div>
-      {hint ? <span className="at-hint">{hint}</span> : null}
+      <span className="at-hint">{hint}</span>
     </fieldset>
   );
 }

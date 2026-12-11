@@ -462,6 +462,8 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
     });
   }, [editor, labelledBy, describedBy, editable]);
 
+  // The editor is created in the same render pass; null is the first draw only.
+  /* v8 ignore if */
   if (!editor) return null;
   const switcher = (
     <Segmented ariaLabel="Text view" className="legal-editor-views" disabled={mode === "busy" || (view === "html" && sourceState === "checking")} value={view} onChange={showView} options={VIEW_OPTIONS} />

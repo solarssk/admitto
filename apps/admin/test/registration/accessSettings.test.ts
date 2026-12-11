@@ -143,6 +143,12 @@ describe("technicalPatch: the access method, the identity provider and the restr
     });
   });
 
+  it("leaves out a restriction that is not complete when registration is being turned off, so that it always can be", () => {
+    const off = sso({ mode: null, sso_claim_name: "tid", sso_claim_values: "" });
+
+    expect(technicalPatch(off, sso({ mode: "approval" }))).toEqual({});
+  });
+
   it("sends null and an empty list to take the restriction away", () => {
     expect(technicalPatch(sso(), sso({ sso_claim_name: "tid", sso_claim_values: "aaa" }))).toEqual({ sso_claim_name: null, sso_claim_values: [] });
   });

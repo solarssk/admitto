@@ -112,3 +112,9 @@ describe("addressStatusLine: how the card words the state", () => {
     expect(addressStatusLine(address(), HOST)).toEqual({ tone: "neutral", title: "Not checked yet", detail: "The first check runs soon after you set the address." });
   });
 });
+
+describe("stoppedWarning without a result", () => {
+  it("says the last check failed when the check left no result to name", () => {
+    expect(stoppedWarning(address({ domain: "summit.acme.example", verified: true, status: "failing", check_result: null }))).toContain("stopped working: the last check failed.");
+  });
+});

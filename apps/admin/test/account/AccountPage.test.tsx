@@ -369,6 +369,16 @@ describe("AccountPage delayed loading", () => {
   });
 });
 
+describe("AccountPage: a password that has to be changed", () => {
+  it("says so at the top of the password card when the account is required to change it", async () => {
+    mockLoadedAccount({ ...baseAccount, must_change_password: true });
+
+    renderWithToast(<AccountPage />);
+
+    expect(await screen.findByText("You are required to change your password.")).toBeTruthy();
+  });
+});
+
 describe("AccountPage toasts", () => {
   /** Opens the "Two-factor authentication" card's header kebab menu and clicks its
    * "Reset everything" item (account-wide, not part of any one method's Manage popup - see

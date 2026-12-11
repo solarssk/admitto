@@ -588,6 +588,46 @@ describe("RegistrationLegalTab: copying from another event", () => {
   });
 });
 
+describe("RegistrationLegalTab: copying that does not finish", () => {
+  async function openCopy() {
+    fetchAdminEvents.mockResolvedValue([event, { id: "evt-2", title: "Autumn Gala", slug: "autumn", archived_at: null } as EventDto]);
+    fetchLegalDocuments.mockImplementation(async (eventId: string) =>
+      eventId === "evt-2"
+        ? answer([doc("event-terms", { title: "Terms" }), doc("consent-news", { title: "News" })])
+        : answer([privacy], [{ ref: "event-terms", kind: "event_terms", key: null }]),
+    );
+    fetchLegalDocument.mockImplementation(async (_event: string, ref: string) => withContent(doc(ref)));
+    renderTab();
+    await listLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Copy from another event" }));
+    const dialog = await screen.findByRole("dialog", { name: "Copy legal texts from another event" });
+    fireEvent.click(await within(dialog).findByRole("button", { name: /^Copy from, / }));
+    fireEvent.click(await screen.findByRole("button", { name: "Autumn Gala" }));
+    await within(dialog).findByRole("list", { name: "What will be copied" });
+    return dialog;
+  }
+
+  it("closes the dialog on Cancel and copies nothing", async () => {
+    const dialog = await openCopy();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog", { name: "Copy legal texts from another event" })).toBeNull();
+    expect(saveLegalDocument).not.toHaveBeenCalled();
+  });
+
+  it("reads the list again when the copy stops half way, so the texts that were copied show", async () => {
+    saveLegalDocument.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("stopped"));
+    const dialog = await openCopy();
+    const reads = fetchLegalDocuments.mock.calls.length;
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Copy texts" }));
+
+    await waitFor(() => expect(fetchLegalDocuments.mock.calls.length).toBeGreaterThan(reads));
+    expect(addToast).not.toHaveBeenCalledWith(expect.stringMatching(/^Copied/), "success");
+  });
+});
+
 describe("RegistrationLegalTab: what a row does", () => {
   const publishedNow = { published: true, published_at: "2026-10-20T10:00:00.000Z" };
   const terms = doc("event-terms", publishedNow);

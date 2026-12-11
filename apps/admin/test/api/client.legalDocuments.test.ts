@@ -141,6 +141,13 @@ describe("legal text calls (client)", () => {
     await expect(saveLegalDraft("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: null, base_revision: null })).rejects.not.toBeInstanceOf(LegalDraftConflictError);
   });
 
+  it("keeps a 409 whose answer is not JSON an ordinary error", async () => {
+    const response = { ok: false, status: 409, statusText: "Conflict", json: async () => Promise.reject(new Error("not json")), clone: () => response };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+
+    await expect(saveLegalDraft("evt-1", "privacy-notice", { title: "T", content_html: "<p>x</p>", base_content_at: null, base_revision: null })).rejects.not.toBeInstanceOf(LegalDraftConflictError);
+  });
+
   it("writes the copy as the page is left with keepalive, and never rejects", async () => {
     const fetchMock = vi.fn().mockRejectedValue(new Error("gone"));
     vi.stubGlobal("fetch", fetchMock);

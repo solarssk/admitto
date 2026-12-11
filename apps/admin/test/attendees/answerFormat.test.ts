@@ -87,6 +87,15 @@ describe("answerHint", () => {
   });
 });
 
+describe("a field with no type is a text field", () => {
+  const untyped = { label: "Field", rules: { example: "Alex" } } as AnswerField;
+
+  it("is hinted and noted like a text field", () => {
+    expect(answerHint(untyped)).toBe("For example Alex.");
+    expect(answerImportNote(untyped)).toBe("for example Alex");
+  });
+});
+
 describe("answerImportNote", () => {
   it("writes a date and a date and time the way the import reads them", () => {
     expect(answerImportNote(field("date"))).toBe("date as YYYY-MM-DD");

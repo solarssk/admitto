@@ -197,6 +197,8 @@ export function AccessWayInCard({
         message="If you choose another way and save, the event password is deleted. To use a password again, you must set a new one."
         confirmLabel="Remove"
         onConfirm={() => {
+          // The question is open only while a way in is being left (`leaving` is set).
+          /* v8 ignore next */
           if (leaving !== null) onMethodChange(leaving);
           setLeaving(null);
         }}

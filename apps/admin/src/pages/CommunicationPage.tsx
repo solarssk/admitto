@@ -1323,6 +1323,28 @@ function TestSendResultPreview({ status }: Readonly<{ status: TestSendStatus }>)
 /** What the focus of a Retry that worked goes to once the page is there: the tab that is open. */
 const COMMUNICATION_RETRY_FOCUS_TARGETS = ['[role="tab"][aria-selected="true"]'] as const;
 
+/**
+ * Inserts `token` (the caller's preferred markup - possibly a full `<mj-image>`/`<img>`
+ * element) at the CodeMirror body editor's cursor, falling back to `bareToken` (always just
+ * `{{name}}`) instead when the preferred markup can't safely go where the cursor actually is -
+ * see `resolveMjmlInsertion` for the MJML-specific hazards this guards against. Dispatching a
+ * transaction is itself synchronous and authoritative (CodeMirror has no stale-DOM/stale-
+ * closure gap the way reading a controlled `<textarea>`'s state used to), so repeated rapid
+ * clicks on the same chip each read the just-dispatched selection, not a stale one - the same
+ * regression `insertTokenIntoField` guards against for Subject.
+ */
+function insertTokenIntoBody(view: EditorView, token: string, bareToken: string) {
+  const value = view.state.doc.toString();
+  const { from, to } = view.state.selection.main;
+  const { start, end, insertion } = resolveMjmlInsertion(value, from, to, token, bareToken);
+
+  view.dispatch({
+    changes: { from: start, to: end, insert: insertion },
+    selection: { anchor: start + insertion.length },
+  });
+  view.focus();
+}
+
 /** Admin screen for event mail template editing, preview, test-send, and delivery log.
  *
  * One event, one page: a different `:eventId` is a fresh page (its own load, editor and send forms), never the previous
@@ -1678,6 +1700,8 @@ function CommunicationPageBody({
   const executeRevertSystemTemplate = useCallback(async () => {
     const scopeEventId = eventId;
     const row = templates.find((t) => t.id === activeKey);
+    // The revert button exists only for a system template that is open; the row is there.
+    /* v8 ignore if */
     if (!row || !isSystemTemplateName(row.name)) return;
     const name = row.name;
     const seq = ++deleteTemplateSeqRef.current;
@@ -1921,30 +1945,6 @@ function CommunicationPageBody({
     el.setSelectionRange(newCursorPos, newCursorPos);
     el.focus();
     setValue(newValue);
-  }
-
-  /**
-   * Inserts `token` (the caller's preferred markup - possibly a full `<mj-image>`/`<img>`
-   * element) at the CodeMirror body editor's cursor, falling back to `bareToken` (always just
-   * `{{name}}`) instead when the preferred markup can't safely go where the cursor actually is -
-   * see `resolveMjmlInsertion` for the MJML-specific hazards this guards against. Dispatching a
-   * transaction is itself synchronous and authoritative (CodeMirror has no stale-DOM/stale-
-   * closure gap the way reading a controlled `<textarea>`'s state used to), so repeated rapid
-   * clicks on the same chip each read the just-dispatched selection, not a stale one - the same
-   * regression `insertTokenIntoField` above guards against for Subject.
-   */
-  function insertTokenIntoBody(view: EditorView, token: string, bareToken: string) {
-    const value = view.state.doc.toString();
-    let { from: start, to: end } = view.state.selection.main;
-    let insertion = token;
-
-    ({ start, end, insertion } = resolveMjmlInsertion(value, start, end, token, bareToken));
-
-    view.dispatch({
-      changes: { from: start, to: end, insert: insertion },
-      selection: { anchor: start + insertion.length },
-    });
-    view.focus();
   }
 
   const insertPlaceholder = (name: string) => {

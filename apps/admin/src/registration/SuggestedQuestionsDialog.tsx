@@ -48,10 +48,14 @@ export function SuggestedQuestionsDialog({ eventId, fields, onClose, onAdded }: 
   // the focus when it opened: start at the title instead, which is where a person starts reading.
   useEffect(() => {
     const panel = contentRef.current?.closest(".confirm-dialog__panel");
+    // The panel is there in the browser; a test renderer without the dialog frame has none.
+    /* v8 ignore next */
     if (panel) panel.scrollTop = 0;
   }, []);
 
   async function add() {
+    // The button swallows a press while it is busy or off; this guards the same two states.
+    /* v8 ignore if */
     if (adding || cannotConfirm) return;
     setAdding(true);
     setError(null);

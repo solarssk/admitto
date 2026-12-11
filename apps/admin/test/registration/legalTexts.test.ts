@@ -219,3 +219,9 @@ describe("lockReason", () => {
     expect(lockReason({ ...fixed, document: null }, true)).toBeNull();
   });
 });
+
+describe("missingTextName of a consent without a key", () => {
+  it("names the consent with an empty key rather than failing", () => {
+    expect(missingTextName({ ref: "consent-", kind: "consent", key: null }, [])).toBe('Consent ""');
+  });
+});

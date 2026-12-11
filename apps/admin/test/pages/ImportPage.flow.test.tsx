@@ -241,6 +241,22 @@ describe("ImportPage upload → preview → commit flow", () => {
     }
   });
 
+  it("says there is nothing to import when no row of the file is valid", async () => {
+    fetchEventCustomFields.mockResolvedValue([]);
+    previewImport.mockResolvedValueOnce(
+      samplePreview({
+        parse: { validCount: 0, invalidRows: [{ rowIndex: 2, reason: "Email is missing" }], invalidCount: 1, warnings: [] },
+        summary: { toCreate: 0, toUpdate: 0, toSkip: 0, skipped: [] },
+      }),
+    );
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Validate file" })).toBeTruthy();
+    selectFile();
+    fireEvent.click(screen.getByRole("button", { name: "Validate file" }));
+
+    expect(await screen.findByText(/No valid rows to import/)).toBeTruthy();
+  });
+
   it("names the first column of the table of columns for what it is: the column name in the file", async () => {
     fetchEventCustomFields.mockResolvedValue([]);
     renderPage();

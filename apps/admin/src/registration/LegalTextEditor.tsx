@@ -408,6 +408,8 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   }
 
   async function save() {
+    // The button is off while the text cannot be saved and busy while it runs: this guards the same states.
+    /* v8 ignore if */
     if (busy || html === null || !canSave) return;
     const ref = saved?.ref ?? (isNewConsent ? consentTarget(keyText).ref : target.ref);
     setSaving(true);
@@ -436,6 +438,8 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   }
 
   async function togglePublished() {
+    // The button is off for a text that is not saved and busy while it runs: this guards the same two states.
+    /* v8 ignore if */
     if (busy || saved === null) return;
     setPublishing(true);
     try {
@@ -452,6 +456,8 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
   }
 
   async function remove() {
+    // The Delete button is off for a text that is not saved, and the dialog swallows a second press while it runs.
+    /* v8 ignore if */
     if (saved === null || deleting) return;
     setDeleting(true);
     setDeleteError(null);

@@ -259,3 +259,9 @@ describe("the question about the companion that copies one about the guest", () 
     expect(companionCopyOf(save({ rules: null })).rules).toBeNull();
   });
 });
+
+describe("fieldSaveOf a choice question without options", () => {
+  it("holds no options, not a missing list", () => {
+    expect(fieldSaveOf(field({ type: "select", options: null })).options).toEqual([]);
+  });
+});

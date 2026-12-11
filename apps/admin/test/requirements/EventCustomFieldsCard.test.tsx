@@ -1064,3 +1064,14 @@ describe("EventCustomFieldsCard: the icon and the condition of a question", { ti
     ).toBeTruthy();
   });
 });
+
+describe("EventCustomFieldsCard: other keys on the handle", () => {
+  it("moves nothing for a key that is not an arrow", () => {
+    renderCard([dietaryField]);
+    const before = rowNames();
+
+    fireEvent.keyDown(screen.getByRole("button", { name: `Move ${dietaryField.label}` }), { key: "a" });
+
+    expect(rowNames()).toEqual(before);
+  });
+});

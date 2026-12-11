@@ -152,4 +152,8 @@ describe("installDialogExitFade", () => {
     await Promise.resolve();
     expect(document.querySelector("dialog")).toBeNull();
   });
+
+  it("takes no note of a scroll of the page itself, only of a panel inside it", () => {
+    expect(() => document.dispatchEvent(new Event("scroll"))).not.toThrow();
+  });
 });

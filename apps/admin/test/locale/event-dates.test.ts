@@ -4,6 +4,7 @@ import {
   formatAdmissionDisplay,
   formatActorTime,
   formatEventDate,
+  formatEventDayMonth,
   formatWalletDatePreview,
   formatWalletDatePreviewShort,
   formatEventDateTime,
@@ -574,5 +575,17 @@ describe("early years, which Date.UTC would read as 19xx", () => {
     expect(formatCalendarMonth(50, 3)).toContain("50");
     expect(formatCalendarMonth(50, 3)).not.toContain("1950");
     setPreferredLocale(null);
+  });
+});
+
+describe("formatEventDayMonth", () => {
+  afterEach(() => setPreferredLocale(null));
+
+  it("writes the day and the month in the zone of the event, and in UTC when the zone is not known", () => {
+    setPreferredLocale("en-GB");
+    const nearMidnight = "2026-06-28T23:30:00.000Z";
+
+    expect(formatEventDayMonth(nearMidnight, "Europe/Warsaw")).toBe("29 Jun");
+    expect(formatEventDayMonth(nearMidnight)).toBe("28 Jun");
   });
 });

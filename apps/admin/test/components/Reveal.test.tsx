@@ -39,4 +39,16 @@ describe("Reveal", () => {
     rerender(<Reveal open={false}>Old text</Reveal>);
     expect(screen.getByText("Old text").hasAttribute("inert")).toBe(true);
   });
+
+  it("lets go of the slide once a block that came in has finished", () => {
+    const run = { onfinish: null as (() => void) | null, cancel: vi.fn() };
+    (HTMLElement.prototype as { animate?: unknown }).animate = vi.fn(() => run);
+    const { rerender } = render(<Reveal open={false}>Options</Reveal>);
+    rerender(<Reveal open>Options</Reveal>);
+
+    act(() => run.onfinish?.());
+
+    expect(run.cancel).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Options")).toBeTruthy();
+  });
 });

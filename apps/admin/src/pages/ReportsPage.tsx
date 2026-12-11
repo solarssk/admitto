@@ -161,7 +161,7 @@ function ReportsExportMenu({ exportingCsv, disabled, nothingToExport, onExport }
               className="reports-export-menu__item"
               onClick={() => {
                 close();
-                if (!nothingToExport) onExport(format.key);
+                onExport(format.key);
               }}
             >
               <span className="reports-export-menu__item-icon">

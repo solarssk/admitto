@@ -396,6 +396,17 @@ describe("EventCustomFieldModal: the condition", { timeout: 30_000 }, () => {
     expect(options.map((option) => option.getAttribute("aria-label"))).toEqual(["Choose an answer", "Standard", "Vegetarian", "Vegan"]);
   });
 
+  it("lists only the entry that clears the choice for a choice question that has no options", async () => {
+    const bare = answerField("bare", "Bare", "select", { options: null, show_on_form: true });
+    await openEditor(diet, { fields: [bare, diet] });
+    choose("Question, none selected", "Bare");
+    openSelect("Answer, none selected");
+
+    const options = within(screen.getByRole("list", { name: "Answer" })).getAllByRole("button");
+
+    expect(options.map((option) => option.getAttribute("aria-label"))).toEqual(["Choose an answer"]);
+  });
+
   it("opens with the condition the field has: the question and the answer chosen, and Save off", async () => {
     await openEditor(plate);
     expect(screen.getByRole("button", { name: "Question, Parking" })).toBeTruthy();

@@ -45,6 +45,8 @@ const quoted = (name: string): string => `“${name}”`;
 /** What a question of the set that depends on another is called in a sentence: the label of the field the event has under that key, and
  * when it has none yet, the label of the suggested question that will be added under it. */
 function controllerName(key: string, fields: readonly EventCustomFieldDto[]): string {
+  // A condition names a field of the event or of the set; the key is the last resort for the type only.
+  /* v8 ignore next */
   return fields.find((field) => field.source_field === key)?.label ?? SUGGESTED_EVENT_FIELDS.find((suggested) => suggested.source_field === key)?.label ?? key;
 }
 
@@ -59,6 +61,8 @@ function metaOf(suggested: SuggestedEventField, fields: readonly EventCustomFiel
 /** Why a question that depends on another field of the event cannot be added: that field is not what it needs to be. */
 function blockedNote(suggested: SuggestedEventField, fields: readonly EventCustomFieldDto[]): string {
   const condition = suggested.rules?.show_when;
+  // A question is blocked only for the condition it has; the empty note is for the type only.
+  /* v8 ignore next */
   return condition ? `It needs ${quoted(controllerName(condition.field, fields))} to be a Yes / No question on the registration form.` : "";
 }
 

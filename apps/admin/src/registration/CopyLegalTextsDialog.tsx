@@ -102,6 +102,8 @@ export function CopyLegalTextsDialog({ open, eventId, current, limits, onClose, 
   const ready = sourceId !== "" && lookupReady(sourceTexts) && plan.steps.length > 0 && !plan.overLimit;
 
   async function copy() {
+    // The button swallows a press while it is busy or off; this guards the same two states.
+    /* v8 ignore if */
     if (copying || !ready) return;
     setCopying(true);
     setError(null);

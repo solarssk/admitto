@@ -297,6 +297,53 @@ describe("LegalHtmlEditor: the toolbar", () => {
   });
 });
 
+describe("LegalHtmlEditor: the Heading, Link and Shift+Tab buttons and keys", () => {
+  it("takes the heading off the paragraph the caret is in when Heading is pressed again", () => {
+    const { onHtml } = renderEditor();
+
+    fireEvent.click(button("Heading"));
+
+    expect(lastHtml(onHtml)).toBe("<p>Title</p><p>Some words to work with.</p>");
+    expect(button("Heading").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("closes the link field when Link is pressed a second time", () => {
+    renderEditor();
+
+    fireEvent.click(button("Link"));
+    expect(screen.getByRole("textbox", { name: "Link address" })).toBeTruthy();
+    fireEvent.click(button("Link"));
+
+    expect(screen.queryByRole("textbox", { name: "Link address" })).toBeNull();
+  });
+
+  it("starts a new list item with Enter at the end of one", () => {
+    const { onHtml } = renderEditor({ html: "<ul><li><p>One</p></li></ul>" });
+    act(() => {
+      tiptap().commands.focus("end");
+    });
+
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Text" }), { key: "Enter" });
+
+    expect((lastHtml(onHtml).match(/<li>/g) ?? []).length).toBe(2);
+  });
+
+  it("lifts a list item out of its list with Shift+Tab, and leaves plain Tab to the page", () => {
+    const { onHtml } = renderEditor({ html: "<ul><li><p>One</p></li></ul>" });
+    const surface = screen.getByRole("textbox", { name: "Text" });
+    act(() => {
+      tiptap().commands.focus("end");
+    });
+
+    const before = onHtml.mock.calls.length;
+    fireEvent.keyDown(surface, { key: "Tab" });
+    expect(onHtml.mock.calls.length).toBe(before);
+    fireEvent.keyDown(surface, { key: "Tab", shiftKey: true });
+
+    expect(lastHtml(onHtml)).toBe("<p>One</p>");
+  });
+});
+
 describe("LegalHtmlEditor: the link field", () => {
   it("opens under the toolbar with the focus in it, and closes with Escape and the focus back in the text", async () => {
     renderEditor();

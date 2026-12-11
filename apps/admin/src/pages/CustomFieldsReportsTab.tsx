@@ -197,6 +197,8 @@ function CustomFieldCard({
  * categories of a select or boolean field other than "Not answered". */
 function answeredCount(field: CustomFieldReport): number {
   if (field.response_rate) return field.response_rate.answered;
+  // A field that has no response rate has its distribution; the empty list is for the type only.
+  /* v8 ignore next */
   return (field.distribution ?? [])
     .filter((row) => row.key !== CUSTOM_FIELD_NOT_ANSWERED_KEY)
     .reduce((sum, row) => sum + row.count, 0);

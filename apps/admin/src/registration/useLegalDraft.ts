@@ -102,6 +102,8 @@ export function useLegalDraft({ eventId, textRef, enabled, title, html, dirty, b
         setOffer(draft);
       })
       .catch(() => {
+        // A lookup that was aborted by leaving or by another one answers nothing.
+        /* v8 ignore if */
         if (controller.signal.aborted) return;
         setLookup("failed");
         setStatus("failed");

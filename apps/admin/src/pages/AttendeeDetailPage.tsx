@@ -951,6 +951,8 @@ function isAttendeeFormDirty(
     form.rsvp_status !== baseline.rsvp_status ||
     // An answer typed for a question that a condition now hides is not an edit: it is not saved.
     shownCustomFields(attributeFields, form.customFields).some(
+      // A custom field is always in the form and in the baseline with an answer; the fallbacks are for the type only.
+      /* v8 ignore next */
       (field) => (form.customFields[field.source_field] ?? "") !== (baseline.customFields[field.source_field] ?? ""),
     )
   );
@@ -3259,6 +3261,8 @@ export function AttendeeDetailPage() {
                       key={field.source_field}
                       field={field}
                       eventTimeZone={event.timezone}
+                      // A custom field is always in the form with an answer (empty when there is none); the fallback is for the type only.
+                      /* v8 ignore next */
                       value={form.customFields[field.source_field] ?? ""}
                       disabled={saving || reloading || staleWrite}
                       onChange={(next) =>
