@@ -555,6 +555,20 @@ export function TemplateEditorCard({
           anchor={view.mode === "write" ? ".mail-write__surface" : ".cm-editor"}
         >
           <div className="communication-editor-fieldset">
+            {/* The same row above either editor, so Insert variable stays where it is when the view is switched: what this is
+                on the left, the button at the right end. A contenteditable div is not a labelable element, so the editors are
+                named by their aria-label and not by a <label for>. */}
+            <div className="communication-code-bar">
+              <span className="communication-code-bar__text">
+                <span className="at-label">{view.mode === "write" ? "Visual editor" : "MJML source"}</span>
+                {view.mode === "mjml" && (
+                  <span className="at-hint communication-code-bar__tip">
+                    Type <code>{"{{"}</code> for variables, or use Insert variable.
+                  </span>
+                )}
+              </span>
+              <div className="communication-code-bar__end">{insertMenu}</div>
+            </div>
             {view.mode === "write" ? (
               <MailWriteEditor
                 // A fresh editor, and with it a fresh undo history, for every template (see the key of the MJML editor).
@@ -567,22 +581,10 @@ export function TemplateEditorCard({
                 ariaLabel="Mail body"
                 imagePlaceholders={imagePlaceholders}
                 imagePreviews={imagePreviews}
-                barEnd={insertMenu}
                 onWork={() => setActiveField("body")}
               />
             ) : (
               <div className="communication-code-field">
-                {/* The row above the editor, as in Write: what this is, and Insert variable. A contenteditable div is not
-                    a labelable element, so the editor is named by its aria-label, below, and not by a <label for>. */}
-                <div className="communication-code-bar">
-                  <span className="communication-code-bar__text">
-                    <span className="at-label">MJML source</span>
-                    <span className="at-hint communication-code-bar__tip">
-                      Type <code>{"{{"}</code> for variables, or use Insert variable.
-                    </span>
-                  </span>
-                  <div className="communication-code-bar__end">{insertMenu}</div>
-                </div>
                 {/* No `<fieldset disabled>` around this field: it would only reach native form controls,
                     and CodeMirror's contenteditable root isn't one, so the archived/missing-snapshot
                     states below are wired explicitly instead - while the same fieldset would also

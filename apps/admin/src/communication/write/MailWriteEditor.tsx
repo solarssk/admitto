@@ -44,7 +44,7 @@ export interface MailWriteEditorProps {
   imagePlaceholders: readonly string[];
   imagePreviews: Readonly<Record<string, string>>;
   /** What stands at the right end of the toolbar row: the Insert variable button. */
-  barEnd: ReactNode;
+  barEnd?: ReactNode;
   /** The person started working in the body (the page then inserts variables here, not into the Subject). */
   onWork: () => void;
 }
@@ -85,7 +85,7 @@ function MailToolbar({
   onAdd: (kind: MailBlockKind) => void;
   onWork: () => void;
   onAddress: (field: HTMLInputElement) => void;
-  end: ReactNode;
+  end?: ReactNode;
 }>) {
   const [linkOpen, setLinkOpen] = useState(false);
   const active = useEditorState({
@@ -152,7 +152,7 @@ function MailToolbar({
         </ToolGroup>
         {/* Not a part of the toolbar: it is where the person works that decides what it fills, and a button here that took the focus would move that to the body.
             It stands at the right end of the row of buttons, or alone at the right end of the next row when that is full. */}
-        <div className="mail-write__end">{end}</div>
+        {end && <div className="mail-write__end">{end}</div>}
       </div>
       <Reveal open={linkOpen && !disabled}>
         {linkOpen && !disabled && (

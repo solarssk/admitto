@@ -103,6 +103,14 @@
     margin-left: 0;
   }
 
+  /* New template is as wide as the pencil: a square with its icon in the middle, and nothing left over at its right. */
+  .communication-template-picker__actions > :last-child .at-btn,
+  .communication-template-picker__actions > .at-btn:last-child {
+    width: var(--control-h);
+    padding: 0;
+    gap: 0;
+  }
+
   .communication-template-picker__new-label {
     position: absolute;
     width: 1px;
@@ -492,11 +500,10 @@
 
 .communication-code-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  min-height: var(--control-h);
+  gap: var(--space-4);
+  height: var(--control-h);
 }
 
 /* The hint takes what the button leaves and wraps inside it, so Insert variable stays at the right end of the same row as in
@@ -507,6 +514,14 @@
   align-items: baseline;
   gap: var(--space-3);
   min-width: 0;
+}
+
+/* One line, so the row is as tall in MJML as in Visual and Insert variable does not move when the view is switched. */
+.communication-code-bar__text > .at-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .communication-code-bar__end {

@@ -746,12 +746,12 @@ describe("CommunicationPage template card layout", () => {
     const view = await renderAndGetBodyField();
 
     const body = view.dom.closest(".communication-code-field") as HTMLElement;
-    const [bar, editor, ...rest] = [...body.children];
+    const bar = body.previousElementSibling as HTMLElement;
     expect(bar.className).toBe("communication-code-bar");
     expect(bar.querySelector(".at-label")?.textContent).toBe("MJML source");
     expect(bar.querySelector(".at-hint")?.textContent).toBe("Type {{ for variables, or use Insert variable.");
-    expect(editor.contains(view.dom)).toBe(true);
-    expect(rest).toHaveLength(0);
+    expect(body.contains(view.dom)).toBe(true);
+    expect(body.children).toHaveLength(1);
     // The stack spaces the two blocks (settings-card-stack: a column with a --space-3 gap), so neither writes a margin of its own.
     const stack = screen.getByLabelText("Subject").closest(".settings-card-stack") as HTMLElement;
     expect(stack).not.toBeNull();
