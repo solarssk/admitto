@@ -957,7 +957,8 @@ function TemplatePickerBar({
             {(guard) => (
               <Button
                 variant="secondary"
-                icon={<i className="ti ti-plus" aria-hidden="true" />}
+                icon={<i className="ti ti-file-plus" aria-hidden="true" />}
+                title="New template"
                 onClick={() => requestDirtyProtectedAction({ kind: "create" })}
                 {...guard}
               >

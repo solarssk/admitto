@@ -47,7 +47,7 @@ beforeAll(() => {
 const READABLE = frame([textBlock("Hello {{first_name}}"), buttonBlock("View ticket")].join("\n"));
 /** Write refuses it: `<mj-spacer>` is not one of its blocks. */
 const UNREADABLE = frame([textBlock("Hello {{first_name}}"), "        <mj-spacer />"].join("\n"));
-const REASON = "Write cannot show this template: <mj-spacer> is not supported";
+const REASON = "The visual editor cannot show this template: <mj-spacer> is not supported";
 const NOTE = `${REASON}. It stays editable as MJML, and nothing is lost.`;
 
 function template(body: string, overrides: Record<string, unknown> = {}) {
@@ -88,7 +88,7 @@ function renderPage() {
 /** The two ways to the body: the Write view's text, or the MJML source. */
 const writeBox = () => screen.queryByRole("textbox", { name: "Mail body" });
 const mjmlBox = () => screen.queryByLabelText("MJML body");
-const viewOption = (name: "Write" | "MJML") => screen.getByRole("radio", { name }) as HTMLButtonElement;
+const viewOption = (name: "Write" | "MJML") => screen.getByRole("radio", { name: name === "Write" ? "Visual" : name }) as HTMLButtonElement;
 const saveButton = () => screen.getByRole("button", { name: /^Save/ });
 
 /** Opens the page with `body` as the ticket template and waits for the card's body field, whichever view it is in. */
@@ -139,7 +139,7 @@ describe("which view a template opens in", () => {
     expect(viewOption("Write").getAttribute("aria-checked")).toBe("true");
     expect(viewOption("MJML").getAttribute("aria-checked")).toBe("false");
     expect(viewOption("Write").disabled).toBe(false);
-    expect(screen.queryByText(/Write cannot show this template/)).toBeNull();
+    expect(screen.queryByText(/The visual editor cannot show this template/)).toBeNull();
 
     fireEvent.click(viewOption("MJML"));
 

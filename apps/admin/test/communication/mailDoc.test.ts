@@ -260,9 +260,9 @@ describe("what Write refuses, and why", () => {
     ["markup in a button", frame("        <mj-button><b>x</b></mj-button>"), "<mj-button> contains markup"],
     ["content in an image", frame("        <mj-image>x</mj-image>"), "<mj-image> has content"],
     ["content in a divider", frame("        <mj-divider><b>x</b></mj-divider>"), "<mj-divider> has content"],
-    ["bold written around a link, which Write would write the other way round", frame('        <mj-text><b><a href="#">x</a></b></mj-text>'), "Write would change <mj-text>"],
-    ["bold inside bold", frame("        <mj-text><b><b>x</b></b></mj-text>"), "Write would change <mj-text>"],
-    ["bold written in two pieces, which Write would write as one", frame("        <mj-text><b>a</b><b>b</b></mj-text>"), "Write would change <mj-text>"],
+    ["bold written around a link, which Write would write the other way round", frame('        <mj-text><b><a href="#">x</a></b></mj-text>'), "The visual editor would change <mj-text>"],
+    ["bold inside bold", frame("        <mj-text><b><b>x</b></b></mj-text>"), "The visual editor would change <mj-text>"],
+    ["bold written in two pieces, which Write would write as one", frame("        <mj-text><b>a</b><b>b</b></mj-text>"), "The visual editor would change <mj-text>"],
     ["a tag that is never closed", "<mjml><mj-head", "there is no <mj-body>"],
   ];
 
@@ -272,7 +272,7 @@ describe("what Write refuses, and why", () => {
 
   it("names the element it would change and nothing of what is in it (its text, its attribute values)", () => {
     const src = frame('        <mj-text align="alex@example.com"><b><b>Write to alex@example.com</b></b></mj-text>');
-    expect(reasonOf(src)).toBe("Write would change <mj-text>");
+    expect(reasonOf(src)).toBe("The visual editor would change <mj-text>");
   });
 
   // To an HTML parser `<alex@example.com>` is a tag and `alex@example.com="x"` an attribute, and neither is repeated in a reason.

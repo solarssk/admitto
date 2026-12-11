@@ -459,7 +459,7 @@ export function TemplateEditorCard({
 
   // Write opens a template only when it can write it back unchanged; otherwise the MJML is the one view, and the switch says why.
   const parsed = useMemo(() => parseMailMjml(body), [body]);
-  const writeRefusal = parsed.ok ? undefined : `Write cannot show this template: ${parsed.reason}`;
+  const writeRefusal = parsed.ok ? undefined : `The visual editor cannot show this template: ${parsed.reason}`;
   // The person's choice (the switch, or typing in the MJML) holds the view: a source that turns readable as it is typed must not
   // swap the editor under the caret.
   const wantsWrite = viewChoice !== "mjml";
@@ -467,7 +467,7 @@ export function TemplateEditorCard({
   // The note speaks of the template as it is stored. `parsed` changes at every key typed in the source, and a note that followed it
   // would come and go under the caret and move the editor; the stored body changes only when the template opens or is saved.
   const storedParsed = useMemo(() => parseMailMjml(savedBody), [savedBody]);
-  const storedRefusal = storedParsed.ok ? undefined : `Write cannot show this template: ${storedParsed.reason}`;
+  const storedRefusal = storedParsed.ok ? undefined : `The visual editor cannot show this template: ${storedParsed.reason}`;
   const showNote = storedRefusal !== undefined && view.mode === "mjml";
 
   const writeRef = useRef<MailWriteHandle>(null);
@@ -513,7 +513,7 @@ export function TemplateEditorCard({
           value={view.mode}
           onChange={setViewChoice}
           options={[
-            { value: "write", label: "Write", disabled: !parsed.ok, tooltip: writeRefusal },
+            { value: "write", label: "Visual", disabled: !parsed.ok, tooltip: writeRefusal },
             { value: "mjml", label: "MJML" },
           ]}
         />
