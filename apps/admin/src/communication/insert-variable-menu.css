@@ -23,6 +23,15 @@
   box-shadow: var(--shadow-lg);
 }
 
+/* On a phone the list is a smaller sheet: no wider than the screen less a margin, and no taller than 60% of it, so what it was
+   opened from stays in sight. */
+@media (max-width: 720px) {
+  .insert-variable__panel {
+    width: min(340px, calc(100vw - 32px));
+    max-height: min(60vh, 420px);
+  }
+}
+
 /* The padding is on the sticky parts, not on the panel: a sticky box sticks to the edge of the scroll area, so
    padding on the panel would scroll away above it and let the list show through. */
 .insert-variable__search {

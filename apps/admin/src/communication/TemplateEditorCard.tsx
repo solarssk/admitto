@@ -560,7 +560,7 @@ export function TemplateEditorCard({
                 named by their aria-label and not by a <label for>. */}
             <div className="communication-code-bar">
               <span className="communication-code-bar__text">
-                <span className="at-label">{view.mode === "write" ? "Visual editor" : "MJML source"}</span>
+                <span key={view.mode} className="at-label">{view.mode === "write" ? "Visual editor" : "MJML source"}</span>
                 {view.mode === "mjml" && (
                   <span className="at-hint communication-code-bar__tip">
                     Type <code>{"{{"}</code> for variables, or use Insert variable.
@@ -569,76 +569,79 @@ export function TemplateEditorCard({
               </span>
               <div className="communication-code-bar__end">{insertMenu}</div>
             </div>
-            {view.mode === "write" ? (
-              <MailWriteEditor
-                // A fresh editor, and with it a fresh undo history, for every template (see the key of the MJML editor).
-                key={activeKey}
-                ref={writeRef}
-                body={body}
-                doc={view.doc}
-                onChange={setBody}
-                readOnly={archived || editorSnapshotMissing}
-                ariaLabel="Mail body"
-                imagePlaceholders={imagePlaceholders}
-                imagePreviews={imagePreviews}
-                onWork={() => setActiveField("body")}
-              />
-            ) : (
-              <div className="communication-code-field">
-                {/* No `<fieldset disabled>` around this field: it would only reach native form controls,
-                    and CodeMirror's contenteditable root isn't one, so the archived/missing-snapshot
-                    states below are wired explicitly instead - while the same fieldset would also
-                    disable the inputs of the editor's own search panel. An archived event's body stays
-                    focusable and read-only (`readOnly`, not `editable={false}`), so its text can be
-                    selected and copied and Ctrl/Cmd+F opens that search - the editor only draws the
-                    lines in view, so the browser's find cannot see the rest. */}
-                <CodeMirror
-                  // Forces a fresh EditorView (and with it, a fresh undo history) whenever the admin
-                  // switches to a different template - @uiw/react-codemirror
-                  // otherwise keeps the SAME instance across a controlled `value` swap (it applies the
-                  // new value as just another transaction, same as any edit), so Ctrl+Z right after
-                  // switching templates could undo straight through into the PREVIOUS template's body -
-                  // which could then get saved over the one actually being edited (real bot-review find).
-                  // A switch to a DIFFERENT event doesn't need event.id here too, even though activeKey
-                  // alone can stay unchanged across one (e.g. both events fall back to the same default
-                  // virtual-ticket template): CommunicationPage is keyed by its event, so every eventId
-                  // change replaces this entire subtree, which already forces a fresh CodeMirror mount
-                  // with a blank undo history - proven by
-                  // "resets the body editor's undo history on an event switch" in
-                  // CommunicationPage.placeholders.test.tsx, which passes with or without event.id in
-                  // this key (verified both ways; a second bot-review report of this same finding is a
-                  // false positive for that reason).
+            {/* The editor fades in when the view is switched (the row above it stays), so the switch reads as one move. */}
+            <div key={view.mode} className="communication-editor-swap">
+              {view.mode === "write" ? (
+                <MailWriteEditor
+                  // A fresh editor, and with it a fresh undo history, for every template (see the key of the MJML editor).
                   key={activeKey}
-                  ref={bodyRef}
-                  className={[
-                    "communication-code-editor",
-                    (archived || editorSnapshotMissing) && "communication-code-editor--disabled",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  value={body}
-                  // Height comes from CSS (.communication-code-editor .cm-editor), not this prop -
-                  // it's drag-resizable there (`resize: vertical`), which a prop-set fixed height
-                  // would fight against.
-                  theme="light"
-                  // Turns off basicSetup's own autocompletion instance, which would source
-                  // suggestions from @codemirror/lang-html's language data - built for standard HTML
-                  // tags/attributes, not MJML's custom <mj-*> elements, so wrong/noisy here.
-                  // createPlaceholderAutocomplete (in bodyExtensions above) brings autocompletion back
-                  // as its own separate instance, scoped to only ever suggest {{placeholder}} tokens.
-                  basicSetup={CODE_EDITOR_BASIC_SETUP}
-                  extensions={bodyExtensions}
-                  editable={!editorSnapshotMissing}
-                  readOnly={archived}
-                  indentWithTab={false}
-                  onChange={(value) => {
-                    setViewChoice((current) => current ?? "mjml");
-                    setBody(value);
-                  }}
-                  onFocus={() => setActiveField("body")}
+                  ref={writeRef}
+                  body={body}
+                  doc={view.doc}
+                  onChange={setBody}
+                  readOnly={archived || editorSnapshotMissing}
+                  ariaLabel="Mail body"
+                  imagePlaceholders={imagePlaceholders}
+                  imagePreviews={imagePreviews}
+                  onWork={() => setActiveField("body")}
                 />
-              </div>
-            )}
+              ) : (
+                <div className="communication-code-field">
+                  {/* No `<fieldset disabled>` around this field: it would only reach native form controls,
+                      and CodeMirror's contenteditable root isn't one, so the archived/missing-snapshot
+                      states below are wired explicitly instead - while the same fieldset would also
+                      disable the inputs of the editor's own search panel. An archived event's body stays
+                      focusable and read-only (`readOnly`, not `editable={false}`), so its text can be
+                      selected and copied and Ctrl/Cmd+F opens that search - the editor only draws the
+                      lines in view, so the browser's find cannot see the rest. */}
+                  <CodeMirror
+                    // Forces a fresh EditorView (and with it, a fresh undo history) whenever the admin
+                    // switches to a different template - @uiw/react-codemirror
+                    // otherwise keeps the SAME instance across a controlled `value` swap (it applies the
+                    // new value as just another transaction, same as any edit), so Ctrl+Z right after
+                    // switching templates could undo straight through into the PREVIOUS template's body -
+                    // which could then get saved over the one actually being edited (real bot-review find).
+                    // A switch to a DIFFERENT event doesn't need event.id here too, even though activeKey
+                    // alone can stay unchanged across one (e.g. both events fall back to the same default
+                    // virtual-ticket template): CommunicationPage is keyed by its event, so every eventId
+                    // change replaces this entire subtree, which already forces a fresh CodeMirror mount
+                    // with a blank undo history - proven by
+                    // "resets the body editor's undo history on an event switch" in
+                    // CommunicationPage.placeholders.test.tsx, which passes with or without event.id in
+                    // this key (verified both ways; a second bot-review report of this same finding is a
+                    // false positive for that reason).
+                    key={activeKey}
+                    ref={bodyRef}
+                    className={[
+                      "communication-code-editor",
+                      (archived || editorSnapshotMissing) && "communication-code-editor--disabled",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    value={body}
+                    // Height comes from CSS (.communication-code-editor .cm-editor), not this prop -
+                    // it's drag-resizable there (`resize: vertical`), which a prop-set fixed height
+                    // would fight against.
+                    theme="light"
+                    // Turns off basicSetup's own autocompletion instance, which would source
+                    // suggestions from @codemirror/lang-html's language data - built for standard HTML
+                    // tags/attributes, not MJML's custom <mj-*> elements, so wrong/noisy here.
+                    // createPlaceholderAutocomplete (in bodyExtensions above) brings autocompletion back
+                    // as its own separate instance, scoped to only ever suggest {{placeholder}} tokens.
+                    basicSetup={CODE_EDITOR_BASIC_SETUP}
+                    extensions={bodyExtensions}
+                    editable={!editorSnapshotMissing}
+                    readOnly={archived}
+                    indentWithTab={false}
+                    onChange={(value) => {
+                      setViewChoice((current) => current ?? "mjml");
+                      setBody(value);
+                    }}
+                    onFocus={() => setActiveField("body")}
+                  />
+                </div>
+              )}
+            </div>
           </div>
         </Tooltip>
       </div>

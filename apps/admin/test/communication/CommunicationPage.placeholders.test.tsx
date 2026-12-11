@@ -746,7 +746,7 @@ describe("CommunicationPage template card layout", () => {
     const view = await renderAndGetBodyField();
 
     const body = view.dom.closest(".communication-code-field") as HTMLElement;
-    const bar = body.previousElementSibling as HTMLElement;
+    const bar = (body.closest(".communication-editor-swap") as HTMLElement).previousElementSibling as HTMLElement;
     expect(bar.className).toBe("communication-code-bar");
     expect(bar.querySelector(".at-label")?.textContent).toBe("MJML source");
     expect(bar.querySelector(".at-hint")?.textContent).toBe("Type {{ for variables, or use Insert variable.");

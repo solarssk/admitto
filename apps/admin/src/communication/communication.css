@@ -48,6 +48,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .communication-editor-swap,
+  .communication-code-bar__text > .at-label,
   .communication-template-picker__meta,
   .communication-template-picker > .at-badge {
     animation: communication-fade-in var(--dur) var(--ease-out);
