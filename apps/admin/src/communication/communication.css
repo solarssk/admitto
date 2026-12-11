@@ -1266,26 +1266,9 @@
   color: var(--text-secondary);
 }
 
-/* The title and its three actions (Clear filters, Export log, Live/Paused) share one row at any width: under 480px the actions
-   keep just their icons (the words stay for a screen reader), and the search and Filters of the toolbar below stay on one row too. */
+/* The search and Filters of the toolbar stay on one row on a phone. The title and the three actions of the card header share one row
+   with their icons only (card-actions-icons.css). */
 @media (max-width: 480px) {
-  /* The label of a button that can be busy keeps room for its busy words too (.at-btn__label), so that one is hidden as a whole. */
-  .communication-delivery-header .at-card__actions .communication-log-action,
-  .communication-delivery-header .at-card__actions .at-btn__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .communication-delivery-header .at-card__actions .at-btn {
-    width: var(--control-h-sm);
-    padding: 0;
-    gap: 0;
-  }
-
   .communication-toolbar {
     flex-wrap: nowrap;
   }

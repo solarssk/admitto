@@ -1,0 +1,29 @@
+/* The actions in the header of a card, on a phone: they stay in one row at the right of the title and keep only their icons (the words stay
+   for a screen reader, and each button carries the same words as its `title`). A card opts in with `className="card-actions-icons"`; a button
+   without an icon keeps its words. Above 480px the card's own header rules apply (a header too narrow for its title and buttons wraps). */
+@media (max-width: 480px) {
+  .card-actions-icons .at-card__header {
+    flex-wrap: nowrap;
+  }
+
+  .card-actions-icons .at-card__actions {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  .card-actions-icons .at-card__actions .at-btn:has(> .at-btn__icon) {
+    width: var(--control-h-sm);
+    padding: 0;
+    gap: 0;
+  }
+
+  /* The label of a button that can be busy keeps room for its busy words too (.at-btn__label), so the whole label is hidden. */
+  .card-actions-icons .at-card__actions .at-btn:has(> .at-btn__icon) > span:not(.at-btn__icon) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

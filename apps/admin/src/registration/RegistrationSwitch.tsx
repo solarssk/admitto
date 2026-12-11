@@ -264,9 +264,6 @@ function MoreItems({
       {status.kind === "open" && (
         <MoreActionsMenuItem icon="player-pause" label="Turn registration off" hint="Guests can no longer open the form" disabled={archived} tooltip={archivedTip} onClick={run(() => reg.request(null))} />
       )}
-      {status.kind === "not_ready" && (
-        <MoreActionsMenuItem icon="player-play" label="Turn registration on" hint="Finish the Checklist first" disabled tooltip={archivedTip ?? stepsOpen(status.open)} onClick={run(onGoToChecklist)} />
-      )}
       {status.kind !== "open" && <MoreActionsMenuItem icon="copy" label="Copy link" hint="Works once registration is on" disabled tooltip={reason} onClick={run(onCopy)} />}
       {!onChecklist && (status.kind === "open" || status.kind === "closed") && (
         <MoreActionsMenuItem icon="list-check" label="See the Checklist" hint="What is set up and what is not" onClick={run(onGoToChecklist)} />

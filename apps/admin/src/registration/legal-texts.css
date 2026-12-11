@@ -9,7 +9,7 @@
 
 /* The title and the button share one line on a phone as long as they fit. The header has a fixed height, so it may grow, and only a
    screen too narrow for both wraps the button under the title (and the button then takes the line, instead of hanging out of the card). */
-@media (max-width: 640px) {
+@media (min-width: 481px) and (max-width: 640px) {
   .legal-texts-card .at-card__header {
     flex-wrap: wrap;
     height: auto;

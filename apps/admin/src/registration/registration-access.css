@@ -328,20 +328,19 @@ span.access-check__remedy {
   color: var(--status-info-fg);
 }
 
-/* On a narrow screen the button goes under the sentence, so the sentence keeps its width. */
+/* The button says "Open" on a phone, so that it stays at the right, in the row of its sentence, which keeps the rest of the width. The whole
+   name stays in the link's aria-label, and the long label is the one that is not drawn. */
+.access-check__action-short {
+  display: none;
+}
+
 @media (max-width: 640px) {
-  .access-check--step {
-    flex-wrap: wrap;
+  .access-check__action-full {
+    display: none;
   }
 
-  .access-check--step .overview-check__body {
-    flex-basis: calc(100% - var(--space-7));
-  }
-
-  .access-check__aside {
-    flex-basis: 100%;
-    margin-left: 0;
-    align-self: flex-start;
+  .access-check__action-short {
+    display: inline;
   }
 }
 

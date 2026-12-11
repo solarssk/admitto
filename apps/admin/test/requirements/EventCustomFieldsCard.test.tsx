@@ -662,9 +662,10 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
           const plate: EventCustomFieldDto = { ...dietaryField, id: "field-plate", source_field: "plate", label: "Plate number", description: null, rules: { show_when: { field: "parking", value: true } } };
           renderWithToast(<Host initial={[parkingField, plate, shirtField]} />);
 
-          // The only question under "Needs parking": there is no other place for it, so there is nothing to drag.
-          drag("Plate number", 60, 300);
-
+          // The only question under "Needs parking": there is no other place for it, so it has no handle to suggest a drag.
+          expect(screen.queryByRole("button", { name: "Move Plate number" })).toBeNull();
+          expect(screen.getByRole("button", { name: "Move Needs parking" })).toBeTruthy();
+          expect(screen.getByRole("button", { name: "Move Shirt size" })).toBeTruthy();
           expect(reorderEventCustomFields).not.toHaveBeenCalled();
           expect(rowNames()).toEqual(["Needs parking", "Plate number", "Shirt size"]);
         } finally {
@@ -1067,7 +1068,7 @@ describe("EventCustomFieldsCard: the icon and the condition of a question", { ti
 
 describe("EventCustomFieldsCard: other keys on the handle", () => {
   it("moves nothing for a key that is not an arrow", () => {
-    renderCard([dietaryField]);
+    renderCard([dietaryField, shirtField]);
     const before = rowNames();
 
     fireEvent.keyDown(screen.getByRole("button", { name: `Move ${dietaryField.label}` }), { key: "a" });

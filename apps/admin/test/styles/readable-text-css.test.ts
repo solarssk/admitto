@@ -35,7 +35,7 @@ function parse(css: string): Rule[] {
     } else if (ch === "}") {
       const head = open.pop() ?? "";
       if (!head.startsWith("@")) {
-        const media = open.find((p) => p.startsWith("@media")) ?? null;
+        const media = open.find((p) => p.startsWith("@media") || p.startsWith("@container")) ?? null;
         rules.push({ media, selector: head.replaceAll(/\s+/g, " "), body: css.slice(bodyStart, i) });
       }
       prelude = "";
@@ -385,16 +385,31 @@ describe("the Registration page's suggested questions: the card header, the wind
   const requirements = parse(read("apps/admin/src/requirements/requirements.css"));
   const suggested = parse(read("apps/admin/src/registration/suggested-questions.css"));
 
-  it("lets the header of the card grow on a phone, with the title first and the two buttons under it, instead of a button hanging out of the card", () => {
-    const header = bodyOf(requirements, ".requirements-section--registration .at-card__header", "@media (max-width: 640px)");
+  it("lets the header of the card grow on a wide phone, with the title first and the two buttons under it, instead of a button hanging out of the card", () => {
+    const media = "@media (min-width: 481px) and (max-width: 640px)";
+    const header = bodyOf(requirements, ".requirements-section--registration .at-card__header", media);
     expect(sets(header, "flex-wrap", "wrap")).toBe(true);
     expect(sets(header, "height", "auto")).toBe(true);
-    expect(sets(bodyOf(requirements, ".requirements-section--registration .at-card__actions", "@media (max-width: 640px)"), "flex-wrap", "wrap")).toBe(true);
+    expect(sets(bodyOf(requirements, ".requirements-section--registration .at-card__actions", media), "flex-wrap", "wrap")).toBe(true);
   });
 
-  it("gives the two buttons of the header a line each, as wide as the card, from 480px down, as on the Legal tab", () => {
-    expect(sets(bodyOf(requirements, ".requirements-section--registration .at-card__actions > *", "@media (max-width: 480px)"), "flex", "1 1 100%")).toBe(true);
-    expect(sets(bodyOf(requirements, ".requirements-section--registration .at-card__actions .at-btn", "@media (max-width: 480px)"), "width", "100%")).toBe(true);
+  it("keeps the two buttons of the header in the row of the title with only their icons from 480px down (the one standard of a card header, card-actions-icons.css)", () => {
+    const icons = parse(read("apps/admin/src/components/card-actions-icons.css"));
+    const media = "@media (max-width: 480px)";
+    expect(sets(bodyOf(icons, ".card-actions-icons .at-card__header", media), "flex-wrap", "nowrap")).toBe(true);
+    expect(sets(bodyOf(icons, ".card-actions-icons .at-card__actions .at-btn:has(> .at-btn__icon)", media), "width", String.raw`var\(--control-h-sm\)`)).toBe(true);
+    expect(sets(bodyOf(icons, ".card-actions-icons .at-card__actions .at-btn:has(> .at-btn__icon) > span:not(.at-btn__icon)", media), "clip-path", String.raw`inset\(50%\)`)).toBe(true);
+    expect(read("apps/admin/src/requirements/EventCustomFieldsCard.tsx")).toContain('className="card-actions-icons"');
+  });
+
+  it("makes each question two lines on a phone (the name over the whole width, then the switch and the two buttons), so the name is never a few letters", () => {
+    const media = "@container (max-width: 439px)";
+    const row = bodyOf(requirements, ".requirements-section--registration .table tbody tr", media);
+    expect(sets(row, "display", "grid")).toBe(true);
+    expect(sets(bodyOf(requirements, ".requirements-section--registration .table tbody td:first-child", media), "grid-column", String.raw`1 / -1`)).toBe(true);
+    expect(sets(bodyOf(requirements, ".requirements-section--registration .requirements-item-actions", media), "grid-column", "2")).toBe(true);
+    // The head of the columns is not drawn, but it is not removed: a screen reader still has it.
+    expect(sets(bodyOf(requirements, ".requirements-section--registration .table thead", media), "clip-path", String.raw`inset\(50%\)`)).toBe(true);
   });
 
   it("scrolls the window of the questions on a screen too short for it, so that its buttons can still be reached", () => {

@@ -208,8 +208,6 @@ export function actionLabel(link: ReadinessLink): string {
 export interface ChecklistBanner {
   variant: "success" | "warning" | "info" | "error";
   text: string;
-  /** The button of the banner: turn registration on (it is ready), or off (it is on and every step is done). None for the other states. */
-  action: "turn_on" | "turn_off" | null;
 }
 
 const steps = (count: number) => (count === 1 ? "1 step" : `${count} steps`);
@@ -218,19 +216,19 @@ const ADDRESS_STOPPED_NOTE = "The address of this event for guests stopped worki
 
 /** Registration is on: open when nothing is wrong, or what broke (a step of the server's, or the address for guests). */
 function bannerWhenOn(blocking: number, addressStopped: boolean): ChecklistBanner {
-  if (blocking === 0 && !addressStopped) return { variant: "success", text: "Registration is open.", action: "turn_off" };
+  if (blocking === 0 && !addressStopped) return { variant: "success", text: "Registration is open." };
   const what = addressStopped ? "the address of this event stopped working" : "something it needs is missing";
-  return { variant: "error", text: `Registration is on, but ${what}. Guests may not be able to register.`, action: null };
+  return { variant: "error", text: `Registration is on, but ${what}. Guests may not be able to register.` };
 }
 
 /** Registration is off: ready to turn on (with a note when the address for guests stopped), or what is left and who does it. */
 function bannerWhenOff(forYou: number, waiting: number, addressStopped: boolean): ChecklistBanner {
   if (forYou + waiting === 0) {
-    return { variant: "success", text: addressStopped ? `Ready. Registration can be turned on. ${ADDRESS_STOPPED_NOTE}` : "Ready. Registration can be turned on.", action: "turn_on" };
+    return { variant: "success", text: addressStopped ? `Ready. Registration can be turned on. ${ADDRESS_STOPPED_NOTE}` : "Ready. Registration can be turned on." };
   }
-  if (forYou === 0) return { variant: "info", text: `${steps(waiting)} ${waiting === 1 ? "waits" : "wait"} for a superadmin. Your steps are done.`, action: null };
-  if (waiting === 0) return { variant: "warning", text: `${steps(forYou)} ${forYou === 1 ? "is" : "are"} open. Registration can be turned on when ${forYou === 1 ? "it is" : "they are"} done.`, action: null };
-  return { variant: "warning", text: `${forYou} for you, ${waiting} waiting for a superadmin. Registration can be turned on when all are done.`, action: null };
+  if (forYou === 0) return { variant: "info", text: `${steps(waiting)} ${waiting === 1 ? "waits" : "wait"} for a superadmin. Your steps are done.` };
+  if (waiting === 0) return { variant: "warning", text: `${steps(forYou)} ${forYou === 1 ? "is" : "are"} open. Registration can be turned on when ${forYou === 1 ? "it is" : "they are"} done.` };
+  return { variant: "warning", text: `${forYou} for you, ${waiting} waiting for a superadmin. Registration can be turned on when all are done.` };
 }
 
 /**
@@ -251,7 +249,7 @@ export function checklistBanner({
   waiting: number;
   addressStopped: boolean;
 }): ChecklistBanner {
-  if (archived) return { variant: "info", text: "This event is archived. Registration is closed and nothing here can be changed.", action: null };
+  if (archived) return { variant: "info", text: "This event is archived. Registration is closed and nothing here can be changed." };
   return mode === null ? bannerWhenOff(forYou, waiting, addressStopped) : bannerWhenOn(forYou + waiting, addressStopped);
 }
 

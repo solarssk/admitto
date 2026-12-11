@@ -97,7 +97,6 @@ function RegistrationChecklistBody({ eventId, shared, reg, onSettings }: Readonl
         eventId={eventId}
         checks={checks}
         superadmin={superadmin}
-        reg={reg}
         mode={settings.mode}
         archived={isEventArchived(event)}
         method={chosenMethod(settings.access_methods)}

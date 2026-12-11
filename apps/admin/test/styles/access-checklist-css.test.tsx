@@ -47,6 +47,14 @@ describe("the second line of a row of the Setup checklist", () => {
   });
 });
 
+describe("the action of a row of the Checklist tab on a phone", () => {
+  it("stays at the right in the row of its sentence, with the short word and not the long label", () => {
+    expect(css).not.toMatch(/\.access-check--step \{\s*flex-wrap: wrap/);
+    expect(declarationsOf(css, ".access-check__action-short")).toMatch(/display:\s*none/);
+    expect(css).toMatch(/@media \(max-width: 640px\) \{\s*\.access-check__action-full \{\s*display: none;/);
+  });
+});
+
 describe("the lines of one row of the Checklist tab", () => {
   it("stack like wrapped text: no gap between the lines of a step, and only the name keeps room under it", () => {
     expect(declarationsOf(css, ".access-check--step .overview-check__body")).toMatch(/gap:\s*0;/);
