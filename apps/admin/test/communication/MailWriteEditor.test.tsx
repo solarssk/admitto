@@ -574,6 +574,29 @@ describe("MailWriteEditor: the link", () => {
     expect(lastMjml(onChange)).toBe(frame(textBlock("Read the {{first_name}}")));
   });
 
+  it("slides the form of the link in and out, and keeps it on the page, out of reach, while it goes", async () => {
+    const runs: { onfinish: (() => void) | null; cancel: () => void }[] = [];
+    (HTMLElement.prototype as { animate?: unknown }).animate = vi.fn(() => {
+      const run = { onfinish: null, cancel: vi.fn() };
+      runs.push(run);
+      return run;
+    });
+    try {
+      await withWordsSelected();
+      fireEvent.click(button("Link"));
+      const address = screen.getByLabelText("Link address");
+      expect(address.closest("[data-reveal]")).not.toBeNull();
+
+      fireEvent.click(button("Cancel"));
+      expect(screen.getByLabelText("Link address")).toBe(address);
+      expect(address.closest("[data-reveal]")?.hasAttribute("inert")).toBe(true);
+      act(() => runs.at(-1)?.onfinish?.());
+      expect(screen.queryByLabelText("Link address")).toBeNull();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+
   it("refuses an address a mail may not link to, and says what it may link to", async () => {
     const { onChange } = await withWordsSelected();
 

@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, 
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
 import { Button } from "@admitto/ui";
+import { Reveal } from "../../components/Reveal.js";
 import { LinkForm, ToolbarButton } from "../../components/richtext/RichTextToolbar.js";
 import { mailBlocksFromMarkup, mailDocToMjml, mailTextKind, newMailBlock, type MailBlockKind, type MailDoc } from "../mailDoc.js";
 import { mailLinkFromInput } from "./mailLink.js";
@@ -138,16 +139,18 @@ function MailToolbar({
           <div className="mail-write__end">{end}</div>
         </div>
       </div>
-      {linkOpen && !disabled && (
-        // The form lies outside the writing surface, which would not see the person go into the address: this does.
-        <div
-          onFocusCapture={(event) => {
-            if (event.target instanceof HTMLInputElement) onAddress(event.target);
-          }}
-        >
-          <LinkForm editor={editor} resolve={mailLinkFromInput} onClose={closeLink} />
-        </div>
-      )}
+      <Reveal open={linkOpen && !disabled}>
+        {linkOpen && !disabled && (
+          // The form lies outside the writing surface, which would not see the person go into the address: this does.
+          <div
+            onFocusCapture={(event) => {
+              if (event.target instanceof HTMLInputElement) onAddress(event.target);
+            }}
+          >
+            <LinkForm editor={editor} resolve={mailLinkFromInput} onClose={closeLink} />
+          </div>
+        )}
+      </Reveal>
     </>
   );
 }

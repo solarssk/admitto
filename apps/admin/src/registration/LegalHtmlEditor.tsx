@@ -13,6 +13,7 @@ import { isInTable, selectedRect } from "@tiptap/pm/tables";
 import { Gapcursor, UndoRedo } from "@tiptap/extensions";
 import { Notice, SectionLoader } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import { Reveal } from "../components/Reveal.js";
 import type { SourceState } from "./HtmlSourcePane.js";
 import type { LegalHtmlPreviewDto } from "../api/types.js";
 import { LinkForm, ToolbarButton, ToolbarRule } from "../components/richtext/RichTextToolbar.js";
@@ -340,7 +341,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
         )}
       </fieldset>
       </div>
-      {linkOpen && !disabled && <LinkForm editor={editor} resolve={legalLinkFromInput} onClose={closeLink} />}
+      <Reveal open={linkOpen && !disabled}>{linkOpen && !disabled && <LinkForm editor={editor} resolve={legalLinkFromInput} onClose={closeLink} />}</Reveal>
     </>
   );
 }
