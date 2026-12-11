@@ -589,7 +589,7 @@ describe("MailWriteEditor: typing", () => {
   });
 });
 
-describe("MailWriteEditor: paste", () => {
+describe("MailWriteEditor: copy and paste", () => {
   function paste(text: string): boolean {
     const { view } = tiptap();
     const event = { clipboardData: { getData: (type: string) => (type === "text/plain" ? text : "<b>styled</b>") } } as unknown as ClipboardEvent;
@@ -599,6 +599,39 @@ describe("MailWriteEditor: paste", () => {
     });
     return handled;
   }
+
+  /** The text the editor puts on the clipboard for the selection, as ProseMirror asks for it on a copy and on a cut. */
+  function copiedText(): string {
+    const { view } = tiptap();
+    return view.someProp("clipboardTextSerializer", (serialize) => serialize(view.state.selection.content(), view)) ?? "";
+  }
+
+  /** Selects the text of the first block, from its first character to its last. */
+  function selectTextOfFirstBlock() {
+    act(() => {
+      tiptap().commands.setTextSelection({ from: 2, to: tiptap().state.doc.child(0).nodeSize - 2 });
+    });
+  }
+
+  it("copies a variable as {{name}} and a line break as a line break", async () => {
+    await renderWrite(frame(textBlock("Hello {{first_name}},<br />see you at {{event_name}}")));
+    selectTextOfFirstBlock();
+
+    expect(copiedText()).toBe("Hello {{first_name}},\nsee you at {{event_name}}");
+  });
+
+  it("gives back the variables and the line breaks of what was copied when it is pasted", async () => {
+    const { onChange } = await renderWrite(frame([textBlock("Hello {{first_name}},<br />welcome"), textBlock("Again:")].join("\n")));
+    selectTextOfFirstBlock();
+    const copied = copiedText();
+    caretAtEndOf(1);
+
+    paste(` ${copied}`);
+
+    expect(lastMjml(onChange)).toBe(
+      frame([textBlock("Hello {{first_name}},<br />welcome"), textBlock("Again: Hello {{first_name}},<br />welcome")].join("\n")),
+    );
+  });
 
   it("pastes the plain text of what was copied, never its styling, with its lines as line breaks", async () => {
     const { onChange } = await renderWrite(frame(textBlock("Hello")));
