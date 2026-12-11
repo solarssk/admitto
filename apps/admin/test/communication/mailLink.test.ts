@@ -13,9 +13,17 @@ describe("mailLinkFromInput: what a mail may link to", () => {
     expect(mailLinkFromInput("{{event_url}}/tickets")).toEqual({ href: "{{event_url}}/tickets" });
   });
 
-  it("refuses an address with a space in it", () => {
+  it("refuses an address with a space in it, a variable followed by one included", () => {
     expect(mailLinkFromInput("example.com/a b")).toEqual({ error: "A link address has no spaces." });
     expect(mailLinkFromInput("https://example.com/a b")).toEqual({ error: "A link address has no spaces." });
+    expect(mailLinkFromInput("{{ticket_url}}/a b")).toEqual({ error: "A link address has no spaces." });
+  });
+
+  it("refuses an address with a hidden character in it, one that a browser drops before the scheme included", () => {
+    // A browser reads \u0001javascript:alert(1) as javascript:alert(1).
+    for (const address of ["\u0001javascript:alert(1)", "\u007fjavascript:alert(1)", "\u0085https://example.com", "https://example.com/\u0000", "{{ticket_url}}\u0001"]) {
+      expect(mailLinkFromInput(address)).toEqual({ error: "A link address has no hidden characters." });
+    }
   });
 
   it("keeps an address that has an allowed scheme, whatever the case of the scheme", () => {
