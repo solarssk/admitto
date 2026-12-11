@@ -249,8 +249,10 @@ function DeliveryListContent({
                 <i className="ti ti-file-text" aria-hidden="true" />
                 {templateLabel(row)}
               </span>
-              <span className="communication-card__meta-item">{purposeLabel(row.purpose)}</span>
-              <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
+              <span className="communication-card__meta-foot">
+                <span className="communication-card__meta-item">{purposeLabel(row.purpose)}</span>
+                <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
+              </span>
             </div>
           </div>
         ))}

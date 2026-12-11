@@ -1205,10 +1205,10 @@
 
 .communication-card__meta {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: 4px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
   font-size: var(--fs-sm);
   color: var(--text-muted);
 }
@@ -1225,6 +1225,15 @@
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+/* What kind of message it was, and how it went: the last line, side by side. */
+.communication-card__meta-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }
 
 .communication-card__meta-item i {
