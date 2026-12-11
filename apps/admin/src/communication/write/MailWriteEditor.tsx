@@ -221,10 +221,13 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
     });
   }, [editor, ariaLabel, readOnly]);
 
+  const setting = useRef(false);
   useEffect(() => {
     if (body === known.current) return;
     known.current = body;
+    setting.current = true;
     editor.commands.setContent(doc, { emitUpdate: false });
+    setting.current = false;
   }, [body, doc, editor]);
 
   // Going into the address is working in the body too: the page then fills it, not the Subject.
@@ -233,7 +236,22 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
     onWork();
   };
 
-  const inEditor = () => rootRef.current?.contains(document.activeElement) === true;
+  // Insert variable stands outside the editor and takes the focus into its search box, so "in the editor" is also: the person has put a
+  // caret in it (the selection then stays where it was left), not only that the focus is in it at this moment.
+  const worked = useRef(false);
+  useEffect(() => {
+    const mark = () => {
+      // Setting the whole document from the MJML moves the selection too, and is not the person working in the editor.
+      if (!setting.current) worked.current = true;
+    };
+    editor.on("focus", mark);
+    editor.on("selectionUpdate", mark);
+    return () => {
+      editor.off("focus", mark);
+      editor.off("selectionUpdate", mark);
+    };
+  }, [editor]);
+  const inEditor = () => worked.current || rootRef.current?.contains(document.activeElement) === true;
   const addBlock = (kind: MailBlockKind) => insertBlocks(editor, [newMailBlock(kind)], blockInsertionPoint(editor, inEditor()));
 
   useImperativeHandle(

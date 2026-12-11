@@ -629,7 +629,7 @@ describe("CommunicationPage templates", () => {
     });
     const editBtn = screen.getByRole("button", { name: "Edit template" }) as HTMLButtonElement;
     expect(editBtn.disabled).toBe(true);
-    expect(getTooltipText(editBtn)).toBe("Save this template once to edit its details.");
+    expect(getTooltipText(editBtn)).toBe("A system email keeps its name, icon and description.");
 
     await selectTemplate("Reminder");
 

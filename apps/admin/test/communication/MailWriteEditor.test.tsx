@@ -970,6 +970,20 @@ describe("MailWriteEditor: adding, moving and removing blocks", () => {
     expect(lastMjml(onChange)).toContain(WALLET);
   });
 
+  it("puts an image variable after the block the caret was left in when the focus has moved out, as it does into the Insert variable search", async () => {
+    const { onChange, handle } = await renderWrite(frame([textBlock("One"), textBlock("Two")].join("\n")));
+    caretAtEndOf(0);
+    // The button of the menu stands outside the editor and takes the focus into its own search box.
+    const outside = document.createElement("input");
+    document.body.append(outside);
+    outside.focus();
+
+    act(() => handle.current?.insertVariable("qr_image_url", '<mj-image src="{{qr_image_url}}" alt="" width="200px" />'));
+
+    expect(lastMjml(onChange)).toBe(frame([textBlock("One"), imageBlock('src="{{qr_image_url}}" alt="" width="200px"'), textBlock("Two")].join("\n")));
+    outside.remove();
+  });
+
   it("puts the bare token into the text for markup it cannot show as a block", async () => {
     const { onChange, handle } = await renderWrite(frame(textBlock("Hello")));
     caretAtEndOf(0);

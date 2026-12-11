@@ -861,11 +861,7 @@ function SendTab({
 const TEMPLATES_PICKER_ID = "communication-templates-picker";
 
 /** Why the pencil of the picker bar is off for the open template. */
-function lockedEditTooltip(fixedIdentity: boolean): string {
-  return fixedIdentity
-    ? "A system email keeps its name, icon and description."
-    : "Save this template once to edit its details.";
-}
+const LOCKED_EDIT_TOOLTIP = "A system email keeps its name, icon and description.";
 
 /** Top toolbar for the Templates tab: which template is open, when it was last saved (or a
  * "Default template" badge for the virtual entry, which has no save history of its own), and
@@ -895,7 +891,7 @@ function TemplatePickerBar({
   const isDefault = isVirtualKey(activeKey) && source !== "event";
   // A template that is not saved yet has no details to edit; a registration mail and the ticket email never have: their
   // name, icon and description are the product's (the server refuses to change them).
-  const fixedIdentity = activeSystemName(activeKey, templates) !== null || activeMeta?.name === "ticket";
+  const fixedIdentity = activeSystemName(activeKey, templates) !== null || activeMeta?.name === "ticket" || activeKey === VIRTUAL_TICKET_KEY;
   const canEdit = !isVirtualKey(activeKey) && !fixedIdentity;
   const identityBusy = templateActionBusy || contentSaving;
   // Archive and unavailable-state reasons take precedence over the informational timestamp;
@@ -938,7 +934,7 @@ function TemplatePickerBar({
               event={event}
               reasonId="edit-template-reason"
               disabled={!canEdit || identityBusy}
-              tooltip={canEdit ? undefined : lockedEditTooltip(fixedIdentity)}
+              tooltip={canEdit ? undefined : LOCKED_EDIT_TOOLTIP}
             >
               {(guard) => (
                 <button

@@ -42,6 +42,7 @@ export function InsertVariableMenu({
         size="sm"
         icon={<i className="ti ti-braces" aria-hidden="true" />}
         hasMenu
+        title="Insert variable"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
