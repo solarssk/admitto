@@ -140,6 +140,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 ### Fixed
 - Open a new mail template in Write, show each template's description in the picker, and keep the ticket email's name, icon and description fixed ([#2081](https://github.com/solarssk/admitto/pull/2081))
+- Keep the MJML search (Ctrl+F) open while the page updates, and let the preview widen from a phone back to desktop from the middle
 - Keep the bounce warning on Communication the same distance from the tabs above it and the panel below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Give a notice on an attendee's page the same space above and below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Put the Insert variable button at the right end of the row above the template body, at the standard small size ([#2071](https://github.com/solarssk/admitto/pull/2071), [#2075](https://github.com/solarssk/admitto/pull/2075))

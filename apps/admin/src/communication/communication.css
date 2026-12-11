@@ -1010,6 +1010,9 @@
   display: block;
   box-sizing: border-box;
   width: 100%;
+  /* Always centred (it has no effect at the full width): `auto` cannot be eased, so a margin that only the phone width has would jump
+     away when the frame widens again, and the frame would grow out of the left edge instead of out of the middle. */
+  margin-inline: auto;
   min-height: 320px;
   border: none;
   /* The sides are always there, clear on the wide frame, so that going to a phone's width changes their colour and not the box. */
@@ -1024,7 +1027,6 @@
 .communication-preview-frame--phone {
   width: 375px;
   max-width: 100%;
-  margin-inline: auto;
   border-inline-color: #e8eaed;
 }
 

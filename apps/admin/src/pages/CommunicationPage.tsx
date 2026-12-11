@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -1415,6 +1416,12 @@ function CommunicationPageBody({
   const [allowedPlaceholders, setAllowedPlaceholders] = useState<string[]>([]);
   const [requiredPlaceholders, setRequiredPlaceholders] = useState<string[]>([]);
   const [imagePlaceholders, setImagePlaceholders] = useState<string[]>([]);
+  // One array until the list or the template changes: the editor of the MJML builds its extensions from it, and a new array on every render
+  // would reconfigure that editor each time (a preview that finished, a save) and close its search panel (Ctrl+F) with it.
+  const editorPlaceholders = useMemo(
+    () => allowedPlaceholders.filter((p) => !disallowedPlaceholdersForTemplate(activeTemplateName).has(p)),
+    [allowedPlaceholders, activeTemplateName],
+  );
   /** Resolved event/org branding (event -> organization -> ""), for the placeholder-chip hover
    * preview - fetched once on load, same for every template since it's a property of the event,
    * not of whichever template is currently open. */
@@ -2255,9 +2262,7 @@ function CommunicationPageBody({
                   event={event}
                   activeKey={activeKey}
                   activeTemplateName={activeTemplateName}
-                  allowedPlaceholders={allowedPlaceholders.filter(
-                    (p) => !disallowedPlaceholdersForTemplate(activeTemplateName).has(p),
-                  )}
+                  allowedPlaceholders={editorPlaceholders}
                   imagePlaceholders={imagePlaceholders}
                   // Backend only enforces ticket_url/qr_image_url for the "ticket" template
                   // (see requireTicketPlaceholders, communication-api-routes.ts), and the link in the
