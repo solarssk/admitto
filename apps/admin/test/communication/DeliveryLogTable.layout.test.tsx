@@ -65,7 +65,7 @@ async function openDeliveryLog() {
 }
 
 describe("the Delivery log table", () => {
-  it("draws the log in the shared box of a padded card, and asks for 1024px for the table", async () => {
+  it("draws the log in the shared box of a padded card, and asks for 768px for the table", async () => {
     const queries: string[] = [];
     vi.stubGlobal("matchMedia", (query: string) => {
       queries.push(query);
@@ -80,12 +80,12 @@ describe("the Delivery log table", () => {
     // A box inside the padded body of the card, not a table bled to its edges.
     expect(table!.closest(".at-card")?.querySelector(".at-card__body")?.contains(table)).toBe(true);
     expect(container.querySelector(".communication-table-wrap")).toBeNull();
-    expect(queries).toContain("(min-width: 1024px)");
+    expect(queries).toContain("(min-width: 768px)");
   });
 
-  it("draws cards, not a table, below 1024px", async () => {
+  it("draws cards, not a table, below 768px", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(min-width: 768px)",
+      matches: false,
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,

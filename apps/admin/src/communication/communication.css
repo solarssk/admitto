@@ -1207,9 +1207,9 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
-  font-size: var(--fs-sm);
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: var(--fs-body);
   color: var(--text-muted);
 }
 
@@ -1220,24 +1220,26 @@
    between items, not within one. */
 .communication-card__meta-item {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-start;
+  gap: var(--space-2);
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 
-/* What kind of message it was, and how it went: the last line, side by side. */
-.communication-card__meta-foot {
+/* The status stands beside the name, where it is read first; the menu stays at the end. */
+.communication-card__end {
   display: flex;
+  flex: none;
   align-items: center;
-  flex-wrap: wrap;
   gap: var(--space-2);
-  margin-top: var(--space-1);
 }
 
 .communication-card__meta-item i {
-  font-size: var(--fs-sm);
+  flex: none;
+  /* One text line high, so the icon stays at the first line when the text takes two (the time does). */
+  line-height: var(--lh-normal);
+  font-size: var(--fs-body);
   color: var(--text-muted);
 }
 

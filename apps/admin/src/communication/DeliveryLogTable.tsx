@@ -225,16 +225,19 @@ function DeliveryListContent({
               >
                 {row.attendee_name}
               </Link>
-              <DeliveryRowMenu
-                row={row}
-                onViewSentMessage={onViewSentMessage}
-                onViewDetails={onViewDetails}
-                onResend={onResend}
-                onDismiss={onDismiss}
-                bounceResolved={resolvedBounceRowIds.has(row.id)}
-                bouncePending={pendingBounceRowIds.has(row.id)}
-                archived={archived}
-              />
+              <span className="communication-card__end">
+                <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
+                <DeliveryRowMenu
+                  row={row}
+                  onViewSentMessage={onViewSentMessage}
+                  onViewDetails={onViewDetails}
+                  onResend={onResend}
+                  onDismiss={onDismiss}
+                  bounceResolved={resolvedBounceRowIds.has(row.id)}
+                  bouncePending={pendingBounceRowIds.has(row.id)}
+                  archived={archived}
+                />
+              </span>
             </div>
             <div className="communication-card__meta">
               <span className="communication-card__meta-item">
@@ -247,11 +250,7 @@ function DeliveryListContent({
               </span>
               <span className="communication-card__meta-item">
                 <i className="ti ti-file-text" aria-hidden="true" />
-                {templateLabel(row)}
-              </span>
-              <span className="communication-card__meta-foot">
-                <span className="communication-card__meta-item">{purposeLabel(row.purpose)}</span>
-                <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
+                {templateAndPurpose(row)}
               </span>
             </div>
           </div>
@@ -388,8 +387,8 @@ export function DeliveryLogTab({
     hasActiveFilters,
     clearFilters,
   } = log;
-  // The boxed table fits from 1024px: its columns, folded as far as they go, need more than the 400 to 650px that a screen of 768 to 1023px leaves its box.
-  const showTable = useIsDesktop(1024);
+  // A tablet (768px and up) keeps the table and slides it sideways when its box is narrower than the columns; only a phone gets cards.
+  const showTable = useIsDesktop(768);
   const [sentMessageRow, setSentMessageRow] = useState<DeliveryDto | null>(null);
   const [detailsRow, setDetailsRow] = useState<DeliveryDto | null>(null);
   const [exporting, setExporting] = useState(false);

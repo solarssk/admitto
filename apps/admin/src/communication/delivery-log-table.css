@@ -44,6 +44,11 @@
 }
 
 @media (max-width: 1279px) {
+  /* The box slides sideways (its wrap scrolls) instead of squeezing the columns below what reads. */
+  .item-table.delivery-log-box .table {
+    min-width: 640px;
+  }
+
   /* No size for the text either: a hidden cell that kept its text would still be as tall as it, in a cell of no width. */
   .item-table.delivery-log-box .table :is(th, td).delivery-log-table__from-1280 {
     width: 0;
