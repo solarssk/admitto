@@ -45,7 +45,8 @@ export function InsertVariableMenu({
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        Insert variable
+        {/* The words go on a narrow screen and the icon stays (the screen reader still has them). */}
+        <span className="insert-variable__label">Insert variable</span>
       </Button>
       {open && (
         // A native <fieldset> groups the search box and the list, like the panel of FiltersMenu: a disclosure

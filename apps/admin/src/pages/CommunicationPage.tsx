@@ -961,7 +961,7 @@ function TemplatePickerBar({
                 onClick={() => requestDirtyProtectedAction({ kind: "create" })}
                 {...guard}
               >
-                New template
+                <span className="communication-template-picker__new-label">New template</span>
               </Button>
             )}
           </ArchivedGuard>

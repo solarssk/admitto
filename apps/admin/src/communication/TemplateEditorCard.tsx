@@ -575,8 +575,11 @@ export function TemplateEditorCard({
                 {/* The row above the editor, as in Write: what this is, and Insert variable. A contenteditable div is not
                     a labelable element, so the editor is named by its aria-label, below, and not by a <label for>. */}
                 <div className="communication-code-bar">
-                  <span className="at-hint">
-                    MJML source. Type <code>{"{{"}</code> for variables, or use Insert variable.
+                  <span className="communication-code-bar__text">
+                    <span className="at-label">MJML source</span>
+                    <span className="at-hint communication-code-bar__tip">
+                      Type <code>{"{{"}</code> for variables, or use Insert variable.
+                    </span>
                   </span>
                   <div className="communication-code-bar__end">{insertMenu}</div>
                 </div>

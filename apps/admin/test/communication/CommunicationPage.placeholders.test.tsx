@@ -748,7 +748,8 @@ describe("CommunicationPage template card layout", () => {
     const body = view.dom.closest(".communication-code-field") as HTMLElement;
     const [bar, editor, ...rest] = [...body.children];
     expect(bar.className).toBe("communication-code-bar");
-    expect(bar.querySelector(".at-hint")?.textContent).toBe("MJML source. Type {{ for variables, or use Insert variable.");
+    expect(bar.querySelector(".at-label")?.textContent).toBe("MJML source");
+    expect(bar.querySelector(".at-hint")?.textContent).toBe("Type {{ for variables, or use Insert variable.");
     expect(editor.contains(view.dom)).toBe(true);
     expect(rest).toHaveLength(0);
     // The stack spaces the two blocks (settings-card-stack: a column with a --space-3 gap), so neither writes a margin of its own.

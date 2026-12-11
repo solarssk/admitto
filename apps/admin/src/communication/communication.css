@@ -82,26 +82,39 @@
   margin-left: auto;
 }
 
-/* On phones the last-edited timestamp moves to the pencil tooltip, and the picker takes the first row to
-   itself, so that the name of the open template is not cut to its first letters ("R..." for "Registration:
-   confirm email", "Ti..." for "Ticket email"): the pencil and New template go under it. */
+/* On phones the last-edited timestamp moves to the pencil tooltip, and the row stays one row: the select takes what is left
+   and the two buttons shrink to their icons. */
 @media (max-width: 720px) {
   .communication-template-picker > .at-badge,
   .communication-template-picker__meta {
     display: none;
   }
 
+  /* One row on a phone too: the select takes what is left, the pencil keeps its size and New template is its icon. */
   .communication-template-picker {
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
   }
 
   .communication-template-picker__select {
-    flex-basis: 100%;
+    flex: 1 1 0;
   }
 
   .communication-template-picker__actions {
-    gap: var(--space-2);
     margin-left: 0;
+  }
+
+  .communication-template-picker__new-label,
+  .insert-variable__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .communication-code-bar__tip {
+    display: none;
   }
 }
 
@@ -474,8 +487,18 @@
   min-height: var(--control-h);
 }
 
-/* At the right end of the row, also when it has gone to a row of its own. */
+/* The hint takes what the button leaves and wraps inside it, so Insert variable stays at the right end of the same row as in
+   Write (it used to fall to a row of its own under the hint when the hint was long). */
+.communication-code-bar__text {
+  display: flex;
+  flex: 1 1 0;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .communication-code-bar__end {
+  flex: none;
   margin-inline-start: auto;
 }
 
