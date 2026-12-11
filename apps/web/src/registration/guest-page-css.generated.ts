@@ -115,6 +115,10 @@ export const GUEST_PAGE_PRODUCT_CSS = [
   ".searchable-select__placeholder { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }",
   ".searchable-select__chevron { margin-left: auto; color: var(--text-muted); }",
   ".searchable-select__panel { z-index: var(--z-dropdown); background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-lg); padding: var(--space-2); display: flex; flex-direction: column; gap: var(--space-2); }",
+  "@media (prefers-reduced-motion: no-preference) {",
+  "  .searchable-select__panel { animation: searchable-select-in var(--dur-fast) var(--ease-out); }",
+  "  .searchable-select__option { transition: background-color var(--dur-fast) var(--ease-out); }",
+  "}",
   ".searchable-select__search { width: 100%; box-sizing: border-box; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-2) var(--space-3); font: inherit; color: var(--text-primary); background: var(--surface-card); }",
   ".searchable-select__search:focus { outline: none; border-color: var(--border-focus); box-shadow: var(--ring); }",
   "@media (pointer: coarse) {",
@@ -125,4 +129,7 @@ export const GUEST_PAGE_PRODUCT_CSS = [
   ".searchable-select__option:hover, .searchable-select__option:focus-visible { background: var(--surface-hover, var(--surface-sunken)); }",
   ".searchable-select__name { flex: 1; min-width: 0; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
   ".searchable-select__empty { padding: var(--space-2); font-size: var(--fs-sm); color: var(--text-muted); }",
+  "@keyframes searchable-select-in {",
+  "  from { opacity: 0; translate: 0 -4px; }",
+  "}",
 ].join("\n");
