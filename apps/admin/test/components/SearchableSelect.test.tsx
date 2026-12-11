@@ -240,6 +240,8 @@ describe("SearchableSelect", () => {
 
     const option = screen.getByRole("button", { name: "Apple", description: "Crisp and red." });
     expect(option).toBeTruthy();
+    // A description the list cuts at two lines is whole in the hover.
+    expect(screen.getByText("Crisp and red.").getAttribute("title")).toBe("Crisp and red.");
     expect(screen.getByRole("button", { name: "Banana" }).getAttribute("aria-describedby")).toBeNull();
   });
 });

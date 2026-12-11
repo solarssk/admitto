@@ -77,7 +77,8 @@ function optionListBody(
         {o.description ? (
           <span className="searchable-select__text">
             <span className="searchable-select__name">{o.label}</span>
-            <span id={`searchable-select-description-${o.id}`} className="searchable-select__description">
+            {/* The list clamps a description at two lines (a long one a person wrote); the whole text stays one hover away. */}
+            <span id={`searchable-select-description-${o.id}`} className="searchable-select__description" title={o.description}>
               {o.description}
             </span>
           </span>
