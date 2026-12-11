@@ -483,18 +483,32 @@ export function DeliveryLogTab({
       title={<HintLabel hint={DELIVERY_LOG_HINT}>Delivery log</HintLabel>}
       actions={
         <>
-          <Button type="button" variant="secondary" aria-disabled={!hasActiveFilters} onClick={clearFilters}>
-            Clear filters
-          </Button>
-          <Button type="button" variant="secondary" loading={exporting} loadingLabel="Exporting…" onClick={() => void handleExport()}>
-            Export log
+          {/* On a phone the three are icons in the row of the title; the words stay for a screen reader. */}
+          <Button
+            type="button"
+            variant="secondary"
+            icon={<i className="ti ti-filter-off" aria-hidden="true" />}
+            aria-disabled={!hasActiveFilters}
+            onClick={clearFilters}
+          >
+            <span className="communication-log-action">Clear filters</span>
           </Button>
           <Button
             type="button"
+            variant="secondary"
+            icon={<i className="ti ti-download" aria-hidden="true" />}
+            loading={exporting}
+            loadingLabel="Exporting…"
+            onClick={() => void handleExport()}
+          >
+            <span className="communication-log-action">Export log</span></Button>
+          <Button
+            type="button"
             variant={live ? "success" : "secondary"}
+            icon={<i className={live ? "ti ti-broadcast" : "ti ti-player-pause"} aria-hidden="true" />}
             onClick={() => setLive(!live)}
           >
-            {live ? "Live" : "Paused"}
+            <span className="communication-log-action">{live ? "Live" : "Paused"}</span>
           </Button>
         </>
       }

@@ -1255,14 +1255,32 @@
   color: var(--text-secondary);
 }
 
-/* The header's shared .at-card__header is nowrap by design - but the Delivery log card's title
-   plus its three actions (Clear filters, Export log, Live/Paused) genuinely don't fit on one
-   line under ~480px. Wrapping to a second line there is the lesser evil vs. clipping a button
-   off-screen (same fix already applied to Settings' Audit log card, staff.css). */
+/* The title and its three actions (Clear filters, Export log, Live/Paused) share one row at any width: under 480px the actions
+   keep just their icons (the words stay for a screen reader), and the search and Filters of the toolbar below stay on one row too. */
 @media (max-width: 480px) {
-  .communication-delivery-header .at-card__header {
-    flex-wrap: wrap;
-    height: auto;
+  /* The label of a button that can be busy keeps room for its busy words too (.at-btn__label), so that one is hidden as a whole. */
+  .communication-delivery-header .at-card__actions .communication-log-action,
+  .communication-delivery-header .at-card__actions .at-btn__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .communication-delivery-header .at-card__actions .at-btn {
+    width: var(--control-h-sm);
+    padding: 0;
+    gap: 0;
+  }
+
+  .communication-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .communication-toolbar__search {
+    min-width: 0;
   }
 }
 
