@@ -258,6 +258,19 @@ describe("useFloatingPlacement", () => {
     expect(onScrollClose).toHaveBeenCalledTimes(1);
   });
 
+  it("asks to close when the anchor is still inside the window but has scrolled out of the scrolling box that holds it", async () => {
+    const anchor = { left: 50, top: 100, width: 100, height: 30 };
+    mockLayout({ anchor, panel: { width: 200, height: 100 } });
+    const onScrollClose = vi.fn();
+    await renderOpen({}, onScrollClose);
+    // The box that clips the anchor (a modal body) has no room at that place: the mock reports it at the top left corner, 0 by 0.
+    (screen.getByTestId("anchor").parentElement as HTMLElement).style.overflowY = "auto";
+
+    scrollOutside();
+
+    expect(onScrollClose).toHaveBeenCalledTimes(1);
+  });
+
   it("stays open and follows the anchor while a scroll leaves it on the screen", async () => {
     const anchor = { left: 50, top: 100, width: 100, height: 30 };
     mockLayout({ anchor, panel: { width: 200, height: 100 } });

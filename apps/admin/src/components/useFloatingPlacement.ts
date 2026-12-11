@@ -49,6 +49,24 @@ export interface FloatingPlacementOptions {
   remeasureKey?: unknown;
 }
 
+const CLIPPING_OVERFLOW = new Set(["auto", "scroll", "hidden", "clip"]);
+
+/**
+ * Whether any part of the box shows: inside the visible viewport and inside every ancestor that clips it (a modal's scrolling
+ * body is smaller than the viewport, and a field scrolled out of it is gone although the window still covers its place).
+ */
+function isInVisibleArea(left: number, top: number, width: number, height: number, anchor: Element): boolean {
+  const view = getFixedOverlayViewport();
+  let area = { left: view.left, top: view.top, right: view.right, bottom: view.bottom };
+  for (let el = anchor.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    if (!CLIPPING_OVERFLOW.has(style.overflowX) && !CLIPPING_OVERFLOW.has(style.overflowY)) continue;
+    const box = el.getBoundingClientRect();
+    area = { left: Math.max(area.left, box.left), top: Math.max(area.top, box.top), right: Math.min(area.right, box.right), bottom: Math.min(area.bottom, box.bottom) };
+  }
+  return top + height > area.top && top < area.bottom && left + width > area.left && left < area.right;
+}
+
 /** Places a `position: fixed` panel next to an anchor with Floating UI: offset, flip, shift and size
  * against the visual viewport (`getFixedOverlayViewport`), applied as a `transform`. Spread
  * `panelStyle` on the panel and use `openUpward`/`alignedEnd` for classes.
@@ -200,8 +218,7 @@ export function useFloatingPlacement({
         // A scroll that leaves the anchor on screen only carries the panel along with it: closing under a
         // small nudge of the wheel was the complaint. Once the anchor has scrolled away, the panel goes too.
         const rect = (getReferenceRectRef.current ?? (() => anchor.getBoundingClientRect()))();
-        const view = getFixedOverlayViewport();
-        const onScreen = rect.top + rect.height > view.top && rect.top < view.bottom && rect.left + rect.width > view.left && rect.left < view.right;
+        const onScreen = isInVisibleArea(rect.left, rect.top, rect.width, rect.height, anchor);
         if (followOnScroll && onScreen) void updatePlacement(false);
         else onScrollCloseRef.current();
       },
