@@ -1,0 +1,236 @@
+/* The Write view of a mail template: the writing surface and the blocks in it. */
+
+.mail-write {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The surface looks like the product's own input: the same border, radius and focus ring. It is as tall as the MJML editor it replaces, and grows with a longer template. */
+.mail-write__surface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: clamp(30rem, calc(100vh - 440px), 56rem);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.mail-write__surface:hover {
+  border-color: var(--at-gray-400);
+}
+
+.mail-write__surface:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+.mail-write__surface .ProseMirror {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  outline: none;
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* The surface draws the focus ring (:focus-within above). The product's own ring on a focused element would draw a second one inside it. */
+.mail-write__surface .ProseMirror:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.mail-write__surface .ProseMirror[aria-readonly="true"] {
+  color: var(--text-secondary);
+}
+
+/* A link in the editor is words to edit, not something to click (the editor does not follow it). */
+.mail-write__surface .ProseMirror a {
+  color: var(--text-link);
+  text-underline-offset: 2px;
+  cursor: text;
+}
+
+.mail-write__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+/* ---- the blocks ---- */
+
+/* Its padding is the room for the name and the buttons that stand on its top edge, so they never cover the first line. */
+.mail-block {
+  position: relative;
+  padding: var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.mail-block:hover {
+  border-color: var(--border);
+}
+
+/* Where the person is working: the block with the caret or the one that is selected. It is only marked while the editor has the focus, so a block stays plain when the person is in the Subject. */
+.mail-write:focus-within .mail-block.is-selected {
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+/* ProseMirror outlines a selected field block itself; the border above says it already. */
+.mail-write__surface .ProseMirror-selectednode {
+  outline: none;
+}
+
+/* The block's name and the buttons that move it or take it out stand on its top edge, and only on the one being worked in. */
+.mail-block__head {
+  position: absolute;
+  inset: calc(-1 * var(--space-3)) var(--space-2) auto var(--space-3);
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mail-write:focus-within .mail-block.is-selected > .mail-block__head {
+  visibility: visible;
+}
+
+.mail-block__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--text-on-primary);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  pointer-events: auto;
+}
+
+.mail-block__actions {
+  display: inline-flex;
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  pointer-events: auto;
+}
+
+/* A field block shows its fields while it is the selected one: the others are a picture of the mail. */
+.mail-block__fields {
+  display: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.mail-block.is-selected .mail-block__fields {
+  display: grid;
+}
+
+@media (max-width: 640px) {
+  .mail-block__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.mail-text {
+  min-height: 1.5em;
+}
+
+.mail-text p {
+  margin: 0;
+}
+
+.mail-text ul {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.mail-text--title {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+}
+
+.mail-text--small {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.mail-text--centre {
+  text-align: center;
+}
+
+/* {{variable}}: one piece, moved and taken out as a whole. */
+.mail-variable {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  font-weight: 600;
+  line-height: var(--lh-normal);
+}
+
+.mail-button {
+  padding: var(--space-2) 0;
+  text-align: center;
+}
+
+.mail-button__face {
+  display: inline-block;
+  min-width: 6rem;
+  min-height: 1.5em;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--text-on-primary);
+  font-size: var(--fs-h3);
+}
+
+.mail-image {
+  text-align: center;
+}
+
+.mail-image__picture {
+  max-width: min(100%, 9rem);
+  height: auto;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+}
+
+.mail-image__empty {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-width) dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.mail-divider {
+  margin: var(--space-2) 0;
+  border: 0;
+  border-top: var(--border-width) solid var(--border-strong);
+}
