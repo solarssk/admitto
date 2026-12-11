@@ -234,6 +234,8 @@ const MailVariable = Node.create({
     const name = node.attrs["name"] as string;
     return ["span", { class: "mail-variable", "data-variable": name }, name];
   },
+  // A paste takes only the plain text of the clipboard, so a copy or a cut must write the variable as it is typed.
+  renderText: ({ node }) => `{{${node.attrs["name"] as string}}}`,
   addInputRules() {
     return [
       new InputRule({
@@ -255,6 +257,7 @@ const MailHardBreak = Node.create({
   selectable: false,
   parseHTML: () => [{ tag: "br" }],
   renderHTML: () => ["br"],
+  renderText: () => "\n",
   addKeyboardShortcuts() {
     return { "Shift-Enter": () => this.editor.commands.insertContent({ type: this.name }) };
   },
