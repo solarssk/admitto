@@ -63,12 +63,19 @@ describe("activeSystemName", () => {
 
 describe("systemPickerOptions", () => {
   it("lists the four mails in the order a guest meets them, each with its own icon and the product's label", () => {
-    expect(systemPickerOptions([])).toEqual([
+    expect(systemPickerOptions([]).map(({ id, label, icon }) => ({ id, label, icon }))).toEqual([
       { id: "virtual-registration-confirm", label: "Registration: confirm email", icon: "mail-check" },
       { id: "virtual-registration-received", label: "Registration: received", icon: "mail-opened" },
       { id: "virtual-registration-waitlist", label: "Registration: waiting list", icon: "hourglass" },
       { id: "virtual-registration-rejected", label: "Registration: declined", icon: "user-x" },
     ]);
+  });
+
+  it("describes each mail by what it is for, then says once that it is sent automatically", () => {
+    for (const option of systemPickerOptions([])) {
+      expect(option.description).toMatch(/Sent automatically, and not listed in the Delivery log\.$/);
+    }
+    expect(systemPickerOptions([])[0]!.description).toContain("Asks a guest to confirm their email address.");
   });
 
   it("puts the id of a saved row in the place of its virtual key, and keeps the product's label and icon over the stored ones", () => {
@@ -80,7 +87,7 @@ describe("systemPickerOptions", () => {
       "tpl-waitlist",
       "virtual-registration-rejected",
     ]);
-    expect(options[2]).toEqual({ id: "tpl-waitlist", label: "Registration: waiting list", icon: "hourglass" });
+    expect(options[2]).toMatchObject({ id: "tpl-waitlist", label: "Registration: waiting list", icon: "hourglass" });
   });
 });
 

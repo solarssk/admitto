@@ -210,9 +210,6 @@
 .searchable-select__description {
   font-size: var(--fs-xs);
   color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .searchable-select__empty {

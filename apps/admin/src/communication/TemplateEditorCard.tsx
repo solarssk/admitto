@@ -18,14 +18,12 @@ import { placeholderHighlightViewPlugin } from "./placeholderHighlightViewPlugin
 import { createUnknownPlaceholderLinter } from "./placeholderUnknownLint.js";
 import { createPlaceholderAutocomplete, placeholderBracesConfig } from "./placeholderAutocomplete.js";
 import { Button, Card, EmptyState, Input, Notice, Tooltip } from "@admitto/ui";
-import type { SystemTemplateName } from "@admitto/mail-templates/systemTemplates";
 import type { EventDto } from "../api/types.js";
 import { ARCHIVED_ACTION_TOOLTIP, ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
 import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
 import { Reveal } from "../components/Reveal.js";
 import { Segmented } from "../components/Segmented.js";
 import "./communication.css";
-import { SYSTEM_TEMPLATE_COMMON_NOTE, systemTemplateDescription } from "./systemTemplates.js";
 import { ChipPreview } from "./ChipPreview.js";
 import { InsertVariableMenu } from "./InsertVariableMenu.js";
 import { parseMailMjml } from "./mailDoc.js";
@@ -336,7 +334,6 @@ export function TemplateEditorCard({
   templateActionBusy,
   isDirty,
   onSave,
-  systemTemplateName,
   canRevert,
   onRevert,
   revertButtonRef,
@@ -369,8 +366,6 @@ export function TemplateEditorCard({
   templateActionBusy: boolean;
   isDirty: boolean;
   onSave: () => void;
-  /** The registration mail this editor has open (saved or still on its default), else null. */
-  systemTemplateName: SystemTemplateName | null;
   /** The open template is the saved row of a registration mail, so it can go back to the default. */
   canRevert: boolean;
   onRevert: () => void;
@@ -524,13 +519,6 @@ export function TemplateEditorCard({
         />
       }
     >
-      {systemTemplateName && (
-        <div className="at-flow at-flow--end">
-          <Notice variant="info">
-            {systemTemplateDescription(systemTemplateName)} {SYSTEM_TEMPLATE_COMMON_NOTE}
-          </Notice>
-        </div>
-      )}
       {/* The note stands where the person will look first while the MJML is open and the stored template is one Write cannot show.
           It slides in or out when the template is saved or the view is switched, never as the source is typed. */}
       <Reveal open={showNote}>

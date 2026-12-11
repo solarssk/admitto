@@ -57,7 +57,7 @@ export function systemTemplateIcon(name: SystemTemplateName): string {
 
 /** What the mail says and when it goes out, in the words of the organizer (D-D2), and whether the guest's name can be
  * in it (the worker leaves the names out until the address is confirmed or staff decided, `mayShowNames`): shown above
- * the editor of that mail. */
+ * the picker, under its name. */
 export function systemTemplateDescription(name: SystemTemplateName): string {
   switch (name) {
     case "registration-confirm":
@@ -71,13 +71,14 @@ export function systemTemplateDescription(name: SystemTemplateName): string {
   }
 }
 
-/** True of all four, so said once under the description of the one that is open. */
+/** True of all four, so it ends the description of each. */
 export const SYSTEM_TEMPLATE_COMMON_NOTE = "Sent automatically, and not listed in the Delivery log.";
 
 export interface SystemPickerOption {
   id: string;
   label: string;
   icon: string;
+  description: string;
 }
 
 /** The four registration mails as template picker entries, in the order a guest meets them: the saved row of each, else
@@ -87,5 +88,6 @@ export function systemPickerOptions(templates: readonly MailTemplateListItem[]):
     id: templates.find((t) => t.name === name)?.id ?? virtualSystemKey(name),
     label: systemTemplateLabel(name),
     icon: systemTemplateIcon(name),
+    description: `${systemTemplateDescription(name)} ${SYSTEM_TEMPLATE_COMMON_NOTE}`,
   }));
 }

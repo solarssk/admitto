@@ -2271,7 +2271,6 @@ function CommunicationPageBody({
                       ? requiredPlaceholders
                       : [...requiredPlaceholdersForTemplate(activeTemplateName)]
                   }
-                  systemTemplateName={activeSystem}
                   canRevert={activeSystem !== null && !isVirtualKey(activeKey)}
                   onRevert={() => setRevertConfirmOpen(true)}
                   revertButtonRef={revertButtonRef}
