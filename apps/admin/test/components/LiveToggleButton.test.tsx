@@ -1,8 +1,11 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { LiveToggleButton } from "../../src/components/LiveToggleButton.js";
 
 describe("LiveToggleButton", () => {
+  afterEach(cleanup);
+
   it("shows a breathing antenna and says what a press does while the list is live", () => {
     const onToggle = vi.fn();
     render(<LiveToggleButton live onToggle={onToggle} />);
