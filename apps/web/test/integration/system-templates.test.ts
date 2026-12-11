@@ -685,6 +685,14 @@ describe("system (registration-*) mail templates", () => {
         expect(stored.body_template).toContain("Changed");
       });
 
+      it("refuses to rename or re-icon the ticket email", async () => {
+        const row = await insertSystemRow("ticket");
+        const patch = await api(`/templates/${row.id}`, { method: "PATCH", body: { label: "Mine", icon: "star" } });
+        expect(patch.status).toBe(422);
+        expect(await patch.json()).toEqual({ error: "system_template_locked" });
+        expect((await prisma.mailTemplate.findUniqueOrThrow({ where: { id: row.id } })).label).toBe("ticket");
+      });
+
       it("still renames a free template by PATCH and by PUT", async () => {
         const row = await insertSystemRow("reminder");
         const patch = await api(`/templates/${row.id}`, { method: "PATCH", body: { label: "Reminder mail" } });

@@ -139,6 +139,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the Wallet push history in the standard boxed table, with the three counts under the scope below 1180 px and cards below 1024 px ([#2002](https://github.com/solarssk/admitto/pull/2002))
 
 ### Fixed
+- Open a new mail template in Write, show each template's description in the picker, and keep the ticket email's name, icon and description fixed ([#2081](https://github.com/solarssk/admitto/pull/2081))
 - Keep the bounce warning on Communication the same distance from the tabs above it and the panel below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Give a notice on an attendee's page the same space above and below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Put the Insert variable button at the right end of the row above the template body, at the standard small size ([#2071](https://github.com/solarssk/admitto/pull/2071), [#2075](https://github.com/solarssk/admitto/pull/2075))

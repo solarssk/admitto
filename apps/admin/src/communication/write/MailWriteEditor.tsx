@@ -44,7 +44,7 @@ export interface MailWriteEditorProps {
   imagePlaceholders: readonly string[];
   imagePreviews: Readonly<Record<string, string>>;
   /** What stands at the right end of the toolbar row: the Insert variable button. */
-  barEnd: ReactNode;
+  barEnd?: ReactNode;
   /** The person started working in the body (the page then inserts variables here, not into the Subject). */
   onWork: () => void;
 }
@@ -85,7 +85,7 @@ function MailToolbar({
   onAdd: (kind: MailBlockKind) => void;
   onWork: () => void;
   onAddress: (field: HTMLInputElement) => void;
-  end: ReactNode;
+  end?: ReactNode;
 }>) {
   const [linkOpen, setLinkOpen] = useState(false);
   const active = useEditorState({
@@ -152,7 +152,7 @@ function MailToolbar({
         </ToolGroup>
         {/* Not a part of the toolbar: it is where the person works that decides what it fills, and a button here that took the focus would move that to the body.
             It stands at the right end of the row of buttons, or alone at the right end of the next row when that is full. */}
-        <div className="mail-write__end">{end}</div>
+        {end && <div className="mail-write__end">{end}</div>}
       </div>
       <Reveal open={linkOpen && !disabled}>
         {linkOpen && !disabled && (
@@ -221,10 +221,13 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
     });
   }, [editor, ariaLabel, readOnly]);
 
+  const setting = useRef(false);
   useEffect(() => {
     if (body === known.current) return;
     known.current = body;
+    setting.current = true;
     editor.commands.setContent(doc, { emitUpdate: false });
+    setting.current = false;
   }, [body, doc, editor]);
 
   // Going into the address is working in the body too: the page then fills it, not the Subject.
@@ -233,7 +236,22 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
     onWork();
   };
 
-  const inEditor = () => rootRef.current?.contains(document.activeElement) === true;
+  // Insert variable stands outside the editor and takes the focus into its search box, so "in the editor" is also: the person has put a
+  // caret in it (the selection then stays where it was left), not only that the focus is in it at this moment.
+  const worked = useRef(false);
+  useEffect(() => {
+    const mark = () => {
+      // Setting the whole document from the MJML moves the selection too, and is not the person working in the editor.
+      if (!setting.current) worked.current = true;
+    };
+    editor.on("focus", mark);
+    editor.on("selectionUpdate", mark);
+    return () => {
+      editor.off("focus", mark);
+      editor.off("selectionUpdate", mark);
+    };
+  }, [editor]);
+  const inEditor = () => worked.current || rootRef.current?.contains(document.activeElement) === true;
   const addBlock = (kind: MailBlockKind) => insertBlocks(editor, [newMailBlock(kind)], blockInsertionPoint(editor, inEditor()));
 
   useImperativeHandle(

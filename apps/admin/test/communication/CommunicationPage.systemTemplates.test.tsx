@@ -254,9 +254,10 @@ describe("opening a registration mail that runs on the default", () => {
     expect(fetchEventSystemTemplate).toHaveBeenCalledWith("evt-comm", "registration-confirm");
     expect(fetchEventTemplateById).not.toHaveBeenCalled();
     expect(screen.getByText("Default template")).toBeTruthy();
-    expect(screen.getByText(/Asks a guest to confirm their email address\./)).toBeTruthy();
-    expect(screen.getByText(/The guest's name stays empty in it\./)).toBeTruthy();
-    expect(screen.getByText(/Sent automatically, and not listed in the Delivery log\./)).toBeTruthy();
+    // What the mail is for is the picker's description of it, not a notice above the editor.
+    expect(screen.queryByText(/Asks a guest to confirm their email address\./)).toBeNull();
+    fireEvent.click(pickerTrigger());
+    expect(screen.getByText(/Asks a guest to confirm their email address\./).textContent).toMatch(/The link works for 24 hours\.$/);
     expect(screen.queryByRole("button", { name: "Revert to default" })).toBeNull();
     expect(bodyValue(getBodyView())).toBe(BUILTIN_CONFIRM.body_template);
   });
@@ -460,7 +461,7 @@ describe("a registration mail the event has customised", () => {
     const pencil = screen.getByRole("button", { name: "Edit template" });
     expect(isOff(pencil)).toBe(true);
     expect(getTooltipText(pencil)).toBe("A system email keeps its name, icon and description.");
-    expect(screen.getByText(/Asks a guest to confirm their email address\./)).toBeTruthy();
+    expect(screen.queryByText(/Asks a guest to confirm their email address\./)).toBeNull();
   });
 
   it("asks before it reverts, and does nothing when the operator cancels", async () => {

@@ -242,7 +242,7 @@ describe("what Write refuses, and why", () => {
     ["a body with other colours", frame("").replace("#f4f4f4", "#000000"), "<mj-body> has custom colours or width"],
     ["a custom head", frame("").replace('color="#333333"', 'color="#111111"'), "a custom <mj-head>"],
     ["a head with a style", frame("").replace("</mj-head>", "<mj-style>a{}</mj-style></mj-head>"), "a custom <mj-head>"],
-    ["no head", frame("").replace(/<mj-head>[\s\S]*<\/mj-head>/, ""), "there is no <mj-head>"],
+    ["no head", frame("").replace(/<mj-head>[\s\S]*<\/mj-head>/, ""), "it has no font and text size settings at the top"],
     ["no body", frame("").replace(/<mj-body[\s\S]*<\/mj-body>/, ""), "there is no <mj-body>"],
     ["something else beside head and body", frame("").replace("</mjml>", "<mj-style>a{}</mj-style></mjml>"), "<mj-style> is not supported here"],
     ["text outside a block", frame("").replace("<mj-column>", "<mj-column>stray"), "text outside a block"],
@@ -260,9 +260,9 @@ describe("what Write refuses, and why", () => {
     ["markup in a button", frame("        <mj-button><b>x</b></mj-button>"), "<mj-button> contains markup"],
     ["content in an image", frame("        <mj-image>x</mj-image>"), "<mj-image> has content"],
     ["content in a divider", frame("        <mj-divider><b>x</b></mj-divider>"), "<mj-divider> has content"],
-    ["bold written around a link, which Write would write the other way round", frame('        <mj-text><b><a href="#">x</a></b></mj-text>'), "Write would change <mj-text>"],
-    ["bold inside bold", frame("        <mj-text><b><b>x</b></b></mj-text>"), "Write would change <mj-text>"],
-    ["bold written in two pieces, which Write would write as one", frame("        <mj-text><b>a</b><b>b</b></mj-text>"), "Write would change <mj-text>"],
+    ["bold written around a link, which Write would write the other way round", frame('        <mj-text><b><a href="#">x</a></b></mj-text>'), "The visual editor would change <mj-text>"],
+    ["bold inside bold", frame("        <mj-text><b><b>x</b></b></mj-text>"), "The visual editor would change <mj-text>"],
+    ["bold written in two pieces, which Write would write as one", frame("        <mj-text><b>a</b><b>b</b></mj-text>"), "The visual editor would change <mj-text>"],
     ["a tag that is never closed", "<mjml><mj-head", "there is no <mj-body>"],
   ];
 
@@ -272,7 +272,7 @@ describe("what Write refuses, and why", () => {
 
   it("names the element it would change and nothing of what is in it (its text, its attribute values)", () => {
     const src = frame('        <mj-text align="alex@example.com"><b><b>Write to alex@example.com</b></b></mj-text>');
-    expect(reasonOf(src)).toBe("Write would change <mj-text>");
+    expect(reasonOf(src)).toBe("The visual editor would change <mj-text>");
   });
 
   // To an HTML parser `<alex@example.com>` is a tag and `alex@example.com="x"` an attribute, and neither is repeated in a reason.

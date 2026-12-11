@@ -77,7 +77,7 @@ import { PageRetryPanel } from "../components/PageRetryPanel.js";
 import { useFocusAfterPageRetry } from "../hooks/useFocusAfterPageRetry.js";
 import { ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
-import { SearchableSelect } from "../components/SearchableSelect.js";
+import { SearchableSelect, type SearchableSelectOption } from "../components/SearchableSelect.js";
 import { NO_AUTOFILL_PROPS } from "../settings/mailTransportFormParts.js";
 import { CommunicationSendPanel } from "../communication/CommunicationSendPanel.js";
 import { WalletsTab } from "../communication/WalletsTab.js";
@@ -661,14 +661,14 @@ function resolveSendTemplateId(
 function templatePickerOptions(
   templates: MailTemplateListItem[],
   forSend = false,
-): Array<{ id: string; label: string; icon: string }> {
+): SearchableSelectOption[] {
   return [
     ...(!templates.some((t) => t.name === "ticket")
-      ? [{ id: VIRTUAL_TICKET_KEY, label: "Ticket email", icon: "ticket" }]
+      ? [{ id: VIRTUAL_TICKET_KEY, label: "Ticket email", icon: "ticket", description: VIRTUAL_TICKET_DESCRIPTION }]
       : []),
     ...templates
       .filter((t) => !isSystemTemplateName(t.name))
-      .map((t) => ({ id: t.id, label: t.label, icon: t.icon ?? DEFAULT_TEMPLATE_ICON })),
+      .map((t) => ({ id: t.id, label: t.label, icon: t.icon ?? DEFAULT_TEMPLATE_ICON, description: t.description ?? undefined })),
     ...(forSend ? [] : systemPickerOptions(templates)),
   ];
 }
@@ -861,11 +861,7 @@ function SendTab({
 const TEMPLATES_PICKER_ID = "communication-templates-picker";
 
 /** Why the pencil of the picker bar is off for the open template. */
-function lockedEditTooltip(isSystem: boolean): string {
-  return isSystem
-    ? "A system email keeps its name, icon and description."
-    : "Save this template once to edit its details.";
-}
+const LOCKED_EDIT_TOOLTIP = "A system email keeps its name, icon and description.";
 
 /** Top toolbar for the Templates tab: which template is open, when it was last saved (or a
  * "Default template" badge for the virtual entry, which has no save history of its own), and
@@ -893,10 +889,10 @@ function TemplatePickerBar({
 }>) {
   const activeMeta = templates.find((t) => t.id === activeKey);
   const isDefault = isVirtualKey(activeKey) && source !== "event";
-  // A template that is not saved yet has no details to edit; a registration mail never has: its name, icon and
-  // description are the product's (the server refuses to change them).
-  const isSystem = activeSystemName(activeKey, templates) !== null;
-  const canEdit = !isVirtualKey(activeKey) && !isSystem;
+  // A template that is not saved yet has no details to edit; a registration mail and the ticket email never have: their
+  // name, icon and description are the product's (the server refuses to change them).
+  const fixedIdentity = activeSystemName(activeKey, templates) !== null || activeMeta?.name === "ticket" || activeKey === VIRTUAL_TICKET_KEY;
+  const canEdit = !isVirtualKey(activeKey) && !fixedIdentity;
   const identityBusy = templateActionBusy || contentSaving;
   // Archive and unavailable-state reasons take precedence over the informational timestamp;
   // nesting both tooltips makes two portal bubbles appear for one disabled pencil control.
@@ -921,13 +917,13 @@ function TemplatePickerBar({
           />
         </div>
         {isDefault ? (
-          <Badge variant="neutral">Default template</Badge>
+          <Badge key={activeKey} variant="neutral">Default template</Badge>
         ) : (
           activeMeta && (
-            <Badge variant="neutral">
+            <span key={activeKey} className="communication-template-picker__meta">
               <i className="ti ti-clock" aria-hidden="true" /> Last edited{" "}
               {formatEventDate(activeMeta.updated_at, event.timezone)}
-            </Badge>
+            </span>
           )
         )}
         <span className="communication-template-picker__actions">
@@ -938,7 +934,7 @@ function TemplatePickerBar({
               event={event}
               reasonId="edit-template-reason"
               disabled={!canEdit || identityBusy}
-              tooltip={canEdit ? undefined : lockedEditTooltip(isSystem)}
+              tooltip={canEdit ? undefined : LOCKED_EDIT_TOOLTIP}
             >
               {(guard) => (
                 <button
@@ -957,11 +953,12 @@ function TemplatePickerBar({
             {(guard) => (
               <Button
                 variant="secondary"
-                icon={<i className="ti ti-plus" aria-hidden="true" />}
+                icon={<i className="ti ti-file-plus" aria-hidden="true" />}
+                title="New template"
                 onClick={() => requestDirtyProtectedAction({ kind: "create" })}
                 {...guard}
               >
-                New template
+                <span className="communication-template-picker__new-label">New template</span>
               </Button>
             )}
           </ArchivedGuard>
@@ -2271,7 +2268,6 @@ function CommunicationPageBody({
                       ? requiredPlaceholders
                       : [...requiredPlaceholdersForTemplate(activeTemplateName)]
                   }
-                  systemTemplateName={activeSystem}
                   canRevert={activeSystem !== null && !isVirtualKey(activeKey)}
                   onRevert={() => setRevertConfirmOpen(true)}
                   revertButtonRef={revertButtonRef}

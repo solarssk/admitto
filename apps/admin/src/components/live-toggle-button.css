@@ -1,0 +1,29 @@
+/* While the list is live its icon breathes slowly. Still under reduced motion. */
+@keyframes live-toggle-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-toggle__pulse {
+    animation: live-toggle-pulse 2.4s var(--ease-in-out) infinite;
+  }
+}
+
+@media (max-width: 480px) {
+  .live-toggle--compact {
+    width: var(--control-h-sm);
+    padding: 0;
+    gap: 0;
+  }
+
+  .live-toggle--compact .live-toggle__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

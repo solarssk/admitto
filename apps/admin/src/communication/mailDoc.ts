@@ -466,30 +466,30 @@ function docFrom(src: string): { doc: MailDoc; root: Element } {
   const page = body.ownerDocument;
   const root = body.firstElementChild;
   if (root?.localName !== "mjml" || body.children.length !== 1 || hasStrayText(body)) return refuse("the root element is not <mjml>");
-  if (page.doctype) return refuse("it has a <!DOCTYPE>, which Write would drop");
+  if (page.doctype) return refuse("it has a <!DOCTYPE>, which the visual editor would drop");
   // The whole page, not the body: the parser puts a comment that stands before <mjml> outside the body, and it is dropped just the same.
-  if (page.createTreeWalker(page, NodeFilter.SHOW_COMMENT).nextNode()) return refuse("it has comments, which Write would drop");
+  if (page.createTreeWalker(page, NodeFilter.SHOW_COMMENT).nextNode()) return refuse("it has comments, which the visual editor would drop");
   // Only <mjml> is written back. What stands before it (a <style> or a <title>) lands in the head, and an attribute of <html> or <body> stays on them.
-  if (page.head.hasChildNodes() || page.documentElement.attributes.length > 0 || body.attributes.length > 0) return refuse("it has content outside <mjml>, which Write would drop");
+  if (page.head.hasChildNodes() || page.documentElement.attributes.length > 0 || body.attributes.length > 0) return refuse("it has content outside <mjml>, which the visual editor would drop");
   const parts = Array.from(root.children);
   const head = parts.find((part) => part.localName === "mj-head");
   const main = parts.find((part) => part.localName === "mj-body");
   const other = parts.find((part) => part !== head && part !== main);
   if (other) return refuse(`${tagIn(other.localName)} is not supported here`);
   if (!main) return refuse("there is no <mj-body>");
-  if (!head) return refuse("there is no <mj-head> with the standard font and text size");
+  if (!head) return refuse("it has no font and text size settings at the top");
   if (!isStandardHead(head)) return refuse("a custom <mj-head> (fonts, colours or styles)");
   if (!hasAttributes(main, BODY)) return refuse("<mj-body> has custom colours or width");
   const sections = Array.from(main.children);
   const [section] = sections;
-  if (sections.length !== 1 || section?.localName !== "mj-section") return refuse("more than one section (Write handles one section with one column)");
+  if (sections.length !== 1 || section?.localName !== "mj-section") return refuse("more than one section (the visual editor handles one section with one column)");
   if (!hasAttributes(section, SECTION)) {
     const extra = Object.keys(attributesOf(section)).find((name) => !Object.hasOwn(SECTION, name));
     return refuse(`<mj-section> has ${extra === undefined ? "custom colours or padding" : attributeIn(extra)}`);
   }
   const columns = Array.from(section.children);
   const [column] = columns;
-  if (columns.length !== 1 || column?.localName !== "mj-column" || column.attributes.length > 0) return refuse("Write handles one plain <mj-column>");
+  if (columns.length !== 1 || column?.localName !== "mj-column" || column.attributes.length > 0) return refuse("The visual editor handles one plain <mj-column>");
   if ([root, main, section, column].some(hasStrayText)) return refuse("there is text outside a block");
   return { doc: { type: "doc", content: Array.from(column.children, blockFrom) }, root };
 }
@@ -507,7 +507,7 @@ export function parseMailMjml(src: string): MailParseResult {
     const now = elementLines(parseMarkup(mailDocToMjml(doc)).firstElementChild as Element);
     for (const [at, line] of elementLines(root).entries()) {
       // Names the element and nothing of what is in it: a line holds the text and the attribute values of the template.
-      if (line !== now.at(at)) return refuse(`Write would change ${tagIn(line.slice(0, line.search(/ |$/)))}`);
+      if (line !== now.at(at)) return refuse(`The visual editor would change ${tagIn(line.slice(0, line.search(/ |$/)))}`);
     }
     return { ok: true, doc };
   } catch (error) {

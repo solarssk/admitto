@@ -131,12 +131,34 @@ describe("The preview at the width of a phone (communication.css)", () => {
   });
 
   it("changes its width by a transition", () => {
-    expect(declared(communication, ".communication-preview-frame")).toContain("transition: width");
+    // In the block that applies unless the person asked for less motion.
+    expect(communication).toMatch(/\.communication-preview-frame \{\s*transition:\s*width var\(--dur-slow\)/);
   });
 });
 
 describe("The scroll of a page (shell.css)", () => {
   it("does not anchor, so that a block opening above the visible part and closing again leaves the page where it was", () => {
     expect(declared(shell, ".main-scroll")).toContain("overflow-anchor: none");
+  });
+});
+
+describe("The panels that open from a button (floating-panel-motion.css)", () => {
+  const sheet = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../src/components/floating-panel-motion.css"), "utf8");
+
+  it("ease in, each by its own class, and not under reduced motion", () => {
+    expect(sheet).toContain("@media (prefers-reduced-motion: no-preference)");
+    for (const panel of [".mail-block__panel", ".insert-variable__panel", ".more-actions-menu__panel", ".communication-filters-menu__panel"]) {
+      expect(sheet).toContain(panel);
+    }
+    expect(sheet).toContain("animation: floating-panel-in");
+  });
+});
+
+describe("The Delivery log table on a tablet (delivery-log-table.css)", () => {
+  const sheet = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../src/communication/delivery-log-table.css"), "utf8");
+
+  it("slides sideways inside its box, which the shared box would otherwise clip", () => {
+    expect(sheet).toMatch(/\.item-table\.delivery-log-box \.attendees-table-wrap \{\s*overflow-x: auto;/);
+    expect(sheet).toMatch(/\.item-table\.delivery-log-box \.attendees-table-wrap \.table \{\s*min-width: 40rem;/);
   });
 });

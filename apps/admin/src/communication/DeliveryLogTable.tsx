@@ -1,3 +1,4 @@
+import { LiveToggleButton } from "../components/LiveToggleButton.js";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, Card, EmptyState, HintLabel, Input, StatusBadge, useToast } from "@admitto/ui";
@@ -165,7 +166,7 @@ interface DeliveryListContentProps {
   deliveries: DeliveryDto[];
   /** Whether the answer on screen was asked with a filter or a search: it says which empty state is true. */
   filtersActive: boolean;
-  /** The boxed table (from 1024px), or the stacked cards below it. */
+  /** The boxed table (from 768px, sliding sideways where its box is narrower than its columns), or the stacked cards below it. */
   showTable: boolean;
   onViewSentMessage: (row: DeliveryDto) => void;
   onViewDetails: (row: DeliveryDto) => void;
@@ -225,16 +226,19 @@ function DeliveryListContent({
               >
                 {row.attendee_name}
               </Link>
-              <DeliveryRowMenu
-                row={row}
-                onViewSentMessage={onViewSentMessage}
-                onViewDetails={onViewDetails}
-                onResend={onResend}
-                onDismiss={onDismiss}
-                bounceResolved={resolvedBounceRowIds.has(row.id)}
-                bouncePending={pendingBounceRowIds.has(row.id)}
-                archived={archived}
-              />
+              <span className="communication-card__end">
+                <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
+                <DeliveryRowMenu
+                  row={row}
+                  onViewSentMessage={onViewSentMessage}
+                  onViewDetails={onViewDetails}
+                  onResend={onResend}
+                  onDismiss={onDismiss}
+                  bounceResolved={resolvedBounceRowIds.has(row.id)}
+                  bouncePending={pendingBounceRowIds.has(row.id)}
+                  archived={archived}
+                />
+              </span>
             </div>
             <div className="communication-card__meta">
               <span className="communication-card__meta-item">
@@ -247,10 +251,8 @@ function DeliveryListContent({
               </span>
               <span className="communication-card__meta-item">
                 <i className="ti ti-file-text" aria-hidden="true" />
-                {templateLabel(row)}
+                {templateAndPurpose(row)}
               </span>
-              <span className="communication-card__meta-item">{purposeLabel(row.purpose)}</span>
-              <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
             </div>
           </div>
         ))}
@@ -386,8 +388,8 @@ export function DeliveryLogTab({
     hasActiveFilters,
     clearFilters,
   } = log;
-  // The boxed table fits from 1024px: its columns, folded as far as they go, need more than the 400 to 650px that a screen of 768 to 1023px leaves its box.
-  const showTable = useIsDesktop(1024);
+  // A tablet (768px and up) keeps the table and slides it sideways when its box is narrower than the columns; only a phone gets cards.
+  const showTable = useIsDesktop(768);
   const [sentMessageRow, setSentMessageRow] = useState<DeliveryDto | null>(null);
   const [detailsRow, setDetailsRow] = useState<DeliveryDto | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -482,19 +484,26 @@ export function DeliveryLogTab({
       title={<HintLabel hint={DELIVERY_LOG_HINT}>Delivery log</HintLabel>}
       actions={
         <>
-          <Button type="button" variant="secondary" aria-disabled={!hasActiveFilters} onClick={clearFilters}>
-            Clear filters
-          </Button>
-          <Button type="button" variant="secondary" loading={exporting} loadingLabel="Exporting…" onClick={() => void handleExport()}>
-            Export log
+          {/* On a phone the three are icons in the row of the title; the words stay for a screen reader. */}
+          <Button
+            type="button"
+            variant="secondary"
+            icon={<i className="ti ti-filter-off" aria-hidden="true" />}
+            aria-disabled={!hasActiveFilters}
+            onClick={clearFilters}
+          >
+            <span className="communication-log-action">Clear filters</span>
           </Button>
           <Button
             type="button"
-            variant={live ? "success" : "secondary"}
-            onClick={() => setLive(!live)}
+            variant="secondary"
+            icon={<i className="ti ti-download" aria-hidden="true" />}
+            loading={exporting}
+            loadingLabel="Exporting…"
+            onClick={() => void handleExport()}
           >
-            {live ? "Live" : "Paused"}
-          </Button>
+            <span className="communication-log-action">Export log</span></Button>
+          <LiveToggleButton live={live} onToggle={() => setLive(!live)} compactOnPhone />
         </>
       }
     >

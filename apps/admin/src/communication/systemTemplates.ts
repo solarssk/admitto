@@ -55,29 +55,26 @@ export function systemTemplateIcon(name: SystemTemplateName): string {
   }
 }
 
-/** What the mail says and when it goes out, in the words of the organizer (D-D2), and whether the guest's name can be
- * in it (the worker leaves the names out until the address is confirmed or staff decided, `mayShowNames`): shown above
- * the editor of that mail. */
+/** What each mail is for, in the words of the organizer (D-D2): one short line, about the same length for all four, shown
+ * under its name in the picker. */
 export function systemTemplateDescription(name: SystemTemplateName): string {
   switch (name) {
     case "registration-confirm":
-      return "Asks a guest to confirm their email address. The link works for 24 hours. The guest's name stays empty in it.";
+      return "Asks a guest to confirm their email address. The link works for 24 hours.";
     case "registration-received":
-      return "Tells a guest their registration is waiting for your decision. A guest who has to confirm their address first gets the confirmation email instead. The guest's name stays empty until the address is confirmed.";
+      return "Tells a guest their registration is waiting for your decision.";
     case "registration-waitlist":
-      return "Tells a guest the event is full and their registration is on the waiting list. The guest's name stays empty until the address is confirmed.";
+      return "Tells a guest the event is full and they are on the waiting list.";
     case "registration-rejected":
-      return "Tells a guest their registration was declined. It is sent only if you choose to let the guest know when you decline.";
+      return "Tells a guest their registration was declined, when you choose to let them know.";
   }
 }
-
-/** True of all four, so said once under the description of the one that is open. */
-export const SYSTEM_TEMPLATE_COMMON_NOTE = "Sent automatically, and not listed in the Delivery log.";
 
 export interface SystemPickerOption {
   id: string;
   label: string;
   icon: string;
+  description: string;
 }
 
 /** The four registration mails as template picker entries, in the order a guest meets them: the saved row of each, else
@@ -87,5 +84,6 @@ export function systemPickerOptions(templates: readonly MailTemplateListItem[]):
     id: templates.find((t) => t.name === name)?.id ?? virtualSystemKey(name),
     label: systemTemplateLabel(name),
     icon: systemTemplateIcon(name),
+    description: systemTemplateDescription(name),
   }));
 }

@@ -14,6 +14,7 @@ import { syncLoaderClockToSplash } from "@admitto/ui";
 import "@admitto/ui/styles.css";
 import "@admitto/ui/shell.css";
 import "./staff.css";
+import "./components/floating-panel-motion.css";
 
 installGlobalErrorReporting();
 polyfillCountryFlagEmojis(undefined, countryFlagFontUrl);

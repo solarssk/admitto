@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { SYSTEM_TEMPLATE_NAMES } from "@admitto/mail-templates/systemTemplates";
 import type { MailTemplateListItem } from "../../src/api/types.js";
 import {
-  SYSTEM_TEMPLATE_COMMON_NOTE,
   VIRTUAL_TICKET_KEY,
   activeSystemName,
   isVirtualKey,
@@ -63,12 +62,16 @@ describe("activeSystemName", () => {
 
 describe("systemPickerOptions", () => {
   it("lists the four mails in the order a guest meets them, each with its own icon and the product's label", () => {
-    expect(systemPickerOptions([])).toEqual([
+    expect(systemPickerOptions([]).map(({ id, label, icon }) => ({ id, label, icon }))).toEqual([
       { id: "virtual-registration-confirm", label: "Registration: confirm email", icon: "mail-check" },
       { id: "virtual-registration-received", label: "Registration: received", icon: "mail-opened" },
       { id: "virtual-registration-waitlist", label: "Registration: waiting list", icon: "hourglass" },
       { id: "virtual-registration-rejected", label: "Registration: declined", icon: "user-x" },
     ]);
+  });
+
+  it("describes each mail by what it is for", () => {
+    expect(systemPickerOptions([])[0]!.description).toBe(systemTemplateDescription("registration-confirm"));
   });
 
   it("puts the id of a saved row in the place of its virtual key, and keeps the product's label and icon over the stored ones", () => {
@@ -80,26 +83,19 @@ describe("systemPickerOptions", () => {
       "tpl-waitlist",
       "virtual-registration-rejected",
     ]);
-    expect(options[2]).toEqual({ id: "tpl-waitlist", label: "Registration: waiting list", icon: "hourglass" });
+    expect(options[2]).toMatchObject({ id: "tpl-waitlist", label: "Registration: waiting list", icon: "hourglass" });
   });
 });
 
-describe("what the editor says about each mail", () => {
-  it("says the guest's name stays empty in the three mails that can reach an address nobody has confirmed, and not in the declined one", () => {
-    for (const name of ["registration-confirm", "registration-received", "registration-waitlist"] as const) {
-      expect(systemTemplateDescription(name), name).toContain("name stays empty");
-    }
-    // Staff have decided about the registration by then, so the name is there (mayShowNames in mail-delivery).
-    expect(systemTemplateDescription("registration-rejected")).not.toContain("name stays empty");
-  });
-
-  it("has a different icon and a different description for each, written without an em dash", () => {
+describe("what the picker says about each mail", () => {
+  it("is one short line for each, about the same length, with a different icon, written without an em dash", () => {
     const icons = SYSTEM_TEMPLATE_NAMES.map((name) => systemTemplateIcon(name));
     expect(new Set(icons).size).toBe(SYSTEM_TEMPLATE_NAMES.length);
     const descriptions = SYSTEM_TEMPLATE_NAMES.map((name) => systemTemplateDescription(name));
     expect(new Set(descriptions).size).toBe(SYSTEM_TEMPLATE_NAMES.length);
-    for (const text of [...descriptions, SYSTEM_TEMPLATE_COMMON_NOTE]) {
-      expect(text.length).toBeGreaterThan(20);
+    for (const text of descriptions) {
+      expect(text.length).toBeGreaterThan(40);
+      expect(text.length).toBeLessThanOrEqual(90);
       expect(text).not.toContain("\u2014");
     }
   });

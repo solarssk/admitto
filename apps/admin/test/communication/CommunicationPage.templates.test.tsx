@@ -629,7 +629,7 @@ describe("CommunicationPage templates", () => {
     });
     const editBtn = screen.getByRole("button", { name: "Edit template" }) as HTMLButtonElement;
     expect(editBtn.disabled).toBe(true);
-    expect(getTooltipText(editBtn)).toBe("Save this template once to edit its details.");
+    expect(getTooltipText(editBtn)).toBe("A system email keeps its name, icon and description.");
 
     await selectTemplate("Reminder");
 
@@ -641,15 +641,24 @@ describe("CommunicationPage templates", () => {
     );
   });
 
-  it("disables the nested Delete button with an explanatory tooltip for a real ticket-named template", async () => {
+  it("keeps the name, icon and description of a saved ticket email off limits, with the reason on the pencil", async () => {
     fetchEventTemplates.mockResolvedValue([ticketRow, reminderRow]);
 
     await renderTemplatesTab();
-    fireEvent.click(screen.getByRole("button", { name: "Edit template" }));
-    const editDialog = await screen.findByRole("dialog", { name: "Edit template" });
-    const deleteBtn = within(editDialog).getByRole("button", { name: "Delete" }) as HTMLButtonElement;
-    expect(deleteBtn.disabled).toBe(true);
-    expect(getTooltipText(deleteBtn)).toBe("The default ticket template can't be deleted.");
+
+    const pencil = screen.getByRole("button", { name: "Edit template" });
+    expect(isOff(pencil)).toBe(true);
+    expect(getTooltipText(pencil)).toBe("A system email keeps its name, icon and description.");
+  });
+
+  it("shows a template's description in the picker list, and not under the picker where it would stretch the card", async () => {
+    fetchEventTemplates.mockResolvedValue([ticketRow, { ...reminderRow, description: "Sent 24 hours before the event." }]);
+
+    await renderAndSelect("Reminder", "Reminder subject");
+
+    expect(screen.queryByText("Sent 24 hours before the event.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Reminder/ }));
+    expect(screen.getAllByText("Sent 24 hours before the event.")).toHaveLength(1);
   });
 
   it("pre-fills the edit modal with the active template's current label/icon/description and saves the edit", async () => {
