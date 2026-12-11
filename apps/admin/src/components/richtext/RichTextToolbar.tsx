@@ -10,10 +10,19 @@ export function ToolbarButton({
   icon,
   pressed,
   disabled,
+  reason,
   onClick,
-}: Readonly<{ label: string; icon: string; pressed: boolean; disabled: boolean; onClick: () => void }>) {
+}: Readonly<{
+  label: string;
+  icon: string;
+  pressed: boolean;
+  disabled: boolean;
+  /** Why the button is off, for a button that is off where the editor does not make that plain: shown after its name. Given only while it is off. */
+  reason?: string;
+  onClick: () => void;
+}>) {
   return (
-    <Tooltip content={label}>
+    <Tooltip content={reason ? `${label}: ${reason}` : label}>
       <IconButton
         label={label}
         icon={<i className={`ti ti-${icon}`} aria-hidden="true" />}

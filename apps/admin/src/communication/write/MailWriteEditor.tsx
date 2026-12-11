@@ -12,6 +12,7 @@ import {
   insertBlocks,
   insertVariable,
   pastePlainText,
+  selectionInOneText,
   selectionInText,
   setTextKind,
   toggleCentred,
@@ -92,6 +93,7 @@ function MailToolbar({
       canUndo: current.can().undo(),
       canRedo: current.can().redo(),
       inText: selectionInText(current),
+      inOneText: selectionInOneText(current),
       title: everyTextBlock(current, (mj) => mailTextKind(mj) === "title"),
       small: everyTextBlock(current, (mj) => mailTextKind(mj) === "small"),
       centred: everyTextBlock(current, (mj) => mj["align"] === "center"),
@@ -102,6 +104,8 @@ function MailToolbar({
     }),
   });
   const textOff = disabled || !active.inText;
+  // A list is made inside one text block: across two, the button would look on and a click would do nothing.
+  const listOff = disabled || !active.inOneText;
 
   function closeLink() {
     setLinkOpen(false);
@@ -125,7 +129,14 @@ function MailToolbar({
           <ToolbarButton label="Link" icon="link" pressed={active.link || linkOpen} disabled={textOff} onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))} />
         </ToolGroup>
         <ToolGroup label="Paragraph" onWork={onWork}>
-          <ToolbarButton label="Bulleted list" icon="list" pressed={active.bullet} disabled={textOff} onClick={() => editor.chain().focus().toggleBulletList().run()} />
+          <ToolbarButton
+            label="Bulleted list"
+            icon="list"
+            pressed={active.bullet}
+            disabled={listOff}
+            reason={!textOff && listOff ? "select one text block" : undefined}
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+          />
           <ToolbarButton label="Centre" icon="align-center" pressed={active.centred} disabled={textOff} onClick={() => toggleCentred(editor)} />
         </ToolGroup>
         {/* The last group and the end of the bar wrap together: a bar too narrow for both puts them on a row of their own, not the button alone. */}

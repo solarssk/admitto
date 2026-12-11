@@ -22,6 +22,7 @@ import type { SystemTemplateName } from "@admitto/mail-templates/systemTemplates
 import type { EventDto } from "../api/types.js";
 import { ARCHIVED_ACTION_TOOLTIP, ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
 import { CODE_EDITOR_BASIC_SETUP } from "../components/codeEditorSetup.js";
+import { Reveal } from "../components/Reveal.js";
 import { Segmented } from "../components/Segmented.js";
 import "./communication.css";
 import { SYSTEM_TEMPLATE_COMMON_NOTE, systemTemplateDescription } from "./systemTemplates.js";
@@ -36,10 +37,8 @@ import {
   placeholderDescription,
   svgDataUri,
   type ActiveField,
+  type EditorMode,
 } from "../pages/CommunicationPage.js";
-
-/** The two ways to edit the body of a template: Write (blocks and a toolbar) or the MJML source. */
-type EditorMode = "write" | "mjml";
 
 /** Groups the insert-placeholder chips into readable sections instead of one long flat row -
  * a custom asset token (name not listed in any group) falls back to its own trailing "Images"
@@ -326,6 +325,8 @@ export function TemplateEditorCard({
   setSubject,
   activeField,
   setActiveField,
+  viewChoice,
+  setViewChoice,
   editorSnapshotMissing,
   bodyRef,
   body,
@@ -354,6 +355,9 @@ export function TemplateEditorCard({
   /** The field the person worked in last: Insert variable fills it. */
   activeField: ActiveField;
   setActiveField: Dispatch<SetStateAction<ActiveField>>;
+  /** The view the person chose for this template (the switch, or typing in the MJML); the page keeps it, since this card is gone while another tab is open. */
+  viewChoice: EditorMode | null;
+  setViewChoice: Dispatch<SetStateAction<EditorMode | null>>;
   editorSnapshotMissing: boolean;
   bodyRef: RefObject<ReactCodeMirrorRef | null>;
   body: string;
@@ -459,17 +463,13 @@ export function TemplateEditorCard({
   // Write opens a template only when it can write it back unchanged; otherwise the MJML is the one view, and the switch says why.
   const parsed = useMemo(() => parseMailMjml(body), [body]);
   const writeRefusal = parsed.ok ? undefined : `Write cannot show this template: ${parsed.reason}`;
-  // What the person did to the editor of this template: clicked the switch, or typed in the MJML. Typing keeps the view there
-  // (a source that turns readable as it is typed must not swap the editor under the caret). Another template starts over; the
-  // first save of a default, which gives it a row and a key of its own under the same name, does not.
-  const [touch, setTouch] = useState<{ mode: EditorMode; clicked: boolean } | null>(null);
-  const [touchOf, setTouchOf] = useState(activeTemplateName);
-  if (touchOf !== activeTemplateName) {
-    setTouchOf(activeTemplateName);
-    setTouch(null);
-  }
-  const wantsWrite = touch ? touch.mode === "write" : true;
+  // The person's choice (the switch, or typing in the MJML) holds the view: a source that turns readable as it is typed must not
+  // swap the editor under the caret.
+  const wantsWrite = viewChoice !== "mjml";
   const view = wantsWrite && parsed.ok ? ({ mode: "write", doc: parsed.doc } as const) : ({ mode: "mjml" } as const);
+  // The note stands from the moment the template opens until the person does anything in its editor. A source that is mended and
+  // broken again as they type would put it in and take it out under them, so once it has gone it stays gone.
+  const showNote = writeRefusal !== undefined && viewChoice === null;
 
   const writeRef = useRef<MailWriteHandle>(null);
   const imagePreviews = useMemo(() => placeholderSamples(event.id, brandingLogoUrl), [event.id, brandingLogoUrl]);
@@ -511,7 +511,7 @@ export function TemplateEditorCard({
         <Segmented<EditorMode>
           ariaLabel="Template editor"
           value={view.mode}
-          onChange={(mode) => setTouch({ mode, clicked: true })}
+          onChange={setViewChoice}
           options={[
             { value: "write", label: "Write", disabled: !parsed.ok, tooltip: writeRefusal },
             { value: "mjml", label: "MJML" },
@@ -526,13 +526,15 @@ export function TemplateEditorCard({
           </Notice>
         </div>
       )}
-      {/* Until the person picks a view, the note stands where they will look first. One who picked MJML knows why, and the
-          note appearing and going with every key they type would move the editor under them (the switch says it too). */}
-      {writeRefusal && !touch?.clicked && (
-        <div className="at-flow at-flow--end">
-          <Notice variant="info">{writeRefusal}. It stays editable as MJML, and nothing is lost.</Notice>
-        </div>
-      )}
+      {/* Until the person picks a view or types in the MJML, the note stands where they will look first, and it slides away when
+          they do (the switch says it too). */}
+      <Reveal open={showNote}>
+        {showNote && (
+          <div className="at-flow at-flow--end">
+            <Notice variant="info">{writeRefusal}. It stays editable as MJML, and nothing is lost.</Notice>
+          </div>
+        )}
+      </Reveal>
 
       {/* The two fields are blocks of one stack, so the stack's gap (12px) spaces them and no block writes a margin of its own. */}
       <div className="settings-card-stack">
@@ -632,7 +634,7 @@ export function TemplateEditorCard({
                   readOnly={archived}
                   indentWithTab={false}
                   onChange={(value) => {
-                    setTouch((current) => current ?? { mode: "mjml", clicked: false });
+                    setViewChoice((current) => current ?? "mjml");
                     setBody(value);
                   }}
                   onFocus={() => setActiveField("body")}

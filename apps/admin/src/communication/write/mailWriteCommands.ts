@@ -90,6 +90,16 @@ export function selectionInText(editor: Editor): boolean {
   return selectedTextBlocks(editor.state).length > 0;
 }
 
+/**
+ * Whether the whole selection lies inside one text block: a list is made inside a block, so a selection that reaches across
+ * blocks, or takes in a block that is not a text, has nowhere to make one. Only a text block has anything inside it to select,
+ * so ends that share a block (depth 1) are in one text block.
+ */
+export function selectionInOneText(editor: Editor): boolean {
+  const { $from, $to } = editor.state.selection;
+  return $from.sharedDepth($to.pos) > 0;
+}
+
 /** Whether the selection touches text blocks and every one of them passes `test`: what a toggle button shows as pressed, and what a click on it undoes. */
 export function everyTextBlock(editor: Editor, test: (mj: MailAttrs) => boolean): boolean {
   const blocks = selectedTextBlocks(editor.state);

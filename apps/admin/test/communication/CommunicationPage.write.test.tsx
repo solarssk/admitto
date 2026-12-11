@@ -199,6 +199,76 @@ describe("which view a template opens in", () => {
     expect(mjmlBox()).toBeTruthy();
   });
 
+  it("takes the note away at the first change in the MJML and does not bring it back while the source breaks and mends", async () => {
+    await openWith(UNREADABLE);
+    const note = `${REASON}. It stays editable as MJML, and nothing is lost.`;
+    expect(screen.getByText(note)).toBeTruthy();
+
+    act(() => setBodyValue(getBodyView(), READABLE));
+    expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
+
+    // Each of these would have put the note back, and moved the editor under the caret, with the next key.
+    act(() => setBodyValue(getBodyView(), UNREADABLE));
+    expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
+    act(() => setBodyValue(getBodyView(), READABLE));
+    act(() => setBodyValue(getBodyView(), UNREADABLE));
+    expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
+    expect(viewOption("Write").disabled).toBe(true);
+    expect(writeOptionNote()).toBe(REASON);
+  });
+
+  it("slides the note away at the first change, and keeps it on the page, out of reach, while it goes", async () => {
+    const runs: { onfinish: (() => void) | null; cancel: () => void }[] = [];
+    (HTMLElement.prototype as { animate?: unknown }).animate = vi.fn(() => {
+      const run = { onfinish: null, cancel: vi.fn() };
+      runs.push(run);
+      return run;
+    });
+    try {
+      await openWith(UNREADABLE);
+      const note = screen.getByText(`${REASON}. It stays editable as MJML, and nothing is lost.`);
+      // It stands there when the template opens: nothing slides in.
+      expect(note.closest("[data-reveal]")).not.toBeNull();
+      expect(runs).toHaveLength(0);
+
+      act(() => setBodyValue(getBodyView(), READABLE));
+      expect(runs).toHaveLength(1);
+      expect(screen.getByText(/It stays editable as MJML/)).toBe(note);
+      expect(note.closest("[data-reveal]")?.hasAttribute("inert")).toBe(true);
+      act(() => runs.at(-1)?.onfinish?.());
+      expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+
+  it("keeps the view the person chose when they go to another tab and come back, and the template as they left it", async () => {
+    await openWith(READABLE);
+    fireEvent.click(viewOption("MJML"));
+    act(() => setBodyValue(getBodyView(), READABLE.replace("Hello ", "Hi ")));
+
+    fireEvent.click(screen.getByRole("tab", { name: "Email" }));
+    expect(mjmlBox()).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /^Templates/ }));
+    await flush();
+
+    expect(mjmlBox()).toBeTruthy();
+    expect(writeBox()).toBeNull();
+    expect(viewOption("MJML").getAttribute("aria-checked")).toBe("true");
+    expect(bodyValue(getBodyView())).toBe(READABLE.replace("Hello ", "Hi "));
+  });
+
+  it("opens a template the person did not touch in Write again after another tab", async () => {
+    await openWith(READABLE);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Email" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Templates/ }));
+    await flush();
+
+    expect(writeBox()).toBeTruthy();
+    expect(mjmlBox()).toBeNull();
+  });
+
   it("starts over for each template: the one the person read as MJML opens in Write again when they come back, an unreadable one in MJML", async () => {
     fetchEventTemplate.mockResolvedValue(template(READABLE));
     fetchEventTemplates.mockResolvedValue([ticketRow, reminderRow]);
@@ -266,6 +336,21 @@ describe("a template edited in Write", () => {
         expect.objectContaining({ body_template: frame([textBlock("Hello {{first_name}}"), buttonBlock("Open it", BUTTON_ATTRS)].join("\n")) }),
       ),
     );
+  });
+
+  it("stays in Write when a label ends with a no-break space, which the view writes and reads back as it was", async () => {
+    await openWith(READABLE);
+    await flush();
+
+    await act(async () => {
+      fireEvent.change(within(document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement).getByLabelText("Label"), { target: { value: "Go " } });
+    });
+
+    expect(writeBox()).toBeTruthy();
+    expect(mjmlBox()).toBeNull();
+    expect(viewOption("Write").disabled).toBe(false);
+    fireEvent.click(viewOption("MJML"));
+    expect(bodyValue(getBodyView())).toContain("Go&nbsp;");
   });
 
   it("shows the same edit in the MJML, and the MJML edit in Write", async () => {

@@ -15,7 +15,7 @@ Edit the source of an event email when the standard template needs a controlled 
 
 1. Open **Communication**, then the **Templates** tab, and select the template. Switch the card to **MJML** with the switch at the top of its header.
 2. Edit one section at a time. The body is MJML (tags such as `<mj-section>` and `<mj-text>`); put your own HTML only inside `<mj-text>` or `<mj-raw>`.
-3. Insert placeholders with **Insert variable**, the button above the editor (its search box narrows the list), or type `{{` directly in the body for an autocomplete list of this template's own placeholders. Image and Wallet chips insert ready-to-use markup (an image or an Add to Wallet badge button), not plain text.
+3. Insert placeholders with **Insert variable**, the button above the editor (its search box narrows the list), or type `{{` directly in the body for an autocomplete list of this template's own placeholders. In the body, Image and Wallet chips insert ready-to-use markup (an image or an Add to Wallet badge button), not plain text. In the Subject a chip adds only its `{{name}}` token.
 4. Select **Preview** and resolve every validation message. An unrecognized `{{placeholder}}` is also underlined directly in the editor as you type, so you do not have to open Preview to find it.
 5. Save the template, then send a test to an approved test address.
 

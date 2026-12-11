@@ -18,7 +18,9 @@ Confirm the event title, date, timezone, location, attendee data, and effective 
 4. Edit the body in **Write**, the view the card opens in. Type the text. The toolbar makes a title, a small text, bold, italic, a link, a bulleted list and centred text, and adds a button, an image or a divider.
    - A selected block has arrows to move it and a bin to delete it.
    - For a layout Write cannot make, switch to **MJML** at the top of the card; see [Advanced Email Templates](Advanced-Email-Templates).
-5. Select **Insert variable**, the button at the right end of the row above the body, search or scroll, and pick a chip. The chips are grouped as Attendee, Event, Ticket & QR, Wallet, and Branding, plus an Images group when the event has extra named images. Image and Wallet chips insert ready-to-use markup, an image or a wallet badge button, instead of plain text.
+5. Select **Insert variable**, the button at the right end of the row above the body, search or scroll, and pick a chip. The chips are grouped as Attendee, Event, Ticket & QR, Wallet, and Branding, plus an Images group when the event has extra named images.
+   - A chip goes where you worked last: the Subject, a text field of a button or image block, the address of a link, or the body text.
+   - In the body text, an Image chip adds an image block and a Wallet chip adds a wallet badge button. Anywhere else a chip adds only its `{{name}}` token, so click in the body text first to add an image or a badge.
 6. Select **Preview** and resolve all validation messages.
 7. Save the template.
 8. In **Send test**, enter an approved address such as `docs.test@example.com` and select **Send test**.
@@ -36,7 +38,7 @@ The saved template previews without errors. The test message shows your layout a
 - A template opens in Write only when Write can write it back exactly as it is. Otherwise it opens as MJML, and a note says why, for example that it holds an element Write has no block for. Nothing is lost: the MJML stays as it was typed, and going to MJML and back changes nothing.
 - In Write a variable is a pill in the text. Pasted text is plain text, without the fonts and colours it came with.
 - Required variables are marked by the editor. Only the ticket template requires valid ticket and QR URLs; other named templates do not.
-- Image and Wallet chips insert ready-to-use markup, an image element or a wallet badge button linking to the placeholder; a bare token does not display a picture or a button by itself.
+- Image and Wallet chips insert ready-to-use markup, an image element or a wallet badge button linking to the placeholder, when you worked in the body text last. Anywhere else they add a bare token, which does not display a picture or a button by itself.
 - Select the pencil icon next to the template picker to rename the template, change its icon, or edit its description. This does not change the subject or body.
 - Preview uses safe sample values. A template test validates rendering and mail delivery but does not send to attendees.
 - Preview has a sun/moon switch to check how the message looks in a light or dark email client. Dark is a simulated rendering. It is not a guarantee of how any specific real email app's own dark mode will render the message. Different apps can render dark mode differently from this preview and from each other.

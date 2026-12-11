@@ -450,7 +450,8 @@ function blockFrom(el: Element): MailBlock {
       return { type: "mailText", attrs: { mj }, content: textChildren(el) };
     case "mj-button":
       if (el.children.length > 0) return refuse("<mj-button> contains markup");
-      return { type: "mailButton", attrs: { mj, label: collapse(el.textContent).trim() } };
+      // Only the spaces a parser collapses are trimmed: `trim()` would take a no-break space off the label too, which is the person's.
+      return { type: "mailButton", attrs: { mj, label: collapse(el.textContent).replace(LEADING, "").replace(TRAILING, "") } };
     case "mj-image":
     case "mj-divider":
       if (el.children.length > 0 || hasStrayText(el)) return refuse(`<${el.localName}> has content`);

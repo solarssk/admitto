@@ -441,6 +441,54 @@ describe("MailWriteEditor: the toolbar", () => {
     expect(lastMjml(onChange)).toBe(frame(textBlock("Bring this")));
   });
 
+  it("keeps the bulleted list off while the selection reaches more than one text block, and says why", async () => {
+    const { onChange } = await renderWrite(frame([textBlock("One"), textBlock("Two")].join("\n")));
+    selectAcross(0, 1);
+
+    const list = button("Bulleted list") as HTMLButtonElement;
+    expect(list.disabled).toBe(true);
+    fireEvent.mouseEnter(list.closest(".at-tooltip-trigger") as HTMLElement);
+    expect(screen.getByRole("tooltip").textContent).toBe("Bulleted list: select one text block");
+    fireEvent.click(list);
+    expect(onChange).not.toHaveBeenCalled();
+    // What a click does to each block of a selection stays on: only a list cannot be made across blocks.
+    expect((button("Title") as HTMLButtonElement).disabled).toBe(false);
+
+    caretAtEndOf(1);
+    expect((button("Bulleted list") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("keeps the bulleted list on while the selection runs from a line of a text into its list, which is still one block", async () => {
+    await renderWrite(frame(textBlock("Bring:<ul><li>Your ticket</li><li>An ID</li></ul>")));
+    selectAcross(0, 0);
+
+    expect((button("Bulleted list") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("keeps the bulleted list off when everything is selected, a block that is not a text included", async () => {
+    await renderWrite(frame([textBlock("One"), buttonBlock("Go")].join("\n")));
+    act(() => {
+      tiptap().commands.selectAll();
+    });
+
+    expect((button("Bulleted list") as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Title") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("gives no reason for the bulleted list where no text is selected, nor where the editor is read-only", async () => {
+    await renderWrite(MIXED);
+    selectBlock(2);
+    const list = button("Bulleted list") as HTMLButtonElement;
+    fireEvent.mouseEnter(list.closest(".at-tooltip-trigger") as HTMLElement);
+    expect(screen.getByRole("tooltip").textContent).toBe("Bulleted list");
+    cleanup();
+
+    await renderWrite(frame([textBlock("One"), textBlock("Two")].join("\n")), { readOnly: true });
+    selectAcross(0, 1);
+    fireEvent.mouseEnter(button("Bulleted list").closest(".at-tooltip-trigger") as HTMLElement);
+    expect(screen.getByRole("tooltip").textContent).toBe("Bulleted list");
+  });
+
   it("undoes and redoes, and has the buttons off while there is nothing to undo or redo", async () => {
     const { onChange } = await renderWrite(frame(textBlock("Hello")));
     expect((button("Undo") as HTMLButtonElement).disabled).toBe(true);

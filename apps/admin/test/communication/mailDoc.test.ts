@@ -137,6 +137,14 @@ describe("what Write keeps of what was written", () => {
     expect(doc.content[0]).toEqual({ type: "mailButton", attrs: { mj: { href: "{{confirm_url}}" }, label: "Confirm {{first_name}}" } });
   });
 
+  it("keeps a no-break space at either end of a button's label, and trims only the spaces an HTML parser collapses", () => {
+    const doc = read(`        <mj-button href="#">  &nbsp;Go&nbsp; </mj-button>`);
+
+    expect(doc.content[0]).toEqual({ type: "mailButton", attrs: { mj: { href: "#" }, label: " Go " } });
+    expect(mailDocToMjml(doc)).toContain("&nbsp;Go&nbsp;");
+    expect(parseMailMjml(mailDocToMjml(doc))).toEqual({ ok: true, doc });
+  });
+
   it("reads a pretty-printed list, a text around a list, and a list in a list", () => {
     const doc = read(`        <mj-text>
           Bring:
