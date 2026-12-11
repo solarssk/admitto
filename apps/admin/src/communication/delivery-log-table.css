@@ -1,4 +1,4 @@
-/* The Delivery log in the shared boxed table (components/item-table.css) from 1024px, and the stacked cards below it (`useIsDesktop(1024)` in DeliveryLogTable.tsx). Every column
+/* The Delivery log in the shared boxed table (components/item-table.css) from 768px (where it scrolls sideways when the box is narrower than its columns), and the stacked cards below it (`useIsDesktop(768)` in DeliveryLogTable.tsx). Every column
    has a width, so a box wider than their sum is shared among them in proportion. From 1280px the table has all six columns (54.5rem in the 56.8rem of its box at that width, with
    the classic scrollbar). Below it Template and Purpose fold into one line under the recipient and four columns are left (39rem in the 40.8rem of 1024px). The Sent / Queued column
    is 15.5rem because the local-time line of a time ("03:05 PM (Europe/Warsaw, UTC+2)", 13.9rem) and the padding of its cell need 15.4rem to stay on one line, and the Actions column is
@@ -44,9 +44,14 @@
 }
 
 @media (max-width: 1279px) {
-  /* The box slides sideways (its wrap scrolls) instead of squeezing the columns below what reads. */
-  .item-table.delivery-log-box .table {
-    min-width: 640px;
+  /* The box slides sideways instead of squeezing the columns below what reads: the shared box clips (`overflow: hidden`, item-table.css), so
+     this one scrolls, as the history of an import does, and the table is as wide as its four columns. */
+  .item-table.delivery-log-box .attendees-table-wrap {
+    overflow-x: auto;
+  }
+
+  .item-table.delivery-log-box .attendees-table-wrap .table {
+    min-width: 40rem;
   }
 
   /* No size for the text either: a hidden cell that kept its text would still be as tall as it, in a cell of no width. */

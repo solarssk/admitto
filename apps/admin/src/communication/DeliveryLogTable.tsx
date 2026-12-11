@@ -166,7 +166,7 @@ interface DeliveryListContentProps {
   deliveries: DeliveryDto[];
   /** Whether the answer on screen was asked with a filter or a search: it says which empty state is true. */
   filtersActive: boolean;
-  /** The boxed table (from 1024px), or the stacked cards below it. */
+  /** The boxed table (from 768px, sliding sideways where its box is narrower than its columns), or the stacked cards below it. */
   showTable: boolean;
   onViewSentMessage: (row: DeliveryDto) => void;
   onViewDetails: (row: DeliveryDto) => void;
