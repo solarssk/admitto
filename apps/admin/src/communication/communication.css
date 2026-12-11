@@ -861,7 +861,8 @@
  * `softenLightBackgrounds` handles that by pre-darkening near-white `background`/`background-color`
  * CSS *before* this filter runs (so the color math happens once, on source text, never touching
  * `<img>`/`<svg>`) instead of by weakening the filter itself. */
-.communication-preview-frame--dark-sim {
+/* Written with the frame's own class too, so that it outranks the frame's resting `filter: invert(0)` that stands further down. */
+.communication-preview-frame.communication-preview-frame--dark-sim {
   filter: invert(1) hue-rotate(180deg);
 }
 
