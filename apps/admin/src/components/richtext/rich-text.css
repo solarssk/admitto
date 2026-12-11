@@ -1,0 +1,61 @@
+/* The toolbar and the link field the rich text editors share: the legal text and the mail Write view. */
+
+/* A fieldset (the toolbar is a group of buttons): its browser border, margin and minimum width are taken off. */
+.rt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+/* A button that is on (a heading, bold, a list, the link the caret is in) is tinted, as the tabs of the page are. */
+.rt-toolbar__button[aria-pressed="true"] {
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+
+.rt-toolbar__rule {
+  align-self: center;
+  width: 1px;
+  height: 1.25rem;
+  margin-inline: var(--space-1);
+  background: var(--border);
+}
+
+.rt-link-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  /* White, not the sunken grey: the red of an error message is 4.5:1 on white and just under it on the grey. */
+  background: var(--surface-card);
+}
+
+.rt-link-form .at-field {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+/* The buttons sit level with the field's box, not its label. */
+.rt-link-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-self: flex-end;
+}
+
+/* On a phone the buttons wrap onto lines of their own: a divider at the end or the start of a line would point at nothing, so the groups are told apart by the gap alone. */
+@media (max-width: 640px) {
+  .rt-toolbar__rule {
+    display: none;
+  }
+}

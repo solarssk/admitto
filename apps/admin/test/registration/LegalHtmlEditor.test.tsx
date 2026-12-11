@@ -313,6 +313,29 @@ describe("LegalHtmlEditor: the link field", () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Text" })));
   });
 
+  it("slides in and out under the toolbar, and keeps the field on the page, out of reach, while it goes", () => {
+    const runs: { onfinish: (() => void) | null; cancel: () => void }[] = [];
+    (HTMLElement.prototype as { animate?: unknown }).animate = vi.fn(() => {
+      const run = { onfinish: null, cancel: vi.fn() };
+      runs.push(run);
+      return run;
+    });
+    try {
+      renderEditor();
+      fireEvent.click(button("Link"));
+      const field = screen.getByLabelText("Link address");
+      expect(field.closest("[data-reveal]")).not.toBeNull();
+
+      fireEvent.click(button("Cancel"));
+      expect(screen.getByLabelText("Link address")).toBe(field);
+      expect(field.closest("[data-reveal]")?.hasAttribute("inert")).toBe(true);
+      act(() => runs.at(-1)?.onfinish?.());
+      expect(screen.queryByLabelText("Link address")).toBeNull();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+
   it("closes when the editor goes busy, so that it does not come back and take the focus from Save", () => {
     const element = (mode: LegalEditorMode) => (
       <LegalHtmlEditor initialHtml={INITIAL} labelledBy="label" describedBy="hint" mode={mode} onHtml={vi.fn()} previewHtml={previewHtml} onSourcePending={vi.fn()} />

@@ -1,54 +1,9 @@
-/* The visual editor of a legal text: its toolbar, the link field and the writing surface. */
+/* The visual editor of a legal text: its bar and the writing surface (its toolbar and link field are in components/richtext). */
 
 .legal-editor-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-/* A fieldset (the toolbar is a group of buttons): its browser border, margin and minimum width are taken off. */
-.legal-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
-}
-
-/* A button that is on (a heading, bold, a list, the link the caret is in) is tinted, as the tabs of the page are. */
-.legal-toolbar__button[aria-pressed="true"] {
-  background: var(--primary-tint);
-  color: var(--primary);
-}
-
-.legal-link-form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-  min-inline-size: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  /* White, not the sunken grey: the red of an error message is 4.5:1 on white and just under it on the grey. */
-  background: var(--surface-card);
-}
-
-.legal-link-form .at-field {
-  flex: 1 1 14rem;
-  min-width: 0;
-}
-
-/* The buttons sit level with the field's box, not its label. */
-.legal-link-form__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-self: flex-end;
 }
 
 /* The writing surface looks like the product's own input: the same border, radius and focus ring. */
@@ -213,34 +168,22 @@
   margin-bottom: 0;
 }
 
-.legal-toolbar__rule {
-  align-self: center;
-  width: 1px;
-  height: 1.25rem;
-  margin-inline: var(--space-1);
-  background: var(--border);
-}
-
 /* The HTML view is as tall as the writing surface it replaces. */
 .legal-source .communication-code-editor .cm-editor {
   height: 16rem;
 }
 
-.legal-editor-bar .legal-toolbar {
+.legal-editor-bar .rt-toolbar {
   padding-inline-start: var(--space-4);
   border-inline-start: 1px solid var(--border);
 }
 
-/* On a phone the buttons wrap onto lines of their own: a divider at the end or the start of a line, or beside the switch, would point at nothing, so the groups are told apart by the gap alone. */
+/* On a phone the buttons wrap onto lines of their own: a divider at the start of a line, or beside the switch, would point at nothing, so the groups are told apart by the gap alone (the shared sheet hides the rules). */
 @media (max-width: 640px) {
-  .legal-editor-bar .legal-toolbar {
+  .legal-editor-bar .rt-toolbar {
     flex: 1 1 100%;
     padding-inline-start: 0;
     border-inline-start: 0;
-  }
-
-  .legal-toolbar__rule {
-    display: none;
   }
 }
 

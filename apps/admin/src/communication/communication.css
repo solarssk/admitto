@@ -413,6 +413,28 @@
   max-height: max(70vh, 30rem);
 }
 
+/* The body field in its MJML view: a row above the editor (what this is, and Insert variable), then the editor. In Write the
+   same row belongs to the editor itself (write/mail-write.css), and is as tall, so changing the view moves nothing. */
+.communication-code-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.communication-code-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: var(--control-h);
+}
+
+/* At the right end of the row, also when it has gone to a row of its own. */
+.communication-code-bar__end {
+  margin-inline-start: auto;
+}
+
 .communication-code-editor .cm-editor.cm-focused {
   outline: none;
   border-color: var(--border-focus);

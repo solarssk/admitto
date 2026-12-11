@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { Editor, mergeAttributes, Mark, Node } from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
@@ -11,10 +11,12 @@ import Text from "@tiptap/extension-text";
 import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
 import { isInTable, selectedRect } from "@tiptap/pm/tables";
 import { Gapcursor, UndoRedo } from "@tiptap/extensions";
-import { Button, IconButton, Input, Notice, SectionLoader, Tooltip } from "@admitto/ui";
+import { Notice, SectionLoader } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import { Reveal } from "../components/Reveal.js";
 import type { SourceState } from "./HtmlSourcePane.js";
 import type { LegalHtmlPreviewDto } from "../api/types.js";
+import { LinkForm, ToolbarButton, ToolbarRule } from "../components/richtext/RichTextToolbar.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
 import { describeLegalHtmlRemoved, legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
 import "./legal-editor.css";
@@ -210,108 +212,6 @@ export interface LegalHtmlEditorProps {
   onSourcePending: (pending: boolean) => void;
 }
 
-function ToolbarButton({
-  label,
-  icon,
-  pressed,
-  disabled,
-  onClick,
-}: Readonly<{ label: string; icon: string; pressed: boolean; disabled: boolean; onClick: () => void }>) {
-  return (
-    <Tooltip content={label}>
-      <IconButton
-        label={label}
-        icon={<i className={`ti ti-${icon}`} aria-hidden="true" />}
-        aria-pressed={pressed}
-        className="legal-toolbar__button"
-        disabled={disabled}
-        onClick={onClick}
-      />
-    </Tooltip>
-  );
-}
-
-/** The link field under the toolbar: it applies to the words that are selected, or changes the link the caret is in. */
-function LinkForm({ editor, onClose }: Readonly<{ editor: Editor; onClose: () => void }>) {
-  const [address, setAddress] = useState<string>(() => String(editor.getAttributes("link")["href"] ?? ""));
-  const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const inLink = editor.isActive("link");
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-
-  function apply() {
-    const link = legalLinkFromInput(address);
-    if ("error" in link) {
-      setError(link.error);
-      return;
-    }
-    if (editor.state.selection.empty && !inLink) {
-      setError("Select the words you want to turn into a link first.");
-      return;
-    }
-    editor.chain().focus().extendMarkRange("link").setLink({ href: link.href }).run();
-    onClose();
-  }
-
-  function remove() {
-    editor.chain().focus().extendMarkRange("link").unsetLink().run();
-    onClose();
-  }
-
-  function onEscape(event: KeyboardEvent<HTMLElement>) {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    onClose();
-  }
-
-  function onFieldKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      apply();
-    } else {
-      onEscape(event);
-    }
-  }
-
-  return (
-    // Enter in the field applies the link, and Escape in the field or on a button leaves without it.
-    <fieldset className="legal-link-form" aria-label="Link">
-      <Input
-        ref={inputRef}
-        label="Link address"
-        type="text"
-        inputMode="url"
-        autoComplete="off"
-        placeholder="https://example.com"
-        value={address}
-        error={error ?? undefined}
-        onKeyDown={onFieldKeyDown}
-        onChange={(event) => {
-          setAddress(event.target.value);
-          setError(null);
-        }}
-      />
-      <div className="legal-link-form__actions">
-        <Button type="button" onClick={apply} onKeyDown={onEscape}>
-          Apply
-        </Button>
-        {inLink && (
-          <Button type="button" variant="secondary" onClick={remove} onKeyDown={onEscape}>
-            Remove link
-          </Button>
-        )}
-        <Button type="button" variant="ghost" onClick={onClose} onKeyDown={onEscape}>
-          Cancel
-        </Button>
-      </div>
-    </fieldset>
-  );
-}
-
 function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled: boolean; lead: ReactNode }>) {
   const [linkOpen, setLinkOpen] = useState(false);
   const active = useEditorState({
@@ -351,10 +251,10 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
     <>
       <div className="legal-editor-bar">
       {lead}
-      <fieldset aria-label="Text formatting" className="legal-toolbar">
+      <fieldset aria-label="Text formatting" className="rt-toolbar">
         <ToolbarButton label="Undo" icon="arrow-back-up" pressed={false} disabled={disabled || !active.canUndo} onClick={() => editor.chain().focus().undo().run()} />
         <ToolbarButton label="Redo" icon="arrow-forward-up" pressed={false} disabled={disabled || !active.canRedo} onClick={() => editor.chain().focus().redo().run()} />
-        <span className="legal-toolbar__rule" aria-hidden="true" />
+        <ToolbarRule />
         <ToolbarButton
           label="Heading"
           icon="h-2"
@@ -376,7 +276,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}
         />
-        <span className="legal-toolbar__rule" aria-hidden="true" />
+        <ToolbarRule />
         <ToolbarButton
           label="Bold"
           icon="bold"
@@ -391,7 +291,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           disabled={disabled}
           onClick={() => editor.chain().focus().toggleItalic().run()}
         />
-        <span className="legal-toolbar__rule" aria-hidden="true" />
+        <ToolbarRule />
         <ToolbarButton
           label="Bulleted list"
           icon="list"
@@ -421,7 +321,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           disabled={disabled || active.table}
           onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}
         />
-        <span className="legal-toolbar__rule" aria-hidden="true" />
+        <ToolbarRule />
         <ToolbarButton
           label="Link"
           icon="link"
@@ -431,7 +331,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
         />
         {active.table && !disabled && (
           <>
-            <span className="legal-toolbar__rule" aria-hidden="true" />
+            <ToolbarRule />
             <ToolbarButton label="Add row below" icon="row-insert-bottom" pressed={false} disabled={active.rowBlocked} onClick={() => editor.chain().focus().addRowAfter().run()} />
             <ToolbarButton label="Add column after" icon="column-insert-right" pressed={false} disabled={active.columnBlocked} onClick={() => editor.chain().focus().addColumnAfter().run()} />
             <ToolbarButton label="Delete row" icon="row-remove" pressed={false} disabled={false} onClick={() => editor.chain().focus().deleteRow().run()} />
@@ -441,7 +341,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
         )}
       </fieldset>
       </div>
-      {linkOpen && !disabled && <LinkForm editor={editor} onClose={closeLink} />}
+      <Reveal open={linkOpen && !disabled}>{linkOpen && !disabled && <LinkForm editor={editor} resolve={legalLinkFromInput} onClose={closeLink} />}</Reveal>
     </>
   );
 }

@@ -108,6 +108,9 @@ const TemplateEditorCard = lazy(() =>
 
 export type ActiveField = "subject" | "body";
 
+/** The two ways to edit the body of a template: Write (blocks and a toolbar) or the MJML source. */
+export type EditorMode = "write" | "mjml";
+
 /** Result of the last "Send test" attempt. `template`/`subject` are only meaningful on success -
  * they name exactly what got sent, since "Test email sent." alone doesn't say which template or
  * confirm the subject line actually used. */
@@ -1343,6 +1346,15 @@ function CommunicationPageBody({
   const [templates, setTemplates] = useState<MailTemplateListItem[]>([]);
   const [activeKey, setActiveKey] = useState<string>(VIRTUAL_TICKET_KEY);
   const [activeTemplateName, setActiveTemplateName] = useState("ticket");
+  // The view of the template card that the person chose, with the switch or by typing in the MJML. It is kept here, not in the
+  // card, which is gone while another tab is open. Another template starts over; the first save of a default, which gives it a
+  // row and a key of its own under the same name, does not.
+  const [viewChoice, setViewChoice] = useState<EditorMode | null>(null);
+  const [viewChoiceOf, setViewChoiceOf] = useState(activeTemplateName);
+  if (viewChoiceOf !== activeTemplateName) {
+    setViewChoiceOf(activeTemplateName);
+    setViewChoice(null);
+  }
   const [templateActionBusy, setTemplateActionBusy] = useState(false);
   const [editorSnapshotMissing, setEditorSnapshotMissing] = useState(false);
 
@@ -2226,10 +2238,14 @@ function CommunicationPageBody({
                   subjectRef={subjectRef}
                   subject={subject}
                   setSubject={setSubject}
+                  activeField={activeField}
                   setActiveField={setActiveField}
+                  viewChoice={viewChoice}
+                  setViewChoice={setViewChoice}
                   editorSnapshotMissing={editorSnapshotMissing}
                   bodyRef={bodyRef}
                   body={body}
+                  savedBody={savedBody}
                   setBody={setBody}
                   validationErrors={validationErrors}
                   saving={saving}

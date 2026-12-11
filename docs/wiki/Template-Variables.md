@@ -2,7 +2,9 @@
 
 **Audience:** Event Managers and Technical Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.5.4
 
-Use the variable chips in **Insert variable**, in the header of the template card in **Communication → Templates**. The editor is the source of truth for the variables available to the selected template. The chips are grouped as Attendee, Event, Ticket & QR, Wallet and Branding. A sixth group, Images, comes after them when the event has extra named images. A registration email adds the groups Confirmation (the confirmation email only) and Contact, and has no Ticket & QR or Wallet group.
+Use the variable chips in **Insert variable**, above the body of the template card in **Communication → Templates**. The editor is the source of truth for the variables available to the selected template. The chips are grouped as Attendee, Event, Ticket & QR, Wallet and Branding. A sixth group, Images, comes after them when the event has extra named images. A registration email adds the groups Confirmation (the confirmation email only) and Contact, and has no Ticket & QR or Wallet group.
+
+In the Write view, a variable goes where you worked last. In the body text, a text variable becomes a pill, an image variable a block of its own, and a wallet variable the badge button. In the Subject, the address of a link or a text field of a block, a variable is only its `{{name}}` token, so click in the body text first to add an image or a badge.
 
 ## Attendee
 

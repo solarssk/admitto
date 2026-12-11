@@ -44,6 +44,7 @@ function propsFor(mjml: string, options: Options = {}) {
     ariaLabel: "Mail body",
     imagePlaceholders: options.imagePlaceholders ?? ["qr_image_url", "logo_url"],
     imagePreviews: options.imagePreviews ?? { logo_url: "/logo.png" },
+    barEnd: <button type="button">Insert variable</button>,
     onWork: vi.fn(),
   };
 }
@@ -80,8 +81,6 @@ function alignments(mjml: string): (string | undefined)[] {
   return parsed.doc.content.flatMap((block) => (block.type === "mailText" ? [block.attrs.mj["align"]] : []));
 }
 const button = (name: string) => screen.getByRole("button", { name });
-/** A button of the row under the text, which adds a block. */
-const addRow = (name: string) => within(document.querySelector<HTMLElement>(".mail-write__add") as HTMLElement).getByRole("button", { name });
 
 /** Puts the caret at the end of the text that is in the `index`th block, as a person who clicked there would. */
 function caretAtEndOf(index: number) {
@@ -195,6 +194,9 @@ describe("MailWriteEditor: the surface", () => {
     expect(box.getAttribute("contenteditable")).toBe("false");
     expect(document.querySelector(".mail-block__head")).toBeNull();
     expect(screen.queryByRole("button", { name: "Text" })).toBeNull();
+    for (const name of ["Undo", "Title", "Bold", "Link", "Bulleted list", "Add button", "Add image", "Add divider"]) {
+      expect((button(name) as HTMLButtonElement).disabled).toBe(true);
+    }
     for (const field of screen.getAllByRole("textbox", { hidden: true }).filter((element) => element instanceof HTMLInputElement)) {
       expect((field as HTMLInputElement).disabled).toBe(true);
     }
@@ -217,12 +219,17 @@ describe("MailWriteEditor: the surface", () => {
     expect(props.onChange).not.toHaveBeenCalled();
   });
 
-  it("tells the page that the person is working in the body when its text gets the focus", async () => {
+  it("tells the page that the person is working in the body when its toolbar or its text gets the focus, but not for the button at its end", async () => {
     const { onWork } = await renderWrite(GREETING);
 
-    fireEvent.focus(screen.getByRole("textbox", { name: "Mail body" }));
+    fireEvent.focus(button("Insert variable"));
+    expect(onWork).not.toHaveBeenCalled();
 
+    fireEvent.focus(button("Bold"));
     expect(onWork).toHaveBeenCalledTimes(1);
+
+    fireEvent.focus(screen.getByRole("textbox", { name: "Mail body" }));
+    expect(onWork).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -321,8 +328,408 @@ describe("MailWriteEditor: the blocks", () => {
   });
 });
 
+describe("MailWriteEditor: the toolbar", () => {
+  it("makes a text a title, and a title a text again", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hello")));
+    caretAtEndOf(0);
+
+    fireEvent.click(button("Title"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello", TITLE_ATTRS)));
+    expect(button("Title").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(button("Title"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello")));
+    expect(button("Title").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("makes a text a small text, and a title a small text at once", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hello", TITLE_ATTRS)));
+    caretAtEndOf(0);
+
+    fireEvent.click(button("Small text"));
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello", SMALL_ATTRS)));
+    expect(button("Small text").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("makes every text block a selection reaches a title, and puts them all back to a text once they all are titles", async () => {
+    const { onChange } = await renderWrite(frame([textBlock("One"), textBlock("Two", TITLE_ATTRS)].join("\n")));
+    selectAcross(0, 1);
+    expect(button("Title").getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(button("Title"));
+    expect(lastMjml(onChange)).toBe(frame([textBlock("One", TITLE_ATTRS), textBlock("Two", TITLE_ATTRS)].join("\n")));
+    expect(button("Title").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(button("Title"));
+    expect(lastMjml(onChange)).toBe(frame([textBlock("One"), textBlock("Two")].join("\n")));
+  });
+
+  it("centres every text block a selection reaches when not all of them are centred, and leaves the other blocks as they are", async () => {
+    const { onChange } = await renderWrite(MIXED);
+    selectAcross(0, 5);
+    expect(button("Centre").getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(button("Centre"));
+
+    const out = lastMjml(onChange);
+    expect(alignments(out)).toEqual(["center", "center", "center"]);
+    expect(out).toContain(buttonBlock("View ticket"));
+    expect(out).toContain(DIVIDER);
+    expect(button("Centre").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("puts every text block a selection reaches back to the left once they all are centred", async () => {
+    const { onChange } = await renderWrite(frame([textBlock("One", TITLE_ATTRS), textBlock("Two", TITLE_ATTRS)].join("\n")));
+    selectAcross(0, 1);
+    expect(button("Centre").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(button("Centre"));
+
+    expect(alignments(lastMjml(onChange))).toEqual([undefined, undefined]);
+  });
+
+  it("centres a text, and puts it back to the left", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hello")));
+    caretAtEndOf(0);
+
+    fireEvent.click(button("Centre"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello", 'padding-bottom="16px" align="center"')));
+    expect(button("Centre").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(button("Centre"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello")));
+  });
+
+  it("does nothing to a block that is not a text, and keeps the text buttons off there", async () => {
+    const { onChange } = await renderWrite(MIXED);
+    selectBlock(2);
+
+    for (const name of ["Title", "Small text", "Bold", "Italic", "Link", "Bulleted list", "Centre"]) {
+      expect((button(name) as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("makes words bold and italic, with the buttons and with Ctrl+I", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hello")));
+    const editor = tiptap();
+    act(() => {
+      editor.commands.setTextSelection({ from: 2, to: 7 });
+    });
+
+    fireEvent.click(button("Bold"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("<strong>Hello</strong>")));
+    expect(button("Bold").getAttribute("aria-pressed")).toBe("true");
+
+    expect(pressKey("i", { ctrlKey: true })).toBe(true);
+    expect(lastMjml(onChange)).toBe(frame(textBlock("<strong><em>Hello</em></strong>")));
+
+    fireEvent.click(button("Italic"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("<strong>Hello</strong>")));
+  });
+
+  it("turns lines into a bulleted list and back", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Bring this")));
+    caretAtEndOf(0);
+
+    fireEvent.click(button("Bulleted list"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("<ul><li>Bring this</li></ul>")));
+    expect(button("Bulleted list").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(button("Bulleted list"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Bring this")));
+  });
+
+  it("keeps the bulleted list off while the selection reaches more than one text block, and says why", async () => {
+    const { onChange } = await renderWrite(frame([textBlock("One"), textBlock("Two")].join("\n")));
+    selectAcross(0, 1);
+
+    const list = button("Bulleted list") as HTMLButtonElement;
+    expect(list.disabled).toBe(true);
+    fireEvent.mouseEnter(list.closest(".at-tooltip-trigger") as HTMLElement);
+    expect(screen.getByRole("tooltip").textContent).toBe("Bulleted list: select one text block");
+    fireEvent.click(list);
+    expect(onChange).not.toHaveBeenCalled();
+    // What a click does to each block of a selection stays on: only a list cannot be made across blocks.
+    expect((button("Title") as HTMLButtonElement).disabled).toBe(false);
+
+    caretAtEndOf(1);
+    expect((button("Bulleted list") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("keeps the bulleted list on while the selection runs from a line of a text into its list, which is still one block", async () => {
+    await renderWrite(frame(textBlock("Bring:<ul><li>Your ticket</li><li>An ID</li></ul>")));
+    selectAcross(0, 0);
+
+    expect((button("Bulleted list") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("keeps the bulleted list off when everything is selected, a block that is not a text included", async () => {
+    await renderWrite(frame([textBlock("One"), buttonBlock("Go")].join("\n")));
+    act(() => {
+      tiptap().commands.selectAll();
+    });
+
+    expect((button("Bulleted list") as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Title") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("gives no reason for the bulleted list where no text is selected, nor where the editor is read-only", async () => {
+    await renderWrite(MIXED);
+    selectBlock(2);
+    const list = button("Bulleted list") as HTMLButtonElement;
+    fireEvent.mouseEnter(list.closest(".at-tooltip-trigger") as HTMLElement);
+    expect(screen.getByRole("tooltip").textContent).toBe("Bulleted list");
+    cleanup();
+
+    await renderWrite(frame([textBlock("One"), textBlock("Two")].join("\n")), { readOnly: true });
+    selectAcross(0, 1);
+    fireEvent.mouseEnter(button("Bulleted list").closest(".at-tooltip-trigger") as HTMLElement);
+    expect(screen.getByRole("tooltip").textContent).toBe("Bulleted list");
+  });
+
+  it("undoes and redoes, and has the buttons off while there is nothing to undo or redo", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hello")));
+    expect((button("Undo") as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Redo") as HTMLButtonElement).disabled).toBe(true);
+    caretAtEndOf(0);
+    fireEvent.click(button("Title"));
+    expect((button("Undo") as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(button("Undo"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello")));
+    expect((button("Redo") as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(button("Redo"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hello", TITLE_ATTRS)));
+  });
+});
+
+describe("MailWriteEditor: the link", () => {
+  async function withWordsSelected() {
+    const rendered = await renderWrite(frame(textBlock("Read the terms")));
+    act(() => {
+      tiptap().commands.setTextSelection({ from: 11, to: 16 });
+    });
+    return rendered;
+  }
+
+  it("links the selected words, giving an address without a scheme the one it needs", async () => {
+    const { onChange } = await withWordsSelected();
+
+    fireEvent.click(button("Link"));
+    fireEvent.change(screen.getByLabelText("Link address"), { target: { value: "example.com/terms" } });
+    fireEvent.click(button("Apply"));
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock('Read the <a href="https://example.com/terms">terms</a>')));
+    expect(screen.queryByLabelText("Link address")).toBeNull();
+  });
+
+  it("takes a variable as the address, and an email address as a mailto link", async () => {
+    const { onChange } = await withWordsSelected();
+
+    fireEvent.click(button("Link"));
+    fireEvent.change(screen.getByLabelText("Link address"), { target: { value: "{{ticket_url}}" } });
+    fireEvent.click(button("Apply"));
+    expect(lastMjml(onChange)).toContain('<a href="{{ticket_url}}">terms</a>');
+
+    act(() => {
+      tiptap().commands.setTextSelection({ from: 11, to: 16 });
+    });
+    fireEvent.click(button("Link"));
+    fireEvent.change(screen.getByLabelText("Link address"), { target: { value: "help@example.com" } });
+    fireEvent.click(button("Apply"));
+    expect(lastMjml(onChange)).toContain('<a href="mailto:help@example.com">terms</a>');
+  });
+
+  it("puts a variable into the address of the link, and leaves the selected words alone", async () => {
+    const { onChange, handle } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    const address = screen.getByLabelText("Link address") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.focus(address);
+    });
+
+    await act(async () => {
+      handle.current?.insertVariable("ticket_url", "{{ticket_url}}");
+    });
+
+    expect(address.value).toBe("{{ticket_url}}");
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(button("Apply"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock('Read the <a href="{{ticket_url}}">terms</a>')));
+  });
+
+  it("tells the page that the person is working in the body when they go into the address", async () => {
+    const { onWork } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    const address = screen.getByLabelText("Link address");
+    onWork.mockClear();
+
+    await act(async () => {
+      fireEvent.focus(address);
+    });
+
+    expect(onWork).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps filling the address while a button of the form has the focus", async () => {
+    const { onChange, handle } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    const address = screen.getByLabelText("Link address") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.focus(address);
+    });
+    await act(async () => {
+      fireEvent.focus(button("Apply"));
+    });
+
+    await act(async () => {
+      handle.current?.insertVariable("ticket_url", "{{ticket_url}}");
+    });
+
+    expect(address.value).toBe("{{ticket_url}}");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("puts a variable into the text again once the person has gone back to it from the address", async () => {
+    const { onChange, handle } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    const address = screen.getByLabelText("Link address") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.focus(address);
+    });
+    focusEditor();
+
+    act(() => handle.current?.insertVariable("first_name", "{{first_name}}"));
+
+    expect(address.value).toBe("");
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Read the {{first_name}}")));
+  });
+
+  it("puts a variable into the text once the form of the link is closed", async () => {
+    const { onChange, handle } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    await act(async () => {
+      fireEvent.focus(screen.getByLabelText("Link address"));
+    });
+    fireEvent.click(button("Cancel"));
+    expect(screen.queryByLabelText("Link address")).toBeNull();
+
+    act(() => handle.current?.insertVariable("first_name", "{{first_name}}"));
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Read the {{first_name}}")));
+  });
+
+  it("slides the form of the link in and out, and keeps it on the page, out of reach, while it goes", async () => {
+    const runs: { onfinish: (() => void) | null; cancel: () => void }[] = [];
+    (HTMLElement.prototype as { animate?: unknown }).animate = vi.fn(() => {
+      const run = { onfinish: null, cancel: vi.fn() };
+      runs.push(run);
+      return run;
+    });
+    try {
+      await withWordsSelected();
+      fireEvent.click(button("Link"));
+      const address = screen.getByLabelText("Link address");
+      expect(address.closest("[data-reveal]")).not.toBeNull();
+
+      fireEvent.click(button("Cancel"));
+      expect(screen.getByLabelText("Link address")).toBe(address);
+      expect(address.closest("[data-reveal]")?.hasAttribute("inert")).toBe(true);
+      act(() => runs.at(-1)?.onfinish?.());
+      expect(screen.queryByLabelText("Link address")).toBeNull();
+    } finally {
+      delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    }
+  });
+
+  it("refuses an address a mail may not link to, and says what it may link to", async () => {
+    const { onChange } = await withWordsSelected();
+
+    fireEvent.click(button("Link"));
+    fireEvent.change(screen.getByLabelText("Link address"), { target: { value: "javascript:alert(1)" } });
+    fireEvent.click(button("Apply"));
+
+    expect(screen.getByRole("alert").textContent).toContain("Use an https://, mailto: or tel: address, or a variable such as {{ticket_url}}.");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("takes a link off again, and closes the form without a change on Cancel", async () => {
+    const { onChange } = await renderWrite(frame(textBlock('Read the <a href="https://example.com/terms">terms</a>')));
+    act(() => {
+      tiptap().commands.setTextSelection({ from: 12, to: 14 });
+    });
+    expect(button("Link").getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(button("Link"));
+    expect((screen.getByLabelText("Link address") as HTMLInputElement).value).toBe("https://example.com/terms");
+    fireEvent.click(button("Cancel"));
+    expect(screen.queryByLabelText("Link address")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(button("Link"));
+    fireEvent.click(button("Remove link"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Read the terms")));
+  });
+
+  it("does not link when no words are selected", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Read the terms")));
+    caretAtEndOf(0);
+
+    fireEvent.click(button("Link"));
+    fireEvent.change(screen.getByLabelText("Link address"), { target: { value: "example.com" } });
+    fireEvent.click(button("Apply"));
+
+    expect(screen.getByRole("alert").textContent).toContain("Select the words you want to turn into a link first.");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("closes the link form with the Link button", async () => {
+    await withWordsSelected();
+    fireEvent.click(button("Link"));
+    expect(screen.getByLabelText("Link address")).toBeTruthy();
+
+    fireEvent.click(button("Link"));
+
+    expect(screen.queryByLabelText("Link address")).toBeNull();
+  });
+
+  it("has no link form while the editor is read-only", async () => {
+    const { view, handle, ...props } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    expect(screen.getByLabelText("Link address")).toBeTruthy();
+
+    view.rerender(<MailWriteEditor ref={handle} {...props} readOnly />);
+
+    expect(screen.queryByLabelText("Link address")).toBeNull();
+  });
+
+  it("keeps the form open for a key that is neither Enter nor Escape", async () => {
+    await withWordsSelected();
+    fireEvent.click(button("Link"));
+
+    fireEvent.keyDown(screen.getByLabelText("Link address"), { key: "a" });
+
+    expect(screen.getByLabelText("Link address")).toBeTruthy();
+  });
+});
+
 describe("MailWriteEditor: adding, moving and removing blocks", () => {
   const WALLET = '<mj-image href="{{apple_wallet_url}}" src="/assets/apple-wallet-badge.png" alt="Add to Apple Wallet" width="180px" />';
+
+  it("adds a block of each kind with the toolbar, at the end when the person is not working in the editor", async () => {
+    const { onChange } = await renderWrite(GREETING);
+
+    fireEvent.click(button("Add button"));
+    expect(lastMjml(onChange)).toBe(frame([textBlock("Hello {{first_name}}, welcome."), buttonBlock("Button")].join("\n")));
+
+    fireEvent.click(button("Add image"));
+    fireEvent.click(button("Add divider"));
+
+    expect(lastMjml(onChange)).toBe(frame([textBlock("Hello {{first_name}}, welcome."), buttonBlock("Button"), imageBlock(IMAGE_ATTRS), DIVIDER].join("\n")));
+  });
 
   it("adds a block with the row under the text: a text, a button, an image and a divider", async () => {
     const { onChange } = await renderWrite(GREETING);
@@ -339,7 +746,7 @@ describe("MailWriteEditor: adding, moving and removing blocks", () => {
     focusEditor();
     caretAtEndOf(1);
 
-    fireEvent.click(addRow("Divider"));
+    fireEvent.click(button("Add divider"));
 
     const kinds = parseMailMjml(lastMjml(onChange));
     expect(kinds.ok && kinds.doc.content.map((block) => block.type)).toEqual(["mailText", "mailText", "mailDivider", "mailButton", "mailImage", "mailDivider", "mailText"]);
@@ -350,7 +757,7 @@ describe("MailWriteEditor: adding, moving and removing blocks", () => {
     focusEditor();
     selectBlock(2);
 
-    fireEvent.click(addRow("Image"));
+    fireEvent.click(button("Add image"));
 
     const kinds = parseMailMjml(lastMjml(onChange));
     expect(kinds.ok && kinds.doc.content.map((block) => block.type)).toEqual(["mailText", "mailText", "mailButton", "mailImage", "mailImage", "mailDivider", "mailText"]);
@@ -566,35 +973,6 @@ describe("MailWriteEditor: typing", () => {
     expect(pressKey("b", { ctrlKey: true })).toBe(true);
 
     expect(lastMjml(onChange)).toBe(frame(textBlock("<strong>Hello</strong>")));
-  });
-
-  it("makes words italic with Ctrl+I", async () => {
-    const { onChange } = await renderWrite(frame(textBlock("Hello")));
-    act(() => {
-      tiptap().commands.setTextSelection({ from: 2, to: 7 });
-    });
-
-    expect(pressKey("i", { ctrlKey: true })).toBe(true);
-
-    expect(lastMjml(onChange)).toBe(frame(textBlock("<em>Hello</em>")));
-  });
-
-  it("links words only to an address a mail may link to", async () => {
-    const { onChange } = await renderWrite(frame(textBlock("Read the terms")));
-    const editor = tiptap();
-    act(() => {
-      editor.commands.setTextSelection({ from: 11, to: 16 });
-    });
-
-    expect(editor.commands.setLink({ href: "javascript:alert(1)" })).toBe(false);
-    expect(onChange).not.toHaveBeenCalled();
-
-    let linked = false;
-    act(() => {
-      linked = editor.commands.setLink({ href: "https://example.com/terms" });
-    });
-    expect(linked).toBe(true);
-    expect(lastMjml(onChange)).toBe(frame(textBlock('Read the <a href="https://example.com/terms">terms</a>')));
   });
 
   it("shows no link that points to a script, one hidden behind a character that a browser drops included", async () => {
