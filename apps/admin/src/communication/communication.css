@@ -39,6 +39,28 @@
   min-width: 0;
 }
 
+/* What stands beside the picker (the time of the last save, or "Default template") fades in when another template is opened,
+   and the pencil changes colour in step with the rest, so a change of template reads as one calm move, not a jump. */
+@keyframes communication-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .communication-template-picker__meta,
+  .communication-template-picker > .at-badge {
+    animation: communication-fade-in var(--dur) var(--ease-out);
+  }
+
+  .communication-template-picker__edit {
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      opacity var(--dur-fast) var(--ease-out);
+  }
+}
+
 /* The time of the last save: plain muted text beside the select, not a pill (a pill says "status", and this is not one). */
 .communication-template-picker__meta {
   flex: none;

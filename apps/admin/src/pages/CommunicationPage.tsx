@@ -921,10 +921,10 @@ function TemplatePickerBar({
           />
         </div>
         {isDefault ? (
-          <Badge variant="neutral">Default template</Badge>
+          <Badge key={activeKey} variant="neutral">Default template</Badge>
         ) : (
           activeMeta && (
-            <span className="communication-template-picker__meta">
+            <span key={activeKey} className="communication-template-picker__meta">
               <i className="ti ti-clock" aria-hidden="true" /> Last edited{" "}
               {formatEventDate(activeMeta.updated_at, event.timezone)}
             </span>
