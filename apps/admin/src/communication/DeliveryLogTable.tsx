@@ -1,3 +1,4 @@
+import { LiveToggleButton } from "../components/LiveToggleButton.js";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, Card, EmptyState, HintLabel, Input, StatusBadge, useToast } from "@admitto/ui";
@@ -502,15 +503,7 @@ export function DeliveryLogTab({
             onClick={() => void handleExport()}
           >
             <span className="communication-log-action">Export log</span></Button>
-          <Button
-            type="button"
-            variant={live ? "success" : "secondary"}
-            icon={<i className={live ? "ti ti-broadcast communication-live-icon" : "ti ti-player-pause"} aria-hidden="true" />}
-            title={live ? "Live: the list updates by itself. Press to pause." : "Paused. Press to update the list by itself."}
-            onClick={() => setLive(!live)}
-          >
-            <span className="communication-log-action">{live ? "Live" : "Paused"}</span>
-          </Button>
+          <LiveToggleButton live={live} onToggle={() => setLive(!live)} compactOnPhone />
         </>
       }
     >

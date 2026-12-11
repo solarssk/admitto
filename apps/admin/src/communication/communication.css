@@ -1321,16 +1321,3 @@
     justify-content: flex-start;
   }
 }
-
-/* While the log is live its icon breathes slowly, so that an icon with no words says what it is doing. Still under reduced motion. */
-@keyframes communication-live-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .communication-live-icon {
-    animation: communication-live-pulse 2.4s var(--ease-in-out) infinite;
-  }
-}

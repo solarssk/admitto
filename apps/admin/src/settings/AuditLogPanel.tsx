@@ -1,3 +1,4 @@
+import { LiveToggleButton } from "../components/LiveToggleButton.js";
 import {
   useCallback,
   useEffect,
@@ -2002,19 +2003,10 @@ export function AuditLogPanel() {
   // Same Live/Paused affordance as System's own liveButton below, one per view since each
   // polls independently - pausing Audit's live-refresh has no effect on Security's.
   const auditLiveButton = (
-    <Button type="button" variant={live ? "success" : "secondary"} size="sm" onClick={() => setLive((v) => !v)}>
-      {live ? "Live" : "Paused"}
-    </Button>
+    <LiveToggleButton live={live} size="sm" onToggle={() => setLive((v) => !v)} />
   );
   const securityLiveButton = (
-    <Button
-      type="button"
-      variant={security.live ? "success" : "secondary"}
-      size="sm"
-      onClick={() => security.setLive((v) => !v)}
-    >
-      {security.live ? "Live" : "Paused"}
-    </Button>
+    <LiveToggleButton live={security.live} size="sm" onToggle={() => security.setLive((v) => !v)} />
   );
   const securityExportButton = (
     <Button
@@ -2165,14 +2157,7 @@ export function AuditLogPanel() {
   // SystemLogsPanel's own toolbar (mobile, where the header only has room for the title and the
   // System/Audit toggle) - mirrors clearFiltersButton/exportButton's own dual placement above.
   const liveButton = (
-    <Button
-      type="button"
-      variant={systemLive ? "success" : "secondary"}
-      size="sm"
-      onClick={() => systemLogsRef.current?.toggleLive()}
-    >
-      {systemLive ? "Live" : "Paused"}
-    </Button>
+    <LiveToggleButton live={systemLive} size="sm" onToggle={() => systemLogsRef.current?.toggleLive()} />
   );
   const downloadButton = (
     <Button
