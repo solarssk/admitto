@@ -219,7 +219,9 @@ export function useFloatingPlacement({
         // small nudge of the wheel was the complaint. Once the anchor has scrolled away, the panel goes too.
         const rect = (getReferenceRectRef.current ?? (() => anchor.getBoundingClientRect()))();
         const onScreen = isInVisibleArea(rect.left, rect.top, rect.width, rect.height, anchor);
-        if (followOnScroll && onScreen) void updatePlacement(false);
+        // Scrolling changes the room above and below the anchor, so the side is chosen again (unlike a resize of
+        // the panel's own content, which keeps it).
+        if (followOnScroll && onScreen) void updatePlacement(true);
         else onScrollCloseRef.current();
       },
     );

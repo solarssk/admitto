@@ -287,4 +287,21 @@ describe("useFloatingPlacement", () => {
     expect(onScrollClose).not.toHaveBeenCalled();
     expect(menu.style.transform).not.toBe(before);
   });
+
+  it("opens the panel on the other side when a scroll leaves no room for it below the anchor", async () => {
+    const anchor = { left: 50, top: 100, width: 100, height: 30 };
+    mockLayout({ anchor, panel: { width: 200, height: 300 } });
+    const menu = await renderOpen({}, vi.fn());
+    const below = menu.style.transform;
+
+    anchor.top = 700;
+    scrollOutside();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(menu.style.transform).not.toBe(below);
+    expect(menu.style.transform).toMatch(/, (\d+)px\)/);
+    expect(Number(/, (-?\d+)px\)/.exec(menu.style.transform)![1])).toBeLessThan(700);
+  });
 });

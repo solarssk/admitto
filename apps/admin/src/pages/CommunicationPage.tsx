@@ -1404,6 +1404,9 @@ function CommunicationPageBody({
   const [activeField, setActiveField] = useState<ActiveField>("body");
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  // The shown preview is of an older draft because the draft now fails the server's check. Kept apart from
+  // `validationErrors`, which a save clears: a failed save must not make the old preview look current.
+  const [previewOutdated, setPreviewOutdated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [overrideConfirmOpen, setOverrideConfirmOpen] = useState(false);
   const [previewSubject, setPreviewSubject] = useState<string | null>(null);
@@ -1542,6 +1545,7 @@ function CommunicationPageBody({
       if (!eventId || (key === activeKey && !editorSnapshotMissing)) return;
       const seq = ++templateSelectionSeqRef.current;
       setValidationErrors([]);
+      setPreviewOutdated(false);
       // Deliberately NOT clearing previewSubject/previewHtml here - the previously-rendered
       // template stays on screen (stale but not wrong) until the new one's own preview replaces
       // it a moment later, instead of the whole mail-client box collapsing to an empty state on
@@ -1970,6 +1974,7 @@ function CommunicationPageBody({
       if (isDeleteStale(seq, scopeEventId, previewSeqRef.current, currentEventIdRef.current)) return;
       setPreviewSubject(data.subject);
       setPreviewHtml(data.html);
+      setPreviewOutdated(false);
     } catch (err) {
       if (isDeleteStale(seq, scopeEventId, previewSeqRef.current, currentEventIdRef.current)) return;
       // Deliberately NOT clearing previewSubject/previewHtml here - same reasoning as
@@ -1979,6 +1984,7 @@ function CommunicationPageBody({
       // never disappear - the validation error below the editor is the right place for this).
       if (err instanceof TemplateValidationError) {
         setValidationErrors(err.errors);
+        setPreviewOutdated(true);
       } else {
         const fallback = "Preview failed.";
         if (err instanceof ApiError) {
@@ -2293,7 +2299,7 @@ function CommunicationPageBody({
                 senderName={senderName}
                 senderAddress={senderAddress}
                 previewLoading={previewLoading}
-                previewStale={validationErrors.length > 0}
+                previewStale={previewOutdated && previewHtml !== null}
               />
             </div>
 

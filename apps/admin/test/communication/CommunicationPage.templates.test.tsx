@@ -1189,6 +1189,29 @@ describe("CommunicationPage templates", () => {
     expect(panel.classList.contains("communication-templates-preview--stale")).toBe(false);
   });
 
+  it("keeps saying the preview is not updated when a save of the broken draft fails on the network", async () => {
+    const { TemplateValidationError } = await import("../../src/api/client.js");
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockImplementation(((_eventId: string, _id: string, payload: { subject_template: string }) =>
+      payload.subject_template === "Broken"
+        ? Promise.reject(new TemplateValidationError(["Missing required placeholder: qr_image_url"]))
+        : Promise.resolve({ subject: `Drawn: ${payload.subject_template}`, html: "<p>Rendered preview</p>" })) as typeof previewEventTemplateById);
+
+    renderPage();
+    expect(await screen.findByText("Drawn: Ticket", {}, { timeout: 2000 })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Broken" } });
+    expect(await screen.findByText(/Not updated, fix the error under the editor/, {}, { timeout: 2000 })).toBeTruthy();
+
+    // A save clears the error list; when it fails on the network nothing has made the old preview current again.
+    saveEventTemplateById.mockRejectedValueOnce(new Error("network unavailable"));
+    fireEvent.click(screen.getByRole("button", { name: "Save *" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("at-toast").textContent).toMatch(/Save failed/);
+    });
+
+    expect(screen.getByText(/Not updated, fix the error under the editor/)).toBeTruthy();
+  });
+
   it("lists multiple preview validation errors as a bullet list", async () => {
     const { TemplateValidationError } = await import("../../src/api/client.js");
     fetchEventTemplates.mockResolvedValue([ticketRow]);
