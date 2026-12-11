@@ -141,3 +141,15 @@ describe("The scroll of a page (shell.css)", () => {
     expect(declared(shell, ".main-scroll")).toContain("overflow-anchor: none");
   });
 });
+
+describe("The panels that open from a button (floating-panel-motion.css)", () => {
+  const sheet = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../src/components/floating-panel-motion.css"), "utf8");
+
+  it("ease in, each by its own class, and not under reduced motion", () => {
+    expect(sheet).toContain("@media (prefers-reduced-motion: no-preference)");
+    for (const panel of [".mail-block__panel", ".insert-variable__panel", ".more-actions-menu__panel", ".communication-filters-menu__panel"]) {
+      expect(sheet).toContain(panel);
+    }
+    expect(sheet).toContain("animation: floating-panel-in");
+  });
+});
