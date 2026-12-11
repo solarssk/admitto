@@ -505,7 +505,8 @@ export function DeliveryLogTab({
           <Button
             type="button"
             variant={live ? "success" : "secondary"}
-            icon={<i className={live ? "ti ti-broadcast" : "ti ti-player-pause"} aria-hidden="true" />}
+            icon={<i className={live ? "ti ti-broadcast communication-live-icon" : "ti ti-player-pause"} aria-hidden="true" />}
+            title={live ? "Live: the list updates by itself. Press to pause." : "Paused. Press to update the list by itself."}
             onClick={() => setLive(!live)}
           >
             <span className="communication-log-action">{live ? "Live" : "Paused"}</span>
