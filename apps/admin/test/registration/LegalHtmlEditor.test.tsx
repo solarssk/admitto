@@ -325,7 +325,7 @@ describe("LegalHtmlEditor: the Heading, Link and Shift+Tab buttons and keys", ()
 
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Text" }), { key: "Enter" });
 
-    expect((lastHtml(onHtml).match(/<li>/g) ?? []).length).toBe(2);
+    expect(lastHtml(onHtml).match(/<li>/g) ?? []).toHaveLength(2);
   });
 
   it("lifts a list item out of its list with Shift+Tab, and leaves plain Tab to the page", () => {
@@ -337,7 +337,7 @@ describe("LegalHtmlEditor: the Heading, Link and Shift+Tab buttons and keys", ()
 
     const before = onHtml.mock.calls.length;
     fireEvent.keyDown(surface, { key: "Tab" });
-    expect(onHtml.mock.calls.length).toBe(before);
+    expect(onHtml.mock.calls).toHaveLength(before);
     fireEvent.keyDown(surface, { key: "Tab", shiftKey: true });
 
     expect(lastHtml(onHtml)).toBe("<p>One</p>");
