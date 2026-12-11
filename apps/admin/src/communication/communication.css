@@ -251,7 +251,11 @@
 /* The draft has an error, so the preview is the last version that could be drawn: its subject, sender and message are dimmed (the
    toolbar, which says so, is not), so that it is not taken for what the draft looks like. */
 .communication-templates-preview .communication-mail-client > :not(.communication-mail-client__toolbar) {
-  transition: opacity var(--dur-fast) var(--ease-out);
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    background-color var(--dur-slow) var(--ease-out),
+    color var(--dur-slow) var(--ease-out),
+    border-color var(--dur-slow) var(--ease-out);
 }
 
 .communication-templates-preview--stale .communication-mail-client > :not(.communication-mail-client__toolbar) {
@@ -1355,6 +1359,17 @@
 
   .communication-preview-frame {
     transition:
+      width var(--dur-slow) var(--ease-out),
+      border-color var(--dur-slow) var(--ease-out),
+      background-color var(--dur-slow) var(--ease-out),
+      filter var(--dur-slow) var(--ease-out);
+  }
+
+  /* In the Templates tab the rule that dims a stale preview names the frame too and would take its transitions away: the same
+     list, with the dimming, is written again here for the frame, which is where the width of a phone eases. */
+  .communication-templates-preview .communication-mail-client > .communication-preview-frame {
+    transition:
+      opacity var(--dur-fast) var(--ease-out),
       width var(--dur-slow) var(--ease-out),
       border-color var(--dur-slow) var(--ease-out),
       background-color var(--dur-slow) var(--ease-out),
