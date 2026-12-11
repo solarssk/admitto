@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Editor } from "@tiptap/core";
-import { Button, IconButton, Input, Tooltip } from "@admitto/ui";
+import { Button, IconButton, Input, Tooltip, type IconButtonProps } from "@admitto/ui";
 import "./rich-text.css";
 
 /** The pieces the toolbars of the rich text editors share (the legal text, the mail Write view). */
@@ -11,6 +11,7 @@ export function ToolbarButton({
   pressed,
   disabled,
   reason,
+  size,
   onClick,
 }: Readonly<{
   label: string;
@@ -19,12 +20,15 @@ export function ToolbarButton({
   disabled: boolean;
   /** Why the button is off, for a button that is off where the editor does not make that plain: shown after its name. Given only while it is off. */
   reason?: string;
+  /** `sm` for a toolbar that shares its row with other small controls (the mail Write view); the default is the size of the legal text editor's. */
+  size?: IconButtonProps["size"];
   onClick: () => void;
 }>) {
   return (
     <Tooltip content={reason ? `${label}: ${reason}` : label}>
       <IconButton
         label={label}
+        size={size}
         icon={<i className={`ti ti-${icon}`} aria-hidden="true" />}
         aria-pressed={pressed}
         className="rt-toolbar__button"

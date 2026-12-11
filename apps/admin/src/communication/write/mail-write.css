@@ -6,15 +6,28 @@
   gap: var(--space-2);
 }
 
-/* The toolbar at the left, the Insert variable button at the right. On a narrow card the groups of buttons go to a second row
-   as wholes, with the button at the right end of the last row. */
+/* The small buttons (--control-h-sm, as the Insert variable button and the switch in the header of the card) with a rule between the
+   groups, and the Insert variable button at the right end. They fit one row from a card about 600px wide (a window of about 1470px; the
+   card is about 670px at most). A narrower card puts the Insert variable button at the right end of a row of its own. */
 .mail-write__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-1);
   /* As tall as the row of the MJML view, which has a button and a hint, so changing the view moves nothing. */
   min-height: var(--control-h);
+}
+
+/* The gap of the bar is the room on both sides of a rule. */
+.mail-write__bar .rt-toolbar__rule {
+  margin-inline: 0;
+}
+
+/* On a phone the rules are gone (rich-text.css), and the groups are told apart by the gap alone. */
+@media (max-width: 640px) {
+  .mail-write__bar {
+    column-gap: var(--space-3);
+  }
 }
 
 /* A native fieldset names a group of buttons for assistive technology; it has no frame here. */
@@ -27,17 +40,10 @@
   border: 0;
 }
 
-/* Takes the rest of the row, so that the end of the bar stands at its right edge on whichever row the tail lands. */
-.mail-write__tail {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-
+/* At the right edge of the bar, on whichever row it lands, and never closer to the buttons than the gap between two groups. */
 .mail-write__end {
   margin-inline-start: auto;
+  padding-inline-start: var(--space-1);
 }
 
 /* The surface looks like the product's own input: the same border, radius and focus ring. It is as tall as the MJML editor it replaces, and grows with a longer template. */
@@ -117,8 +123,10 @@
   border-color: var(--border);
 }
 
-/* Where the person is working: the block with the caret or the one that is selected. It is only marked while the editor has the focus, so a block stays plain when the person is in the Subject. */
-.mail-write:focus-within .mail-block.is-selected {
+/* Where the person is working: the block with the caret or the one that is selected. It is only marked while the focus is in the writing
+   surface, on a toolbar button or in the link form, so a block stays plain when the person is in the Subject or in the Insert variable
+   menu (which is inside this element, but is not the editor: it would mark the block that happened to hold the caret). */
+.mail-write:has(.mail-write__surface:focus-within, .mail-write__group:focus-within, .rt-link-form:focus-within) .mail-block.is-selected {
   border-color: var(--border-focus);
   box-shadow: var(--ring);
 }
@@ -140,7 +148,7 @@
   pointer-events: none;
 }
 
-.mail-write:focus-within .mail-block.is-selected > .mail-block__head {
+.mail-write:has(.mail-write__surface:focus-within, .mail-write__group:focus-within, .rt-link-form:focus-within) .mail-block.is-selected > .mail-block__head {
   visibility: visible;
 }
 

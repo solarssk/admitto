@@ -79,6 +79,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 
 ### Changed
+- Tidy the mail Write view: small toolbar buttons on one row, a switch of the standard size, and no block outline while Insert variable is open ([#2077](https://github.com/solarssk/admitto/pull/2077))
 - Write mail templates in MJML only: the HTML switch is gone and old HTML is kept in `<mj-raw>`; reload an admin tab opened before the upgrade ([#2068](https://github.com/solarssk/admitto/pull/2068))
 - Make the Templates body editor taller, keep its preview in view while you scroll, and move the variable chips into an Insert variable menu with search ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Run the database migrations inside the `app` container instead of a separate `migrate` service, so a new version can never serve on an old schema ([#2032](https://github.com/solarssk/admitto/pull/2032))

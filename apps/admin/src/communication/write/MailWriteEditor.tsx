@@ -3,7 +3,7 @@ import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
 import { Button } from "@admitto/ui";
 import { Reveal } from "../../components/Reveal.js";
-import { LinkForm, ToolbarButton } from "../../components/richtext/RichTextToolbar.js";
+import { LinkForm, ToolbarButton, ToolbarRule } from "../../components/richtext/RichTextToolbar.js";
 import { mailBlocksFromMarkup, mailDocToMjml, mailTextKind, newMailBlock, type MailBlockKind, type MailDoc } from "../mailDoc.js";
 import { mailLinkFromInput } from "./mailLink.js";
 import {
@@ -116,20 +116,24 @@ function MailToolbar({
     <>
       <div className="mail-write__bar">
         <ToolGroup label="History" onWork={onWork}>
-          <ToolbarButton label="Undo" icon="arrow-back-up" pressed={false} disabled={disabled || !active.canUndo} onClick={() => editor.chain().focus().undo().run()} />
-          <ToolbarButton label="Redo" icon="arrow-forward-up" pressed={false} disabled={disabled || !active.canRedo} onClick={() => editor.chain().focus().redo().run()} />
+          <ToolbarButton size="sm" label="Undo" icon="arrow-back-up" pressed={false} disabled={disabled || !active.canUndo} onClick={() => editor.chain().focus().undo().run()} />
+          <ToolbarButton size="sm" label="Redo" icon="arrow-forward-up" pressed={false} disabled={disabled || !active.canRedo} onClick={() => editor.chain().focus().redo().run()} />
         </ToolGroup>
+        <ToolbarRule />
         <ToolGroup label="Text type" onWork={onWork}>
-          <ToolbarButton label="Title" icon="heading" pressed={active.title} disabled={textOff} onClick={() => setTextKind(editor, "title")} />
-          <ToolbarButton label="Small text" icon="text-size" pressed={active.small} disabled={textOff} onClick={() => setTextKind(editor, "small")} />
+          <ToolbarButton size="sm" label="Title" icon="heading" pressed={active.title} disabled={textOff} onClick={() => setTextKind(editor, "title")} />
+          <ToolbarButton size="sm" label="Small text" icon="text-size" pressed={active.small} disabled={textOff} onClick={() => setTextKind(editor, "small")} />
         </ToolGroup>
+        <ToolbarRule />
         <ToolGroup label="Text style" onWork={onWork}>
-          <ToolbarButton label="Bold" icon="bold" pressed={active.bold} disabled={textOff} onClick={() => editor.chain().focus().toggleBold().run()} />
-          <ToolbarButton label="Italic" icon="italic" pressed={active.italic} disabled={textOff} onClick={() => editor.chain().focus().toggleMark("italic").run()} />
-          <ToolbarButton label="Link" icon="link" pressed={active.link || linkOpen} disabled={textOff} onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))} />
+          <ToolbarButton size="sm" label="Bold" icon="bold" pressed={active.bold} disabled={textOff} onClick={() => editor.chain().focus().toggleBold().run()} />
+          <ToolbarButton size="sm" label="Italic" icon="italic" pressed={active.italic} disabled={textOff} onClick={() => editor.chain().focus().toggleMark("italic").run()} />
+          <ToolbarButton size="sm" label="Link" icon="link" pressed={active.link || linkOpen} disabled={textOff} onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))} />
         </ToolGroup>
+        <ToolbarRule />
         <ToolGroup label="Paragraph" onWork={onWork}>
           <ToolbarButton
+            size="sm"
             label="Bulleted list"
             icon="list"
             pressed={active.bullet}
@@ -137,18 +141,17 @@ function MailToolbar({
             reason={!textOff && listOff ? "select one text block" : undefined}
             onClick={() => editor.chain().focus().toggleBulletList().run()}
           />
-          <ToolbarButton label="Centre" icon="align-center" pressed={active.centred} disabled={textOff} onClick={() => toggleCentred(editor)} />
+          <ToolbarButton size="sm" label="Centre" icon="align-center" pressed={active.centred} disabled={textOff} onClick={() => toggleCentred(editor)} />
         </ToolGroup>
-        {/* The last group and the end of the bar wrap together: a bar too narrow for both puts them on a row of their own, not the button alone. */}
-        <div className="mail-write__tail">
-          <ToolGroup label="Add a block" onWork={onWork}>
-            <ToolbarButton label="Add button" icon="click" pressed={false} disabled={disabled} onClick={() => onAdd("button")} />
-            <ToolbarButton label="Add image" icon="photo" pressed={false} disabled={disabled} onClick={() => onAdd("image")} />
-            <ToolbarButton label="Add divider" icon="separator-horizontal" pressed={false} disabled={disabled} onClick={() => onAdd("divider")} />
-          </ToolGroup>
-          {/* Not a part of the toolbar: it is where the person works that decides what it fills, and a button here that took the focus would move that to the body. */}
-          <div className="mail-write__end">{end}</div>
-        </div>
+        <ToolbarRule />
+        <ToolGroup label="Add a block" onWork={onWork}>
+          <ToolbarButton size="sm" label="Add button" icon="click" pressed={false} disabled={disabled} onClick={() => onAdd("button")} />
+          <ToolbarButton size="sm" label="Add image" icon="photo" pressed={false} disabled={disabled} onClick={() => onAdd("image")} />
+          <ToolbarButton size="sm" label="Add divider" icon="separator-horizontal" pressed={false} disabled={disabled} onClick={() => onAdd("divider")} />
+        </ToolGroup>
+        {/* Not a part of the toolbar: it is where the person works that decides what it fills, and a button here that took the focus would move that to the body.
+            It stands at the right end of the row of buttons, or alone at the right end of the next row when that is full. */}
+        <div className="mail-write__end">{end}</div>
       </div>
       <Reveal open={linkOpen && !disabled}>
         {linkOpen && !disabled && (

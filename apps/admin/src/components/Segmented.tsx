@@ -52,6 +52,7 @@ export function Segmented<T extends string>({
   describedBy,
   disabled,
   className,
+  size = "md",
   onChange,
 }: Readonly<{
   options: ReadonlyArray<SegmentedOption<T>>;
@@ -62,11 +63,13 @@ export function Segmented<T extends string>({
   describedBy?: string;
   disabled?: boolean;
   className?: string;
+  /** `sm` is the height of the other controls in the actions row of a card header (`--control-h-sm`); `md` stands above a form. */
+  size?: "sm" | "md";
   onChange: (value: T) => void;
 }>) {
   return (
     <div
-      className={className ? `seg-control ${className}` : "seg-control"}
+      className={["seg-control", size === "sm" && "seg-control--sm", className].filter(Boolean).join(" ")}
       role="radiogroup"
       aria-label={ariaLabel}
       aria-describedby={describedBy}

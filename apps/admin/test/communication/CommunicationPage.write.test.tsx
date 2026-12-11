@@ -146,6 +146,13 @@ describe("which view a template opens in", () => {
     expect(bodyValue(getBodyView())).toBe(READABLE);
   });
 
+  it("gives the Write and MJML switch the small size of the other controls in the header of the card", async () => {
+    await openWith(READABLE);
+
+    // The height itself is in staff.css (pinned in test/styles/mail-write-css.test.ts); here the switch has to ask for it.
+    expect(screen.getByRole("radiogroup", { name: "Template editor" }).className).toBe("seg-control seg-control--sm");
+  });
+
   it("changes nothing in the template by going to the MJML and back, and leaves it saved", async () => {
     await openWith(READABLE);
     expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();

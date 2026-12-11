@@ -5524,6 +5524,20 @@ output.mail-field-hint {
   box-shadow: 0 1px 3px rgba(0 0 0 / .08);
 }
 
+/* `size="sm"`: the toggle in the actions row of a Card header, at the --control-h-sm of the buttons beside it. The shared margin-bottom
+ * above is for a toggle that stands over a form, and the padding of .seg-btn is taller than that height. */
+.seg-control--sm {
+  margin-bottom: 0;
+  height: var(--control-h-sm);
+}
+
+.seg-control--sm .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+  line-height: 1;
+}
+
 /* Mail source toggle (EventMailSettingsCard) — rendered inline in the "Mail transport" card's
  * header `actions` row rather than a row of its own above the form. Mirrors
  * .seg-control.audit-log-view-toggle's own fix for the identical reason: .seg-control's shared
