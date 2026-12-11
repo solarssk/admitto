@@ -515,6 +515,7 @@ export function TemplateEditorCard({
       actions={
         <Segmented<EditorMode>
           ariaLabel="Template editor"
+          size="sm"
           value={view.mode}
           onChange={setViewChoice}
           options={[

@@ -233,6 +233,56 @@ describe("MailWriteEditor: the surface", () => {
   });
 });
 
+describe("MailWriteEditor: the bar", () => {
+  // jsdom does no layout: that the bar is one row, and what it does when the row is full, is pinned in test/styles/mail-write-css.test.ts
+  // and was measured in Chrome. What can be checked here is what the bar is made of.
+  const bar = () => document.querySelector(".mail-write__bar") as HTMLElement;
+
+  it("is made of five groups of buttons with a rule between each two, and the end of the bar after them as an item of its own", async () => {
+    await renderWrite(GREETING);
+
+    const parts = [...bar().children].map((part) => {
+      if (part.matches("fieldset.mail-write__group")) return `group: ${part.getAttribute("aria-label")}`;
+      if (part.matches(".rt-toolbar__rule")) return "rule";
+      return part.className;
+    });
+    expect(parts).toEqual([
+      "group: History",
+      "rule",
+      "group: Text type",
+      "rule",
+      "group: Text style",
+      "rule",
+      "group: Paragraph",
+      "rule",
+      "group: Add a block",
+      "mail-write__end",
+    ]);
+    expect(within(bar().querySelector(".mail-write__end") as HTMLElement).getByRole("button", { name: "Insert variable" })).toBeTruthy();
+  });
+
+  it("has every button of the toolbar at the small size, the height of the Insert variable button and of the switch in the card header", async () => {
+    await renderWrite(GREETING);
+
+    const buttons = [...bar().querySelectorAll<HTMLElement>("button.rt-toolbar__button")];
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Undo",
+      "Redo",
+      "Title",
+      "Small text",
+      "Bold",
+      "Italic",
+      "Link",
+      "Bulleted list",
+      "Centre",
+      "Add button",
+      "Add image",
+      "Add divider",
+    ]);
+    for (const b of buttons) expect(b.className, b.getAttribute("aria-label") ?? "").toContain("at-iconbtn--sm");
+  });
+});
+
 describe("MailWriteEditor: the blocks", () => {
   it("edits a button's label and address in its own fields", async () => {
     const { onChange } = await renderWrite(MIXED);
