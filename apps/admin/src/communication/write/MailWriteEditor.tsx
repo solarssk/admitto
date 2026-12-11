@@ -107,6 +107,8 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
     ref,
     () => ({
       insertVariable(name, markup) {
+        // `setEditable(false)` stops typing, not a command, and a field of a block that was worked in may still be on the page.
+        if (!editor.isEditable) return;
         const field = lastField.current;
         if (field?.isConnected) {
           insertIntoField(field, `{{${name}}}`);

@@ -469,6 +469,32 @@ describe("MailWriteEditor: adding, moving and removing blocks", () => {
 
     expect(lastMjml(onChange)).toContain(textBlock("Your ticket is ready.{{event_name}}"));
   });
+
+  it("puts no variable into a template that is read-only", async () => {
+    const { onChange, handle } = await renderWrite(frame(textBlock("Hello")), { readOnly: true });
+    const before = JSON.stringify(tiptap().getJSON());
+
+    act(() => handle.current?.insertVariable("first_name", "{{first_name}}"));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(JSON.stringify(tiptap().getJSON())).toBe(before);
+  });
+
+  it("puts no variable into the field of a block once the template has become read-only", async () => {
+    const { handle, onChange, view } = await renderWrite(MIXED);
+    const label = screen.getByLabelText("Label") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.focus(label);
+    });
+    view.rerender(<MailWriteEditor ref={handle} body={MIXED} doc={propsFor(MIXED).doc} onChange={onChange} readOnly ariaLabel="Mail body" imagePlaceholders={[]} imagePreviews={{}} onWork={vi.fn()} />);
+
+    await act(async () => {
+      handle.current?.insertVariable("event_name", "{{event_name}}");
+    });
+
+    expect(label.value).toBe("View ticket");
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
 
 describe("MailWriteEditor: typing", () => {
@@ -569,6 +595,55 @@ describe("MailWriteEditor: typing", () => {
     });
     expect(linked).toBe(true);
     expect(lastMjml(onChange)).toBe(frame(textBlock('Read the <a href="https://example.com/terms">terms</a>')));
+  });
+
+  it("shows no link that points to a script, one hidden behind a character that a browser drops included", async () => {
+    await renderWrite(frame(textBlock('<a href="&#1;javascript:alert(1)">Open</a> and <a href="https://example.com/terms">read</a>')));
+
+    // What a browser makes of each link on the page.
+    const targets = Array.from(document.querySelectorAll(".mail-write a")).map((link) => new URL(link.getAttribute("href") ?? "", "https://admin.example.com/").protocol);
+
+    expect(targets).toEqual(["https:", "https:"]);
+  });
+
+  it("keeps the bold of the text that a variable is typed in", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hi <strong>there</strong>")));
+    caretAtEndOf(0);
+
+    typeText(" {{first_name}}");
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hi <strong>there {{first_name}}</strong>")));
+  });
+
+  it("makes a variable bold when bold was switched on just before it was typed", async () => {
+    const { onChange } = await renderWrite(frame(textBlock("Hi")));
+    caretAtEndOf(0);
+    typeText(" ");
+    expect(pressKey("b", { ctrlKey: true })).toBe(true);
+
+    typeText("{{first_name}}");
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Hi <strong>{{first_name}}</strong>")));
+  });
+
+  it("keeps the link of the text that a variable is typed in", async () => {
+    const { onChange } = await renderWrite(frame(textBlock('see <a href="https://example.com/terms">the terms</a>')));
+    act(() => {
+      tiptap().commands.setTextSelection(10);
+    });
+
+    typeText("{{first_name}}");
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock('see <a href="https://example.com/terms">the {{first_name}}terms</a>')));
   });
 
   it("turns {{variable}} into a variable as the closing braces are typed, and only for a name a variable can have", async () => {

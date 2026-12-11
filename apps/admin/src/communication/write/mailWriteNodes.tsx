@@ -242,7 +242,9 @@ const MailVariable = Node.create({
         find: /\{\{([a-z][a-z0-9_]*)\}\}$/,
         // The closing brace is the character being typed: it is part of the match, and not in the text yet.
         handler: ({ state, range, match }) => {
-          state.tr.replaceWith(range.from, range.to, this.type.create({ name: match[1] }));
+          // The variable takes the marks of the text it replaces (bold, a link), as the text it replaces had them.
+          const marks = state.doc.resolve(range.from + 1).marks();
+          state.tr.replaceWith(range.from, range.to, this.type.create({ name: match[1] }, null, marks));
         },
       }),
     ];
