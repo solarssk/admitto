@@ -1003,11 +1003,15 @@
 
 .communication-preview-frame {
   display: block;
+  box-sizing: border-box;
   width: 100%;
-  transition: width var(--dur-fast) var(--ease-out);
   min-height: 320px;
   border: none;
+  /* The sides are always there, clear on the wide frame, so that going to a phone's width changes their colour and not the box. */
+  border-inline: 1px solid transparent;
   background: #fff;
+  /* No filter yet: the dark simulation below goes from this one, so that the change between them can be eased. */
+  filter: invert(0) hue-rotate(0deg);
 }
 
 /* The width of a phone (375px, as the mail apps lay a message out on one), centred in the column. The frame gets narrower by a
@@ -1016,7 +1020,7 @@
   width: 375px;
   max-width: 100%;
   margin-inline: auto;
-  border-inline: 1px solid #e8eaed;
+  border-inline-color: #e8eaed;
 }
 
 /* Same box as the iframe above (so swapping between them causes no layout shift) with a
@@ -1319,5 +1323,41 @@
 
   .communication-pageheader .at-pageheader__actions {
     justify-content: flex-start;
+  }
+}
+
+/* The preview's switches (width, light / dark) and what they change ease like the rest of the admin, not snap: the buttons
+   fade between their states, the mail folds to a phone's width, and the scheme crosses over (the colours of the chrome and the
+   dark simulation ease). */
+@media (prefers-reduced-motion: no-preference) {
+  .communication-mail-client__scheme-toggle-btn {
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  .communication-mail-client,
+  .communication-mail-client__toolbar,
+  .communication-mail-client__from,
+  .communication-mail-client__subject,
+  .communication-mail-client__from-name,
+  .communication-mail-client__from-address,
+  .communication-mail-client__to,
+  .communication-mail-client__meta,
+  .communication-mail-client__folder,
+  .communication-mail-client__time {
+    transition:
+      background-color var(--dur-slow) var(--ease-out),
+      color var(--dur-slow) var(--ease-out),
+      border-color var(--dur-slow) var(--ease-out);
+  }
+
+  .communication-preview-frame {
+    transition:
+      width var(--dur-slow) var(--ease-out),
+      border-color var(--dur-slow) var(--ease-out),
+      background-color var(--dur-slow) var(--ease-out),
+      filter var(--dur-slow) var(--ease-out);
   }
 }

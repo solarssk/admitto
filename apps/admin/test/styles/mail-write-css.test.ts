@@ -131,7 +131,8 @@ describe("The preview at the width of a phone (communication.css)", () => {
   });
 
   it("changes its width by a transition", () => {
-    expect(declared(communication, ".communication-preview-frame")).toContain("transition: width");
+    // In the block that applies unless the person asked for less motion.
+    expect(communication).toMatch(/\.communication-preview-frame \{\s*transition:\s*width var\(--dur-slow\)/);
   });
 });
 
