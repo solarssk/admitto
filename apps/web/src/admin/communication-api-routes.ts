@@ -1336,7 +1336,7 @@ export async function handlePutEventTemplateById(
           // Omit label when the PUT body did not send one so a concurrent metadata PATCH
           // (rename) is not silently overwritten by the stale `existing.label` snapshot. A registration
           // mail keeps its label whatever is sent (its PATCH is refused for the same reason).
-          ...(body.label !== undefined && !isSystemTemplateName(current.name) ? { label: body.label } : {}),
+          ...(body.label !== undefined && !isSystemTemplateName(current.name) && current.name !== "ticket" ? { label: body.label } : {}),
         },
         tx,
       );
@@ -1372,8 +1372,8 @@ export async function handlePatchEventTemplateMetadata(
   const templateId = c.req.param("templateId") ?? "";
   const existing = await getEventTemplateRow(db, eventId, templateId);
   if (!existing) return c.json({ error: "not_found" }, 404);
-  // A registration mail keeps the name, icon and description the product gives it.
-  if (isSystemTemplateName(existing.name)) return c.json({ error: "system_template_locked" }, 422);
+  // A registration mail and the ticket email keep the name, icon and description the product gives them.
+  if (isSystemTemplateName(existing.name) || existing.name === "ticket") return c.json({ error: "system_template_locked" }, 422);
 
   let body: z.infer<typeof updateTemplateMetadataBodySchema>;
   try {

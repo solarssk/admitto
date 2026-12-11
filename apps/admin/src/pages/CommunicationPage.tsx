@@ -861,8 +861,8 @@ function SendTab({
 const TEMPLATES_PICKER_ID = "communication-templates-picker";
 
 /** Why the pencil of the picker bar is off for the open template. */
-function lockedEditTooltip(isSystem: boolean): string {
-  return isSystem
+function lockedEditTooltip(fixedIdentity: boolean): string {
+  return fixedIdentity
     ? "A system email keeps its name, icon and description."
     : "Save this template once to edit its details.";
 }
@@ -893,10 +893,10 @@ function TemplatePickerBar({
 }>) {
   const activeMeta = templates.find((t) => t.id === activeKey);
   const isDefault = isVirtualKey(activeKey) && source !== "event";
-  // A template that is not saved yet has no details to edit; a registration mail never has: its name, icon and
-  // description are the product's (the server refuses to change them).
-  const isSystem = activeSystemName(activeKey, templates) !== null;
-  const canEdit = !isVirtualKey(activeKey) && !isSystem;
+  // A template that is not saved yet has no details to edit; a registration mail and the ticket email never have: their
+  // name, icon and description are the product's (the server refuses to change them).
+  const fixedIdentity = activeSystemName(activeKey, templates) !== null || activeMeta?.name === "ticket";
+  const canEdit = !isVirtualKey(activeKey) && !fixedIdentity;
   const identityBusy = templateActionBusy || contentSaving;
   // Archive and unavailable-state reasons take precedence over the informational timestamp;
   // nesting both tooltips makes two portal bubbles appear for one disabled pencil control.
@@ -917,7 +917,6 @@ function TemplatePickerBar({
             value={activeKey}
             disabled={templateActionBusy}
             options={templatePickerOptions(templates)}
-            hint={activeTemplateDescription(activeKey, templates) ?? undefined}
             onChange={(id) => requestDirtyProtectedAction({ kind: "select", key: id })}
           />
         </div>
@@ -925,10 +924,10 @@ function TemplatePickerBar({
           <Badge variant="neutral">Default template</Badge>
         ) : (
           activeMeta && (
-            <Badge variant="neutral">
+            <span className="communication-template-picker__meta">
               <i className="ti ti-clock" aria-hidden="true" /> Last edited{" "}
               {formatEventDate(activeMeta.updated_at, event.timezone)}
-            </Badge>
+            </span>
           )
         )}
         <span className="communication-template-picker__actions">
@@ -939,7 +938,7 @@ function TemplatePickerBar({
               event={event}
               reasonId="edit-template-reason"
               disabled={!canEdit || identityBusy}
-              tooltip={canEdit ? undefined : lockedEditTooltip(isSystem)}
+              tooltip={canEdit ? undefined : lockedEditTooltip(fixedIdentity)}
             >
               {(guard) => (
                 <button

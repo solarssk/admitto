@@ -39,6 +39,17 @@
   min-width: 0;
 }
 
+/* The time of the last save: plain muted text beside the select, not a pill (a pill says "status", and this is not one). */
+.communication-template-picker__meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 /* Pushed to the row's trailing edge regardless of how wide the select/badge/meta before it are -
    Delete always sits right next to New template, not drifting with the select's own width. */
 .communication-template-picker__actions {
@@ -53,7 +64,8 @@
    itself, so that the name of the open template is not cut to its first letters ("R..." for "Registration:
    confirm email", "Ti..." for "Ticket email"): the pencil and New template go under it. */
 @media (max-width: 720px) {
-  .communication-template-picker > .at-badge {
+  .communication-template-picker > .at-badge,
+  .communication-template-picker__meta {
     display: none;
   }
 
