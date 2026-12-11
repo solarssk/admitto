@@ -382,6 +382,7 @@ type TicketDeleteRecoveryOptions = DeleteRecoveryContext & {
   setSavedSubject: Dispatch<SetStateAction<string>>;
   setSavedBody: Dispatch<SetStateAction<string>>;
   setValidationErrors: Dispatch<SetStateAction<string[]>>;
+  setPreviewOutdated: Dispatch<SetStateAction<boolean>>;
   setPreviewSubject: Dispatch<SetStateAction<string | null>>;
   setPreviewHtml: Dispatch<SetStateAction<string | null>>;
   reportApiError: (status: number) => void;
@@ -465,6 +466,7 @@ async function recoverTicketAfterDelete({
   setSavedSubject,
   setSavedBody,
   setValidationErrors,
+  setPreviewOutdated,
   setPreviewSubject,
   setPreviewHtml,
   reportApiError,
@@ -494,6 +496,7 @@ async function recoverTicketAfterDelete({
   setSavedSubject("");
   setSavedBody("");
   setValidationErrors([]);
+  setPreviewOutdated(false);
   setPreviewSubject(null);
   setPreviewHtml(null);
   addToast("Template deleted. Could not load ticket template. Reload the page.", "warning");
@@ -1040,6 +1043,7 @@ function PreviewBody({
   loading?: boolean;
 }>) {
   const [colorScheme, setColorScheme] = useState<"light" | "dark">("light");
+  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   if (!previewHtml && !loading) {
     return <div className="communication-preview-empty">Preview will appear here.</div>;
   }
@@ -1069,6 +1073,30 @@ function PreviewBody({
          * archive/trash/reply/dots icons this toolbar used to imitate a real inbox's chrome with
          * were removed - sitting next to one real, clickable control, they read as more buttons
          * that just don't work, not as decoration. */}
+        <div className="communication-mail-client__toggles">
+        <fieldset className="communication-mail-client__scheme-toggle">
+          <legend className="sr-only">Preview width</legend>
+          <button
+            type="button"
+            className="communication-mail-client__scheme-toggle-btn"
+            aria-label="Desktop"
+            title="Desktop width"
+            aria-pressed={device === "desktop"}
+            onClick={() => setDevice("desktop")}
+          >
+            <i className="ti ti-device-desktop" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="communication-mail-client__scheme-toggle-btn"
+            aria-label="Phone"
+            title="Phone width"
+            aria-pressed={device === "phone"}
+            onClick={() => setDevice("phone")}
+          >
+            <i className="ti ti-device-mobile" aria-hidden="true" />
+          </button>
+        </fieldset>
         <fieldset className="communication-mail-client__scheme-toggle">
           <legend className="sr-only">Preview color scheme</legend>
           <button
@@ -1090,6 +1118,7 @@ function PreviewBody({
             <i className="ti ti-moon" aria-hidden="true" />
           </button>
         </fieldset>
+        </div>
       </div>
       <div className="communication-mail-client__subject">{previewSubject}</div>
       <div className="communication-mail-client__from">
@@ -1114,13 +1143,13 @@ function PreviewBody({
       </div>
       {preview ? (
         <iframe
-          className={applyDarkSim ? "communication-preview-frame communication-preview-frame--dark-sim" : "communication-preview-frame"}
+          className={`communication-preview-frame${device === "phone" ? " communication-preview-frame--phone" : ""}${applyDarkSim ? " communication-preview-frame--dark-sim" : ""}`}
           title="Email preview"
           sandbox=""
           srcDoc={preview.html}
         />
       ) : (
-        <div className="communication-preview-frame communication-preview-frame--loading">
+        <div className={`communication-preview-frame communication-preview-frame--loading${device === "phone" ? " communication-preview-frame--phone" : ""}`}>
           <Spinner label="Loading preview" />
         </div>
       )}
@@ -1139,6 +1168,7 @@ function TemplatesPreviewPanel({
   senderName,
   senderAddress,
   previewLoading,
+  previewStale,
 }: Readonly<{
   previewHtml: string | null;
   previewSubject: string | null;
@@ -1146,10 +1176,13 @@ function TemplatesPreviewPanel({
   senderName: string | null;
   senderAddress: string | null;
   previewLoading: boolean;
+  /** The draft has an error, so what is shown is the last version that could be drawn, not the draft. */
+  previewStale: boolean;
 }>) {
   const updatingStatus = previewLoading ? <span className="muted"> · Updating…</span> : null;
+  const staleStatus = previewStale ? <span className="muted"> · Not updated, fix the error under the editor</span> : null;
   return (
-    <div className="communication-templates-preview">
+    <div className={previewStale ? "communication-templates-preview communication-templates-preview--stale" : "communication-templates-preview"}>
       <PreviewBody
         previewHtml={previewHtml}
         previewSubject={previewSubject}
@@ -1161,6 +1194,7 @@ function TemplatesPreviewPanel({
           <>
             <i className="ti ti-eye" aria-hidden="true" /> Preview
             {updatingStatus}
+            {staleStatus}
           </>
         }
       />
@@ -1373,6 +1407,9 @@ function CommunicationPageBody({
   const [activeField, setActiveField] = useState<ActiveField>("body");
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  // The shown preview is of an older draft because the draft now fails the server's check. Kept apart from
+  // `validationErrors`, which a save clears: a failed save must not make the old preview look current.
+  const [previewOutdated, setPreviewOutdated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [overrideConfirmOpen, setOverrideConfirmOpen] = useState(false);
   const [previewSubject, setPreviewSubject] = useState<string | null>(null);
@@ -1511,6 +1548,7 @@ function CommunicationPageBody({
       if (!eventId || (key === activeKey && !editorSnapshotMissing)) return;
       const seq = ++templateSelectionSeqRef.current;
       setValidationErrors([]);
+      setPreviewOutdated(false);
       // Deliberately NOT clearing previewSubject/previewHtml here - the previously-rendered
       // template stays on screen (stale but not wrong) until the new one's own preview replaces
       // it a moment later, instead of the whole mail-client box collapsing to an empty state on
@@ -1614,6 +1652,7 @@ function CommunicationPageBody({
         setSavedSubject,
         setSavedBody,
         setValidationErrors,
+        setPreviewOutdated,
         setPreviewSubject,
         setPreviewHtml,
         reportApiError,
@@ -1779,6 +1818,7 @@ function CommunicationPageBody({
         applyLegacyTemplate(data);
       }
       setValidationErrors([]);
+      setPreviewOutdated(false);
       setPreviewSubject(null);
       setPreviewHtml(null);
     },
@@ -1939,6 +1979,7 @@ function CommunicationPageBody({
       if (isDeleteStale(seq, scopeEventId, previewSeqRef.current, currentEventIdRef.current)) return;
       setPreviewSubject(data.subject);
       setPreviewHtml(data.html);
+      setPreviewOutdated(false);
     } catch (err) {
       if (isDeleteStale(seq, scopeEventId, previewSeqRef.current, currentEventIdRef.current)) return;
       // Deliberately NOT clearing previewSubject/previewHtml here - same reasoning as
@@ -1948,6 +1989,7 @@ function CommunicationPageBody({
       // never disappear - the validation error below the editor is the right place for this).
       if (err instanceof TemplateValidationError) {
         setValidationErrors(err.errors);
+        setPreviewOutdated(true);
       } else {
         const fallback = "Preview failed.";
         if (err instanceof ApiError) {
@@ -2262,6 +2304,7 @@ function CommunicationPageBody({
                 senderName={senderName}
                 senderAddress={senderAddress}
                 previewLoading={previewLoading}
+                previewStale={previewOutdated}
               />
             </div>
 

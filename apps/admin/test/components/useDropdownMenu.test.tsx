@@ -608,4 +608,39 @@ describe("useDropdownMenu: a panel that was never attached", () => {
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("menu")).toBeNull();
   });
+
+  it("tells ignoreOutside what was pressed or focused, so that a press in one place outside keeps the panel open and another closes it", () => {
+    function PlaceMenu() {
+      const { open, setOpen, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({
+        ignoreOutside: (target) => target instanceof Element && target.closest("[data-keeps-open]") !== null,
+      });
+      return (
+        <div>
+          <div ref={rootRef}>
+            <button ref={triggerRef} onClick={() => setOpen((o) => !o)}>
+              Trigger
+            </button>
+            {open && (
+              <div ref={panelRef} role="menu" style={panelStyle}>
+                <button role="menuitem">Item</button>
+              </div>
+            )}
+          </div>
+          <div data-keeps-open="">
+            <button>Neighbour</button>
+          </div>
+          <button>Elsewhere</button>
+        </div>
+      );
+    }
+    render(<PlaceMenu />);
+    fireEvent.click(screen.getByText("Trigger"));
+
+    fireEvent.pointerDown(screen.getByText("Neighbour"));
+    fireEvent.focusIn(screen.getByText("Neighbour"));
+    expect(screen.getByRole("menu")).toBeTruthy();
+
+    fireEvent.pointerDown(screen.getByText("Elsewhere"));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
 });

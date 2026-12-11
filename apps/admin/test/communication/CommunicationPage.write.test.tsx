@@ -9,6 +9,7 @@ import { renderWithToast } from "../test-utils.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
 import { bodyValue, getBodyView, setBodyValue } from "./codeMirrorTestUtils.js";
 import { variableChip } from "./insertVariableMenu.js";
+import { openBlockSettings } from "./mailWriteHelpers.js";
 import { BUTTON_ATTRS, buttonBlock, frame, textBlock } from "./mailFixtures.js";
 
 // The Write view of the template card: which view a template opens in, what keeps it from Write, and where a variable goes.
@@ -355,8 +356,9 @@ describe("a template edited in Write", () => {
     await openWith(READABLE);
     await flush();
 
+    const label = (await openBlockSettings("button")).getByLabelText("Label");
     await act(async () => {
-      fireEvent.change(within(document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement).getByLabelText("Label"), { target: { value: "Open it" } });
+      fireEvent.change(label, { target: { value: "Open it" } });
     });
 
     expect(saveButton().textContent).toContain("Save");
@@ -375,8 +377,9 @@ describe("a template edited in Write", () => {
     await openWith(READABLE);
     await flush();
 
+    const label = (await openBlockSettings("button")).getByLabelText("Label");
     await act(async () => {
-      fireEvent.change(within(document.querySelector<HTMLElement>(".mail-block--button") as HTMLElement).getByLabelText("Label"), { target: { value: "Go " } });
+      fireEvent.change(label, { target: { value: "Go " } });
     });
 
     expect(writeBox()).toBeTruthy();

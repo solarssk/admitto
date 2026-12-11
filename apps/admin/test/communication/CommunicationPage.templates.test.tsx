@@ -404,6 +404,43 @@ describe("CommunicationPage templates", () => {
     expect(frame.srcdoc).not.toContain("hue-rotate");
   });
 
+  it("shows the mail at the width of a phone on request, and at the width of the column again after", async () => {
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockResolvedValue({ subject: "Subject", html: "<p>Body</p>" });
+
+    renderPage();
+
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Email preview");
+    expect(frame.className).not.toContain("communication-preview-frame--phone");
+    expect(screen.getByRole("button", { name: "Desktop" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Phone" }).getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Phone" }));
+
+    expect(frame.className).toContain("communication-preview-frame--phone");
+    expect(screen.getByRole("button", { name: "Desktop" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Phone" }).getAttribute("aria-pressed")).toBe("true");
+    // The width is independent of the light and dark choice.
+    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+    expect(frame.className).toContain("communication-preview-frame--phone");
+
+    fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
+
+    expect(frame.className).not.toContain("communication-preview-frame--phone");
+  });
+
+  it("narrows the placeholder of the preview to the width of a phone too while the preview is still loading", async () => {
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockReturnValue(new Promise(() => {}));
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Phone" }));
+
+    const placeholder = document.querySelector(".communication-preview-frame--loading") as HTMLElement;
+    expect(placeholder.className).toContain("communication-preview-frame--phone");
+  });
+
   it("shows a safe initial-load error when template loading fails outside the API layer", async () => {
     fetchEventTemplates.mockRejectedValueOnce(new Error("network unavailable"));
     fetchEventTemplate.mockResolvedValue(legacyTemplate);
@@ -1132,6 +1169,59 @@ describe("CommunicationPage templates", () => {
     expect(
       await screen.findByText("Subject must include {{ticket_url}}", {}, { timeout: 2000 }),
     ).toBeTruthy();
+  });
+
+  it("says the preview is not updated, and dims it, while the draft has an error, and takes that back once the draft draws again", async () => {
+    const { TemplateValidationError } = await import("../../src/api/client.js");
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    // The subject says which draft is asked for: the one called "Broken" cannot be drawn (a required placeholder is gone).
+    previewEventTemplateById.mockImplementation(((_eventId: string, _id: string, payload: { subject_template: string }) =>
+      payload.subject_template === "Broken"
+        ? Promise.reject(new TemplateValidationError(["Missing required placeholder: qr_image_url"]))
+        : Promise.resolve({ subject: `Drawn: ${payload.subject_template}`, html: "<p>Rendered preview</p>" })) as typeof previewEventTemplateById);
+
+    renderPage();
+    expect(await screen.findByText("Drawn: Ticket", {}, { timeout: 2000 })).toBeTruthy();
+    const panel = document.querySelector<HTMLElement>(".communication-templates-preview") as HTMLElement;
+    expect(panel.classList.contains("communication-templates-preview--stale")).toBe(false);
+    expect(screen.queryByText(/Not updated/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Broken" } });
+
+    expect(await screen.findByText("Missing required placeholder: qr_image_url", {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.getByText(/Not updated, fix the error under the editor/)).toBeTruthy();
+    expect(panel.classList.contains("communication-templates-preview--stale")).toBe(true);
+    // What stays on the screen is the last version that could be drawn.
+    expect(screen.getByText("Drawn: Ticket")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Fixed" } });
+
+    expect(await screen.findByText("Drawn: Fixed", {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.queryByText(/Not updated/)).toBeNull();
+    expect(panel.classList.contains("communication-templates-preview--stale")).toBe(false);
+  });
+
+  it("keeps saying the preview is not updated when a save of the broken draft fails on the network", async () => {
+    const { TemplateValidationError } = await import("../../src/api/client.js");
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockImplementation(((_eventId: string, _id: string, payload: { subject_template: string }) =>
+      payload.subject_template === "Broken"
+        ? Promise.reject(new TemplateValidationError(["Missing required placeholder: qr_image_url"]))
+        : Promise.resolve({ subject: `Drawn: ${payload.subject_template}`, html: "<p>Rendered preview</p>" })) as typeof previewEventTemplateById);
+
+    renderPage();
+    expect(await screen.findByText("Drawn: Ticket", {}, { timeout: 2000 })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Broken" } });
+    expect(await screen.findByText(/Not updated, fix the error under the editor/, {}, { timeout: 2000 })).toBeTruthy();
+
+    // A save clears the error list; when it fails on the network nothing has made the old preview current again.
+    saveEventTemplateById.mockRejectedValueOnce(new Error("network unavailable"));
+    fireEvent.click(screen.getByRole("button", { name: "Save *" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("at-toast").textContent).toMatch(/Save failed/);
+    });
+
+    expect(screen.getByText(/Not updated, fix the error under the editor/)).toBeTruthy();
   });
 
   it("lists multiple preview validation errors as a bullet list", async () => {

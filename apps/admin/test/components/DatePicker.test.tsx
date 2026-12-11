@@ -437,10 +437,11 @@ describe("DatePicker", () => {
     expect(screen.queryByRole("dialog", { name: "Choose date" })).toBeNull();
   });
 
-  it("closes on ancestor scroll without refocusing the input", async () => {
+  it("closes once an ancestor scroll takes the field off the screen, without refocusing the input", async () => {
     mockOpenCalendarBasics();
+    const rect = { top: 100, bottom: 140, left: 50 };
     mockPlacementLayout({
-      rect: { top: 100, bottom: 140, left: 50 },
+      rect,
       panelHeight: 300,
       panelWidth: 296,
       innerWidth: 1024,
@@ -452,6 +453,8 @@ describe("DatePicker", () => {
     await screen.findByRole("dialog", { name: "Choose date" });
 
     const focusSpy = vi.spyOn(input, "focus");
+    rect.top = -300;
+    rect.bottom = -260;
     const scrollEvent = new Event("scroll", { bubbles: true });
     Object.defineProperty(scrollEvent, "target", { value: document.body });
     act(() => {

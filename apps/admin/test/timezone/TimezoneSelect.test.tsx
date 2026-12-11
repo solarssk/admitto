@@ -340,12 +340,14 @@ describe("TimezoneSelect", () => {
     expect(Number.parseFloat(shell!.style.maxHeight)).toBeGreaterThanOrEqual(200);
   });
 
-  it("closes on ancestor scroll without refocusing the trigger", async () => {
+  it("closes once an ancestor scroll takes the trigger off the screen, without refocusing it", async () => {
     render(<TimezoneSelect value="UTC" onChange={() => {}} />);
     const trigger = screen.getByRole("button", { name: /UTC/ }) as HTMLButtonElement;
     openPicker();
     expect(screen.getByRole("listbox")).toBeTruthy();
 
+    // The scroll takes the anchor off the screen: a scroll that leaves it there only moves the panel along with it.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: -500, bottom: -460, left: 0, right: 10, width: 10, height: 40, x: 0, y: -500, toJSON() {} } as DOMRect);
     const focusSpy = vi.spyOn(trigger, "focus");
     const scrollEvent = new Event("scroll", { bubbles: true });
     Object.defineProperty(scrollEvent, "target", { value: document.body });

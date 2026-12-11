@@ -96,17 +96,47 @@
   cursor: text;
 }
 
+/* Where a block is added: one dashed tile for each kind, as the other places that add something in the admin (an option, a note). */
 .mail-write__add {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mail-write__add-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .mail-write__add-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mail-write__add-tile {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1) var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
   border: var(--border-width) dashed var(--border-strong);
   border-radius: var(--radius-md);
+  background: transparent;
   color: var(--text-muted);
+  font: inherit;
   font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.mail-write__add-tile:hover,
+.mail-write__add-tile:focus-visible {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-tint);
 }
 
 /* ---- the blocks ---- */
@@ -131,6 +161,12 @@
   box-shadow: var(--ring);
 }
 
+/* While the settings of a block are open the block stays marked, also when the focus has gone to the Insert variable menu to fill a field of them. */
+.mail-block.has-settings {
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
 /* ProseMirror outlines a selected field block itself; the border above says it already. */
 .mail-write__surface .ProseMirror-selectednode {
   outline: none;
@@ -148,7 +184,8 @@
   pointer-events: none;
 }
 
-.mail-write:has(.mail-write__surface:focus-within, .mail-write__group:focus-within, .rt-link-form:focus-within) .mail-block.is-selected > .mail-block__head {
+.mail-write:has(.mail-write__surface:focus-within, .mail-write__group:focus-within, .rt-link-form:focus-within) .mail-block.is-selected > .mail-block__head,
+.mail-block.has-settings > .mail-block__head {
   visibility: visible;
 }
 
@@ -173,22 +210,33 @@
   pointer-events: auto;
 }
 
-/* A field block shows its fields while it is the selected one: the others are a picture of the mail. */
-.mail-block__fields {
-  display: none;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin-top: var(--space-3);
+/* The gear opens the settings of a block (its fields) in a window of its own: the block stays a picture of the mail, and selecting it moves nothing. */
+.mail-block__settings {
+  display: inline-flex;
 }
 
-.mail-block.is-selected .mail-block__fields {
+.mail-block__panel {
+  /* position, top, left and the transform come from useDropdownMenu's `panelStyle`, which also caps the height to the room on the screen:
+     the panel itself scrolls and has no max-height of its own (see insert-variable-menu.css). */
+  z-index: var(--z-dropdown);
+  width: 20rem;
+  max-width: calc(100vw - 2 * var(--space-4));
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  /* It stands in the head, which is hidden while the editor has no focus: the window is not hidden with it. */
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.mail-block__form {
   display: grid;
-}
-
-@media (max-width: 640px) {
-  .mail-block__fields {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  gap: var(--space-3);
 }
 
 .mail-text {

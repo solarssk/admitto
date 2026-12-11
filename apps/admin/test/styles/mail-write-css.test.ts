@@ -7,6 +7,8 @@ const SRC = join(dirname(fileURLToPath(import.meta.url)), "../../src");
 const read = (file: string) => readFileSync(join(SRC, file), "utf8").replaceAll(/\/\*[\s\S]*?\*\//g, "");
 const mailWrite = read("communication/write/mail-write.css");
 const staff = read("staff.css");
+const communication = read("communication/communication.css");
+const shell = readFileSync(join(SRC, "../../../packages/ui/src/styles/shell.css"), "utf8").replaceAll(/\/\*[\s\S]*?\*\//g, "");
 
 /** Every rule of a style sheet, also those inside an `@media` block. A comma inside parentheses (`:has(a, b)`) does not end a selector. */
 function rules(css: string): { selectors: string[]; body: string }[] {
@@ -73,5 +75,68 @@ describe("The frame of the selected block (mail-write.css)", () => {
   it("gives the block the focus ring and shows its tag, in those two rules", () => {
     expect(declared(mailWrite, `${EDITOR_HAS_FOCUS} .mail-block.is-selected`)).toContain("box-shadow: var(--ring)");
     expect(declared(mailWrite, `${EDITOR_HAS_FOCUS} .mail-block.is-selected > .mail-block__head`)).toContain("visibility: visible");
+  });
+});
+
+describe("The settings of a block (mail-write.css)", () => {
+  it("keeps a block with its settings open framed, and its head shown, also when the focus has gone to the Insert variable menu", () => {
+    expect(declared(mailWrite, ".mail-block.has-settings")).toContain("box-shadow: var(--ring)");
+    expect(declared(mailWrite, ".mail-block.has-settings > .mail-block__head")).toContain("visibility: visible");
+  });
+
+  it("draws the window of the gear above the page, shown while the head it stands in is hidden, and leaves its height to the hook", () => {
+    const panel = declared(mailWrite, ".mail-block__panel");
+    expect(panel).toContain("z-index: var(--z-dropdown)");
+    expect(panel).toContain("visibility: visible");
+    expect(panel).toContain("pointer-events: auto");
+    expect(panel).toContain("width: 20rem");
+    expect(panel).toContain("max-width: calc(100vw - 2 * var(--space-4))");
+    expect(panel).not.toContain("max-height");
+  });
+
+  it("has no fields under a block any more, where selecting it used to push what stood below it down", () => {
+    expect(mailWrite).not.toContain("mail-block__fields");
+  });
+});
+
+describe("The row that adds a block (mail-write.css)", () => {
+  it("is a grid of four dashed tiles, two across on a phone, as tall as a control", () => {
+    expect(declared(mailWrite, ".mail-write__add-tiles")).toContain("grid-template-columns: repeat(4, minmax(0, 1fr))");
+    expect(mailWrite).toMatch(/@media \(max-width: 640px\) \{\s*\.mail-write__add-tiles \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);\s*\}\s*\}/);
+    const tile = declared(mailWrite, ".mail-write__add-tile");
+    expect(tile).toContain("border: var(--border-width) dashed var(--border-strong)");
+    expect(tile).toContain("min-height: var(--control-h)");
+  });
+
+  it("turns a tile blue under the pointer and under the keyboard focus, like the other places that add something", () => {
+    const hover = rules(mailWrite).find((rule) => rule.selectors.includes(".mail-write__add-tile:hover"));
+    expect(hover?.selectors).toEqual([".mail-write__add-tile:hover", ".mail-write__add-tile:focus-visible"]);
+    expect(hover?.body).toContain("border-color: var(--primary)");
+    expect(hover?.body).toContain("background: var(--primary-tint)");
+  });
+});
+
+describe("The preview of a draft that has an error (communication.css)", () => {
+  it("dims all of it but the toolbar, which says why", () => {
+    expect(declared(communication, ".communication-templates-preview--stale .communication-mail-client > :not(.communication-mail-client__toolbar)")).toContain("opacity: 0.45");
+  });
+});
+
+describe("The preview at the width of a phone (communication.css)", () => {
+  it("is 375px wide, centred, and never wider than the column", () => {
+    const phone = declared(communication, ".communication-preview-frame--phone");
+    expect(phone).toContain("width: 375px");
+    expect(phone).toContain("max-width: 100%");
+    expect(phone).toContain("margin-inline: auto");
+  });
+
+  it("changes its width by a transition", () => {
+    expect(declared(communication, ".communication-preview-frame")).toContain("transition: width");
+  });
+});
+
+describe("The scroll of a page (shell.css)", () => {
+  it("does not anchor, so that a block opening above the visible part and closing again leaves the page where it was", () => {
+    expect(declared(shell, ".main-scroll")).toContain("overflow-anchor: none");
   });
 });

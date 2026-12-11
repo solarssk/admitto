@@ -1,4 +1,4 @@
-import { useContext, type ComponentType, type ReactNode } from "react";
+import { useContext, useId, type ComponentType, type ReactNode } from "react";
 import { InputRule, Mark, mergeAttributes, Node, type Editor } from "@tiptap/core";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
 import Bold from "@tiptap/extension-bold";
@@ -8,7 +8,9 @@ import { BulletList, ListItem } from "@tiptap/extension-list";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
-import { IconButton, Input, Select, Tooltip } from "@admitto/ui";
+import { IconButton, Input, Tooltip } from "@admitto/ui";
+import { SearchableSelect } from "../../components/SearchableSelect.js";
+import { useDropdownMenu } from "../../components/useDropdownMenu.js";
 import { MAIL_PRESET, mailTextKind, type MailAttrs, type MailTextKind } from "../mailDoc.js";
 import { mailLinkFromInput } from "./mailLink.js";
 import { moveBlock, removeBlock, splitTextBlock } from "./mailWriteCommands.js";
@@ -23,7 +25,10 @@ import "./mail-write.css";
 const TEXT_KIND_LABEL: Record<MailTextKind, string> = { title: "Title", text: "Text", small: "Small text" };
 const TEXT_KIND_ICON: Record<MailTextKind, string> = { title: "heading", text: "align-left", small: "text-size" };
 
-/** The block's own frame: its name, and (while it is the selected one) the buttons that move it or take it out. */
+/**
+ * The block's own frame: its name, and (while it is the selected one) the buttons that move it or take it out, and for a block that
+ * has settings the gear that opens them in a window of their own, so the block itself stays a picture of the mail.
+ */
 function BlockFrame({
   kind,
   label,
@@ -32,6 +37,7 @@ function BlockFrame({
   editor,
   getPos,
   fields,
+  settings,
   children,
 }: Readonly<{
   kind: string;
@@ -40,16 +46,23 @@ function BlockFrame({
   selected: boolean;
   editor: Editor;
   getPos: () => number | undefined;
-  /** A block with fields: a click in one of them selects the block, which the editor does not see (it is not text). */
+  /** A block that is not text: a focus in it (in its head, or in its settings) selects the block, which the editor does not see (it is not text). */
   fields: boolean;
+  /** The form of the gear, for a block that has settings. */
+  settings?: ReactNode;
   children: ReactNode;
 }>) {
   const { readOnly } = useContext(MailWriteContext);
+  // The Insert variable button fills the field the person is in, so a press or a focus there must not close the window that holds it.
+  const menu = useDropdownMenu<HTMLButtonElement, HTMLFieldSetElement>({
+    align: "end",
+    ignoreOutside: (target) => target instanceof Element && target.closest(".mail-write__end") !== null,
+  });
   // The position is asked when a button is pressed: blocks above this one come and go, and a position kept from the render would be stale.
   const position = () => getPos() as number;
   return (
     <NodeViewWrapper
-      className={`mail-block mail-block--${kind}${selected ? " is-selected" : ""}`}
+      className={`mail-block mail-block--${kind}${selected ? " is-selected" : ""}${menu.open ? " has-settings" : ""}`}
       onFocusCapture={fields ? () => editor.commands.setNodeSelection(position()) : undefined}
     >
       {!readOnly && (
@@ -57,7 +70,31 @@ function BlockFrame({
           <span className="mail-block__tag">
             <i className={`ti ti-${icon}`} aria-hidden="true" /> {label}
           </span>
-          <span className="mail-block__actions">
+          <div className="mail-block__actions">
+            {settings !== undefined && (
+              <div className="mail-block__settings" ref={menu.rootRef}>
+                <Tooltip content={`${label} settings`}>
+                  {/* The hook needs a ref on the trigger, which IconButton does not take: the same markup, as the menu of a delivery row has. */}
+                  <button
+                    type="button"
+                    ref={menu.triggerRef}
+                    className="at-iconbtn at-iconbtn--sm"
+                    aria-label={`${label} settings`}
+                    aria-expanded={menu.open}
+                    onClick={() => menu.setOpen((open) => !open)}
+                  >
+                    <i className="ti ti-settings" aria-hidden="true" />
+                  </button>
+                </Tooltip>
+                {menu.open && (
+                  // A native <fieldset> groups the fields, as the panel of Insert variable does: a form that is revealed, not a menu.
+                  <fieldset className="mail-block__panel at-scroll" style={menu.panelStyle} ref={menu.panelRef}>
+                    <legend className="sr-only">{label} settings</legend>
+                    {settings}
+                  </fieldset>
+                )}
+              </div>
+            )}
             <Tooltip content="Move up">
               <IconButton size="sm" label="Move up" icon={<i className="ti ti-arrow-up" aria-hidden="true" />} onClick={() => moveBlock(editor, position(), -1)} />
             </Tooltip>
@@ -67,7 +104,7 @@ function BlockFrame({
             <Tooltip content="Delete block">
               <IconButton size="sm" label="Delete block" icon={<i className="ti ti-trash" aria-hidden="true" />} onClick={() => removeBlock(editor, position())} />
             </Tooltip>
-          </span>
+          </div>
         </div>
       )}
       {children}
@@ -86,11 +123,16 @@ function MailTextView({ node, editor, getPos, selected }: ReactNodeViewProps) {
 }
 
 function MailButtonView({ node, editor, getPos, selected, updateAttributes }: ReactNodeViewProps) {
-  const { readOnly } = useContext(MailWriteContext);
   const mj = node.attrs["mj"] as MailAttrs;
   const label = node.attrs["label"] as string;
+  const settings = (
+    <div className="mail-block__form">
+      <Input label="Label" value={label} onChange={(event) => updateAttributes({ label: event.target.value })} />
+      <Input label="Link" value={mj["href"] ?? ""} onChange={(event) => updateAttributes({ mj: { ...mj, href: event.target.value } })} />
+    </div>
+  );
   return (
-    <BlockFrame kind="button" label="Button" icon="click" selected={selected} editor={editor} getPos={getPos} fields>
+    <BlockFrame kind="button" label="Button" icon="click" selected={selected} editor={editor} getPos={getPos} fields settings={settings}>
       <div className="mail-button">
         <span
           className="mail-button__face"
@@ -98,15 +140,6 @@ function MailButtonView({ node, editor, getPos, selected, updateAttributes }: Re
         >
           {label}
         </span>
-      </div>
-      <div className="mail-block__fields">
-        <Input label="Label" value={label} disabled={readOnly} onChange={(event) => updateAttributes({ label: event.target.value })} />
-        <Input
-          label="Link"
-          value={mj["href"] ?? ""}
-          disabled={readOnly}
-          onChange={(event) => updateAttributes({ mj: { ...mj, href: event.target.value } })}
-        />
       </div>
     </BlockFrame>
   );
@@ -128,21 +161,60 @@ function isOfThisSite(src: string): boolean {
   }
 }
 
+/** What a person calls the picture a variable stands for. A picture the event added itself keeps its own name, read without the underscores. */
+export function imageSourceLabel(name: string): string {
+  switch (name) {
+    case "qr_image_url":
+      return "Ticket QR code";
+    case "header_image_url":
+      return "Header image";
+    case "logo_url":
+      return "Logo";
+    case "event_map_url":
+      return "Event map";
+    default:
+      return name.replace(/_url$/, "").replaceAll("_", " ");
+  }
+}
+
 /** What an image block shows: the picture a variable stands for, or an image of this site (an address elsewhere is not loaded into the admin), and a caption for when there is none. */
 function imageOf(src: string, previews: Readonly<Record<string, string>>): { picture: string | undefined; caption: string } {
   const variable = IMAGE_VARIABLE.exec(src)?.[1];
-  if (variable !== undefined) return { picture: previews[variable], caption: variable };
+  if (variable !== undefined) return { picture: previews[variable], caption: imageSourceLabel(variable) };
   return { picture: isOfThisSite(src) ? src : undefined, caption: src === "" ? "No picture" : src };
 }
 
 function MailImageView({ node, editor, getPos, selected, updateAttributes }: ReactNodeViewProps) {
-  const { readOnly, imagePlaceholders, imagePreviews } = useContext(MailWriteContext);
+  const { imagePlaceholders, imagePreviews } = useContext(MailWriteContext);
   const mj = node.attrs["mj"] as MailAttrs;
   const src = mj["src"] ?? "";
   const { picture, caption } = imageOf(src, imagePreviews);
-  const options = imagePlaceholders.map((name) => ({ name, value: `{{${name}}}` }));
+  const pictureId = useId();
+  const options = imagePlaceholders.map((name) => ({ id: `{{${name}}}`, label: imageSourceLabel(name), icon: "photo" }));
+  if (src !== "" && !options.some((option) => option.id === src)) options.unshift({ id: src, label: src, icon: "photo" });
+  const settings = (
+    <div className="mail-block__form">
+      <SearchableSelect
+        id={`mail-image-${pictureId}`}
+        label="Picture"
+        placeholder="No picture"
+        searchPlaceholder="Search pictures"
+        emptyLabel="No pictures"
+        value={src}
+        options={options}
+        panelMode="inline"
+        onChange={(id) => updateAttributes({ mj: { ...mj, src: id } })}
+      />
+      <Input
+        label="Picture description"
+        hint="Read aloud by screen readers and shown where mail apps block pictures."
+        value={mj["alt"] ?? ""}
+        onChange={(event) => updateAttributes({ mj: { ...mj, alt: event.target.value } })}
+      />
+    </div>
+  );
   return (
-    <BlockFrame kind="image" label="Image" icon="photo" selected={selected} editor={editor} getPos={getPos} fields>
+    <BlockFrame kind="image" label="Image" icon="photo" selected={selected} editor={editor} getPos={getPos} fields settings={settings}>
       <div className="mail-image">
         {picture === undefined ? (
           <span className="mail-image__empty">
@@ -151,17 +223,6 @@ function MailImageView({ node, editor, getPos, selected, updateAttributes }: Rea
         ) : (
           <img className="mail-image__picture" src={picture} alt="" />
         )}
-      </div>
-      <div className="mail-block__fields">
-        <Select label="Source" value={src} disabled={readOnly} onChange={(event) => updateAttributes({ mj: { ...mj, src: event.target.value } })}>
-          {!options.some((option) => option.value === src) && <option value={src}>{src === "" ? "None" : src}</option>}
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.name}
-            </option>
-          ))}
-        </Select>
-        <Input label="Alt text" value={mj["alt"] ?? ""} disabled={readOnly} onChange={(event) => updateAttributes({ mj: { ...mj, alt: event.target.value } })} />
       </div>
     </BlockFrame>
   );

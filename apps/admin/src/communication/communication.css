@@ -179,6 +179,16 @@
   font-size: var(--fs-xs);
 }
 
+/* The draft has an error, so the preview is the last version that could be drawn: its subject, sender and message are dimmed (the
+   toolbar, which says so, is not), so that it is not taken for what the draft looks like. */
+.communication-templates-preview .communication-mail-client > :not(.communication-mail-client__toolbar) {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.communication-templates-preview--stale .communication-mail-client > :not(.communication-mail-client__toolbar) {
+  opacity: 0.45;
+}
+
 .communication-send-tab {
   display: flex;
   flex-direction: column;
@@ -797,6 +807,13 @@
   box-shadow: 0 0 0 1px #d0d3d6;
 }
 
+/* The width toggle and the light/dark toggle stand together at the end of the bar. */
+.communication-mail-client__toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .communication-mail-client__scheme-toggle-btn {
   display: inline-flex;
   padding: 1px 4px;
@@ -901,9 +918,19 @@
 .communication-preview-frame {
   display: block;
   width: 100%;
+  transition: width var(--dur-fast) var(--ease-out);
   min-height: 320px;
   border: none;
   background: #fff;
+}
+
+/* The width of a phone (375px, as the mail apps lay a message out on one), centred in the column. The frame gets narrower by a
+   transition of its width, so the switch reads as the mail being folded and not as another mail. */
+.communication-preview-frame--phone {
+  width: 375px;
+  max-width: 100%;
+  margin-inline: auto;
+  border-inline: 1px solid #e8eaed;
 }
 
 /* Same box as the iframe above (so swapping between them causes no layout shift) with a

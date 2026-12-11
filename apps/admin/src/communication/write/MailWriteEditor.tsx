@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
-import { Button } from "@admitto/ui";
+import { SectionLabel } from "../../attendees/SectionLabel.js";
 import { Reveal } from "../../components/Reveal.js";
 import { LinkForm, ToolbarButton, ToolbarRule } from "../../components/richtext/RichTextToolbar.js";
 import { mailBlocksFromMarkup, mailDocToMjml, mailTextKind, newMailBlock, type MailBlockKind, type MailDoc } from "../mailDoc.js";
@@ -19,6 +19,7 @@ import {
 } from "./mailWriteCommands.js";
 import { MailWriteContext } from "./mailWriteContext.js";
 import { createMailWriteExtensions } from "./mailWriteNodes.js";
+import { useBlockSlide } from "./useBlockSlide.js";
 import "./mail-write.css";
 
 export interface MailWriteHandle {
@@ -48,11 +49,11 @@ export interface MailWriteEditorProps {
   onWork: () => void;
 }
 
-const ADD_BLOCKS: ReadonlyArray<{ kind: MailBlockKind; label: string }> = [
-  { kind: "text", label: "Text" },
-  { kind: "button", label: "Button" },
-  { kind: "image", label: "Image" },
-  { kind: "divider", label: "Divider" },
+const ADD_BLOCKS: ReadonlyArray<{ kind: MailBlockKind; label: string; icon: string }> = [
+  { kind: "text", label: "Text", icon: "align-left" },
+  { kind: "button", label: "Button", icon: "click" },
+  { kind: "image", label: "Image", icon: "photo" },
+  { kind: "divider", label: "Divider", icon: "separator-horizontal" },
 ];
 
 /** Puts the token at the caret of a text field (of a block, or the address of a link), and tells the field's owner (React only reads a change it is told of). */
@@ -200,6 +201,8 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
     },
   });
 
+  useBlockSlide(editor, rootRef);
+
   useEffect(() => {
     // Without `false` Tiptap reports an update, and the page would take the template for edited.
     editor.setEditable(!readOnly, false);
@@ -269,12 +272,15 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
           <EditorContent editor={editor} />
           {!readOnly && (
             <div className="mail-write__add">
-              <i className="ti ti-plus" aria-hidden="true" /> Add:
-              {ADD_BLOCKS.map(({ kind, label }) => (
-                <Button key={kind} type="button" variant="ghost" size="sm" onClick={() => addBlock(kind)}>
-                  {label}
-                </Button>
-              ))}
+              <SectionLabel>Add a block</SectionLabel>
+              <div className="mail-write__add-tiles">
+                {ADD_BLOCKS.map(({ kind, label, icon }) => (
+                  <button key={kind} type="button" className="mail-write__add-tile" onClick={() => addBlock(kind)}>
+                    <i className={`ti ti-${icon}`} aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>

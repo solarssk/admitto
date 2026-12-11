@@ -292,13 +292,12 @@ function PlaceholderChips({
           </div>
         </div>
       ))}
+      {/* No at-flow wrapper: it would add its own distance below, and the panel's list already pads its bottom edge. */}
       {showWalletNotice && (
-        <div className="at-flow at-flow--end">
-          <Notice variant="info">
-            Wallet chips insert an Add to Wallet badge button. Apple and Google Wallet links are not
-            generated yet, so do not use these badges in messages you send to attendees.
-          </Notice>
-        </div>
+        <Notice variant="info">
+          Wallet chips insert an Add to Wallet badge button. Apple and Google Wallet links are not
+          generated yet, so do not use these badges in messages you send to attendees.
+        </Notice>
       )}
     </>
   );

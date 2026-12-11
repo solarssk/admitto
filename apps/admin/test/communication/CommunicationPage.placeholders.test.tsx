@@ -582,6 +582,8 @@ describe("CommunicationPage Insert variable menu", () => {
       expect(within(menu).getByText(heading), heading).toBeTruthy();
     }
     expect(within(menu).getByText(/Wallet chips insert an Add to Wallet badge button/)).toBeTruthy();
+    // Its own distance below would come on top of the padding of the list, and leave more room under it than above it.
+    expect(within(menu).getByText(/Wallet chips insert an Add to Wallet badge button/).closest(".at-flow")).toBeNull();
 
     search(" NAME ");
 

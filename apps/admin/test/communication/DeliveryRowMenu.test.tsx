@@ -111,7 +111,7 @@ describe("DeliveryRowMenu", () => {
     expect(panel.style.transform).toBe("translate(80px, 44px)");
   });
 
-  it("closes when a scrolling ancestor scrolls while open", () => {
+  it("closes when a scrolling ancestor scrolls its button off the screen", () => {
     stubRects({ top: 20, bottom: 40, left: 270, right: 300, width: 30, height: 20 }, { height: 100, width: 220 });
     vi.stubGlobal("innerHeight", 730);
     vi.stubGlobal("innerWidth", 1024);
@@ -120,6 +120,8 @@ describe("DeliveryRowMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Actions for Guest One's message" }));
     expect(screen.getByRole("menu")).toBeTruthy();
 
+    // The scroll takes the anchor off the screen: a scroll that leaves it there only moves the panel along with it.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: -500, bottom: -460, left: 0, right: 10, width: 10, height: 40, x: 0, y: -500, toJSON() {} } as DOMRect);
     fireEvent.scroll(window);
     expect(screen.queryByRole("menu")).toBeNull();
   });

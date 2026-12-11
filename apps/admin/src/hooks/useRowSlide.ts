@@ -1,7 +1,22 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 
 /** How long a row takes to slide to its new place. */
-const SLIDE_MS = 180;
+export const SLIDE_MS = 180;
+
+/** Whether the person asked for less movement: nothing slides then. */
+export function prefersReducedMotion(): boolean {
+  return globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+}
+
+/**
+ * Runs one row from where it was to where it is: `distance` is how far above (negative) or below (positive) its new place it
+ * started, in px. A slide that is still running is added to, not cut short (`composite: "add"`), so a row that is moved again
+ * carries on from where it is on the screen. Skipped where there is nothing to play it with (jsdom has no Web Animations).
+ */
+export function slideRow(row: HTMLElement, distance: number): void {
+  if (typeof row.animate !== "function") return;
+  row.animate({ transform: [`translateY(${distance}px)`, "translateY(0)"] }, { duration: SLIDE_MS, easing: "ease-out", composite: "add" });
+}
 
 /**
  * Slides the rows of a list to their new places when their order changes, so that a row that is moved does not jump: each row
@@ -14,7 +29,8 @@ const SLIDE_MS = 180;
  *
  * `skipRef`, when it is raised as the order changes, says that the move was shown already, and is lowered again.
  *
- * Skipped where there is nothing to play it with (jsdom has no Web Animations) and under `prefers-reduced-motion`.
+ * Skipped where there is nothing to play it with (jsdom has no Web Animations) and under `prefers-reduced-motion`. The slide itself
+ * (`slideRow`) is shared with the Write view of the mail templates, so that a block that is moved there moves the same way.
  */
 export function useRowSlide(rootRef: RefObject<HTMLElement | null>, order: readonly string[], skipRef?: RefObject<boolean>): void {
   const orderRef = useRef(order);
@@ -34,11 +50,11 @@ export function useRowSlide(rootRef: RefObject<HTMLElement | null>, order: reado
       skipRef.current = false;
       return;
     }
-    if (!reordered || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    if (!reordered || prefersReducedMotion()) return;
     for (const [row, to] of tops) {
       const from = before.get(row);
-      if (from === undefined || from === to || typeof row.animate !== "function") continue;
-      row.animate({ transform: [`translateY(${from - to}px)`, "translateY(0)"] }, { duration: SLIDE_MS, easing: "ease-out", composite: "add" });
+      if (from === undefined || from === to) continue;
+      slideRow(row, from - to);
     }
   });
 }
