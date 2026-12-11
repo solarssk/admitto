@@ -658,7 +658,7 @@ describe("CommunicationPage templates", () => {
 
     expect(screen.queryByText("Sent 24 hours before the event.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Reminder/ }));
-    expect(screen.getAllByText("Sent 24 hours before the event.").length).toBe(1);
+    expect(screen.getAllByText("Sent 24 hours before the event.")).toHaveLength(1);
   });
 
   it("pre-fills the edit modal with the active template's current label/icon/description and saves the edit", async () => {
