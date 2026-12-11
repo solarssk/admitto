@@ -4,6 +4,7 @@ import { floatingOnly, usePanelOpenState } from "./InlineAccordionContext.js";
 import { SearchableSelectSearchBox } from "./SearchableSelectSearchBox.js";
 import { searchableSelectPanelClassName, searchableSelectTriggerClassName } from "./searchable-select-class-names.js";
 import "./searchable-select.css";
+import "./searchable-select-motion.css";
 
 export interface SearchableSelectOption {
   id: string;
