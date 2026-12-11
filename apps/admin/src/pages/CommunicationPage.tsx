@@ -77,7 +77,7 @@ import { PageRetryPanel } from "../components/PageRetryPanel.js";
 import { useFocusAfterPageRetry } from "../hooks/useFocusAfterPageRetry.js";
 import { ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
-import { SearchableSelect } from "../components/SearchableSelect.js";
+import { SearchableSelect, type SearchableSelectOption } from "../components/SearchableSelect.js";
 import { NO_AUTOFILL_PROPS } from "../settings/mailTransportFormParts.js";
 import { CommunicationSendPanel } from "../communication/CommunicationSendPanel.js";
 import { WalletsTab } from "../communication/WalletsTab.js";
@@ -661,14 +661,14 @@ function resolveSendTemplateId(
 function templatePickerOptions(
   templates: MailTemplateListItem[],
   forSend = false,
-): Array<{ id: string; label: string; icon: string }> {
+): SearchableSelectOption[] {
   return [
     ...(!templates.some((t) => t.name === "ticket")
-      ? [{ id: VIRTUAL_TICKET_KEY, label: "Ticket email", icon: "ticket" }]
+      ? [{ id: VIRTUAL_TICKET_KEY, label: "Ticket email", icon: "ticket", description: VIRTUAL_TICKET_DESCRIPTION }]
       : []),
     ...templates
       .filter((t) => !isSystemTemplateName(t.name))
-      .map((t) => ({ id: t.id, label: t.label, icon: t.icon ?? DEFAULT_TEMPLATE_ICON })),
+      .map((t) => ({ id: t.id, label: t.label, icon: t.icon ?? DEFAULT_TEMPLATE_ICON, description: t.description ?? undefined })),
     ...(forSend ? [] : systemPickerOptions(templates)),
   ];
 }
@@ -917,6 +917,7 @@ function TemplatePickerBar({
             value={activeKey}
             disabled={templateActionBusy}
             options={templatePickerOptions(templates)}
+            hint={activeTemplateDescription(activeKey, templates) ?? undefined}
             onChange={(id) => requestDirtyProtectedAction({ kind: "select", key: id })}
           />
         </div>

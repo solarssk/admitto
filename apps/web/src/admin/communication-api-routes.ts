@@ -26,6 +26,8 @@ import {
   setMailTemplate,
   updateMailTemplateMetadata,
   validateTemplate,
+  NEW_TEMPLATE_SUBJECT,
+  NEW_TEMPLATE_BODY_MJML,
   UnknownPlaceholdersError,
   MjmlCompileError,
   friendlyMjmlErrorMessage,
@@ -1072,18 +1074,6 @@ const updateTemplateMetadataBodySchema = z
   })
   .strict();
 
-const EMPTY_TEMPLATE_SUBJECT = "Your message for {{event_name}}";
-const EMPTY_TEMPLATE_BODY_MJML = `<mjml>
-  <mj-body>
-    <mj-section>
-      <mj-column>
-        <mj-text>Hi {{first_name}},</mj-text>
-        <mj-text>Edit this template before sending.</mj-text>
-      </mj-column>
-    </mj-section>
-  </mj-body>
-</mjml>`;
-
 function slugifyTemplateLabel(label: string): string {
   const slug = label
     .trim()
@@ -1510,8 +1500,8 @@ export async function handleCreateEventTemplate(c: Context, db: PrismaClient): P
   }
 
   const baseName = slugifyTemplateLabel(body.label);
-  const subject = body.subject_template ?? EMPTY_TEMPLATE_SUBJECT;
-  const templateBody = body.body_template ?? EMPTY_TEMPLATE_BODY_MJML;
+  const subject = body.subject_template ?? NEW_TEMPLATE_SUBJECT;
+  const templateBody = body.body_template ?? NEW_TEMPLATE_BODY_MJML;
 
   // requireTicketPlaceholders: false - a created-here template can never land on
   // DEFAULT_TEMPLATE_NAME (uniqueTemplateName reserves it, see RESERVED_CUSTOM_TEMPLATE_NAMES

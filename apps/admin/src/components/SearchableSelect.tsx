@@ -11,6 +11,8 @@ export interface SearchableSelectOption {
   /** Tabler icon name (without the `ti-` prefix), shown before the label in both the trigger
    * and each option row - e.g. "calendar-event" for an event, "building" for an organization. */
   icon?: string;
+  /** A second, muted line under the label in the open list (what the option is for). The closed trigger shows the label only. */
+  description?: string;
 }
 
 /** The closed trigger's own content - the selected option's icon+label, or the placeholder when
@@ -66,11 +68,21 @@ function optionListBody(
         type="button"
         className="searchable-select__option"
         aria-label={o.label}
+        aria-describedby={o.description ? `searchable-select-description-${o.id}` : undefined}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => onSelect(o)}
       >
         {o.icon && <i className={`ti ti-${o.icon}`} aria-hidden="true" />}
-        <span className="searchable-select__name">{o.label}</span>
+        {o.description ? (
+          <span className="searchable-select__text">
+            <span className="searchable-select__name">{o.label}</span>
+            <span id={`searchable-select-description-${o.id}`} className="searchable-select__description">
+              {o.description}
+            </span>
+          </span>
+        ) : (
+          <span className="searchable-select__name">{o.label}</span>
+        )}
       </button>
     </li>
   ));

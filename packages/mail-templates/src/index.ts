@@ -60,6 +60,7 @@ export {
   assertRenderableCompiledHtml,
   findMissingRequiredPlaceholders,
 } from "./validate.js";
+export { NEW_TEMPLATE_SUBJECT, NEW_TEMPLATE_BODY_MJML } from "./newTemplate.js";
 export {
   DEFAULT_SUBJECT_TEMPLATE,
   DEFAULT_BODY_MJML,

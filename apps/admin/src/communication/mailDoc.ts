@@ -477,7 +477,7 @@ function docFrom(src: string): { doc: MailDoc; root: Element } {
   const other = parts.find((part) => part !== head && part !== main);
   if (other) return refuse(`${tagIn(other.localName)} is not supported here`);
   if (!main) return refuse("there is no <mj-body>");
-  if (!head) return refuse("there is no <mj-head> with the standard font and text size");
+  if (!head) return refuse("it has no font and text size settings at the top");
   if (!isStandardHead(head)) return refuse("a custom <mj-head> (fonts, colours or styles)");
   if (!hasAttributes(main, BODY)) return refuse("<mj-body> has custom colours or width");
   const sections = Array.from(main.children);

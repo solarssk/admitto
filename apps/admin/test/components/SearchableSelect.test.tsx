@@ -221,4 +221,25 @@ describe("SearchableSelect", () => {
 
     expect(screen.getByRole("button", { name: "Fruit, none selected" }).getAttribute("aria-describedby")).toBeNull();
   });
+  it("shows an option's description under its name in the open list, and not in the closed trigger", () => {
+    render(
+      <SearchableSelect
+        id="fruit"
+        label="Fruit"
+        placeholder="Pick a fruit…"
+        searchPlaceholder="Search fruit…"
+        emptyLabel="No fruit found"
+        value="apple"
+        options={[{ id: "apple", label: "Apple", description: "Crisp and red." }, ...SHORT_OPTIONS.slice(1)]}
+        onChange={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText("Crisp and red.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Apple/ }));
+
+    const option = screen.getByRole("button", { name: "Apple", description: "Crisp and red." });
+    expect(option).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Banana" }).getAttribute("aria-describedby")).toBeNull();
+  });
 });

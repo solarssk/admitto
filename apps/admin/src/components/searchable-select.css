@@ -200,6 +200,21 @@
   text-overflow: ellipsis;
 }
 
+.searchable-select__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.searchable-select__description {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .searchable-select__empty {
   padding: var(--space-2);
   font-size: var(--fs-sm);

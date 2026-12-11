@@ -242,7 +242,7 @@ describe("what Write refuses, and why", () => {
     ["a body with other colours", frame("").replace("#f4f4f4", "#000000"), "<mj-body> has custom colours or width"],
     ["a custom head", frame("").replace('color="#333333"', 'color="#111111"'), "a custom <mj-head>"],
     ["a head with a style", frame("").replace("</mj-head>", "<mj-style>a{}</mj-style></mj-head>"), "a custom <mj-head>"],
-    ["no head", frame("").replace(/<mj-head>[\s\S]*<\/mj-head>/, ""), "there is no <mj-head>"],
+    ["no head", frame("").replace(/<mj-head>[\s\S]*<\/mj-head>/, ""), "it has no font and text size settings at the top"],
     ["no body", frame("").replace(/<mj-body[\s\S]*<\/mj-body>/, ""), "there is no <mj-body>"],
     ["something else beside head and body", frame("").replace("</mjml>", "<mj-style>a{}</mj-style></mjml>"), "<mj-style> is not supported here"],
     ["text outside a block", frame("").replace("<mj-column>", "<mj-column>stray"), "text outside a block"],

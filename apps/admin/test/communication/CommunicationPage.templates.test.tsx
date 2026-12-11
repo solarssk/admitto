@@ -652,6 +652,16 @@ describe("CommunicationPage templates", () => {
     expect(getTooltipText(deleteBtn)).toBe("The default ticket template can't be deleted.");
   });
 
+  it("shows a template's description in the picker list and under the picker once it is chosen", async () => {
+    fetchEventTemplates.mockResolvedValue([ticketRow, { ...reminderRow, description: "Sent 24 hours before the event." }]);
+
+    await renderAndSelect("Reminder", "Reminder subject");
+
+    expect(screen.getAllByText("Sent 24 hours before the event.").length).toBe(1);
+    fireEvent.click(screen.getByRole("button", { name: /Reminder/ }));
+    expect(screen.getAllByText("Sent 24 hours before the event.").length).toBe(2);
+  });
+
   it("pre-fills the edit modal with the active template's current label/icon/description and saves the edit", async () => {
     fetchEventTemplates.mockResolvedValue([
       ticketRow,
