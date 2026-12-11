@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseMailMjml } from "../../src/communication/mailDoc.js";
 import { MailWriteEditor } from "../../src/communication/write/MailWriteEditor.js";
+import { BLOCK_SLIDE } from "../../src/communication/write/mailWriteCommands.js";
 import { stubProseMirrorLayout } from "../registration/proseMirrorJsdom.js";
 import { DIVIDER, IMAGE_ATTRS, SMALL_ATTRS, TITLE_ATTRS, buttonBlock, frame, imageBlock, textBlock } from "./mailFixtures.js";
 
@@ -168,6 +169,23 @@ describe("MailWriteEditor: the blocks slide to their new places", () => {
 
     await press(blocks()[0] as HTMLElement, "Move down");
     await pressTile("Divider");
+
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  it("plays nothing, and does not fail, when the row that adds a block is not shown", async () => {
+    const { rerender } = await renderWrite(MIXED);
+    const parsed = parseMailMjml(MIXED);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    rerender(
+      <MailWriteEditor body={MIXED} doc={parsed.doc} onChange={vi.fn()} readOnly ariaLabel="Mail body" imagePlaceholders={[]} imagePreviews={{}} barEnd={null} onWork={vi.fn()} />,
+    );
+    expect(document.querySelector(".mail-write__add")).toBeNull();
+
+    await act(async () => {
+      tiptap().view.dispatch(tiptap().state.tr.setMeta(BLOCK_SLIDE, true));
+      await nextFrame();
+    });
 
     expect(animate).not.toHaveBeenCalled();
   });

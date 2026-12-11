@@ -429,6 +429,18 @@ describe("CommunicationPage templates", () => {
     expect(frame.className).not.toContain("communication-preview-frame--phone");
   });
 
+  it("narrows the placeholder of the preview to the width of a phone too while the preview is still loading", async () => {
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockReturnValue(new Promise(() => {}));
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Phone" }));
+
+    const placeholder = document.querySelector(".communication-preview-frame--loading") as HTMLElement;
+    expect(placeholder.className).toContain("communication-preview-frame--phone");
+  });
+
   it("shows a safe initial-load error when template loading fails outside the API layer", async () => {
     fetchEventTemplates.mockRejectedValueOnce(new Error("network unavailable"));
     fetchEventTemplate.mockResolvedValue(legacyTemplate);
