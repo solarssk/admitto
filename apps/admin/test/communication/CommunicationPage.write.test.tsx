@@ -47,6 +47,7 @@ const READABLE = frame([textBlock("Hello {{first_name}}"), buttonBlock("View tic
 /** Write refuses it: `<mj-spacer>` is not one of its blocks. */
 const UNREADABLE = frame([textBlock("Hello {{first_name}}"), "        <mj-spacer />"].join("\n"));
 const REASON = "Write cannot show this template: <mj-spacer> is not supported";
+const NOTE = `${REASON}. It stays editable as MJML, and nothing is lost.`;
 
 function template(body: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -179,12 +180,14 @@ describe("which view a template opens in", () => {
     expect(writeBox()).toBeNull();
     expect(viewOption("Write").disabled).toBe(false);
     expect(viewOption("Write").getAttribute("aria-describedby")).toBeNull();
-    expect(screen.queryByText(/Write cannot show this template/)).toBeNull();
+    // The note speaks of the template as it is saved, and that has not changed: it stays, and nothing under it moves.
+    expect(screen.getByText(NOTE)).toBeTruthy();
 
     fireEvent.click(viewOption("Write"));
     await flush();
     expect(writeBox()).toBeTruthy();
     expect(mjmlBox()).toBeNull();
+    expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
   });
 
   it("keeps the note away while someone who chose MJML breaks the source, and only turns Write off", async () => {
@@ -199,25 +202,22 @@ describe("which view a template opens in", () => {
     expect(mjmlBox()).toBeTruthy();
   });
 
-  it("takes the note away at the first change in the MJML and does not bring it back while the source breaks and mends", async () => {
+  it("keeps the note where it is while the source breaks and mends, since it speaks of the template as it is saved", async () => {
     await openWith(UNREADABLE);
-    const note = `${REASON}. It stays editable as MJML, and nothing is lost.`;
-    expect(screen.getByText(note)).toBeTruthy();
+    const note = screen.getByText(NOTE);
 
+    // Each of these would have put the note in or taken it out, and moved the editor under the caret, with the next key.
     act(() => setBodyValue(getBodyView(), READABLE));
-    expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
-
-    // Each of these would have put the note back, and moved the editor under the caret, with the next key.
+    expect(screen.getByText(NOTE)).toBe(note);
     act(() => setBodyValue(getBodyView(), UNREADABLE));
-    expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
     act(() => setBodyValue(getBodyView(), READABLE));
     act(() => setBodyValue(getBodyView(), UNREADABLE));
-    expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
+    expect(screen.getByText(NOTE)).toBe(note);
     expect(viewOption("Write").disabled).toBe(true);
     expect(writeOptionNote()).toBe(REASON);
   });
 
-  it("slides the note away at the first change, and keeps it on the page, out of reach, while it goes", async () => {
+  it("slides the note away when the template is saved so that Write can show it, and not before", async () => {
     const runs: { onfinish: (() => void) | null; cancel: () => void }[] = [];
     (HTMLElement.prototype as { animate?: unknown }).animate = vi.fn(() => {
       const run = { onfinish: null, cancel: vi.fn() };
@@ -226,20 +226,46 @@ describe("which view a template opens in", () => {
     });
     try {
       await openWith(UNREADABLE);
-      const note = screen.getByText(`${REASON}. It stays editable as MJML, and nothing is lost.`);
+      const note = screen.getByText(NOTE);
       // It stands there when the template opens: nothing slides in.
       expect(note.closest("[data-reveal]")).not.toBeNull();
       expect(runs).toHaveLength(0);
 
+      // The source reads again, but the saved template does not: nothing moves.
       act(() => setBodyValue(getBodyView(), READABLE));
-      expect(runs).toHaveLength(1);
-      expect(screen.getByText(/It stays editable as MJML/)).toBe(note);
+      expect(runs).toHaveLength(0);
+      expect(note.closest("[data-reveal]")?.hasAttribute("inert")).toBe(false);
+
+      saveEventTemplate.mockResolvedValueOnce(undefined);
+      fetchEventTemplates.mockResolvedValueOnce([ticketRow]);
+      fetchEventTemplateById.mockResolvedValueOnce({ ...ticketRow, body_template: READABLE, compiled_html_template: "<p></p>" });
+      fireEvent.click(saveButton());
+      fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+      await waitFor(() => expect(runs).toHaveLength(1));
+      expect(screen.getByText(NOTE)).toBe(note);
       expect(note.closest("[data-reveal]")?.hasAttribute("inert")).toBe(true);
       act(() => runs.at(-1)?.onfinish?.());
       expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
     } finally {
       delete (HTMLElement.prototype as { animate?: unknown }).animate;
     }
+  });
+
+  it("gives the note to a template that is saved as MJML Write cannot show, and not while it is only typed", async () => {
+    await openWith(READABLE);
+    fireEvent.click(viewOption("MJML"));
+
+    act(() => setBodyValue(getBodyView(), UNREADABLE));
+    expect(screen.queryByText(/It stays editable as MJML/)).toBeNull();
+
+    saveEventTemplate.mockResolvedValueOnce(undefined);
+    fetchEventTemplates.mockResolvedValueOnce([ticketRow]);
+    fetchEventTemplateById.mockResolvedValueOnce({ ...ticketRow, body_template: UNREADABLE, compiled_html_template: "<p></p>" });
+    fireEvent.click(saveButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+
+    expect(await screen.findByText(NOTE)).toBeTruthy();
+    expect(mjmlBox()).toBeTruthy();
   });
 
   it("keeps the view the person chose when they go to another tab and come back, and the template as they left it", async () => {

@@ -2245,6 +2245,7 @@ function CommunicationPageBody({
                   editorSnapshotMissing={editorSnapshotMissing}
                   bodyRef={bodyRef}
                   body={body}
+                  savedBody={savedBody}
                   setBody={setBody}
                   validationErrors={validationErrors}
                   saving={saving}

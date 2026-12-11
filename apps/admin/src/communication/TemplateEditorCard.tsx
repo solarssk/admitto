@@ -330,6 +330,7 @@ export function TemplateEditorCard({
   editorSnapshotMissing,
   bodyRef,
   body,
+  savedBody,
   setBody,
   validationErrors,
   saving,
@@ -361,6 +362,8 @@ export function TemplateEditorCard({
   editorSnapshotMissing: boolean;
   bodyRef: RefObject<ReactCodeMirrorRef | null>;
   body: string;
+  /** The body as it is stored. The note about a template Write cannot show follows it, not the draft. */
+  savedBody: string;
   setBody: Dispatch<SetStateAction<string>>;
   validationErrors: string[];
   saving: boolean;
@@ -467,9 +470,11 @@ export function TemplateEditorCard({
   // swap the editor under the caret.
   const wantsWrite = viewChoice !== "mjml";
   const view = wantsWrite && parsed.ok ? ({ mode: "write", doc: parsed.doc } as const) : ({ mode: "mjml" } as const);
-  // The note stands from the moment the template opens until the person does anything in its editor. A source that is mended and
-  // broken again as they type would put it in and take it out under them, so once it has gone it stays gone.
-  const showNote = writeRefusal !== undefined && viewChoice === null;
+  // The note speaks of the template as it is stored. `parsed` changes at every key typed in the source, and a note that followed it
+  // would come and go under the caret and move the editor; the stored body changes only when the template opens or is saved.
+  const storedParsed = useMemo(() => parseMailMjml(savedBody), [savedBody]);
+  const storedRefusal = storedParsed.ok ? undefined : `Write cannot show this template: ${storedParsed.reason}`;
+  const showNote = storedRefusal !== undefined && view.mode === "mjml";
 
   const writeRef = useRef<MailWriteHandle>(null);
   const imagePreviews = useMemo(() => placeholderSamples(event.id, brandingLogoUrl), [event.id, brandingLogoUrl]);
@@ -526,12 +531,12 @@ export function TemplateEditorCard({
           </Notice>
         </div>
       )}
-      {/* Until the person picks a view or types in the MJML, the note stands where they will look first, and it slides away when
-          they do (the switch says it too). */}
+      {/* The note stands where the person will look first while the MJML is open and the stored template is one Write cannot show.
+          It slides in or out when the template is saved or the view is switched, never as the source is typed. */}
       <Reveal open={showNote}>
         {showNote && (
           <div className="at-flow at-flow--end">
-            <Notice variant="info">{writeRefusal}. It stays editable as MJML, and nothing is lost.</Notice>
+            <Notice variant="info">{storedRefusal}. It stays editable as MJML, and nothing is lost.</Notice>
           </div>
         )}
       </Reveal>
