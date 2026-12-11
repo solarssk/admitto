@@ -241,6 +241,12 @@
 .searchable-select__description {
   font-size: var(--fs-xs);
   color: var(--text-muted);
+  /* A description is one short line; if one runs long it stops at two lines instead of making the list a wall of text. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 .searchable-select__empty {

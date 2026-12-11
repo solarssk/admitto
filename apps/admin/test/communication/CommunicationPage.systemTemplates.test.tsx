@@ -257,9 +257,7 @@ describe("opening a registration mail that runs on the default", () => {
     // What the mail is for is the picker's description of it, not a notice above the editor.
     expect(screen.queryByText(/Asks a guest to confirm their email address\./)).toBeNull();
     fireEvent.click(pickerTrigger());
-    expect(screen.getByText(/Asks a guest to confirm their email address\./).textContent).toMatch(
-      /The guest's name stays empty in it\. Sent automatically, and not listed in the Delivery log\.$/,
-    );
+    expect(screen.getByText(/Asks a guest to confirm their email address\./).textContent).toMatch(/The link works for 24 hours\.$/);
     expect(screen.queryByRole("button", { name: "Revert to default" })).toBeNull();
     expect(bodyValue(getBodyView())).toBe(BUILTIN_CONFIRM.body_template);
   });
