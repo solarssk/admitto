@@ -22,7 +22,8 @@ import "./mail-write.css";
 export interface MailWriteHandle {
   /**
    * Puts a variable into the template. `markup` is what the Insert variable menu gives for it: a bare `{{name}}` goes into the
-   * text, an element (an image, a wallet badge) becomes a block. A field of a block that the person was typing in takes it instead.
+   * text, an element (an image, a wallet badge) becomes a block. A field of a block that the person was typing in, or the address of the
+   * link they are making, takes it instead.
    */
   insertVariable: (name: string, markup: string) => void;
 }
@@ -52,7 +53,7 @@ const ADD_BLOCKS: ReadonlyArray<{ kind: MailBlockKind; label: string }> = [
   { kind: "divider", label: "Divider" },
 ];
 
-/** Puts the token at the caret of a text field of a block, and tells the field's owner (React only reads a change it is told of). */
+/** Puts the token at the caret of a text field (of a block, or the address of a link), and tells the field's owner (React only reads a change it is told of). */
 function insertIntoField(field: HTMLInputElement, token: string) {
   field.focus();
   field.setRangeText(token, field.selectionStart as number, field.selectionEnd as number, "end");
@@ -73,8 +74,16 @@ function MailToolbar({
   disabled,
   onAdd,
   onWork,
+  onAddress,
   end,
-}: Readonly<{ editor: Editor; disabled: boolean; onAdd: (kind: MailBlockKind) => void; onWork: () => void; end: ReactNode }>) {
+}: Readonly<{
+  editor: Editor;
+  disabled: boolean;
+  onAdd: (kind: MailBlockKind) => void;
+  onWork: () => void;
+  onAddress: (field: HTMLInputElement) => void;
+  end: ReactNode;
+}>) {
   const [linkOpen, setLinkOpen] = useState(false);
   const active = useEditorState({
     editor,
@@ -129,7 +138,16 @@ function MailToolbar({
           <div className="mail-write__end">{end}</div>
         </div>
       </div>
-      {linkOpen && !disabled && <LinkForm editor={editor} resolve={mailLinkFromInput} onClose={closeLink} />}
+      {linkOpen && !disabled && (
+        // The form lies outside the writing surface, which would not see the person go into the address: this does.
+        <div
+          onFocusCapture={(event) => {
+            if (event.target instanceof HTMLInputElement) onAddress(event.target);
+          }}
+        >
+          <LinkForm editor={editor} resolve={mailLinkFromInput} onClose={closeLink} />
+        </div>
+      )}
     </>
   );
 }
@@ -144,7 +162,7 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
   ref,
 ) {
   const rootRef = useRef<HTMLDivElement>(null);
-  // The text field of a block that the person last worked in, when that is where they are (the editor's own text is not one).
+  // The text field of a block, or the address of a link, that the person last worked in, when that is where they are (the editor's own text is not one).
   const lastField = useRef<HTMLInputElement | null>(null);
   // The MJML this editor last wrote or was given: a `body` that differs from it was changed by someone else.
   const known = useRef(body);
@@ -189,6 +207,12 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
     editor.commands.setContent(doc, { emitUpdate: false });
   }, [body, doc, editor]);
 
+  // Going into the address is working in the body too: the page then fills it, not the Subject.
+  const goIntoAddress = (field: HTMLInputElement) => {
+    lastField.current = field;
+    onWork();
+  };
+
   const inEditor = () => rootRef.current?.contains(document.activeElement) === true;
   const addBlock = (kind: MailBlockKind) => insertBlocks(editor, [newMailBlock(kind)], blockInsertionPoint(editor, inEditor()));
 
@@ -217,7 +241,7 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
   return (
     <MailWriteContext.Provider value={context}>
       <div className="mail-write" ref={rootRef}>
-        <MailToolbar editor={editor} disabled={readOnly} onAdd={addBlock} onWork={onWork} end={barEnd} />
+        <MailToolbar editor={editor} disabled={readOnly} onAdd={addBlock} onWork={onWork} onAddress={goIntoAddress} end={barEnd} />
         <div
           className="mail-write__surface"
           onFocusCapture={(event) => {

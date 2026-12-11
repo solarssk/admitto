@@ -495,6 +495,85 @@ describe("MailWriteEditor: the link", () => {
     expect(lastMjml(onChange)).toContain('<a href="mailto:help@example.com">terms</a>');
   });
 
+  it("puts a variable into the address of the link, and leaves the selected words alone", async () => {
+    const { onChange, handle } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    const address = screen.getByLabelText("Link address") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.focus(address);
+    });
+
+    await act(async () => {
+      handle.current?.insertVariable("ticket_url", "{{ticket_url}}");
+    });
+
+    expect(address.value).toBe("{{ticket_url}}");
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(button("Apply"));
+    expect(lastMjml(onChange)).toBe(frame(textBlock('Read the <a href="{{ticket_url}}">terms</a>')));
+  });
+
+  it("tells the page that the person is working in the body when they go into the address", async () => {
+    const { onWork } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    const address = screen.getByLabelText("Link address");
+    onWork.mockClear();
+
+    await act(async () => {
+      fireEvent.focus(address);
+    });
+
+    expect(onWork).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps filling the address while a button of the form has the focus", async () => {
+    const { onChange, handle } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    const address = screen.getByLabelText("Link address") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.focus(address);
+    });
+    await act(async () => {
+      fireEvent.focus(button("Apply"));
+    });
+
+    await act(async () => {
+      handle.current?.insertVariable("ticket_url", "{{ticket_url}}");
+    });
+
+    expect(address.value).toBe("{{ticket_url}}");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("puts a variable into the text again once the person has gone back to it from the address", async () => {
+    const { onChange, handle } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    const address = screen.getByLabelText("Link address") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.focus(address);
+    });
+    focusEditor();
+
+    act(() => handle.current?.insertVariable("first_name", "{{first_name}}"));
+
+    expect(address.value).toBe("");
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Read the {{first_name}}")));
+  });
+
+  it("puts a variable into the text once the form of the link is closed", async () => {
+    const { onChange, handle } = await withWordsSelected();
+    fireEvent.click(button("Link"));
+    await act(async () => {
+      fireEvent.focus(screen.getByLabelText("Link address"));
+    });
+    fireEvent.click(button("Cancel"));
+    expect(screen.queryByLabelText("Link address")).toBeNull();
+
+    act(() => handle.current?.insertVariable("first_name", "{{first_name}}"));
+
+    expect(lastMjml(onChange)).toBe(frame(textBlock("Read the {{first_name}}")));
+  });
+
   it("refuses an address a mail may not link to, and says what it may link to", async () => {
     const { onChange } = await withWordsSelected();
 
