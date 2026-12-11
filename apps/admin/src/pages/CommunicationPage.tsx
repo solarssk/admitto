@@ -382,6 +382,7 @@ type TicketDeleteRecoveryOptions = DeleteRecoveryContext & {
   setSavedSubject: Dispatch<SetStateAction<string>>;
   setSavedBody: Dispatch<SetStateAction<string>>;
   setValidationErrors: Dispatch<SetStateAction<string[]>>;
+  setPreviewOutdated: Dispatch<SetStateAction<boolean>>;
   setPreviewSubject: Dispatch<SetStateAction<string | null>>;
   setPreviewHtml: Dispatch<SetStateAction<string | null>>;
   reportApiError: (status: number) => void;
@@ -465,6 +466,7 @@ async function recoverTicketAfterDelete({
   setSavedSubject,
   setSavedBody,
   setValidationErrors,
+  setPreviewOutdated,
   setPreviewSubject,
   setPreviewHtml,
   reportApiError,
@@ -494,6 +496,7 @@ async function recoverTicketAfterDelete({
   setSavedSubject("");
   setSavedBody("");
   setValidationErrors([]);
+  setPreviewOutdated(false);
   setPreviewSubject(null);
   setPreviewHtml(null);
   addToast("Template deleted. Could not load ticket template. Reload the page.", "warning");
@@ -1649,6 +1652,7 @@ function CommunicationPageBody({
         setSavedSubject,
         setSavedBody,
         setValidationErrors,
+        setPreviewOutdated,
         setPreviewSubject,
         setPreviewHtml,
         reportApiError,
@@ -1814,6 +1818,7 @@ function CommunicationPageBody({
         applyLegacyTemplate(data);
       }
       setValidationErrors([]);
+      setPreviewOutdated(false);
       setPreviewSubject(null);
       setPreviewHtml(null);
     },
@@ -2299,7 +2304,7 @@ function CommunicationPageBody({
                 senderName={senderName}
                 senderAddress={senderAddress}
                 previewLoading={previewLoading}
-                previewStale={previewOutdated && previewHtml !== null}
+                previewStale={previewOutdated}
               />
             </div>
 

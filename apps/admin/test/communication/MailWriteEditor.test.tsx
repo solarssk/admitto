@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Slice } from "@tiptap/pm/model";
 import { mailTextKind, parseMailMjml } from "../../src/communication/mailDoc.js";
 import { MailWriteEditor, type MailWriteHandle } from "../../src/communication/write/MailWriteEditor.js";
+import { imageSourceLabel } from "../../src/communication/write/mailWriteNodes.js";
 import { stubProseMirrorLayout } from "../registration/proseMirrorJsdom.js";
 import { openBlockSettings } from "./mailWriteHelpers.js";
 import { BUTTON_ATTRS, DIVIDER, IMAGE_ATTRS, SMALL_ATTRS, TITLE_ATTRS, buttonBlock, frame, imageBlock, textBlock } from "./mailFixtures.js";
@@ -1310,5 +1311,15 @@ describe("MailWriteEditor: the keys of a list, and blocks written without some o
     expect(imageFields.getByRole("button", { name: "Picture, none selected" })).toBeTruthy();
     expect((imageFields.getByLabelText("Picture description") as HTMLInputElement).value).toBe("");
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("imageSourceLabel", () => {
+  it("names each picture of the mail for a person, and an own picture by its own name", () => {
+    expect(imageSourceLabel("qr_image_url")).toBe("Ticket QR code");
+    expect(imageSourceLabel("header_image_url")).toBe("Header image");
+    expect(imageSourceLabel("logo_url")).toBe("Logo");
+    expect(imageSourceLabel("event_map_url")).toBe("Event map");
+    expect(imageSourceLabel("speaker_photo_url")).toBe("speaker photo");
   });
 });

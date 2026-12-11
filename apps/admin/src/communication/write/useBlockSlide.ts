@@ -15,8 +15,9 @@ interface Place {
 function placesOf(editor: Editor, root: HTMLElement | null): Place[] {
   const places: Place[] = [];
   editor.state.doc.forEach((node, offset) => {
-    const element = editor.view.nodeDOM(offset);
-    if (element instanceof HTMLElement) places.push({ key: node, element, top: element.offsetTop });
+    // A block is always drawn as an element of its own.
+    const element = editor.view.nodeDOM(offset) as HTMLElement;
+    places.push({ key: node, element, top: element.offsetTop });
   });
   const add = root?.querySelector<HTMLElement>(".mail-write__add");
   if (add) places.push({ key: add, element: add, top: add.offsetTop });
