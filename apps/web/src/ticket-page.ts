@@ -17,7 +17,7 @@ import {
   OPENMETEO_ATTRIBUTION_TEXT,
 } from "./weather/config.js";
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
@@ -163,7 +163,7 @@ function plainStaffText(value: string): string {
     .trim();
 }
 
-/** Keep postcodes like `03-724` on one line (ASCII hyphen is a wrap opportunity). */
+/** Keep postcodes like `01-835` on one line (ASCII hyphen is a wrap opportunity). */
 function withNonBreakingHyphens(value: string): string {
   return value.replaceAll("-", "\u2011");
 }

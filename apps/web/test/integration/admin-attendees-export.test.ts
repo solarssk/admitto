@@ -324,7 +324,7 @@ async function seed(client: PrismaClient) {
       {
         event_id: EVENT_EX_INJ_HEADER,
         source_field: "evil_field",
-        label: '=HYPERLINK("https://evil.com","click")',
+        label: '=HYPERLINK("https://evil.example.com","click")',
       },
     ],
   });
@@ -884,7 +884,7 @@ describe("GET /api/admin/events/:eventId/attendees/export", () => {
     const res = await exportAttendeesAndDrain(`/api/admin/events/${EVENT_EX_INJ_HEADER}/attendees/export?format=csv`, adminCookie);
     expect(res.status).toBe(200);
     const header = (await res.text()).split("\r\n")[0] ?? "";
-    expect(header).toMatch(/"'=HYPERLINK\(""https:\/\/evil\.com"",""click""\)"/);
+    expect(header).toMatch(/"'=HYPERLINK\(""https:\/\/evil\.example\.com"",""click""\)"/);
   });
 
   it("formula injection XLSX: cell starts with apostrophe", async () => {

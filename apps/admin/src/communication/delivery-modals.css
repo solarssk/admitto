@@ -34,7 +34,6 @@
    * matching every other modal in the app rather than pinning header/footer in place. */
   overflow: hidden;
   background: var(--surface-card);
-  border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
   display: flex;
@@ -53,26 +52,6 @@
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
-}
-
-.delivery-modal__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.delivery-modal__title {
-  margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 600;
-}
-
-.delivery-modal__subtitle {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  line-height: var(--lh-normal);
 }
 
 .delivery-modal__body {
@@ -194,7 +173,3 @@
   font-size: var(--fs-xs);
 }
 
-/* Outcome line under Overview (green success or red failure). */
-.delivery-modal-status-notice {
-  margin-top: var(--space-3);
-}

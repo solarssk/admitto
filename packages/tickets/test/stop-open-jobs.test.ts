@@ -61,7 +61,7 @@ const jobData = (eventId: string, type: string, status: string): Prisma.AdminJob
   organization_id: ORG_ID,
   event_id: eventId,
   ...(type === "export"
-    ? { result_json: { request: { kind: "attendees_filtered", format: "csv", filters: { q: "Ada Lovelace" } } } }
+    ? { result_json: { request: { kind: "attendees_filtered", format: "csv", filters: { q: "Ada Halvorsen" } } } }
     : {}),
 });
 const job = (eventId: string, type: string, status: string) =>
@@ -130,7 +130,7 @@ describe("stopOpenAttendeeJobs", () => {
     await stop();
 
     const closed = await prisma.adminJob.findUniqueOrThrow({ where: { id: open.id } });
-    expect(JSON.stringify(closed.result_json)).not.toContain("Lovelace");
+    expect(JSON.stringify(closed.result_json)).not.toContain("Halvorsen");
   });
 
   it("leaves alone a finished job, another event's, and a job of another type", async () => {

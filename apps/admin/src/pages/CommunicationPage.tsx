@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type Dispatch,
@@ -12,6 +13,13 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
+import {
+  disallowedPlaceholdersForTemplate,
+  isSystemTemplateName,
+  requiredPlaceholdersForTemplate,
+  systemTemplateLabel,
+  type SystemTemplateName,
+} from "@admitto/mail-templates/systemTemplates";
 import { useBlocker, useOutletContext, useParams, useSearchParams } from "react-router";
 import type { EditorView, ReactCodeMirrorRef } from "@uiw/react-codemirror";
 import {
@@ -32,14 +40,18 @@ import {
   deleteEventTemplate,
   fetchEventMailSettings,
   fetchEventOverview,
+  fetchEventSystemTemplate,
   fetchEventTemplate,
   fetchEventTemplateById,
   fetchEventTemplates,
+  previewEventSystemTemplate,
   previewEventTemplate,
   previewEventTemplateById,
+  saveEventSystemTemplate,
   saveEventTemplate,
   saveEventTemplateById,
   TemplateValidationError,
+  testSendEventSystemTemplate,
   testSendEventTemplate,
   testSendEventTemplateById,
   updateEventTemplateMetadata,
@@ -48,8 +60,12 @@ import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-er
 import type {
   EventDto,
   EventTemplateDto,
+  EventTemplateSourceDto,
   MailTemplateDetail,
   MailTemplateListItem,
+  PreviewTemplateResponse,
+  SaveTemplateBody,
+  TemplateTestSendResponse,
 } from "../api/types.js";
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
 import { browserClockTime, formatEventDate } from "../utils/event-dates.js";
@@ -62,13 +78,21 @@ import { PageRetryPanel } from "../components/PageRetryPanel.js";
 import { useFocusAfterPageRetry } from "../hooks/useFocusAfterPageRetry.js";
 import { ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
-import { SearchableSelect } from "../components/SearchableSelect.js";
+import { SearchableSelect, type SearchableSelectOption } from "../components/SearchableSelect.js";
 import { NO_AUTOFILL_PROPS } from "../settings/mailTransportFormParts.js";
 import { CommunicationSendPanel } from "../communication/CommunicationSendPanel.js";
 import { WalletsTab } from "../communication/WalletsTab.js";
 import { CreateTemplateDialog } from "../communication/CreateTemplateDialog.js";
 import { EditTemplateModal } from "../communication/EditTemplateModal.js";
 import { DEFAULT_TEMPLATE_ICON } from "../communication/templateIcons.js";
+import {
+  VIRTUAL_TICKET_KEY,
+  activeSystemName,
+  isVirtualKey,
+  systemPickerOptions,
+  virtualSystemKey,
+  virtualSystemName,
+} from "../communication/systemTemplates.js";
 import { DeliveryLogTab } from "../communication/DeliveryLogTable.js";
 import { useDeliveryLog } from "../communication/useDeliveryLog.js";
 import "../communication/communication.css";
@@ -84,7 +108,9 @@ const TemplateEditorCard = lazy(() =>
 );
 
 export type ActiveField = "subject" | "body";
-export type TemplateFormat = "mjml" | "html";
+
+/** The two ways to edit the body of a template: Write (blocks and a toolbar) or the MJML source. */
+export type EditorMode = "write" | "mjml";
 
 /** Result of the last "Send test" attempt. `template`/`subject` are only meaningful on success -
  * they name exactly what got sent, since "Test email sent." alone doesn't say which template or
@@ -132,6 +158,10 @@ export function placeholderDescription(name: string, isImage: boolean): string {
     apple_wallet_url: "Link to add the ticket to Apple Wallet.",
     google_wallet_url: "Link to add the ticket to Google Wallet.",
     logo_url: "Your organisation's logo image.",
+    confirm_url: "The link the guest opens to confirm their email address.",
+    contact_name: "Who guests can write to: the event's first contact with an email, else your organisation's support contact.",
+    contact_email: "That contact's email address.",
+    contact_line: "A ready sentence naming that contact, or nothing when the event has none.",
   };
   return known[name] ?? (isImage ? "Custom image asset for this event." : `{{${name}}}`);
 }
@@ -161,11 +191,9 @@ function imagePlaceholderAltText(name: string): string {
 /** Markup inserted for an image placeholder — a ready-to-use image element, not a bare
  * `{{name}}` token. A bare token never displays a picture on its own; it needs to be the `src`
  * of an actual image element, so the picker inserts one directly. */
-function imagePlaceholderMarkup(name: string, format: TemplateFormat): string {
+function imagePlaceholderMarkup(name: string): string {
   const alt = imagePlaceholderAltText(name);
-  return format === "mjml"
-    ? `<mj-image src="{{${name}}}" alt="${alt}" width="200px" />`
-    : `<img src="{{${name}}}" alt="${alt}" width="200" style="max-width:100%;" />`;
+  return `<mj-image src="{{${name}}}" alt="${alt}" width="200px" />`;
 }
 
 /** The real wallet badge PNGs (see PlaceholderChips' `samples`/apps/web/src/wallet-badges.ts),
@@ -182,22 +210,16 @@ const WALLET_BADGE_ASSET: Record<string, { src: string; alt: string }> = {
  * itself goes in `href`, not `src` - a wallet placeholder is a link value, the badge graphic is a
  * fixed asset, not something the placeholder resolves to. Relative `/assets/...` src values are
  * absolutized at render/send time via `BASE_URL` (see absolutizeBundledTicketAssetUrls). */
-export function walletButtonMarkup(name: string, format: TemplateFormat): string {
+export function walletButtonMarkup(name: string): string {
   const badge = WALLET_BADGE_ASSET[name];
   if (!badge) return `{{${name}}}`;
-  return format === "mjml"
-    ? `<mj-image href="{{${name}}}" src="${badge.src}" alt="${badge.alt}" width="200px" />`
-    : `<a href="{{${name}}}"><img src="${badge.src}" alt="${badge.alt}" width="200" style="max-width:100%;" /></a>`;
+  return `<mj-image href="{{${name}}}" src="${badge.src}" alt="${badge.alt}" width="200px" />`;
 }
 
 /** Body insert for a placeholder chip: image markup, wallet badge button, or a bare token. */
-export function bodyPlaceholderInsert(
-  name: string,
-  format: TemplateFormat,
-  imagePlaceholders: readonly string[],
-): string {
-  if (imagePlaceholders.includes(name)) return imagePlaceholderMarkup(name, format);
-  if (WALLET_PLACEHOLDERS.has(name)) return walletButtonMarkup(name, format);
+export function bodyPlaceholderInsert(name: string, imagePlaceholders: readonly string[]): string {
+  if (imagePlaceholders.includes(name)) return imagePlaceholderMarkup(name);
+  if (WALLET_PLACEHOLDERS.has(name)) return walletButtonMarkup(name);
   return `{{${name}}}`;
 }
 
@@ -239,16 +261,19 @@ function isInsideMjColumn(value: string, start: number, end: number): boolean {
   return false;
 }
 
-/** True when [start, end] falls inside some `<mj-text ...>...</mj-text>` pair in `value`. A
- * bare `{{token}}` inserted there is fine (that's exactly what mj-text is for), but an image
- * element (`<mj-image>`) is not a valid child of mj-text — MJML rejects the nested markup at
- * compile time (bot review). Same sequential-scan approach as `isInsideMjColumn`. */
-function isInsideMjText(value: string, start: number, end: number): boolean {
-  const openTagPattern = /<mj-text[^>]*>/gi;
+/** True when [start, end] falls inside some `<mj-text ...>...</mj-text>` or
+ * `<mj-raw ...>...</mj-raw>` pair in `value`: the two elements that hold plain HTML, not MJML
+ * components. A bare `{{token}}` inserted there is fine, but an image element (`<mj-image>`) is
+ * not. MJML rejects it nested in mj-text at compile time (bot review), and mj-raw (where the
+ * migration keeps the body of an old HTML template) passes its content through uncompiled, so
+ * the email would carry the literal tag instead of the picture (bot review). Same
+ * sequential-scan approach as `isInsideMjColumn`. */
+function isInsideMjHtmlBlock(value: string, start: number, end: number): boolean {
+  const openTagPattern = /<(mj-text|mj-raw)[^>]*>/gi;
   let match: RegExpExecArray | null;
   while ((match = openTagPattern.exec(value))) {
     const openEnd = match.index + match[0].length;
-    const closeIdx = value.indexOf("</mj-text>", openEnd);
+    const closeIdx = value.indexOf(`</${match[1]!.toLowerCase()}>`, openEnd);
     if (closeIdx !== -1 && start >= openEnd && end <= closeIdx) return true;
   }
   return false;
@@ -296,9 +321,11 @@ function isInsideQuotedAttributeValue(value: string, index: number): boolean {
  *    (not inside any `<mj-column>`): MJML silently drops content there with no error — redirect
  *    into the template's last `<mj-column>` instead, wrapping a bare token in its own
  *    `<mj-text>` so it isn't itself dropped as loose text between components.
- * 3. Image markup specifically landing inside an existing `<mj-text>`: not silently dropped,
- *    outright invalid (`<mj-image>` can't nest inside `<mj-text>`) — redirect the same way as
- *    (2). A bare token inside `<mj-text>` is fine as-is and skips this case.
+ * 3. Image markup specifically landing inside an existing `<mj-text>` or `<mj-raw>`: wrong
+ *    either way. `<mj-image>` can't nest inside `<mj-text>` (MJML rejects it), and `<mj-raw>`
+ *    passes its content through uncompiled, so the literal tag would reach the email instead of
+ *    the picture. Redirect the same way as (2). A bare token inside either is fine as-is and
+ *    skips this case.
  *
  * Returns the unchanged selection and `token` as-is when none of the hazards apply.
  */
@@ -316,7 +343,7 @@ function resolveMjmlInsertion(
   const needsFallback =
     !isWithinMjmlRoot(value, start, end) ||
     !isInsideMjColumn(value, start, end) ||
-    (isImageMarkup && isInsideMjText(value, start, end));
+    (isImageMarkup && isInsideMjHtmlBlock(value, start, end));
   if (!needsFallback) {
     return { start, end, insertion: token };
   }
@@ -337,7 +364,6 @@ type TemplateDetailSnapshot = {
   name: string;
   subject_template: string;
   body_template: string;
-  template_format: TemplateFormat;
 };
 
 type DeleteRecoveryContext = {
@@ -357,6 +383,7 @@ type TicketDeleteRecoveryOptions = DeleteRecoveryContext & {
   setSavedSubject: Dispatch<SetStateAction<string>>;
   setSavedBody: Dispatch<SetStateAction<string>>;
   setValidationErrors: Dispatch<SetStateAction<string[]>>;
+  setPreviewOutdated: Dispatch<SetStateAction<boolean>>;
   setPreviewSubject: Dispatch<SetStateAction<string | null>>;
   setPreviewHtml: Dispatch<SetStateAction<string | null>>;
   reportApiError: (status: number) => void;
@@ -440,6 +467,7 @@ async function recoverTicketAfterDelete({
   setSavedSubject,
   setSavedBody,
   setValidationErrors,
+  setPreviewOutdated,
   setPreviewSubject,
   setPreviewHtml,
   reportApiError,
@@ -469,6 +497,7 @@ async function recoverTicketAfterDelete({
   setSavedSubject("");
   setSavedBody("");
   setValidationErrors([]);
+  setPreviewOutdated(false);
   setPreviewSubject(null);
   setPreviewHtml(null);
   addToast("Template deleted. Could not load ticket template. Reload the page.", "warning");
@@ -494,32 +523,64 @@ export async function recoverLegacyAfterDelete({
     legacyTemplateRef.current = await fetchEventTemplate(scopeEventId);
     if (isDeleteStale(seq, scopeEventId, deleteTemplateSeqRef.current, currentEventIdRef.current)) return;
     applyLegacyTemplate(legacyTemplateRef.current);
-    setActiveKey("virtual-ticket");
+    setActiveKey(VIRTUAL_TICKET_KEY);
   } catch {
     if (isDeleteStale(seq, scopeEventId, deleteTemplateSeqRef.current, currentEventIdRef.current)) return;
     if (legacyTemplateRef.current) {
       applyLegacyTemplate(legacyTemplateRef.current);
-      setActiveKey("virtual-ticket");
+      setActiveKey(VIRTUAL_TICKET_KEY);
       addToast(
         "Template deleted. Inherited ticket could not be refreshed. Showing last known copy.",
         "warning",
       );
     } else {
-      setActiveKey("virtual-ticket");
+      setActiveKey(VIRTUAL_TICKET_KEY);
       addToast("Template deleted. Could not load default ticket. Reload the page.", "warning");
     }
   }
 }
 
+/** How far the revert of a registration mail got: the row is gone and the page has what the event runs on now
+ * (`reverted`); the row is gone but the page could not read that (`refresh_failed`); or nothing was deleted (`failed`). */
+type RevertResult =
+  | { kind: "reverted"; items: MailTemplateListItem[]; defaults: EventTemplateSourceDto }
+  | { kind: "refresh_failed" | "failed"; err: unknown };
+
+/** Deletes the saved row of a registration mail, then reads the list and the default the event resolves in its place:
+ * the organization's text, else the built-in one. Never throws, so that the caller can tell the two failures apart. */
+async function revertSystemTemplateRow(
+  eventId: string,
+  templateId: string,
+  name: SystemTemplateName,
+): Promise<RevertResult> {
+  try {
+    await deleteEventTemplate(eventId, templateId);
+  } catch (err) {
+    return { kind: "failed", err };
+  }
+  try {
+    const [items, defaults] = await Promise.all([fetchEventTemplates(eventId), fetchEventSystemTemplate(eventId, name)]);
+    return { kind: "reverted", items, defaults };
+  } catch (err) {
+    return { kind: "refresh_failed", err };
+  }
+}
+
+/** What the revert confirmation says when the delete failed: the operator's wording of the code, never the server's text. */
+function revertErrorMessage(err: unknown): string {
+  return err instanceof ApiError ? operatorApiErrorMessage(err, "Revert failed.") : "Revert failed.";
+}
+
+/** `legacy` is a template that has no row of its own and runs on the default: the ticket template, or a registration
+ * mail (`name`), with the source the editor opens. */
 type TemplateSelectionLoad =
-  | { kind: "legacy"; data: EventTemplateDto }
+  | { kind: "legacy"; name: string; data: EventTemplateSourceDto }
   | {
       kind: "detail";
       data: {
         name: string;
         subject_template: string;
         body_template: string;
-        template_format: TemplateFormat;
       };
     };
 
@@ -528,12 +589,39 @@ function isValidEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@.]+\.[^\s@]+$/.test(value);
 }
 
+/** The preview call of the open template: the ticket's own route while it has no row, a registration mail's route by name
+ * while it has none, else the route by id. */
+function previewOpenTemplate(
+  eventId: string,
+  key: string,
+  payload: SaveTemplateBody,
+): Promise<PreviewTemplateResponse> {
+  if (key === VIRTUAL_TICKET_KEY) return previewEventTemplate(eventId, payload);
+  const systemName = virtualSystemName(key);
+  if (systemName) return previewEventSystemTemplate(eventId, systemName, payload);
+  return previewEventTemplateById(eventId, key, payload);
+}
+
+/** The test-send call of the open template, routed like {@link previewOpenTemplate}. */
+function testSendOpenTemplate(
+  eventId: string,
+  key: string,
+  body: { to: string },
+): Promise<TemplateTestSendResponse> {
+  if (key === VIRTUAL_TICKET_KEY) return testSendEventTemplate(eventId, body);
+  const systemName = virtualSystemName(key);
+  if (systemName) return testSendEventSystemTemplate(eventId, systemName, body);
+  return testSendEventTemplateById(eventId, key, body);
+}
+
 /** Label shown in the test-send result card for whichever template was just sent. */
 export function resolveTestSendTemplateLabel(
   activeKey: string,
   templates: ReadonlyArray<{ id: string; label: string }>,
 ): string {
-  if (activeKey === "virtual-ticket") return "Ticket email";
+  if (activeKey === VIRTUAL_TICKET_KEY) return "Ticket email";
+  const systemName = virtualSystemName(activeKey);
+  if (systemName) return systemTemplateLabel(systemName);
   return templates.find((t) => t.id === activeKey)?.label ?? "Template";
 }
 
@@ -556,26 +644,33 @@ function resolveSendTemplateId(
   templates: MailTemplateListItem[],
 ): string | undefined {
   if (editorSnapshotMissing) return undefined;
-  if (activeKey === "virtual-ticket") return templates.find((t) => t.name === "ticket")?.id;
+  if (activeKey === VIRTUAL_TICKET_KEY) return templates.find((t) => t.name === "ticket")?.id;
   return activeKey;
 }
 
 /** Options for the template picker `SearchableSelect` — shared by the Send tab's Message card
- * and the Templates tab's picker bar so both always list the exact same templates the exact
- * same way, icon included. The virtual "Ticket email" entry only appears when there's no
- * explicit "ticket" override yet (same condition TemplatePickerBar's own count/badge logic
- * uses) - it keeps the ticket icon (it IS the built-in ticket template); every real saved
- * template uses its own chosen icon (set via the edit modal), falling back to the same default
- * shown there when unset, so the two read as visually distinct kinds of thing by default without
- * needing a text label to say so. */
+ * and the Templates tab's picker bar so both list the templates the same way, icon included.
+ * The virtual "Ticket email" entry only appears when there's no explicit "ticket" override yet
+ * (same condition TemplatePickerBar's own count/badge logic uses) - it keeps the ticket icon (it
+ * IS the built-in ticket template); every real saved template uses its own chosen icon (set via
+ * the edit modal), falling back to the same default shown there when unset, so the two read as
+ * visually distinct kinds of thing by default without needing a text label to say so.
+ *
+ * The four registration mails come last, each as its saved row or, while it has none, as an entry
+ * for its built-in default (`systemPickerOptions`). The Send tab never offers them: a guest's
+ * mail answers one registration and is not a mass mailing (the server refuses it, 422). */
 function templatePickerOptions(
   templates: MailTemplateListItem[],
-): Array<{ id: string; label: string; icon: string }> {
+  forSend = false,
+): SearchableSelectOption[] {
   return [
     ...(!templates.some((t) => t.name === "ticket")
-      ? [{ id: "virtual-ticket", label: "Ticket email", icon: "ticket" }]
+      ? [{ id: VIRTUAL_TICKET_KEY, label: "Ticket email", icon: "ticket", description: VIRTUAL_TICKET_DESCRIPTION }]
       : []),
-    ...templates.map((t) => ({ id: t.id, label: t.label, icon: t.icon ?? DEFAULT_TEMPLATE_ICON })),
+    ...templates
+      .filter((t) => !isSystemTemplateName(t.name))
+      .map((t) => ({ id: t.id, label: t.label, icon: t.icon ?? DEFAULT_TEMPLATE_ICON, description: t.description ?? undefined })),
+    ...(forSend ? [] : systemPickerOptions(templates)),
   ];
 }
 
@@ -591,7 +686,7 @@ const VIRTUAL_TICKET_DESCRIPTION =
  * never given one) renders nothing here - unlike the virtual entry, there's no sensible default
  * text to invent for someone else's saved template. */
 function activeTemplateDescription(activeKey: string, templates: MailTemplateListItem[]): string | null {
-  if (activeKey === "virtual-ticket") return VIRTUAL_TICKET_DESCRIPTION;
+  if (activeKey === VIRTUAL_TICKET_KEY) return VIRTUAL_TICKET_DESCRIPTION;
   return templates.find((t) => t.id === activeKey)?.description ?? null;
 }
 
@@ -620,7 +715,7 @@ function DefaultTemplateBanner({
   activeKey: string;
   source: EventTemplateDto["source"];
 }>) {
-  if (activeKey !== "virtual-ticket" || source === "event") return null;
+  if (activeKey !== VIRTUAL_TICKET_KEY || source === "event") return null;
   return (
     <Notice variant="info">
       This event has no template of its own yet, so it's sending the shared default shown below.
@@ -644,7 +739,6 @@ function SendTab({
   isActive,
   savedSubject,
   savedBody,
-  savedFormat,
   previewHtml,
   previewSubject,
   previewLoading,
@@ -666,7 +760,6 @@ function SendTab({
   /** Last-saved template content - Send preview must match what bulk/test send will deliver. */
   savedSubject: string;
   savedBody: string;
-  savedFormat: TemplateFormat;
   previewHtml: string | null;
   previewSubject: string | null;
   previewLoading: boolean;
@@ -674,14 +767,19 @@ function SendTab({
   senderAddress: string | null;
   onPreview: () => Promise<void>;
 }>) {
+  // The selection is shared with the Templates tab: a registration template opened there is not
+  // one this tab can send (the server answers 422), so say so instead of offering a doomed send,
+  // and show no preview of it under a picker that does not list it.
+  const activeIsSystem = activeSystemName(activeKey, templates) !== null;
+
   // Preview the *saved* template when this tab is shown (or when that saved snapshot changes).
   // Skip while inactive so a Templates-tab draft preview is not overwritten in the background.
   useEffect(() => {
-    if (!isActive) return;
+    if (!isActive || activeIsSystem) return;
     void onPreview();
     // onPreview is a fresh function every render; only these primitives should re-trigger it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeKey, eventId, isActive, savedSubject, savedBody, savedFormat]);
+  }, [activeKey, eventId, isActive, activeIsSystem, savedSubject, savedBody]);
 
   const templateDescription = activeTemplateDescription(activeKey, templates);
 
@@ -710,40 +808,61 @@ function SendTab({
                 searchPlaceholder="Search templates…"
                 emptyLabel="No templates found"
                 value={activeKey}
-                options={templatePickerOptions(templates)}
+                options={templatePickerOptions(templates, true)}
                 hint={templateDescription ?? undefined}
                 onChange={(id) => requestDirtyProtectedAction({ kind: "select", key: id })}
               />
             </div>
             <DefaultTemplateBanner activeKey={activeKey} source={source} />
-            <PreviewBody
-              previewHtml={previewHtml}
-              previewSubject={previewSubject}
-              eventTitle={event.title}
-              senderName={senderName}
-              senderAddress={senderAddress}
-              loading={previewLoading}
-              toolbarLabel={
-                <>
-                  <i className="ti ti-eye" aria-hidden="true" /> Preview
-                  {previewLoading && <span className="muted"> · Updating…</span>}
-                </>
-              }
-            />
+            {!activeIsSystem && (
+              <PreviewBody
+                previewHtml={previewHtml}
+                previewSubject={previewSubject}
+                eventTitle={event.title}
+                senderName={senderName}
+                senderAddress={senderAddress}
+                loading={previewLoading}
+                toolbarLabel={
+                  <>
+                    <i className="ti ti-eye" aria-hidden="true" /> Preview
+                    {previewLoading && <span className="muted"> · Updating…</span>}
+                  </>
+                }
+              />
+            )}
           </div>
         </Card>
       )}
 
-      <CommunicationSendPanel
-        event={event}
-        eventId={eventId}
-        templateId={sendTemplateId}
-        snapshotMissing={editorSnapshotMissing}
-        isDirty={isDirty}
-      />
+      {/* Stays mounted either way: unmounting it would abort the status poll of a bulk send that
+          is still running when the operator opens a registration template on the Templates tab. */}
+      {activeIsSystem && isActive && (
+        <Card title="Send">
+          <Notice variant="info">
+            Registration messages are sent automatically and cannot be sent in bulk. Pick another
+            template above to send.
+          </Notice>
+        </Card>
+      )}
+      <div hidden={activeIsSystem}>
+        <CommunicationSendPanel
+          event={event}
+          eventId={eventId}
+          templateId={sendTemplateId}
+          snapshotMissing={editorSnapshotMissing}
+          isDirty={isDirty}
+        />
+      </div>
     </div>
   );
 }
+
+/** The Templates tab's picker trigger: the revert of a registration mail removes the button that held the focus, and the
+ * picker is where the operator goes on. */
+const TEMPLATES_PICKER_ID = "communication-templates-picker";
+
+/** Why the pencil of the picker bar is off for the open template. */
+const LOCKED_EDIT_TOOLTIP = "A system email keeps its name, icon and description.";
 
 /** Top toolbar for the Templates tab: which template is open, when it was last saved (or a
  * "Default template" badge for the virtual entry, which has no save history of its own), and
@@ -756,7 +875,6 @@ function TemplatePickerBar({
   templates,
   activeKey,
   source,
-  canEdit,
   onEdit,
   requestDirtyProtectedAction,
 }: Readonly<{
@@ -767,12 +885,15 @@ function TemplatePickerBar({
   templates: MailTemplateListItem[];
   activeKey: string;
   source: EventTemplateDto["source"];
-  canEdit: boolean;
   onEdit: () => void;
   requestDirtyProtectedAction: (action: DirtyProtectedAction) => void;
 }>) {
   const activeMeta = templates.find((t) => t.id === activeKey);
-  const isDefault = activeKey === "virtual-ticket" && source !== "event";
+  const isDefault = isVirtualKey(activeKey) && source !== "event";
+  // A template that is not saved yet has no details to edit; a registration mail and the ticket email never have: their
+  // name, icon and description are the product's (the server refuses to change them).
+  const fixedIdentity = activeSystemName(activeKey, templates) !== null || activeMeta?.name === "ticket" || activeKey === VIRTUAL_TICKET_KEY;
+  const canEdit = !isVirtualKey(activeKey) && !fixedIdentity;
   const identityBusy = templateActionBusy || contentSaving;
   // Archive and unavailable-state reasons take precedence over the informational timestamp;
   // nesting both tooltips makes two portal bubbles appear for one disabled pencil control.
@@ -784,7 +905,7 @@ function TemplatePickerBar({
       <div className="communication-template-picker">
         <div className="communication-half-field communication-template-picker__select">
           <SearchableSelect
-            id="communication-templates-picker"
+            id={TEMPLATES_PICKER_ID}
             label="Template"
             showLabel={false}
             placeholder="Choose a template…"
@@ -797,13 +918,13 @@ function TemplatePickerBar({
           />
         </div>
         {isDefault ? (
-          <Badge variant="neutral">Default template</Badge>
+          <Badge key={activeKey} variant="neutral">Default template</Badge>
         ) : (
           activeMeta && (
-            <Badge variant="neutral">
+            <span key={activeKey} className="communication-template-picker__meta">
               <i className="ti ti-clock" aria-hidden="true" /> Last edited{" "}
               {formatEventDate(activeMeta.updated_at, event.timezone)}
-            </Badge>
+            </span>
           )
         )}
         <span className="communication-template-picker__actions">
@@ -814,7 +935,7 @@ function TemplatePickerBar({
               event={event}
               reasonId="edit-template-reason"
               disabled={!canEdit || identityBusy}
-              tooltip={!canEdit ? "Save this template once to edit its details." : undefined}
+              tooltip={canEdit ? undefined : LOCKED_EDIT_TOOLTIP}
             >
               {(guard) => (
                 <button
@@ -833,11 +954,12 @@ function TemplatePickerBar({
             {(guard) => (
               <Button
                 variant="secondary"
-                icon={<i className="ti ti-plus" aria-hidden="true" />}
+                icon={<i className="ti ti-file-plus" aria-hidden="true" />}
+                title="New template"
                 onClick={() => requestDirtyProtectedAction({ kind: "create" })}
                 {...guard}
               >
-                New template
+                <span className="communication-template-picker__new-label">New template</span>
               </Button>
             )}
           </ArchivedGuard>
@@ -919,6 +1041,7 @@ function PreviewBody({
   loading?: boolean;
 }>) {
   const [colorScheme, setColorScheme] = useState<"light" | "dark">("light");
+  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
   if (!previewHtml && !loading) {
     return <div className="communication-preview-empty">Preview will appear here.</div>;
   }
@@ -948,6 +1071,30 @@ function PreviewBody({
          * archive/trash/reply/dots icons this toolbar used to imitate a real inbox's chrome with
          * were removed - sitting next to one real, clickable control, they read as more buttons
          * that just don't work, not as decoration. */}
+        <div className="communication-mail-client__toggles">
+        <fieldset className="communication-mail-client__scheme-toggle">
+          <legend className="sr-only">Preview width</legend>
+          <button
+            type="button"
+            className="communication-mail-client__scheme-toggle-btn"
+            aria-label="Desktop"
+            title="Desktop width"
+            aria-pressed={device === "desktop"}
+            onClick={() => setDevice("desktop")}
+          >
+            <i className="ti ti-device-desktop" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="communication-mail-client__scheme-toggle-btn"
+            aria-label="Phone"
+            title="Phone width"
+            aria-pressed={device === "phone"}
+            onClick={() => setDevice("phone")}
+          >
+            <i className="ti ti-device-mobile" aria-hidden="true" />
+          </button>
+        </fieldset>
         <fieldset className="communication-mail-client__scheme-toggle">
           <legend className="sr-only">Preview color scheme</legend>
           <button
@@ -969,6 +1116,7 @@ function PreviewBody({
             <i className="ti ti-moon" aria-hidden="true" />
           </button>
         </fieldset>
+        </div>
       </div>
       <div className="communication-mail-client__subject">{previewSubject}</div>
       <div className="communication-mail-client__from">
@@ -993,13 +1141,13 @@ function PreviewBody({
       </div>
       {preview ? (
         <iframe
-          className={applyDarkSim ? "communication-preview-frame communication-preview-frame--dark-sim" : "communication-preview-frame"}
+          className={`communication-preview-frame${device === "phone" ? " communication-preview-frame--phone" : ""}${applyDarkSim ? " communication-preview-frame--dark-sim" : ""}`}
           title="Email preview"
           sandbox=""
           srcDoc={preview.html}
         />
       ) : (
-        <div className="communication-preview-frame communication-preview-frame--loading">
+        <div className={`communication-preview-frame communication-preview-frame--loading${device === "phone" ? " communication-preview-frame--phone" : ""}`}>
           <Spinner label="Loading preview" />
         </div>
       )}
@@ -1018,6 +1166,7 @@ function TemplatesPreviewPanel({
   senderName,
   senderAddress,
   previewLoading,
+  previewStale,
 }: Readonly<{
   previewHtml: string | null;
   previewSubject: string | null;
@@ -1025,10 +1174,13 @@ function TemplatesPreviewPanel({
   senderName: string | null;
   senderAddress: string | null;
   previewLoading: boolean;
+  /** The draft has an error, so what is shown is the last version that could be drawn, not the draft. */
+  previewStale: boolean;
 }>) {
   const updatingStatus = previewLoading ? <span className="muted"> · Updating…</span> : null;
+  const staleStatus = previewStale ? <span className="muted"> · Not updated, fix the error under the editor</span> : null;
   return (
-    <div className="communication-templates-preview">
+    <div className={previewStale ? "communication-templates-preview communication-templates-preview--stale" : "communication-templates-preview"}>
       <PreviewBody
         previewHtml={previewHtml}
         previewSubject={previewSubject}
@@ -1040,6 +1192,7 @@ function TemplatesPreviewPanel({
           <>
             <i className="ti ti-eye" aria-hidden="true" /> Preview
             {updatingStatus}
+            {staleStatus}
           </>
         }
       />
@@ -1168,6 +1321,28 @@ function TestSendResultPreview({ status }: Readonly<{ status: TestSendStatus }>)
 /** What the focus of a Retry that worked goes to once the page is there: the tab that is open. */
 const COMMUNICATION_RETRY_FOCUS_TARGETS = ['[role="tab"][aria-selected="true"]'] as const;
 
+/**
+ * Inserts `token` (the caller's preferred markup - possibly a full `<mj-image>`/`<img>`
+ * element) at the CodeMirror body editor's cursor, falling back to `bareToken` (always just
+ * `{{name}}`) instead when the preferred markup can't safely go where the cursor actually is -
+ * see `resolveMjmlInsertion` for the MJML-specific hazards this guards against. Dispatching a
+ * transaction is itself synchronous and authoritative (CodeMirror has no stale-DOM/stale-
+ * closure gap the way reading a controlled `<textarea>`'s state used to), so repeated rapid
+ * clicks on the same chip each read the just-dispatched selection, not a stale one - the same
+ * regression `insertTokenIntoField` guards against for Subject.
+ */
+function insertTokenIntoBody(view: EditorView, token: string, bareToken: string) {
+  const value = view.state.doc.toString();
+  const { from, to } = view.state.selection.main;
+  const { start, end, insertion } = resolveMjmlInsertion(value, from, to, token, bareToken);
+
+  view.dispatch({
+    changes: { from: start, to: end, insert: insertion },
+    selection: { anchor: start + insertion.length },
+  });
+  view.focus();
+}
+
 /** Admin screen for event mail template editing, preview, test-send, and delivery log.
  *
  * One event, one page: a different `:eventId` is a fresh page (its own load, editor and send forms), never the previous
@@ -1223,8 +1398,17 @@ function CommunicationPageBody({
   const [accessDenied, setAccessDenied] = useState(false);
 
   const [templates, setTemplates] = useState<MailTemplateListItem[]>([]);
-  const [activeKey, setActiveKey] = useState<string>("virtual-ticket");
+  const [activeKey, setActiveKey] = useState<string>(VIRTUAL_TICKET_KEY);
   const [activeTemplateName, setActiveTemplateName] = useState("ticket");
+  // The view of the template card that the person chose, with the switch or by typing in the MJML. It is kept here, not in the
+  // card, which is gone while another tab is open. Another template starts over; the first save of a default, which gives it a
+  // row and a key of its own under the same name, does not.
+  const [viewChoice, setViewChoice] = useState<EditorMode | null>(null);
+  const [viewChoiceOf, setViewChoiceOf] = useState(activeTemplateName);
+  if (viewChoiceOf !== activeTemplateName) {
+    setViewChoiceOf(activeTemplateName);
+    setViewChoice(null);
+  }
   const [templateActionBusy, setTemplateActionBusy] = useState(false);
   const [editorSnapshotMissing, setEditorSnapshotMissing] = useState(false);
 
@@ -1232,19 +1416,26 @@ function CommunicationPageBody({
   const [allowedPlaceholders, setAllowedPlaceholders] = useState<string[]>([]);
   const [requiredPlaceholders, setRequiredPlaceholders] = useState<string[]>([]);
   const [imagePlaceholders, setImagePlaceholders] = useState<string[]>([]);
+  // One array until the list or the template changes: the editor of the MJML builds its extensions from it, and a new array on every render
+  // would reconfigure that editor each time (a preview that finished, a save) and close its search panel (Ctrl+F) with it.
+  const editorPlaceholders = useMemo(
+    () => allowedPlaceholders.filter((p) => !disallowedPlaceholdersForTemplate(activeTemplateName).has(p)),
+    [allowedPlaceholders, activeTemplateName],
+  );
   /** Resolved event/org branding (event -> organization -> ""), for the placeholder-chip hover
    * preview - fetched once on load, same for every template since it's a property of the event,
    * not of whichever template is currently open. */
   const [brandingLogoUrl, setBrandingLogoUrl] = useState("");
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  const [format, setFormat] = useState<TemplateFormat>("mjml");
   const [savedSubject, setSavedSubject] = useState("");
   const [savedBody, setSavedBody] = useState("");
-  const [savedFormat, setSavedFormat] = useState<TemplateFormat>("mjml");
   const [activeField, setActiveField] = useState<ActiveField>("body");
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  // The shown preview is of an older draft because the draft now fails the server's check. Kept apart from
+  // `validationErrors`, which a save clears: a failed save must not make the old preview look current.
+  const [previewOutdated, setPreviewOutdated] = useState(false);
   const [saving, setSaving] = useState(false);
   const [overrideConfirmOpen, setOverrideConfirmOpen] = useState(false);
   const [previewSubject, setPreviewSubject] = useState<string | null>(null);
@@ -1285,32 +1476,26 @@ function CommunicationPageBody({
   const [pendingDirtyAction, setPendingDirtyAction] = useState<DirtyProtectedAction | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
-  const [pendingFormat, setPendingFormat] = useState<TemplateFormat | null>(null);
+  const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
+  /** Why a revert failed, shown in its confirmation (the dialog has the focus, so the error belongs in it). */
+  const [revertError, setRevertError] = useState<string | null>(null);
+  const revertButtonRef = useRef<HTMLButtonElement>(null);
+  /** Counts the reverts that have ended. The Revert button is gone with the row and the focus with it, and the picker, where
+   * the operator goes on, is still off (the page is busy) until the page has drawn the end of the revert: so it takes the
+   * focus from an effect, once that is on screen, not from the revert itself (a timer there beat the render in Chrome). */
+  const [pickerFocusRequests, setPickerFocusRequests] = useState(0);
+  useEffect(() => {
+    if (pickerFocusRequests > 0) document.getElementById(TEMPLATES_PICKER_ID)?.focus();
+  }, [pickerFocusRequests]);
 
-  const isDirty = isTemplateDirty(
-    { subject, body, format },
-    { subject: savedSubject, body: savedBody, format: savedFormat },
-  );
+  const isDirty = isTemplateDirty({ subject, body }, { subject: savedSubject, body: savedBody });
   const localConfirmOpen =
     dirtyConfirmOpen ||
     editModalOpen ||
     createDialogOpen ||
     overrideConfirmOpen ||
-    pendingFormat !== null;
+    revertConfirmOpen;
 
-  /** Switching MJML<->HTML never converts the body, so it's blind data loss on a non-empty
-   * template - gate it behind an explicit confirm instead of flipping state on click. */
-  const requestFormatChange = useCallback(
-    (next: TemplateFormat) => {
-      if (next === format) return;
-      if (body.trim() === "" && subject.trim() === "") {
-        setFormat(next);
-        return;
-      }
-      setPendingFormat(next);
-    },
-    [format, body, subject],
-  );
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       isDirty &&
@@ -1322,9 +1507,8 @@ function CommunicationPageBody({
     () => ({
       subject_template: subject,
       body_template: body,
-      template_format: format,
     }),
-    [subject, body, format],
+    [subject, body],
   );
 
   /** Payload for Send-tab preview / anything that must match bulk send (saved template only). */
@@ -1332,45 +1516,43 @@ function CommunicationPageBody({
     () => ({
       subject_template: savedSubject,
       body_template: savedBody,
-      template_format: savedFormat,
     }),
-    [savedSubject, savedBody, savedFormat],
+    [savedSubject, savedBody],
   );
 
-  const applyLegacyTemplate = useCallback((data: EventTemplateDto) => {
+  const applyLegacyTemplate = useCallback((data: EventTemplateSourceDto, name = "ticket") => {
     setEditorSnapshotMissing(false);
     setSource(data.source);
     setSubject(data.subject_template);
     setBody(data.body_template);
-    setFormat(data.template_format);
     setSavedSubject(data.subject_template);
     setSavedBody(data.body_template);
-    setSavedFormat(data.template_format);
-    setActiveTemplateName("ticket");
+    setActiveTemplateName(name);
   }, []);
 
   const applyDetailTemplate = useCallback((detail: {
     name: string;
     subject_template: string;
     body_template: string;
-    template_format: TemplateFormat;
   }) => {
     setEditorSnapshotMissing(false);
     setSource("event");
     setActiveTemplateName(detail.name);
     setSubject(detail.subject_template);
     setBody(detail.body_template);
-    setFormat(detail.template_format);
     setSavedSubject(detail.subject_template);
     setSavedBody(detail.body_template);
-    setSavedFormat(detail.template_format);
   }, []);
 
   const loadTemplateSelection = useCallback(
     async (key: string): Promise<TemplateSelectionLoad> => {
-      if (key === "virtual-ticket") {
+      if (key === VIRTUAL_TICKET_KEY) {
         legacyTemplateRef.current = await fetchEventTemplate(eventId);
-        return { kind: "legacy", data: legacyTemplateRef.current };
+        return { kind: "legacy", name: "ticket", data: legacyTemplateRef.current };
+      }
+      const systemName = virtualSystemName(key);
+      if (systemName) {
+        return { kind: "legacy", name: systemName, data: await fetchEventSystemTemplate(eventId, systemName) };
       }
       const detail = await fetchEventTemplateById(eventId, key);
       return { kind: "detail", data: detail };
@@ -1380,7 +1562,7 @@ function CommunicationPageBody({
 
   const applyLoadedTemplateSelection = useCallback(
     (key: string, result: TemplateSelectionLoad) => {
-      if (result.kind === "legacy") applyLegacyTemplate(result.data);
+      if (result.kind === "legacy") applyLegacyTemplate(result.data, result.name);
       else applyDetailTemplate(result.data);
       setActiveKey(key);
     },
@@ -1392,6 +1574,7 @@ function CommunicationPageBody({
       if (!eventId || (key === activeKey && !editorSnapshotMissing)) return;
       const seq = ++templateSelectionSeqRef.current;
       setValidationErrors([]);
+      setPreviewOutdated(false);
       // Deliberately NOT clearing previewSubject/previewHtml here - the previously-rendered
       // template stays on screen (stale but not wrong) until the new one's own preview replaces
       // it a moment later, instead of the whole mail-client box collapsing to an empty state on
@@ -1426,10 +1609,7 @@ function CommunicationPageBody({
     const seq = ++createTemplateSeqRef.current;
     setTemplateActionBusy(true);
     try {
-      const created = await createEventTemplate(eventId, {
-        label,
-        template_format: "mjml",
-      });
+      const created = await createEventTemplate(eventId, { label });
       if (seq !== createTemplateSeqRef.current) return;
       setTemplates((prev) => sortTemplates([...prev, created]));
       applyDetailTemplate(created);
@@ -1498,6 +1678,7 @@ function CommunicationPageBody({
         setSavedSubject,
         setSavedBody,
         setValidationErrors,
+        setPreviewOutdated,
         setPreviewSubject,
         setPreviewHtml,
         reportApiError,
@@ -1517,6 +1698,41 @@ function CommunicationPageBody({
       }
     }
   }, [activeKey, applyDetailTemplate, applyLegacyTemplate, eventId, reportApiError, addToast]);
+
+  /** Reverts the open registration mail to its default: deletes its row (the server records it), then opens the default the
+   * event resolves now in the place of the row. */
+  const executeRevertSystemTemplate = useCallback(async () => {
+    const scopeEventId = eventId;
+    const row = templates.find((t) => t.id === activeKey);
+    // The revert button exists only for a system template that is open; the row is there.
+    /* v8 ignore if */
+    if (!row || !isSystemTemplateName(row.name)) return;
+    const name = row.name;
+    const seq = ++deleteTemplateSeqRef.current;
+    setTemplateActionBusy(true);
+    setRevertError(null);
+    const result = await revertSystemTemplateRow(scopeEventId, row.id, name);
+    if (isDeleteStale(seq, scopeEventId, deleteTemplateSeqRef.current, currentEventIdRef.current)) return;
+    if (result.kind === "reverted") {
+      setTemplates(result.items);
+      applyLegacyTemplate(result.defaults, name);
+      setActiveKey(virtualSystemKey(name));
+      setValidationErrors([]);
+      setRevertConfirmOpen(false);
+      addToast("Reverted to the default text.", "success");
+      setPickerFocusRequests((count) => count + 1);
+    } else {
+      if (result.err instanceof ApiError) reportApiError(result.err.status);
+      if (result.kind === "refresh_failed") {
+        // The mail is on its default already; only this page is behind.
+        setRevertConfirmOpen(false);
+        addToast("The default text is back, but this page could not be refreshed. Reload it.", "warning");
+      } else {
+        setRevertError(revertErrorMessage(result.err));
+      }
+    }
+    setTemplateActionBusy(false);
+  }, [activeKey, applyLegacyTemplate, eventId, reportApiError, addToast, templates]);
 
   const runDirtyProtectedAction = useCallback(
     (action: DirtyProtectedAction) => {
@@ -1626,10 +1842,11 @@ function CommunicationPageBody({
         setActiveKey(ticket.id);
         applyDetailTemplate(detail);
       } else {
-        setActiveKey("virtual-ticket");
+        setActiveKey(VIRTUAL_TICKET_KEY);
         applyLegacyTemplate(data);
       }
       setValidationErrors([]);
+      setPreviewOutdated(false);
       setPreviewSubject(null);
       setPreviewHtml(null);
     },
@@ -1734,32 +1951,6 @@ function CommunicationPageBody({
     setValue(newValue);
   }
 
-  /**
-   * Inserts `token` (the caller's preferred markup - possibly a full `<mj-image>`/`<img>`
-   * element) at the CodeMirror body editor's cursor, falling back to `bareToken` (always just
-   * `{{name}}`) instead when the preferred markup can't safely go where the cursor actually is -
-   * see `resolveMjmlInsertion` for the MJML-specific hazards this guards against. Dispatching a
-   * transaction is itself synchronous and authoritative (CodeMirror has no stale-DOM/stale-
-   * closure gap the way reading a controlled `<textarea>`'s state used to), so repeated rapid
-   * clicks on the same chip each read the just-dispatched selection, not a stale one - the same
-   * regression `insertTokenIntoField` above guards against for Subject.
-   */
-  function insertTokenIntoBody(view: EditorView, token: string, bareToken: string) {
-    const value = view.state.doc.toString();
-    let { from: start, to: end } = view.state.selection.main;
-    let insertion = token;
-
-    if (format === "mjml") {
-      ({ start, end, insertion } = resolveMjmlInsertion(value, start, end, token, bareToken));
-    }
-
-    view.dispatch({
-      changes: { from: start, to: end, insert: insertion },
-      selection: { anchor: start + insertion.length },
-    });
-    view.focus();
-  }
-
   const insertPlaceholder = (name: string) => {
     // Subjects are plain text (no HTML rendering), so always insert the bare token there. In the
     // body, an image placeholder gets a ready-to-use image element instead of a bare token:
@@ -1770,7 +1961,7 @@ function CommunicationPageBody({
     const bareToken = `{{${name}}}`;
     const token =
       activeField === "body"
-        ? bodyPlaceholderInsert(name, format, imagePlaceholders)
+        ? bodyPlaceholderInsert(name, imagePlaceholders)
         : bareToken;
     if (activeField === "subject") {
       insertTokenIntoField(subjectRef.current, token, setSubject);
@@ -1781,24 +1972,18 @@ function CommunicationPageBody({
     insertTokenIntoBody(view, token, bareToken);
   };
 
-  const runPreview = async (payload: {
-    subject_template: string;
-    body_template: string;
-    template_format: TemplateFormat;
-  }) => {
+  const runPreview = async (payload: { subject_template: string; body_template: string }) => {
     if (!eventId || editorSnapshotMissing) return;
     const scopeEventId = eventId;
     const seq = ++previewSeqRef.current;
     setPreviewLoading(true);
     setValidationErrors([]);
     try {
-      const data =
-        activeKey === "virtual-ticket"
-          ? await previewEventTemplate(scopeEventId, payload)
-          : await previewEventTemplateById(scopeEventId, activeKey, payload);
+      const data = await previewOpenTemplate(scopeEventId, activeKey, payload);
       if (isDeleteStale(seq, scopeEventId, previewSeqRef.current, currentEventIdRef.current)) return;
       setPreviewSubject(data.subject);
       setPreviewHtml(data.html);
+      setPreviewOutdated(false);
     } catch (err) {
       if (isDeleteStale(seq, scopeEventId, previewSeqRef.current, currentEventIdRef.current)) return;
       // Deliberately NOT clearing previewSubject/previewHtml here - same reasoning as
@@ -1808,6 +1993,7 @@ function CommunicationPageBody({
       // never disappear - the validation error below the editor is the right place for this).
       if (err instanceof TemplateValidationError) {
         setValidationErrors(err.errors);
+        setPreviewOutdated(true);
       } else {
         const fallback = "Preview failed.";
         if (err instanceof ApiError) {
@@ -1845,11 +2031,11 @@ function CommunicationPageBody({
       void handlePreview();
     }, 500);
     return () => window.clearTimeout(t);
-    // handlePreview closes over live subject/body/format/activeKey state and is a fresh function
+    // handlePreview closes over live subject/body/activeKey state and is a fresh function
     // every render (same reasoning as SendTab's own preview-on-switch effect) - only these
     // primitives should actually restart the debounce timer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, subject, body, format, activeKey, editorSnapshotMissing, pageReady]);
+  }, [tab, subject, body, activeKey, editorSnapshotMissing, pageReady]);
 
   const toastSaveFailure = (err: unknown) => {
     const fallback = "Save failed.";
@@ -1867,8 +2053,9 @@ function CommunicationPageBody({
     const seq = ++saveSeqRef.current;
     setValidationErrors([]);
     setSaving(true);
+    const systemName = virtualSystemName(activeKey);
     try {
-      if (activeKey === "virtual-ticket") {
+      if (activeKey === VIRTUAL_TICKET_KEY) {
         await saveEventTemplate(eventId, templatePayload());
         legacyTemplateRef.current = await fetchEventTemplate(eventId);
         const items = await fetchEventTemplates(eventId);
@@ -1881,6 +2068,15 @@ function CommunicationPageBody({
         } else {
           applyLegacyTemplate(legacyTemplateRef.current);
         }
+      } else if (systemName) {
+        // The first save of a registration mail that ran on the default: it becomes a row, and the entry for the default
+        // is replaced by it in the picker.
+        const saved = await saveEventSystemTemplate(eventId, systemName, templatePayload());
+        applyDetailTemplate(saved);
+        setTemplates((prev) =>
+          sortTemplates([...prev.filter((t) => t.id !== saved.id), templateListItemFromDetail(saved)]),
+        );
+        setActiveKey(saved.id);
       } else {
         const saved = await saveEventTemplateById(eventId, activeKey, templatePayload());
         applyDetailTemplate(saved);
@@ -1905,7 +2101,7 @@ function CommunicationPageBody({
 
   const handleSave = () => {
     if (!eventId || editorSnapshotMissing) return;
-    if (activeKey === "virtual-ticket" && source !== "event") {
+    if (isVirtualKey(activeKey) && source !== "event") {
       setOverrideConfirmOpen(true);
       return;
     }
@@ -1928,10 +2124,7 @@ function CommunicationPageBody({
     setTestStatus(null);
     setTestSending(true);
     try {
-      const result =
-        activeKey === "virtual-ticket"
-          ? await testSendEventTemplate(eventId, { to: submittedEmail })
-          : await testSendEventTemplateById(eventId, activeKey, { to: submittedEmail });
+      const result = await testSendOpenTemplate(eventId, activeKey, { to: submittedEmail });
       if (result.status === "sent") {
         setTestStatus({
           kind: "ok",
@@ -1986,13 +2179,17 @@ function CommunicationPageBody({
     );
   }
 
-  // Matches templatePickerOptions' own list exactly: every saved template, plus the virtual
-  // "Ticket email" entry when there's no explicit "ticket" override yet - that virtual entry is
-  // a real, selectable, sendable template from the operator's point of view even though it has
-  // no MailTemplateListItem row of its own.
-  const templateTabCount = templates.length + (templates.some((t) => t.name === "ticket") ? 0 : 1);
+  // The operator's own templates: every saved one, plus the virtual "Ticket email" entry when
+  // there's no explicit "ticket" override yet - that virtual entry is a real, selectable,
+  // sendable template from the operator's point of view even though it has no
+  // MailTemplateListItem row of its own. The four registration mails are the product's, always
+  // there whether they have a row or not, so they are not counted: the number would otherwise
+  // change the moment one of them is saved.
+  const ownTemplates = templates.filter((t) => !isSystemTemplateName(t.name));
+  const templateTabCount = ownTemplates.length + (templates.some((t) => t.name === "ticket") ? 0 : 1);
 
   const activeTemplateMeta = templates.find((t) => t.id === activeKey) ?? null;
+  const activeSystem = activeSystemName(activeKey, templates);
 
   return (
     <div ref={pageRef} className="screen">
@@ -2005,134 +2202,147 @@ function CommunicationPageBody({
         deliveryTotal={deliveryLog.total}
       />
 
-      <EmailBounceBanner
-        count={emailBounced}
-        onViewLog={() => {
-          setTab("log");
-          deliveryLog.showBounced();
-        }}
-      />
-
-      {/* Keep Send mounted while other tabs are open so an in-flight bulk-send poll is not torn
-          down (and the form reset) when the operator briefly opens Templates or Delivery log. */}
-      <div hidden={tab !== "send"}>
-        <SendTab
-          event={event}
-          templates={templates}
-          activeKey={activeKey}
-          source={source}
-          requestDirtyProtectedAction={requestDirtyProtectedAction}
-          eventId={eventId}
-          sendTemplateId={sendTemplateId}
-          editorSnapshotMissing={editorSnapshotMissing}
-          isDirty={isDirty}
-          isActive={tab === "send"}
-          savedSubject={savedSubject}
-          savedBody={savedBody}
-          savedFormat={savedFormat}
-          previewHtml={previewHtml}
-          previewSubject={previewSubject}
-          previewLoading={previewLoading}
-          senderName={senderName}
-          senderAddress={senderAddress}
-          onPreview={handleSendPreview}
+      {/* The notice and the panel under the tab strip are one stack, so its gap spaces the notice from both sides (communication.css). */}
+      <div className="communication-panels">
+        <EmailBounceBanner
+          count={emailBounced}
+          onViewLog={() => {
+            setTab("log");
+            deliveryLog.showBounced();
+          }}
         />
-      </div>
 
-      {/* Same reasoning as the Send tab above: keep mounted so an in-flight wallet-message send
-          poll survives a brief detour to another tab. */}
-      <div hidden={tab !== "wallets"}>
-        <WalletsTab event={event} eventId={eventId} />
-      </div>
-
-      {tab === "templates" && (
-        <div className="communication-templates-tab">
-          <TemplatePickerBar
+        {/* Keep Send mounted while other tabs are open so an in-flight bulk-send poll is not torn
+            down (and the form reset) when the operator briefly opens Templates or Delivery log. */}
+        <div hidden={tab !== "send"}>
+          <SendTab
             event={event}
-            templateActionBusy={templateActionBusy}
-            contentSaving={saving}
             templates={templates}
             activeKey={activeKey}
             source={source}
-            canEdit={activeKey !== "virtual-ticket"}
-            onEdit={() => setEditModalOpen(true)}
             requestDirtyProtectedAction={requestDirtyProtectedAction}
-          />
-
-          <div className="communication-templates-split">
-            <Suspense fallback={<TemplateEditorFallback ticket={activeTemplateName === "ticket"} />}>
-              <TemplateEditorCard
-                event={event}
-                activeKey={activeKey}
-                activeTemplateName={activeTemplateName}
-                allowedPlaceholders={allowedPlaceholders}
-                imagePlaceholders={imagePlaceholders}
-                // Backend only enforces ticket_url/qr_image_url for the "ticket" template
-                // (see requireTicketPlaceholders, communication-api-routes.ts) - the "required"
-                // chip outline should follow that, not apply to every other template's editor too.
-                requiredPlaceholders={activeTemplateName === "ticket" ? requiredPlaceholders : []}
-                onInsertPlaceholder={insertPlaceholder}
-                brandingLogoUrl={brandingLogoUrl}
-                subjectRef={subjectRef}
-                subject={subject}
-                setSubject={setSubject}
-                setActiveField={setActiveField}
-                editorSnapshotMissing={editorSnapshotMissing}
-                format={format}
-                onRequestFormat={requestFormatChange}
-                bodyRef={bodyRef}
-                body={body}
-                setBody={setBody}
-                validationErrors={validationErrors}
-                saving={saving}
-                templateActionBusy={templateActionBusy}
-                isDirty={isDirty}
-                onSave={handleSave}
-              />
-            </Suspense>
-
-            <TemplatesPreviewPanel
-              previewHtml={previewHtml}
-              previewSubject={previewSubject}
-              eventTitle={event.title}
-              senderName={senderName}
-              senderAddress={senderAddress}
-              previewLoading={previewLoading}
-            />
-          </div>
-
-          <SendTestCard
-            event={event}
-            testEmail={testEmail}
-            setTestEmail={setTestEmail}
-            testSending={testSending}
+            eventId={eventId}
+            sendTemplateId={sendTemplateId}
             editorSnapshotMissing={editorSnapshotMissing}
-            onTestSend={handleTestSend}
-            testStatus={testStatus}
+            isDirty={isDirty}
+            isActive={tab === "send"}
+            savedSubject={savedSubject}
+            savedBody={savedBody}
+            previewHtml={previewHtml}
+            previewSubject={previewSubject}
+            previewLoading={previewLoading}
+            senderName={senderName}
+            senderAddress={senderAddress}
+            onPreview={handleSendPreview}
           />
         </div>
-      )}
 
-      {tab === "log" && (
-        <DeliveryLogTab
-          eventId={eventId}
-          log={deliveryLog}
-          templates={templates}
-          resolvedBounceRowIds={resolvedBounceRowIds}
-          onBounceRowResolved={(rowId) => setResolvedBounceRowIds((prev) => new Set(prev).add(rowId))}
-          pendingBounceRowIds={pendingBounceRowIds}
-          onBounceRowPendingChange={(rowId, pending) =>
-            setPendingBounceRowIds((prev) => {
-              const next = new Set(prev);
-              if (pending) next.add(rowId);
-              else next.delete(rowId);
-              return next;
-            })
-          }
-          onBounceHandled={loadEmailBounced}
-          archived={isEventArchived(event)}
-        />
-      )}
+        {/* Same reasoning as the Send tab above: keep mounted so an in-flight wallet-message send
+            poll survives a brief detour to another tab. */}
+        <div hidden={tab !== "wallets"}>
+          <WalletsTab event={event} eventId={eventId} />
+        </div>
+
+        {tab === "templates" && (
+          <div className="communication-templates-tab">
+            <TemplatePickerBar
+              event={event}
+              templateActionBusy={templateActionBusy}
+              contentSaving={saving}
+              templates={templates}
+              activeKey={activeKey}
+              source={source}
+              onEdit={() => setEditModalOpen(true)}
+              requestDirtyProtectedAction={requestDirtyProtectedAction}
+            />
+
+            <div className="communication-templates-split">
+              <Suspense fallback={<TemplateEditorFallback ticket={activeTemplateName === "ticket"} />}>
+                <TemplateEditorCard
+                  event={event}
+                  activeKey={activeKey}
+                  activeTemplateName={activeTemplateName}
+                  allowedPlaceholders={editorPlaceholders}
+                  imagePlaceholders={imagePlaceholders}
+                  // Backend only enforces ticket_url/qr_image_url for the "ticket" template
+                  // (see requireTicketPlaceholders, communication-api-routes.ts), and the link in the
+                  // confirmation mail for that mail - the "required" chip outline should follow that,
+                  // not apply to every other template's editor too.
+                  requiredPlaceholders={
+                    activeTemplateName === "ticket"
+                      ? requiredPlaceholders
+                      : [...requiredPlaceholdersForTemplate(activeTemplateName)]
+                  }
+                  canRevert={activeSystem !== null && !isVirtualKey(activeKey)}
+                  onRevert={() => setRevertConfirmOpen(true)}
+                  revertButtonRef={revertButtonRef}
+                  onInsertPlaceholder={insertPlaceholder}
+                  brandingLogoUrl={brandingLogoUrl}
+                  subjectRef={subjectRef}
+                  subject={subject}
+                  setSubject={setSubject}
+                  activeField={activeField}
+                  setActiveField={setActiveField}
+                  viewChoice={viewChoice}
+                  setViewChoice={setViewChoice}
+                  editorSnapshotMissing={editorSnapshotMissing}
+                  bodyRef={bodyRef}
+                  body={body}
+                  savedBody={savedBody}
+                  setBody={setBody}
+                  validationErrors={validationErrors}
+                  saving={saving}
+                  templateActionBusy={templateActionBusy}
+                  isDirty={isDirty}
+                  onSave={handleSave}
+                />
+              </Suspense>
+
+              <TemplatesPreviewPanel
+                previewHtml={previewHtml}
+                previewSubject={previewSubject}
+                eventTitle={event.title}
+                senderName={senderName}
+                senderAddress={senderAddress}
+                previewLoading={previewLoading}
+                previewStale={previewOutdated}
+              />
+            </div>
+
+            <SendTestCard
+              event={event}
+              testEmail={testEmail}
+              setTestEmail={setTestEmail}
+              testSending={testSending}
+              editorSnapshotMissing={editorSnapshotMissing}
+              onTestSend={handleTestSend}
+              testStatus={testStatus}
+            />
+          </div>
+        )}
+
+        {tab === "log" && (
+          <DeliveryLogTab
+            eventId={eventId}
+            log={deliveryLog}
+            // A registration mail is never in the Delivery log, so it is not a template to filter it by.
+            templates={ownTemplates}
+            resolvedBounceRowIds={resolvedBounceRowIds}
+            onBounceRowResolved={(rowId) => setResolvedBounceRowIds((prev) => new Set(prev).add(rowId))}
+            pendingBounceRowIds={pendingBounceRowIds}
+            onBounceRowPendingChange={(rowId, pending) =>
+              setPendingBounceRowIds((prev) => {
+                const next = new Set(prev);
+                if (pending) next.add(rowId);
+                else next.delete(rowId);
+                return next;
+              })
+            }
+            onBounceHandled={loadEmailBounced}
+            archived={isEventArchived(event)}
+          />
+        )}
+      </div>
 
       <ConfirmDialog
         open={dirtyConfirmOpen}
@@ -2187,19 +2397,18 @@ function CommunicationPageBody({
         onConfirm={() => void performSave()}
       />
       <ConfirmDialog
-        open={pendingFormat !== null}
-        title={`Switch to ${pendingFormat === "html" ? "HTML" : "MJML"}?`}
-        message="Changing format does not convert the template body - the current content will likely stop rendering correctly and this can't be undone automatically."
-        confirmLabel="Switch format"
-        confirmVariant="danger"
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          // Dialog only opens while pendingFormat is set, so the cast is safe and avoids a
-          // branch Codecov would otherwise flag as a forever-false partial.
-          setFormat(pendingFormat as TemplateFormat);
-          setPendingFormat(null);
+        open={revertConfirmOpen}
+        title="Revert to the default text?"
+        message="The text you saved for this email is discarded, unsaved changes included, and this event uses the default text again. This can't be undone."
+        confirmLabel="Revert to default"
+        loading={templateActionBusy}
+        errorMessage={revertError}
+        onCancel={() => {
+          setRevertConfirmOpen(false);
+          setRevertError(null);
+          revertButtonRef.current?.focus();
         }}
-        onCancel={() => setPendingFormat(null)}
+        onConfirm={() => void executeRevertSystemTemplate()}
       />
       <ConfirmDialog
         open={blocker.state === "blocked" && !localConfirmOpen}

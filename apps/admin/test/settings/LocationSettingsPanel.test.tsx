@@ -142,10 +142,10 @@ const TILE_CONFIG: MapTileConfigDto = {
 
 function searchResult(overrides: Partial<GeocodingResultDto> = {}): GeocodingResultDto {
   return {
-    name: "10 Downing Street",
-    formatted_address: "10 Downing Street, London",
-    latitude: 51.5034,
-    longitude: -0.1276,
+    name: "10 Quillgate Street",
+    formatted_address: "10 Quillgate Street, London",
+    latitude: 51.5100,
+    longitude: -0.1300,
     provider: "nominatim",
     ...overrides,
   };
@@ -489,10 +489,10 @@ describe("LocationSettingsPanel — venue search", () => {
     renderPanel();
 
     const input = await screen.findByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing Street" } });
+    fireEvent.change(input, { target: { value: "Quillgate Street" } });
 
-    await expect(screen.findByText("10 Downing Street")).resolves.toBeTruthy();
-    expect(mockSearch).toHaveBeenCalledWith("Downing Street");
+    await expect(screen.findByText("10 Quillgate Street")).resolves.toBeTruthy();
+    expect(mockSearch).toHaveBeenCalledWith("Quillgate Street");
   });
 
   it("keeps the typed text as free-form venue name when no suggestions match", async () => {
@@ -514,10 +514,10 @@ describe("LocationSettingsPanel — venue search", () => {
     renderPanel();
 
     const input = await screen.findByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing Street" } });
+    fireEvent.change(input, { target: { value: "Quillgate Street" } });
 
-    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Downing Street"));
-    expect(screen.getByDisplayValue("Downing Street")).toBeTruthy();
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Quillgate Street"));
+    expect(screen.getByDisplayValue("Quillgate Street")).toBeTruthy();
     expect(
       await screen.findByText("Address lookup failed. Try again shortly."),
     ).toBeTruthy();
@@ -528,22 +528,22 @@ describe("LocationSettingsPanel — venue search", () => {
     mockSearch.mockResolvedValue({ results: [searchResult()], contact_configured: true });
     mockSaveLocation.mockResolvedValue({
       ...EMPTY_LOCATION,
-      venue_name: "10 Downing Street",
-      formatted_address: "10 Downing Street, London",
-      latitude: 51.5034,
-      longitude: -0.1276,
+      venue_name: "10 Quillgate Street",
+      formatted_address: "10 Quillgate Street, London",
+      latitude: 51.5100,
+      longitude: -0.1300,
       geocoding_provider: "nominatim",
     });
     renderPanel();
 
     const input = await screen.findByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing Street" } });
+    fireEvent.change(input, { target: { value: "Quillgate Street" } });
 
-    fireEvent.click(await screen.findByRole("button", { name: /10 Downing Street/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /10 Quillgate Street/ }));
 
-    expect(await screen.findByDisplayValue("10 Downing Street")).toBeTruthy();
+    expect(await screen.findByDisplayValue("10 Quillgate Street")).toBeTruthy();
     expect(await screen.findByText("From OpenStreetMap")).toBeTruthy();
-    expect(await screen.findByText("51.50340, -0.12760")).toBeTruthy();
+    expect(await screen.findByText("51.51000, -0.13000")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -551,13 +551,13 @@ describe("LocationSettingsPanel — venue search", () => {
       expect(mockSaveLocation).toHaveBeenCalledWith(
         "evt-1",
         expect.objectContaining({
-          venue_name: "10 Downing Street",
-          formatted_address: "10 Downing Street, London",
-          latitude: 51.5034,
-          longitude: -0.1276,
+          venue_name: "10 Quillgate Street",
+          formatted_address: "10 Quillgate Street, London",
+          latitude: 51.5100,
+          longitude: -0.1300,
           geocoding_provider: "nominatim",
           address_components: {
-            object_name: "10 Downing Street",
+            object_name: "10 Quillgate Street",
             street: null,
             postcode: null,
             city: null,
@@ -729,29 +729,29 @@ describe("LocationSettingsPanel — venue search", () => {
     mockReverse.mockReturnValueOnce(slowReverse.promise);
     mockSaveLocation.mockResolvedValue({
       ...EMPTY_LOCATION,
-      venue_name: "10 Downing Street",
-      formatted_address: "10 Downing Street, London",
-      latitude: 51.5034,
-      longitude: -0.1276,
+      venue_name: "10 Quillgate Street",
+      formatted_address: "10 Quillgate Street, London",
+      latitude: 51.5100,
+      longitude: -0.1300,
       geocoding_provider: "nominatim",
     });
     renderPanel();
 
     const input = await screen.findByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing Street" } });
-    fireEvent.click(await screen.findByRole("button", { name: /10 Downing Street/ }));
+    fireEvent.change(input, { target: { value: "Quillgate Street" } });
+    fireEvent.click(await screen.findByRole("button", { name: /10 Quillgate Street/ }));
 
-    expect(await screen.findByDisplayValue("10 Downing Street")).toBeTruthy();
-    expect(await screen.findByText("51.50340, -0.12760")).toBeTruthy();
+    expect(await screen.findByDisplayValue("10 Quillgate Street")).toBeTruthy();
+    expect(await screen.findByText("51.51000, -0.13000")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(mockSaveLocation).toHaveBeenCalledWith(
         "evt-1",
         expect.objectContaining({
-          venue_name: "10 Downing Street",
-          latitude: 51.5034,
-          longitude: -0.1276,
+          venue_name: "10 Quillgate Street",
+          latitude: 51.5100,
+          longitude: -0.1300,
           geocoding_provider: "nominatim",
         }),
       ),
@@ -762,8 +762,8 @@ describe("LocationSettingsPanel — venue search", () => {
       result: searchResult({
         formatted_address: "Enriched address",
         components: {
-          object_name: "10 Downing Street",
-          street: "Downing Street",
+          object_name: "10 Quillgate Street",
+          street: "Quillgate Street",
           postcode: null,
           city: "London",
           region: null,
@@ -861,7 +861,7 @@ describe("LocationSettingsPanel — venue search", () => {
     expect(screen.queryByText(/No Support contact is configured/)).toBeFalsy();
 
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing Street" },
+      target: { value: "Quillgate Street" },
     });
     expect(await screen.findByText(/No Support contact is configured/)).toBeTruthy();
   });
@@ -1095,8 +1095,8 @@ describe("LocationSettingsPanel — clearing and map availability", () => {
     renderPanel();
 
     const input = await screen.findByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing Street" } });
-    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Downing Street"));
+    fireEvent.change(input, { target: { value: "Quillgate Street" } });
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Quillgate Street"));
     fireEvent.click(screen.getByTestId("map-picker"));
     slowSearch.resolve({
       results: [searchResult({ name: "Stale Typeahead Venue" })],
@@ -1117,8 +1117,8 @@ describe("LocationSettingsPanel — clearing and map availability", () => {
     renderPanel();
 
     const input = await screen.findByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing Street" } });
-    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Downing Street"));
+    fireEvent.change(input, { target: { value: "Quillgate Street" } });
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Quillgate Street"));
     fireEvent.click(screen.getByRole("button", { name: "Remove pin" }));
     slowSearch.reject(new Error("late typeahead failure"));
     await act(async () => {
@@ -1439,7 +1439,7 @@ describe("LocationSettingsPanel — editable fields", () => {
       venue_entrance_door: "Door 3",
       venue_entrance_gate: "Gate B",
       venue_entrance_portal: "North Portal",
-      venue_phone_number: "+91 80 4252 1000",
+      venue_phone_number: "+44 20 7946 0958",
       venue_place_id: "I4CCAB9B9CD77B6BA",
     });
     renderPanel();
@@ -1450,7 +1450,7 @@ describe("LocationSettingsPanel — editable fields", () => {
     fireEvent.change(screen.getByLabelText("Entrance gate"), { target: { value: "Gate B" } });
     fireEvent.change(screen.getByLabelText("Entrance portal"), { target: { value: "North Portal" } });
     fireEvent.change(screen.getByLabelText("Venue phone number"), {
-      target: { value: "+91 80 4252 1000" },
+      target: { value: "+44 20 7946 0958" },
     });
     fireEvent.change(screen.getByLabelText("Venue Place ID"), {
       target: { value: "I4CCAB9B9CD77B6BA" },
@@ -1464,7 +1464,7 @@ describe("LocationSettingsPanel — editable fields", () => {
         venue_entrance_door: "Door 3",
         venue_entrance_gate: "Gate B",
         venue_entrance_portal: "North Portal",
-        venue_phone_number: "+91 80 4252 1000",
+        venue_phone_number: "+44 20 7946 0958",
         venue_place_id: "I4CCAB9B9CD77B6BA",
       }),
     );

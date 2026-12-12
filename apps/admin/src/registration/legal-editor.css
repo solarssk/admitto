@@ -1,0 +1,205 @@
+/* The visual editor of a legal text: its bar and the writing surface (its toolbar and link field are in components/richtext). */
+
+.legal-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The writing surface looks like the product's own input: the same border, radius and focus ring. */
+.legal-editor-surface {
+  min-height: 16rem;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.legal-editor-surface:hover {
+  border-color: var(--at-gray-400);
+}
+
+.legal-editor-surface:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+.legal-editor-surface .ProseMirror {
+  min-height: 14rem;
+  outline: none;
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* The surface draws the focus ring (:focus-within above). The product's own ring on a focused element would draw a second one
+   inside it, around the text. */
+.legal-editor-surface .ProseMirror:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.legal-editor-surface .ProseMirror[aria-readonly="true"] {
+  color: var(--text-secondary);
+}
+
+/* The elements a legal text can have, set the way the public page sets them (apps/web/src/legal/legal-page.ts). */
+.legal-editor-surface .ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+.legal-editor-surface .ProseMirror > :last-child {
+  margin-bottom: 0;
+}
+
+.legal-editor-surface .ProseMirror p,
+.legal-editor-surface .ProseMirror ul,
+.legal-editor-surface .ProseMirror ol {
+  margin: 0 0 0.75em;
+}
+
+.legal-editor-surface .ProseMirror h2 {
+  margin: 1.5em 0 0.5em;
+  font-size: var(--fs-h2);
+  line-height: var(--lh-snug);
+}
+
+.legal-editor-surface .ProseMirror h3 {
+  margin: 1.25em 0 0.5em;
+  font-size: var(--fs-h3);
+  line-height: var(--lh-snug);
+}
+
+.legal-editor-surface .ProseMirror ul,
+.legal-editor-surface .ProseMirror ol {
+  padding-left: 1.5em;
+}
+
+.legal-editor-surface .ProseMirror li > p {
+  margin: 0;
+}
+
+.legal-editor-surface .ProseMirror li > ul,
+.legal-editor-surface .ProseMirror li > ol {
+  margin: 0.25em 0 0;
+}
+
+/* A table is set the way the public page sets it. The editor shows it at its width and lets a wide one scroll inside itself. */
+.legal-editor-surface .ProseMirror table {
+  display: block;
+  max-width: 100%;
+  margin: 0 0 0.75em;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.legal-editor-surface .ProseMirror th,
+.legal-editor-surface .ProseMirror td {
+  min-width: 6em;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-editor-surface .ProseMirror th {
+  background: var(--surface-sunken);
+  font-weight: 600;
+}
+
+.legal-editor-surface .ProseMirror td > :last-child,
+.legal-editor-surface .ProseMirror th > :last-child {
+  margin-bottom: 0;
+}
+
+.legal-editor-surface .ProseMirror .selectedCell {
+  background: var(--primary-tint);
+}
+
+/* The caret ProseMirror shows where a click cannot put one (before or after a table or a rule at the edge of the text). */
+.legal-editor-surface .ProseMirror-gapcursor {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  margin: 0;
+}
+
+.legal-editor-surface .ProseMirror-gapcursor::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: -2px;
+  width: 20px;
+  border-top: 1px solid var(--text-primary);
+  animation: legal-gapcursor-blink 1.1s steps(2, start) infinite;
+}
+
+.legal-editor-surface .ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}
+
+@keyframes legal-gapcursor-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* A link in the editor is words to edit, not something to click (the editor does not follow it). */
+.legal-editor-surface .ProseMirror a {
+  color: var(--text-link);
+  text-underline-offset: 2px;
+  cursor: text;
+}
+
+/* The bar above the text: the choice between the editor and the HTML source at the left, the formatting buttons beside it. */
+.legal-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  /* As tall with the switch alone (the HTML view) as with the buttons beside it, so changing the view moves nothing. */
+  min-height: 2.5rem;
+}
+
+/* The switch's own bottom margin is for a switch that stands above other content: here it would lift it off the buttons' line. */
+.seg-control.legal-editor-views {
+  margin-bottom: 0;
+}
+
+/* The HTML view is as tall as the writing surface it replaces. */
+.legal-source .communication-code-editor .cm-editor {
+  height: 16rem;
+}
+
+.legal-editor-bar .rt-toolbar {
+  padding-inline-start: var(--space-4);
+  border-inline-start: 1px solid var(--border);
+}
+
+/* On a phone the buttons wrap onto lines of their own: a divider at the start of a line, or beside the switch, would point at nothing, so the groups are told apart by the gap alone (the shared sheet hides the rules). */
+@media (max-width: 640px) {
+  .legal-editor-bar .rt-toolbar {
+    flex: 1 1 100%;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+}
+
+.legal-source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.legal-source__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The autosave line is an <output>, which is inline: it stands on its own line like the hints around it. */
+output.at-hint {
+  display: block;
+}

@@ -76,7 +76,7 @@ describe("friendlyMjmlErrorMessage", () => {
 describe("compileTemplate error path never leaks a real filesystem path", () => {
   it("rejects with a MjmlCompileError whose raw message does not contain this repo's own path", async () => {
     try {
-      await compileTemplate("<mjml><mj-body><mj-section><mj-column><mj-text color=\"not-a-color\">Hi</mj-text></mj-column></mj-section></mj-body></mjml>", "mjml");
+      await compileTemplate("<mjml><mj-body><mj-section><mj-column><mj-text color=\"not-a-color\">Hi</mj-text></mj-column></mj-section></mj-body></mjml>");
       expect.unreachable("expected compileTemplate to reject");
     } catch (err) {
       expect(err).toBeInstanceOf(MjmlCompileError);

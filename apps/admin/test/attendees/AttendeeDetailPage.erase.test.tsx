@@ -193,6 +193,17 @@ describe("AttendeeDetailPage: Erase personal data", () => {
     expect(screen.queryByText("Anna Alpha")).toBeNull();
   });
 
+  it("keeps the erased notice in one stack with the status strip, right under the page header, so the same step is on both of its sides", async () => {
+    mockLoad(erasedDetail());
+    renderPage();
+
+    const heading = await screen.findByRole("heading", { name: /Erased attendee/ });
+    const head = (document.querySelector(".erased-notice") as HTMLElement).parentElement as HTMLElement;
+    expect(head.className).toBe("attendee-detail-head");
+    expect(head.querySelector(".attendee-status-strip")).not.toBeNull();
+    expect(head.previousElementSibling).toBe(heading.closest(".at-pageheader"));
+  });
+
   it("shows nothing of the person at once, while the page still waits for the server's version", async () => {
     eraseAttendee.mockResolvedValueOnce({ erased: 1, already_erased: 0, not_found: 0, wallet_pending: 0, wallet_removed_ids: [] });
     mockLoad(baseDetail({ notes: [{ id: "n-1", body: "Private note" }], notes_total: 1 }));

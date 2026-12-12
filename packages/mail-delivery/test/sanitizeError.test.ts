@@ -194,14 +194,14 @@ describe("sanitizeDeliveryError", () => {
   });
 
   it("fully redacts an email whose domain has multiple labels (subdomains)", () => {
-    const out = sanitizeDeliveryError("Delivery failed for user@smtp.internal.corp.com");
-    expect(out).not.toContain("smtp.internal.corp.com");
+    const out = sanitizeDeliveryError("Delivery failed for user@smtp.internal.example.com");
+    expect(out).not.toContain("smtp.internal.example.com");
     expect(out).not.toContain("user@");
     expect(out).toBe("Delivery failed for [redacted]");
   });
 
   it("redacts an email before trailing provider punctuation", () => {
-    const out = sanitizeDeliveryError("Delivery failed for admin+eu@relay.example.co.uk.");
+    const out = sanitizeDeliveryError("Delivery failed for admin+eu@relay.example.net.");
     expect(out).toBe("Delivery failed for [redacted].");
   });
 

@@ -1,3 +1,11 @@
+/* The bounce notice and the panel under the tab strip are one stack, so the notice keeps the same step from the panel as from the tab
+   strip. As two children of `.screen` (gap 18px) it sat 12px under the tabs and 18px above the panel. */
+.communication-panels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .bounce-banner__link {
   padding: 0;
   border: none;
@@ -31,6 +39,41 @@
   min-width: 0;
 }
 
+/* What stands beside the picker (the time of the last save, or "Default template") fades in when another template is opened,
+   and the pencil changes colour in step with the rest, so a change of template reads as one calm move, not a jump. */
+@keyframes communication-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .communication-editor-swap,
+  .communication-code-bar__text > .at-label,
+  .communication-template-picker__meta,
+  .communication-template-picker > .at-badge {
+    animation: communication-fade-in var(--dur) var(--ease-out);
+  }
+
+  .communication-template-picker__edit {
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      opacity var(--dur-fast) var(--ease-out);
+  }
+}
+
+/* The time of the last save: plain muted text beside the select, not a pill (a pill says "status", and this is not one). */
+.communication-template-picker__meta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
 /* Pushed to the row's trailing edge regardless of how wide the select/badge/meta before it are -
    Delete always sits right next to New template, not drifting with the select's own width. */
 .communication-template-picker__actions {
@@ -41,15 +84,59 @@
   margin-left: auto;
 }
 
-/* Keep the compact toolbar to one row on phones. The last-edited timestamp moves to the pencil
-   tooltip, leaving the selector enough room to show its label without making the card taller. */
+/* On phones the last-edited timestamp moves to the pencil tooltip, and the row stays one row: the select takes what is left
+   and the two buttons shrink to their icons. */
 @media (max-width: 720px) {
-  .communication-template-picker > .at-badge {
+  .communication-template-picker > .at-badge,
+  .communication-template-picker__meta {
     display: none;
   }
 
+  /* One row on a phone too: the select takes what is left, the pencil keeps its size and New template is its icon. */
+  .communication-template-picker {
+    flex-wrap: nowrap;
+  }
+
+  .communication-template-picker__select {
+    flex: 1 1 0;
+  }
+
   .communication-template-picker__actions {
-    gap: var(--space-2);
+    margin-left: 0;
+  }
+
+  /* New template is as wide as the pencil: a square with its icon in the middle, and nothing left over at its right. */
+  .communication-template-picker__actions > :last-child .at-btn,
+  .communication-template-picker__actions > .at-btn:last-child {
+    width: var(--control-h);
+    padding: 0;
+    gap: 0;
+  }
+
+  .communication-template-picker__new-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .communication-code-bar__tip {
+    display: none;
+  }
+}
+
+/* Insert variable keeps its words as long as the row has room for them next to what stands beside it; only a really narrow
+   screen keeps just its icon (a screen reader still has the words). */
+@media (max-width: 400px) {
+  .insert-variable__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -77,6 +164,35 @@
   .communication-templates-split {
     grid-template-columns: 1fr;
   }
+}
+
+/* Side by side (the rule above stacks them from 960px down): the editor gets the larger share. The preview does not
+   stretch to the editor's height: it keeps its own and stays in view while the page scrolls past the editor, so that a
+   long body can be edited with the result next to it. The page keeps the width of every other page (--container-max of
+   the shell): the Wallets tab has the same split, hence the selectors that name this tab. */
+@media (min-width: 961px) {
+  .communication-templates-tab .communication-templates-split {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .communication-templates-tab .communication-templates-preview {
+    position: sticky;
+    top: var(--space-4);
+  }
+}
+
+.communication-templates-tab .communication-templates-preview {
+  height: auto;
+}
+
+.communication-templates-tab .communication-templates-preview .communication-mail-client {
+  flex: none;
+}
+
+.communication-templates-tab .communication-templates-preview .communication-preview-frame {
+  flex: none;
+  height: clamp(480px, calc(100vh - 300px), 820px);
 }
 
 /* Matches --control-h - the same height as the picker's own SearchableSelect trigger and a
@@ -130,6 +246,20 @@
 
 .communication-preview-toolbar__status {
   font-size: var(--fs-xs);
+}
+
+/* The draft has an error, so the preview is the last version that could be drawn: its subject, sender and message are dimmed (the
+   toolbar, which says so, is not), so that it is not taken for what the draft looks like. */
+.communication-templates-preview .communication-mail-client > :not(.communication-mail-client__toolbar) {
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    background-color var(--dur-slow) var(--ease-out),
+    color var(--dur-slow) var(--ease-out),
+    border-color var(--dur-slow) var(--ease-out);
+}
+
+.communication-templates-preview--stale .communication-mail-client > :not(.communication-mail-client__toolbar) {
+  opacity: 0.45;
 }
 
 .communication-send-tab {
@@ -243,7 +373,6 @@
 }
 
 .communication-chip {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -284,25 +413,17 @@
   object-fit: contain;
 }
 
-/* Larger image preview shown above the chip on hover/focus - CSS-only reveal (no JS state).
-   Opens upward: every chip with a sample image (qr_image_url, logo_url, header_image_url,
-   event_map_url) lives at least one row below the placeholder list's own top edge, so there's
-   always room above; unlike a chip in the very first row, which would have nowhere to render it. */
+/* Larger image preview shown next to the chip on hover/focus. ChipPreview draws it in the page body and
+   useFloatingPlacement places it (`position`, `left`, `top` and `transform` are inline): the Insert variable panel scrolls,
+   and a preview inside it was cut off at the top of the panel for a chip in the first row. It stands above the panel. */
 .communication-chip-preview {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-dropdown);
+  z-index: var(--z-tooltip);
   padding: 6px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-card);
   box-shadow: var(--shadow-lg);
-  opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease-out);
 }
 
 .communication-chip-preview img {
@@ -312,33 +433,13 @@
   object-fit: contain;
 }
 
-.communication-chip:hover .communication-chip-preview,
-.communication-chip:focus-visible .communication-chip-preview {
-  opacity: 1;
-  visibility: visible;
-}
-
-/* .at-notice carries no margin of its own (packages/ui) - it normally relies on a flex/grid
-   parent's gap, but here it sits directly between the placeholder chips and the Subject field
-   below, neither of which is a gap container, so it would otherwise touch Subject with zero
-   breathing room. */
-.communication-wallet-notice {
-  margin-bottom: var(--space-3);
-}
-
-.communication-format-hint {
-  margin: 0 0 var(--space-3);
-  font-size: var(--fs-sm);
-}
-
 .communication-body-field {
   margin-top: var(--space-3);
 }
 
 /* Cancels the margin-top above when this field is already a flex-gap sibling inside
    .settings-card-stack (Wallets tab) - otherwise the stack's own gap and this margin stack on
-   top of each other, doubling the space below the intro paragraph. Templates' own body field
-   sits in a plain (non-gapped) fieldset stack, so it still needs and keeps its own margin. */
+   top of each other, doubling the space below the intro paragraph. */
 .settings-card-stack .communication-body-field {
   margin-top: 0;
 }
@@ -387,6 +488,53 @@
   background: var(--surface-card);
 }
 
+/* A body is written at length on the Templates tab, so its editor is as tall as the screen allows (never below 30rem,
+   never above 56rem) instead of the 260px of the other code editors. It can still be dragged. The cap of the shared rule
+   (70vh) would hold it under 30rem on a screen lower than about 690px, so here the cap never goes under that floor. */
+.communication-templates-tab .communication-code-editor .cm-editor {
+  height: clamp(30rem, calc(100vh - 440px), 56rem);
+  max-height: max(70vh, 30rem);
+}
+
+/* The body field in its MJML view: a row above the editor (what this is, and Insert variable), then the editor. In Write the
+   same row belongs to the editor itself (write/mail-write.css), and is as tall, so changing the view moves nothing. */
+.communication-code-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.communication-code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  height: var(--control-h);
+}
+
+/* The hint takes what the button leaves and wraps inside it, so Insert variable stays at the right end of the same row as in
+   Write (it used to fall to a row of its own under the hint when the hint was long). */
+.communication-code-bar__text {
+  display: flex;
+  flex: 1 1 0;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* One line, so the row is as tall in MJML as in Visual and Insert variable does not move when the view is switched. */
+.communication-code-bar__text > .at-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.communication-code-bar__end {
+  flex: none;
+  margin-inline-start: auto;
+}
+
 .communication-code-editor .cm-editor.cm-focused {
   outline: none;
   border-color: var(--border-focus);
@@ -415,6 +563,86 @@
 .communication-code-editor .cm-scroller::-webkit-scrollbar-thumb {
   background: var(--border-strong);
   border-radius: var(--radius-pill);
+}
+
+/* The search panel of CodeMirror (Ctrl+F) in the product's own controls: its default is unstyled browser buttons in monospace. */
+.communication-code-editor .cm-panels {
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  border-color: var(--border);
+  font-family: inherit;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-6) var(--space-2) var(--space-3);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+}
+
+/* The replace row starts on a line of its own. */
+.communication-code-editor .cm-panels .cm-panel.cm-search br {
+  flex-basis: 100%;
+  height: 0;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search .cm-textfield {
+  flex: 1 1 10rem;
+  max-width: 18rem;
+  height: var(--control-h-sm);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search .cm-textfield:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search .cm-button {
+  height: var(--control-h-sm);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  background-image: none;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search .cm-button:hover {
+  background: var(--surface-sunken);
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--text-secondary);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.communication-code-editor .cm-panels .cm-panel.cm-search [name="close"] {
+  top: var(--space-2);
+  right: var(--space-3);
+  background: none;
+  border: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-h3);
+  cursor: pointer;
 }
 
 .communication-code-editor--disabled .cm-editor {
@@ -552,10 +780,6 @@
   background-color: transparent;
 }
 
-.communication-errors {
-  margin-top: var(--space-3);
-}
-
 .communication-errors ul {
   margin: 0;
   padding-left: var(--space-4);
@@ -637,7 +861,8 @@
  * `softenLightBackgrounds` handles that by pre-darkening near-white `background`/`background-color`
  * CSS *before* this filter runs (so the color math happens once, on source text, never touching
  * `<img>`/`<svg>`) instead of by weakening the filter itself. */
-.communication-preview-frame--dark-sim {
+/* Written with the frame's own class too, so that it outranks the frame's resting `filter: invert(0)` that stands further down. */
+.communication-preview-frame.communication-preview-frame--dark-sim {
   filter: invert(1) hue-rotate(180deg);
 }
 
@@ -671,6 +896,13 @@
   border-radius: var(--radius-sm);
   background: #e8eaed;
   box-shadow: 0 0 0 1px #d0d3d6;
+}
+
+/* The width toggle and the light/dark toggle stand together at the end of the bar. */
+.communication-mail-client__toggles {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .communication-mail-client__scheme-toggle-btn {
@@ -776,10 +1008,26 @@
 
 .communication-preview-frame {
   display: block;
+  box-sizing: border-box;
   width: 100%;
+  /* Always centred (it has no effect at the full width): `auto` cannot be eased, so a margin that only the phone width has would jump
+     away when the frame widens again, and the frame would grow out of the left edge instead of out of the middle. */
+  margin-inline: auto;
   min-height: 320px;
   border: none;
+  /* The sides are always there, clear on the wide frame, so that going to a phone's width changes their colour and not the box. */
+  border-inline: 1px solid transparent;
   background: #fff;
+  /* No filter yet: the dark simulation below goes from this one, so that the change between them can be eased. */
+  filter: invert(0) hue-rotate(0deg);
+}
+
+/* The width of a phone (375px, as the mail apps lay a message out on one), centred in the column. The frame gets narrower by a
+   transition of its width, so the switch reads as the mail being folded and not as another mail. */
+.communication-preview-frame--phone {
+  width: 375px;
+  max-width: 100%;
+  border-inline-color: #e8eaed;
 }
 
 /* Same box as the iframe above (so swapping between them causes no layout shift) with a
@@ -790,15 +1038,13 @@
   justify-content: center;
 }
 
-/* Toolbar lives inside the log Card (like attendees-toolbar), not above it - search fills
-   remaining space, Filters + Export sit at the trailing edge. */
+/* Toolbar lives inside the log Card (a padded one), above the boxed table - search fills
+   remaining space, Filters sit at the trailing edge. */
 .communication-toolbar {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-4);
-  min-height: calc(var(--control-h) + 2 * var(--space-4) + 1px);
-  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
 
@@ -876,19 +1122,6 @@
   width: 100%;
 }
 
-.communication-table-wrap {
-  overflow-x: auto;
-}
-
-/* PaginationFooter (.audit-log-footer) carries no horizontal padding of its own - it assumes
-   a padded Card body (its only other two call sites, AuditLogPanel and EventArchivingPanel,
-   both use the default padded Card). This Card is padded={false} so the table can bleed
-   edge-to-edge for horizontal scroll, so the footer needs its own inset here, matching
-   .communication-toolbar's own var(--space-4) compensation above it. */
-.communication-log-footer {
-  padding: 0 var(--space-4) var(--space-4);
-}
-
 .communication-table {
   width: 100%;
 }
@@ -947,7 +1180,7 @@
   text-align: right;
 }
 
-/* Mobile card list (< 768px, same useIsDesktop-driven split as Attendees/Reports). */
+/* Card list (< 1024px, where the boxed table of delivery-log-table.css gives way; the split is useIsDesktop(1024) in DeliveryLogTable.tsx). */
 .communication-cards {
   display: flex;
   flex-direction: column;
@@ -983,11 +1216,11 @@
 
 .communication-card__meta {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-2);
-  margin-top: 4px;
-  font-size: var(--fs-sm);
+  margin-top: var(--space-2);
+  font-size: var(--fs-body);
   color: var(--text-muted);
 }
 
@@ -998,15 +1231,26 @@
    between items, not within one. */
 .communication-card__meta-item {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-start;
+  gap: var(--space-2);
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
 }
 
+/* The status stands beside the name, where it is read first; the menu stays at the end. */
+.communication-card__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .communication-card__meta-item i {
-  font-size: var(--fs-sm);
+  flex: none;
+  /* One text line high, so the icon stays at the first line when the text takes two (the time does). */
+  line-height: var(--lh-normal);
+  font-size: var(--fs-body);
   color: var(--text-muted);
 }
 
@@ -1022,14 +1266,15 @@
   color: var(--text-secondary);
 }
 
-/* The header's shared .at-card__header is nowrap by design - but the Delivery log card's title
-   plus its three actions (Clear filters, Export log, Live/Paused) genuinely don't fit on one
-   line under ~480px. Wrapping to a second line there is the lesser evil vs. clipping a button
-   off-screen (same fix already applied to Settings' Audit log card, staff.css). */
+/* The search and Filters of the toolbar stay on one row on a phone. The title and the three actions of the card header share one row
+   with their icons only (card-actions-icons.css). */
 @media (max-width: 480px) {
-  .communication-delivery-header .at-card__header {
-    flex-wrap: wrap;
-    height: auto;
+  .communication-toolbar {
+    flex-wrap: nowrap;
+  }
+
+  .communication-toolbar__search {
+    min-width: 0;
   }
 }
 
@@ -1068,5 +1313,52 @@
 
   .communication-pageheader .at-pageheader__actions {
     justify-content: flex-start;
+  }
+}
+
+/* The preview's switches (width, light / dark) and what they change ease like the rest of the admin, not snap: the buttons
+   fade between their states, the mail folds to a phone's width, and the scheme crosses over (the colours of the chrome and the
+   dark simulation ease). */
+@media (prefers-reduced-motion: no-preference) {
+  .communication-mail-client__scheme-toggle-btn {
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+
+  .communication-mail-client,
+  .communication-mail-client__toolbar,
+  .communication-mail-client__from,
+  .communication-mail-client__subject,
+  .communication-mail-client__from-name,
+  .communication-mail-client__from-address,
+  .communication-mail-client__to,
+  .communication-mail-client__meta,
+  .communication-mail-client__folder,
+  .communication-mail-client__time {
+    transition:
+      background-color var(--dur-slow) var(--ease-out),
+      color var(--dur-slow) var(--ease-out),
+      border-color var(--dur-slow) var(--ease-out);
+  }
+
+  .communication-preview-frame {
+    transition:
+      width var(--dur-slow) var(--ease-out),
+      border-color var(--dur-slow) var(--ease-out),
+      background-color var(--dur-slow) var(--ease-out),
+      filter var(--dur-slow) var(--ease-out);
+  }
+
+  /* In the Templates tab the rule that dims a stale preview names the frame too and would take its transitions away: the same
+     list, with the dimming, is written again here for the frame, which is where the width of a phone eases. */
+  .communication-templates-preview .communication-mail-client > .communication-preview-frame {
+    transition:
+      opacity var(--dur-fast) var(--ease-out),
+      width var(--dur-slow) var(--ease-out),
+      border-color var(--dur-slow) var(--ease-out),
+      background-color var(--dur-slow) var(--ease-out),
+      filter var(--dur-slow) var(--ease-out);
   }
 }

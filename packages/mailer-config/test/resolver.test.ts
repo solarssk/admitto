@@ -295,7 +295,7 @@ describe("resolveMailConfigForOrg — org-scoped instance settings", () => {
         host: "smtp.org-for-org.example.com",
         port: 587,
         user: "org-for@example.com",
-        fromAddress: "org-for@other.com",
+        fromAddress: "org-for@other.example.net",
         allowedFromDomain: "example.com",
         smtpPassword: "org-for-pass",
       },

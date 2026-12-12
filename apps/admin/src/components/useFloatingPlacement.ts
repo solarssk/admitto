@@ -20,6 +20,8 @@ export interface FloatingPlacementOptions {
   panelRef: RefObject<HTMLElement | null>;
   /** Called when a scroll outside the panel moves the anchor out from under it. */
   onScrollClose: () => void;
+  /** False for a panel that must not outlive the pointer position it was opened for (a hover picture): every ancestor scroll then calls `onScrollClose`, as the anchor on or off the screen. Default true. */
+  followOnScroll?: boolean;
   /** Gap between anchor and panel, in px. Default 4. */
   gap?: number;
   /** "start" puts the panel's left edge under the anchor's left edge (comboboxes, pickers), "end" its
@@ -47,18 +49,37 @@ export interface FloatingPlacementOptions {
   remeasureKey?: unknown;
 }
 
+const CLIPPING_OVERFLOW = new Set(["auto", "scroll", "hidden", "clip"]);
+
+/**
+ * Whether any part of the box shows: inside the visible viewport and inside every ancestor that clips it (a modal's scrolling
+ * body is smaller than the viewport, and a field scrolled out of it is gone although the window still covers its place).
+ */
+function isInVisibleArea(left: number, top: number, width: number, height: number, anchor: Element): boolean {
+  const view = getFixedOverlayViewport();
+  let area = { left: view.left, top: view.top, right: view.right, bottom: view.bottom };
+  for (let el = anchor.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    if (!CLIPPING_OVERFLOW.has(style.overflowX) && !CLIPPING_OVERFLOW.has(style.overflowY)) continue;
+    const box = el.getBoundingClientRect();
+    area = { left: Math.max(area.left, box.left), top: Math.max(area.top, box.top), right: Math.min(area.right, box.right), bottom: Math.min(area.bottom, box.bottom) };
+  }
+  return top + height > area.top && top < area.bottom && left + width > area.left && left < area.right;
+}
+
 /** Places a `position: fixed` panel next to an anchor with Floating UI: offset, flip, shift and size
  * against the visual viewport (`getFixedOverlayViewport`), applied as a `transform`. Spread
  * `panelStyle` on the panel and use `openUpward`/`alignedEnd` for classes.
  *
  * Fixed, not absolute, so a scrolling ancestor (a modal body) neither clips the panel nor grows its
  * scroll height around it. Recomputed on open, on a window/visual viewport resize, and when the
- * panel's own size changes. Closes through `onScrollClose` when an ancestor scrolls. */
+ * panel's own size changes. Follows the anchor when an ancestor scrolls, and closes through `onScrollClose` once the anchor has left the screen. */
 export function useFloatingPlacement({
   open,
   anchorRef,
   panelRef,
   onScrollClose,
+  followOnScroll = true,
   gap = 4,
   align = "start",
   flipAlignment = false,
@@ -193,7 +214,16 @@ export function useFloatingPlacement({
     const detachOverlayLifecycle = attachFixedOverlayLifecycle(
       panel,
       () => void updatePlacement(true),
-      () => onScrollCloseRef.current(),
+      () => {
+        // A scroll that leaves the anchor on screen only carries the panel along with it: closing under a
+        // small nudge of the wheel was the complaint. Once the anchor has scrolled away, the panel goes too.
+        const rect = (getReferenceRectRef.current ?? (() => anchor.getBoundingClientRect()))();
+        const onScreen = isInVisibleArea(rect.left, rect.top, rect.width, rect.height, anchor);
+        // Scrolling changes the room above and below the anchor, so the side is chosen again (unlike a resize of
+        // the panel's own content, which keeps it).
+        if (followOnScroll && onScreen) void updatePlacement(true);
+        else onScrollCloseRef.current();
+      },
     );
 
     // Re-run placement when the panel's own rendered size changes, not just on window resize: a list
@@ -223,6 +253,7 @@ export function useFloatingPlacement({
     minMaxHeight,
     zIndex,
     remeasureKey,
+    followOnScroll,
     anchorRef,
     panelRef,
     widthFloorRef,

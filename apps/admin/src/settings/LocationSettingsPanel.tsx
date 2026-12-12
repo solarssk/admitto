@@ -516,7 +516,7 @@ function LocationSettingsPanelBody({
         title={<HintLabel hint={ADDRESS_CARD_HINT}>Address</HintLabel>}
         actions={
           !isArchived && hasCoordinates ? (
-            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={handleClearLocation}>
+            <Button type="button" variant="ghost" disabled={saving} onClick={handleClearLocation}>
               Remove pin
             </Button>
           ) : undefined
@@ -528,7 +528,6 @@ function LocationSettingsPanelBody({
             <Notice
               variant="warning"
               role="alert"
-              className="location-contact-notice"
               action={
                 isSa && (
                   <Button
@@ -805,7 +804,7 @@ function LocationSettingsPanelBody({
               value={draft.venue_phone_number}
               disabled={disabled}
               maxLength={LOCATION_LIMITS.SHORT_TEXT_MAX_LENGTH}
-              placeholder="e.g. +91 80 4252 1000"
+              placeholder="e.g. +44 20 7946 0958"
               hint="The venue's own public number, not yours."
               onChange={(e) => setDraft((prev) => ({ ...prev, venue_phone_number: e.target.value }))}
             />

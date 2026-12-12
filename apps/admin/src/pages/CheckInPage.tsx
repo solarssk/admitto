@@ -182,23 +182,23 @@ function CheckInStreamBanners({
   streamStatus: StreamStatus;
 }>) {
   return (
-    <>
+    <div className="at-flow at-flow--end">
       {canAct && streamStatus === "auth_error" && (
-        <Notice variant="warning" as="output" className="check-in__offline-banner">
+        <Notice variant="warning" as="output">
           Live updates unavailable. Check access
         </Notice>
       )}
       {canAct && streamStatus === "reconnecting" && (
-        <Notice variant="warning" as="output" className="check-in__offline-banner">
+        <Notice variant="warning" as="output">
           Reconnecting live updates…
         </Notice>
       )}
       {canAct && streamStatus === "rate_limited" && (
-        <Notice variant="warning" as="output" className="check-in__offline-banner">
+        <Notice variant="warning" as="output">
           Live updates paused briefly (too many reconnects) - retrying automatically
         </Notice>
       )}
-    </>
+    </div>
   );
 }
 
@@ -243,7 +243,6 @@ function CheckInOperatorActionsBar({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             icon={<i className={`ti ti-camera${cameraActive ? "-off" : ""}`} aria-hidden="true" />}
             onClick={onToggleCamera}
           >
@@ -252,7 +251,6 @@ function CheckInOperatorActionsBar({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             aria-pressed={scanSoundMuted}
             aria-label={scanSoundMuteLabel(scanSoundMuted)}
             title={scanSoundMuteTitle(scanSoundMuted)}
@@ -263,7 +261,6 @@ function CheckInOperatorActionsBar({
             <Button
               type="button"
               variant="secondary"
-              size="sm"
               aria-pressed={torchOn}
               aria-label={torchOn ? "Turn off torch" : "Turn on torch"}
               title={torchOn ? "Turn off torch" : "Turn on torch"}

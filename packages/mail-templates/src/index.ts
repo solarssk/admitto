@@ -60,11 +60,28 @@ export {
   assertRenderableCompiledHtml,
   findMissingRequiredPlaceholders,
 } from "./validate.js";
+export { NEW_TEMPLATE_SUBJECT, NEW_TEMPLATE_BODY_MJML } from "./newTemplate.js";
 export {
   DEFAULT_SUBJECT_TEMPLATE,
   DEFAULT_BODY_MJML,
   getBuiltinTemplate,
+  getBuiltinTemplateSource,
+  defaultTemplateLabel,
+  UnknownBuiltinTemplateError,
 } from "./defaultTemplate.js";
+export type { BuiltinTemplateSource } from "./defaultTemplate.js";
+export {
+  SYSTEM_TEMPLATE_NAMES,
+  SYSTEM_TEMPLATE_FORBIDDEN_PLACEHOLDERS,
+  isSystemTemplateName,
+  isReservedTemplateName,
+  systemTemplateLabel,
+  disallowedPlaceholdersForTemplate,
+  requiredPlaceholdersForTemplate,
+} from "./systemTemplates.js";
+export type { SystemTemplateName } from "./systemTemplates.js";
+export { resolveEventContactVars } from "./contactVars.js";
+export type { ContactTemplateVars } from "./contactVars.js";
 export {
   DEFAULT_TEMPLATE_NAME,
   resolveTemplate,
@@ -97,7 +114,6 @@ export { buildEventLocationTemplateVars } from "./locationVars.js";
 export type { EventLocationForTemplateVars } from "./locationVars.js";
 export { formatEventDate, resolvePreviewEventTimeZone } from "./formatEventDate.js";
 export type {
-  TemplateFormat,
   TemplateScope,
   TemplateScopeType,
   TemplateSource,

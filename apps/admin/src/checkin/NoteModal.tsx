@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Button, ModalBackdrop } from "@admitto/ui";
+import { DialogHeader } from "../components/DialogHeader.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import "./note-modal.css";
 
@@ -36,12 +37,16 @@ export function NoteModal({ open, onClose, onSubmit }: Readonly<NoteModalProps>)
   };
 
   return (
-    <dialog open className="note-modal" aria-modal="true" aria-label="Add note">
+    <dialog open className="note-modal" aria-modal="true" aria-labelledby="note-modal-title">
       <ModalBackdrop />
       <div ref={panelRef} className="note-modal__panel">
-        <p id="note-modal-hint" className="note-modal__hint">
-          Do not record medical, dietary, or other sensitive personal data.
-        </p>
+        <DialogHeader
+          titleId="note-modal-title"
+          title="Add note"
+          icon={<i className="ti ti-note" />}
+          description="Do not record medical, dietary, or other sensitive personal data."
+          descriptionId="note-modal-hint"
+        />
         <textarea
           id="note-modal-textarea"
           name="note"

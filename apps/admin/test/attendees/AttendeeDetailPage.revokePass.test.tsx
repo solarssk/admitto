@@ -189,6 +189,38 @@ describe("AttendeeDetailPage — Revoke pass / Restore pass (consolidated confir
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
+  it.each([
+    [2, 9, 10, "their companion need 2, and 1 is free"],
+    [3, 8, 10, "their companions need 3, and 2 are free"],
+    [2, 10, 10, "their companion need 2, and 0 are free"],
+  ])(
+    "says places, not people, when the attendee's companions need seats too (%i needed, %i of %i taken)",
+    async (incoming, current, capacity, tail) => {
+      mockLoad(baseDetail({ status: "revoked" }));
+      renderPage();
+      await screen.findByRole("heading", { name: "Anna" });
+
+      const { ApiError } = await import("../../src/api/client.js");
+      updateAttendee.mockRejectedValue(
+        new ApiError(409, "event_full", "event_full", { current, capacity, incoming, projected: current + incoming }),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: /Restore pass/ }));
+      const dialog = screen.getByRole("dialog", { name: "Restore pass?" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Restore" }));
+
+      await waitFor(() => {
+        expect(
+          within(dialog).getByText(
+            `Not enough free places: this attendee and ${tail}. Free a place or increase capacity before restoring this pass.`,
+          ),
+        ).toBeTruthy();
+      });
+      expect(within(dialog).queryByText(/Event is at capacity/)).toBeNull();
+    },
+  );
+
   it("keeps an unmapped 409 pass error in the revoke confirmation dialog", async () => {
     mockLoad(baseDetail());
     renderPage();
@@ -238,6 +270,27 @@ describe("AttendeeDetailPage — Revoke pass / Restore pass (consolidated confir
       expect(screen.getByTestId("at-toast").textContent).toMatch(/Someone else updated this attendee/);
       expect(loadAttendeeDetailData).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("shows the failed reload in the head of the page, with the status strip, when the reload after a stale-write conflict fails", async () => {
+    mockLoad(baseDetail());
+    loadAttendeeDetailData.mockRejectedValueOnce(new Error("offline"));
+    renderPage();
+    await screen.findByRole("heading", { name: "Anna" });
+
+    const { ApiError } = await import("../../src/api/client.js");
+    updateAttendee.mockRejectedValue(new ApiError(409, "stale_write", "stale_write"));
+
+    clickRevokePassMenuItem();
+    const dialog = screen.getByRole("dialog", { name: "Revoke pass?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+    // The Edit modal is closed, so the error is not hidden inside it: it sits in the notices
+    // stack of the page, one step from the header and from the strip below it.
+    const message = await screen.findByText("Failed to reload. Please try again.");
+    const head = message.closest(".attendee-detail-head");
+    expect(head).not.toBeNull();
+    expect(head?.querySelector(".attendee-status-strip")).not.toBeNull();
   });
 
   it("lets a superadmin override the capacity block and retries with force: true", async () => {

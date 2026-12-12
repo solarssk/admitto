@@ -53,7 +53,6 @@ const templatePayload = {
   image_placeholders: [],
   subject_template: "Hello",
   body_template: "<p>Hi</p>",
-  template_format: "html" as const,
 };
 
 /** A single bounced EmailDelivery row - the shared shape every bounce-actions test below starts
@@ -100,6 +99,18 @@ function renderPage() {
   return renderPageAt("evt-1");
 }
 
+/** Opens the actions menu of Guest One's row and returns its item. A click that lands while the log is still settling can
+ * open a menu that is closed again by the next draw, so the click is repeated until the item is there. */
+async function openRowMenu(itemName: string): Promise<HTMLElement> {
+  await waitFor(() => {
+    if (!screen.queryByRole("menuitem", { name: itemName })) {
+      fireEvent.click(screen.getByRole("button", { name: "Actions for Guest One's message" }));
+    }
+    expect(screen.getByRole("menuitem", { name: itemName })).toBeTruthy();
+  });
+  return screen.getByRole("menuitem", { name: itemName });
+}
+
 /** Sets up a single bounced delivery for Guest One, dismisses it via the delivery log's row menu,
  * and waits for the dismiss call to land - the "arrange" both dismiss-outcome tests below start
  * from, before diverging into their own assertions. */
@@ -117,8 +128,7 @@ async function dismissGuestOneBounce() {
   renderPage();
 
   fireEvent.click(await screen.findByRole("button", { name: "View delivery log" }));
-  fireEvent.click(await screen.findByRole("button", { name: "Actions for Guest One's message" }));
-  fireEvent.click(screen.getByRole("menuitem", { name: "Dismiss bounce" }));
+  fireEvent.click(await openRowMenu("Dismiss bounce"));
 
   await waitFor(() => {
     expect(dismissBounce).toHaveBeenCalledWith("evt-1", "att-1");
@@ -157,6 +167,38 @@ describe("CommunicationPage bounce banner", () => {
     expect(banner.classList.contains("at-notice--warning")).toBe(true);
     expect(within(banner).getByText(/3 emails bounced/i)).toBeTruthy();
     expect(within(banner).getByRole("button", { name: "View delivery log" })).toBeTruthy();
+  });
+
+  it("keeps the banner in one stack with the panel of the open tab, below the tab strip", async () => {
+    fetchEventTemplate.mockResolvedValue(templatePayload);
+    fetchEventOverview.mockResolvedValue({
+      email_bounced: 2,
+      email_failed: 0,
+      email_sent: 10,
+      email_queued: 0,
+    });
+    fetchEventDeliveries.mockResolvedValue({ items: [], total: 0 });
+
+    renderPage();
+
+    // As a direct child of the page's `.screen` (gap 18px) the banner sat 12px under the tab strip, which pulls the gap in, and 18px
+    // above the panel. In a stack with a gap of its own it keeps the same step from both (communication.css).
+    const banner = await screen.findByRole("alert");
+    const stack = banner.parentElement!;
+    expect(stack.classList.contains("communication-panels")).toBe(true);
+    expect(stack.parentElement?.classList.contains("screen")).toBe(true);
+    expect(stack.previousElementSibling?.getAttribute("role")).toBe("tablist");
+    const shown = () => [...stack.children].filter((child) => !child.hasAttribute("hidden"));
+    expect(shown()).toHaveLength(2);
+    expect(shown()[0]).toBe(banner);
+    expect(shown()[1]?.querySelector(".communication-send-tab")).not.toBeNull();
+
+    fireEvent.click(within(banner).getByRole("button", { name: "View delivery log" }));
+    await waitFor(() => {
+      expect(shown()[1]?.classList.contains("at-card")).toBe(true);
+    });
+    expect(shown()).toHaveLength(2);
+    expect(shown()[0]).toBe(banner);
   });
 
   it("uses singular wording when exactly one email bounced", async () => {
@@ -321,8 +363,7 @@ describe("CommunicationPage bounce banner", () => {
     renderPage();
     // Open the log via the tab bar - the banner CTA is unavailable while mount overview is pending.
     fireEvent.click(await screen.findByRole("tab", { name: /Delivery log/i }));
-    fireEvent.click(await screen.findByRole("button", { name: "Actions for Guest One's message" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Dismiss bounce" }));
+    fireEvent.click(await openRowMenu("Dismiss bounce"));
 
     await waitFor(() => {
       expect(fetchEventOverview).toHaveBeenCalledTimes(2);
@@ -357,8 +398,7 @@ describe("CommunicationPage bounce banner", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "View delivery log" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Actions for Guest One's message" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Resend" }));
+    fireEvent.click(await openRowMenu("Resend"));
 
     await waitFor(() => {
       expect(resendTicket).toHaveBeenCalledWith("evt-1", "att-1", { templateId: "tpl-reminder" });
@@ -385,8 +425,7 @@ describe("CommunicationPage bounce banner", () => {
 
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "View delivery log" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Actions for Guest One's message" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Resend" }));
+    fireEvent.click(await openRowMenu("Resend"));
 
     await waitFor(() => {
       expect(resendTicket).toHaveBeenCalledWith("evt-1", "att-1", { templateId: undefined });
@@ -445,8 +484,7 @@ describe("CommunicationPage bounce banner", () => {
 
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "View delivery log" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Actions for Guest One's message" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Resend" }));
+    fireEvent.click(await openRowMenu("Resend"));
     expect(await screen.findByText("Resend failed.")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Actions for Guest One's message" }));
@@ -491,8 +529,7 @@ describe("CommunicationPage bounce banner", () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "View delivery log" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Actions for Guest One's message" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Dismiss bounce" }));
+    fireEvent.click(await openRowMenu("Dismiss bounce"));
 
     await waitFor(() => {
       expect(dismissBounce).toHaveBeenCalledTimes(1);

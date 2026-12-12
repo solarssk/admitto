@@ -1,6 +1,6 @@
 # Loading recipes: settings panels, editors and whole pages
 
-Read when you touch a settings panel, a modal editor, Event settings, Communication, Overview, Requirements, the Account page or the event deep link. The shared rules are in [loading.md](loading.md).
+Read when you touch a settings panel, a modal editor, Event settings, Communication, Overview, Requirements, the Account page or the event deep link. The shared rules are in [loading.md](loading.md). The Registration page and the Registration tab of Event settings are in [loading-registration.md](loading-registration.md).
 
 ---
 

@@ -4,11 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { CommunicationPage, recoverLegacyAfterDelete, resolveTestSendTemplateLabel } from "../../src/pages/CommunicationPage.js";
 import { makeEmailPreviewInert } from "../../src/communication/inertEmailPreview.js";
-import { advanceTimers, clickKeepEditing, deferred, getTooltipText, hangUntilAborted, isOff, renderWithToast } from "../test-utils.js";
+import { advanceTimers, deferred, getTooltipText, hangUntilAborted, isOff, renderWithToast } from "../test-utils.js";
 import { TemplateEditorFallback } from "../../src/communication/CommunicationSkeleton.js";
 import { reportApiError } from "../../src/connection/ConnectionStateProvider.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
 import { bodyValue, getBodyView, setBodyValue } from "./codeMirrorTestUtils.js";
+import { variableChip } from "./insertVariableMenu.js";
 
 const {
   fetchEventTemplates,
@@ -83,7 +84,6 @@ const legacyTemplate = {
   image_placeholders: [],
   subject_template: "Hello",
   body_template: "<p>Hi</p>",
-  template_format: "html" as const,
 };
 
 const ticketRow = {
@@ -92,7 +92,6 @@ const ticketRow = {
   label: "Ticket email",
   icon: null,
   description: null,
-  template_format: "html" as const,
   subject_template: "Ticket",
   updated_at: "2026-01-01T00:00:00.000Z",
 };
@@ -103,7 +102,6 @@ const reminderRow = {
   label: "Reminder",
   icon: null,
   description: null,
-  template_format: "mjml" as const,
   subject_template: "Reminder subject",
   updated_at: "2026-01-02T00:00:00.000Z",
 };
@@ -114,7 +112,6 @@ const announcementRow = {
   label: "Announcement",
   icon: null,
   description: null,
-  template_format: "mjml" as const,
   subject_template: "Announcement subject",
   updated_at: "2026-01-03T00:00:00.000Z",
 };
@@ -407,6 +404,43 @@ describe("CommunicationPage templates", () => {
     expect(frame.srcdoc).not.toContain("hue-rotate");
   });
 
+  it("shows the mail at the width of a phone on request, and at the width of the column again after", async () => {
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockResolvedValue({ subject: "Subject", html: "<p>Body</p>" });
+
+    renderPage();
+
+    const frame = await screen.findByTitle<HTMLIFrameElement>("Email preview");
+    expect(frame.className).not.toContain("communication-preview-frame--phone");
+    expect(screen.getByRole("button", { name: "Desktop" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Phone" }).getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(screen.getByRole("button", { name: "Phone" }));
+
+    expect(frame.className).toContain("communication-preview-frame--phone");
+    expect(screen.getByRole("button", { name: "Desktop" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "Phone" }).getAttribute("aria-pressed")).toBe("true");
+    // The width is independent of the light and dark choice.
+    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+    expect(frame.className).toContain("communication-preview-frame--phone");
+
+    fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
+
+    expect(frame.className).not.toContain("communication-preview-frame--phone");
+  });
+
+  it("narrows the placeholder of the preview to the width of a phone too while the preview is still loading", async () => {
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockReturnValue(new Promise(() => {}));
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Phone" }));
+
+    const placeholder = document.querySelector(".communication-preview-frame--loading") as HTMLElement;
+    expect(placeholder.className).toContain("communication-preview-frame--phone");
+  });
+
   it("shows a safe initial-load error when template loading fails outside the API layer", async () => {
     fetchEventTemplates.mockRejectedValueOnce(new Error("network unavailable"));
     fetchEventTemplate.mockResolvedValue(legacyTemplate);
@@ -506,8 +540,8 @@ describe("CommunicationPage templates", () => {
       expect(screen.getByLabelText("Subject")).toBeTruthy();
     });
 
-    const optionalChip = screen.getByRole("button", { name: "{{first_name}}" });
-    const requiredChip = screen.getByRole("button", { name: "{{ticket_url}}" });
+    const optionalChip = variableChip("{{first_name}}");
+    const requiredChip = variableChip("{{ticket_url}}");
     expect(getTooltipText(optionalChip)).toBe("Attendee's first name.");
     expect(getTooltipText(requiredChip)).toBe(
       "Required placeholder · Link to the attendee's own ticket page.",
@@ -519,7 +553,7 @@ describe("CommunicationPage templates", () => {
     fireEvent.change(subjectInput, { target: { value: "New subject" } });
     expect(subjectInput).toHaveProperty("value", "New subject");
 
-    const view = getBodyView("HTML body");
+    const view = getBodyView();
     setBodyValue(view, "<p>New body</p>");
     expect(bodyValue(view)).toBe("<p>New body</p>");
   });
@@ -555,6 +589,36 @@ describe("CommunicationPage templates", () => {
     expect(screen.getByRole("button", { name: "Template, Reminder" })).toBeTruthy();
   });
 
+  it("keeps a registration template out of the Send tab's picker and replaces the send form with a note", async () => {
+    const systemRow = {
+      ...reminderRow,
+      id: "tpl-sys",
+      name: "registration-received",
+      label: "Registration: received",
+      is_system: true,
+    };
+    fetchEventTemplates.mockResolvedValue([ticketRow, systemRow]);
+    fetchEventTemplateById.mockImplementation(async (_eventId: string, id: string) =>
+      id === "tpl-sys"
+        ? { ...systemRow, body_template: "<p>Received</p>", compiled_html_template: "<p>Received</p>" }
+        : { ...ticketRow, body_template: "<p>Ticket</p>", compiled_html_template: "<p>Ticket</p>" },
+    );
+
+    await renderTemplatesTab();
+    await selectTemplate("Registration: received");
+    await waitFor(() => {
+      expect(fetchEventTemplateById).toHaveBeenCalledWith("evt-comm", "tpl-sys");
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /Email/i }));
+    await screen.findByRole("tab", { name: /Email/i, selected: true });
+
+    expect(await screen.findByText(/cannot be sent in bulk/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send email" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Template,/ }));
+    expect(screen.queryByRole("button", { name: "Registration: received" })).toBeNull();
+  });
+
   it("disables Edit with an explanatory tooltip for the virtual ticket entry, enables it for a real template", async () => {
     fetchEventTemplates.mockResolvedValue([reminderRow]);
 
@@ -565,7 +629,7 @@ describe("CommunicationPage templates", () => {
     });
     const editBtn = screen.getByRole("button", { name: "Edit template" }) as HTMLButtonElement;
     expect(editBtn.disabled).toBe(true);
-    expect(getTooltipText(editBtn)).toBe("Save this template once to edit its details.");
+    expect(getTooltipText(editBtn)).toBe("A system email keeps its name, icon and description.");
 
     await selectTemplate("Reminder");
 
@@ -577,15 +641,24 @@ describe("CommunicationPage templates", () => {
     );
   });
 
-  it("disables the nested Delete button with an explanatory tooltip for a real ticket-named template", async () => {
+  it("keeps the name, icon and description of a saved ticket email off limits, with the reason on the pencil", async () => {
     fetchEventTemplates.mockResolvedValue([ticketRow, reminderRow]);
 
     await renderTemplatesTab();
-    fireEvent.click(screen.getByRole("button", { name: "Edit template" }));
-    const editDialog = await screen.findByRole("dialog", { name: "Edit template" });
-    const deleteBtn = within(editDialog).getByRole("button", { name: "Delete" }) as HTMLButtonElement;
-    expect(deleteBtn.disabled).toBe(true);
-    expect(getTooltipText(deleteBtn)).toBe("The default ticket template can't be deleted.");
+
+    const pencil = screen.getByRole("button", { name: "Edit template" });
+    expect(isOff(pencil)).toBe(true);
+    expect(getTooltipText(pencil)).toBe("A system email keeps its name, icon and description.");
+  });
+
+  it("shows a template's description in the picker list, and not under the picker where it would stretch the card", async () => {
+    fetchEventTemplates.mockResolvedValue([ticketRow, { ...reminderRow, description: "Sent 24 hours before the event." }]);
+
+    await renderAndSelect("Reminder", "Reminder subject");
+
+    expect(screen.queryByText("Sent 24 hours before the event.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Reminder/ }));
+    expect(screen.getAllByText("Sent 24 hours before the event.")).toHaveLength(1);
   });
 
   it("pre-fills the edit modal with the active template's current label/icon/description and saves the edit", async () => {
@@ -968,7 +1041,6 @@ describe("CommunicationPage templates", () => {
       id: "tpl-new",
       name: "announcement",
       label: "Announcement",
-      template_format: "mjml",
       subject_template: "Announcement",
       body_template: "<mjml></mjml>",
       updated_at: "2026-01-03T00:00:00.000Z",
@@ -995,7 +1067,6 @@ describe("CommunicationPage templates", () => {
     await waitFor(() => {
       expect(createEventTemplate).toHaveBeenCalledWith("evt-comm", {
         label: "Announcement",
-        template_format: "mjml",
       });
       expect(screen.getByDisplayValue("Announcement")).toBeTruthy();
     });
@@ -1049,7 +1120,7 @@ describe("CommunicationPage templates", () => {
     expect(screen.queryByRole("button", { name: "Preview" })).toBeNull();
     expect(await screen.findByText("Initial subject", {}, { timeout: 2000 })).toBeTruthy();
 
-    setBodyValue(getBodyView("HTML body"), "<p>New body</p>");
+    setBodyValue(getBodyView(), "<p>New body</p>");
 
     expect(await screen.findByText("Updated subject", {}, { timeout: 2000 })).toBeTruthy();
   });
@@ -1064,7 +1135,6 @@ describe("CommunicationPage templates", () => {
       image_placeholders: [],
       subject_template: "Ticket",
       body_template: "<mjml></mjml>",
-      template_format: "mjml" as const,
     });
     previewEventTemplateById.mockRejectedValue(new ApiError(500, "secret_internal"));
 
@@ -1078,7 +1148,7 @@ describe("CommunicationPage templates", () => {
     );
   });
 
-  it("switches formats and renders a successful compiled preview", async () => {
+  it("renders a successful compiled preview", async () => {
     fetchEventTemplates.mockResolvedValue([ticketRow]);
     previewEventTemplateById.mockResolvedValue({
       subject: "Preview subject",
@@ -1090,50 +1160,10 @@ describe("CommunicationPage templates", () => {
       expect(screen.getByDisplayValue("Ticket")).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("radio", { name: "MJML" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Switch format" }));
-    expect(screen.getByLabelText("MJML body")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Switch format" }));
-    expect(screen.getByLabelText("HTML body")).toBeTruthy();
-
     expect(await screen.findByText("Preview subject", {}, { timeout: 2000 })).toBeTruthy();
     expect(screen.getByTitle("Email preview").getAttribute("srcdoc")).toBe(
       makeEmailPreviewInert("<p>Rendered preview</p>"),
     );
-  });
-
-  it("keeps the format unchanged when the switch-format confirmation is cancelled", async () => {
-    fetchEventTemplates.mockResolvedValue([ticketRow]);
-
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByDisplayValue("Ticket")).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByRole("radio", { name: "MJML" }));
-    await clickKeepEditing();
-    expect(screen.getByLabelText("HTML body")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Switch format" })).toBeNull();
-  });
-
-  it("switches format without confirmation when the body is empty", async () => {
-    fetchEventTemplates.mockResolvedValue([ticketRow]);
-    fetchEventTemplateById.mockResolvedValue({
-      ...ticketRow,
-      subject_template: "",
-      body_template: "",
-      compiled_html_template: "",
-    });
-
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByLabelText("Subject")).toBeTruthy();
-    });
-
-    fireEvent.click(screen.getByRole("radio", { name: "MJML" }));
-    expect(screen.getByLabelText("MJML body")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Switch format" })).toBeNull();
   });
 
   it("renders inline validation errors returned by preview", async () => {
@@ -1148,6 +1178,59 @@ describe("CommunicationPage templates", () => {
     expect(
       await screen.findByText("Subject must include {{ticket_url}}", {}, { timeout: 2000 }),
     ).toBeTruthy();
+  });
+
+  it("says the preview is not updated, and dims it, while the draft has an error, and takes that back once the draft draws again", async () => {
+    const { TemplateValidationError } = await import("../../src/api/client.js");
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    // The subject says which draft is asked for: the one called "Broken" cannot be drawn (a required placeholder is gone).
+    previewEventTemplateById.mockImplementation(((_eventId: string, _id: string, payload: { subject_template: string }) =>
+      payload.subject_template === "Broken"
+        ? Promise.reject(new TemplateValidationError(["Missing required placeholder: qr_image_url"]))
+        : Promise.resolve({ subject: `Drawn: ${payload.subject_template}`, html: "<p>Rendered preview</p>" })) as typeof previewEventTemplateById);
+
+    renderPage();
+    expect(await screen.findByText("Drawn: Ticket", {}, { timeout: 2000 })).toBeTruthy();
+    const panel = document.querySelector<HTMLElement>(".communication-templates-preview") as HTMLElement;
+    expect(panel.classList.contains("communication-templates-preview--stale")).toBe(false);
+    expect(screen.queryByText(/Not updated/)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Broken" } });
+
+    expect(await screen.findByText("Missing required placeholder: qr_image_url", {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.getByText(/Not updated, fix the error under the editor/)).toBeTruthy();
+    expect(panel.classList.contains("communication-templates-preview--stale")).toBe(true);
+    // What stays on the screen is the last version that could be drawn.
+    expect(screen.getByText("Drawn: Ticket")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Fixed" } });
+
+    expect(await screen.findByText("Drawn: Fixed", {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.queryByText(/Not updated/)).toBeNull();
+    expect(panel.classList.contains("communication-templates-preview--stale")).toBe(false);
+  });
+
+  it("keeps saying the preview is not updated when a save of the broken draft fails on the network", async () => {
+    const { TemplateValidationError } = await import("../../src/api/client.js");
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockImplementation(((_eventId: string, _id: string, payload: { subject_template: string }) =>
+      payload.subject_template === "Broken"
+        ? Promise.reject(new TemplateValidationError(["Missing required placeholder: qr_image_url"]))
+        : Promise.resolve({ subject: `Drawn: ${payload.subject_template}`, html: "<p>Rendered preview</p>" })) as typeof previewEventTemplateById);
+
+    renderPage();
+    expect(await screen.findByText("Drawn: Ticket", {}, { timeout: 2000 })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Broken" } });
+    expect(await screen.findByText(/Not updated, fix the error under the editor/, {}, { timeout: 2000 })).toBeTruthy();
+
+    // A save clears the error list; when it fails on the network nothing has made the old preview current again.
+    saveEventTemplateById.mockRejectedValueOnce(new Error("network unavailable"));
+    fireEvent.click(screen.getByRole("button", { name: "Save *" }));
+    await waitFor(() => {
+      expect(screen.getByTestId("at-toast").textContent).toMatch(/Save failed/);
+    });
+
+    expect(screen.getByText(/Not updated, fix the error under the editor/)).toBeTruthy();
   });
 
   it("lists multiple preview validation errors as a bullet list", async () => {
@@ -1540,7 +1623,6 @@ describe("CommunicationPage templates", () => {
       id: "tpl-new",
       name: "announcement",
       label: "Announcement",
-      template_format: "mjml",
       subject_template: "Announcement",
       body_template: "<mjml></mjml>",
       updated_at: "2026-01-03T00:00:00.000Z",
@@ -2067,32 +2149,21 @@ describe("CommunicationPage templates", () => {
 
     renderPage();
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "{{qr_image_url}}" })).toBeTruthy();
+      expect(variableChip("{{qr_image_url}}")).toBeTruthy();
     });
 
     expect(screen.getByText("Images")).toBeTruthy();
-    expect(getTooltipText(screen.getByRole("button", { name: "{{sponsor_banner}}" }))).toBe(
+    expect(getTooltipText(variableChip("{{sponsor_banner}}"))).toBe(
       "Custom image asset for this event.",
     );
-    expect(getTooltipText(screen.getByRole("button", { name: "{{mystery_token}}" }))).toBe(
+    expect(getTooltipText(variableChip("{{mystery_token}}"))).toBe(
       "{{mystery_token}}",
     );
-    expect(getTooltipText(screen.getByRole("button", { name: "{{apple_wallet_url}}" }))).toBe(
+    expect(getTooltipText(variableChip("{{apple_wallet_url}}"))).toBe(
       "Link to add the ticket to Apple Wallet.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "{{qr_image_url}}" }));
-    fireEvent.click(screen.getByRole("button", { name: "{{apple_wallet_url}}" }));
-  });
-
-  it("no-ops when the already-selected format radio is clicked again", async () => {
-    fetchEventTemplates.mockResolvedValue([ticketRow]);
-    renderPage();
-    await waitFor(() => {
-      expect(screen.getByLabelText("HTML body")).toBeTruthy();
-    });
-    fireEvent.click(screen.getByRole("radio", { name: "HTML" }));
-    expect(screen.getByLabelText("HTML body")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Switch format" })).toBeNull();
+    fireEvent.click(variableChip("{{qr_image_url}}"));
+    fireEvent.click(variableChip("{{apple_wallet_url}}"));
   });
 
   it("reports the previewed subject on a clean test send and hides it while dirty", async () => {

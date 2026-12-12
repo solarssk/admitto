@@ -1,5 +1,3 @@
-export type TemplateFormat = "mjml" | "html";
-
 export type TemplateScopeType = "organization" | "event";
 
 export interface TemplateScope {
@@ -14,7 +12,6 @@ export type TemplateSource = "event" | "organization" | "builtin";
 export interface ResolvedTemplate {
   subjectTemplate: string;
   compiledHtmlTemplate: string;
-  templateFormat: TemplateFormat;
   source: TemplateSource;
   /** Set when resolved from a MailTemplate row (for EmailDelivery.template_id). */
   templateId?: string;
@@ -46,6 +43,13 @@ export interface TemplateVars {
   download_page_url?: string;
   ticket_type?: string;
   event_hours?: string;
+  /** Signed e-mail confirmation link (registration-confirm only). */
+  confirm_url?: string;
+  /** Who the guest writes to: the first event contact with an e-mail, else the organization's
+   * support contact. See resolveEventContactVars. */
+  contact_name?: string;
+  contact_email?: string;
+  contact_line?: string;
   // Per-event custom image asset tokens (branding asset library, v0.4.13 batch 05) - dynamic
   // {{token}} names decided by the admin at upload time, not known ahead of time like the
   // fields above. See resolveEventImageAssetVars in branding.ts.
@@ -65,12 +69,11 @@ export interface BrandingUrls {
 export interface SetMailTemplateInput {
   subject: string;
   body: string;
-  format: TemplateFormat;
   label?: string;
 }
 
 /** Identity-only fields (name/icon/description) - distinct from SetMailTemplateInput, which is
- * content (subject/body/format) and goes through MJML compilation + placeholder validation.
+ * content (subject/body) and goes through MJML compilation + placeholder validation.
  * `undefined` means "leave unchanged"; `null` (icon/description only) means "clear to default". */
 export interface UpdateMailTemplateMetadataInput {
   label?: string;

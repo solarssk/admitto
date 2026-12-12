@@ -135,8 +135,6 @@ Unfamiliar term below (TOTP, OIDC, …)? Check the [Glossary](docs/wiki/Glossary
 | 🌍 | **Sign-in locations** | Session and login logs show the country for each IP, and the city when the offline dataset resolves one. The lookup runs on your own server, with no external geo API. |
 | 🏠 | **Hosting** | You run it yourself. Roles: Superadmin, Admin, Operator. |
 
-**Coming later:** public self-service registration is not part of Admitto. Intake from MS Forms through `/api/ingest` is planned.
-
 ## Stack
 
 | | Layer | Technologies |
@@ -203,7 +201,7 @@ Self-hosted **Docker Compose** only.
 - Images are published to `ghcr.io/solarssk/admitto` on each `vX.Y.Z` git tag, and mirrored to `docker.io/solarssk/admitto`.
 - Each image is a **multi-arch manifest** (`linux/amd64` + `linux/arm64`). Docker pulls the right one automatically, on a standard x86 VPS or on arm64 hardware such as AWS Graviton, Oracle Cloud's free arm tier, Raspberry Pi-class devices, or Apple Silicon via Docker Desktop.
 - Both platforms pass the same Trivy CRITICAL-vulnerability gate before either is pushed.
-- Compose runs **`app`**, **`migrate`**, and a single **`worker`**. The worker handles the mail drain, import and export, bounce detection, retention, wallet sync, event-wide wallet clean-up, and wallet pass expiry.
+- Compose runs **`app`** (which applies the database migrations before it serves) and a single **`worker`**. The worker handles the mail drain, import and export, bounce detection, retention, wallet sync, event-wide wallet clean-up, and wallet pass expiry.
 
 See [deploy/README.md](deploy/README.md).
 

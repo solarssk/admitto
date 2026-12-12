@@ -6,6 +6,7 @@ import type { SessionListDto } from "../../api/types.js";
 import { useModalFocusTrap } from "../../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../../hooks/useOverscrollBounceGuard.js";
 import "../../attendees/add-attendee-modal.css";
+import { DialogHeader } from "../../components/DialogHeader.js";
 
 export interface DeviceLabelEditModalProps {
   readonly open: boolean;
@@ -45,6 +46,8 @@ export function DeviceLabelEditModal({ open, session, onClose, onSaved }: Readon
 
   if (!open || !session) return null;
 
+  const currentLabel = session.deviceLabel ? ` (currently "${session.deviceLabel}")` : "";
+  const description = `Correct the device label for ${session.userEmail}${currentLabel}.`;
   const trimmed = value.trim();
   const unchanged = trimmed === (session.deviceLabel ?? "");
 
@@ -67,19 +70,18 @@ export function DeviceLabelEditModal({ open, session, onClose, onSaved }: Readon
     <dialog open className="add-attendee-modal" aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel add-attendee-modal__panel--w420">
-      <div ref={scrollRef} className="add-attendee-modal__scroll at-scroll">
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          <i className="ti ti-pencil" aria-hidden="true" /> Edit device label
-        </h2>
+      <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
+        <DialogHeader
+          titleId={titleId}
+          title="Edit device label"
+          icon={<i className="ti ti-pencil" />}
+          description={description}
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}
           </Notice>
         )}
-        <p className="add-attendee-modal__hint">
-          Correct the device label for {session.userEmail}
-          {session.deviceLabel ? ` (currently "${session.deviceLabel}")` : ""}.
-        </p>
         <Input
           label="Device label"
           value={value}

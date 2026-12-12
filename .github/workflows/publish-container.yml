@@ -220,6 +220,19 @@ jobs:
             exit 1
           fi
 
+      # Looks at the exact image of this platform: its unpacked and compressed size go to the job summary, and an image that still carries
+      # GeoIP build leftovers (the 414 MiB of #1852) fails here. Growth past the budget in deploy/image-size-baseline.json is a warning only.
+      - name: Report image size and check for build leftovers
+        env:
+          IMAGE_REF: ${{ steps.candidate.outputs.ref }}
+          PLATFORM: ${{ matrix.platform }}
+          PUBLISH: ${{ needs.prepare.outputs.publish }}
+        run: |
+          set -euo pipefail
+          # A candidate pushed by digest is pulled; a scan-only image was loaded into this runner's Docker by the build step and is not in a registry.
+          if [ "$PUBLISH" = 'true' ]; then docker pull --quiet "$IMAGE_REF" >/dev/null; fi
+          bash scripts/image-size-report.sh
+
       - name: Trivy vulnerability scan (SARIF)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
         with:

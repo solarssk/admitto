@@ -21,14 +21,14 @@ describe("formatCompactAddress", () => {
   it("formats a named POI as Country, City - Name", () => {
     expect(
       formatCompactAddress({
-        name: "Złote Tarasy",
-        street: "Złota",
-        housenumber: "59",
+        name: "Szafirowe Zakątki",
+        street: "Łąkowa",
+        housenumber: "24",
         city: "Warszawa",
         country: "Polska",
-        label: "Złote Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, 00-120, Polska",
+        label: "Szafirowe Zakątki, 24, Łąkowa, Śródmieście, Warszawa, województwo mazowieckie, 00-731, Polska",
       }),
-    ).toBe("Polska, Warszawa - Złote Tarasy");
+    ).toBe("Polska, Warszawa - Szafirowe Zakątki");
   });
 
   it("formats a bare street address as Country, City - Street Number", () => {
@@ -75,14 +75,14 @@ describe("formatDirectionsAddress", () => {
   it("prefers street + locality over the POI name", () => {
     expect(
       formatDirectionsAddress({
-        name: "Sheraton Grand Bangalore Hotel at Brigade Gateway",
-        street: "Dr. Rajkumar Road",
-        housenumber: "26/1",
-        postcode: "560055",
+        name: "Larkspur Suites at Mossgate Court",
+        street: "Dr. Sunil Raman Road",
+        housenumber: "14/2",
+        postcode: "560034",
         city: "Bengaluru",
         country: "India",
       }),
-    ).toBe("Dr. Rajkumar Road 26/1, 560055 Bengaluru, India");
+    ).toBe("Dr. Sunil Raman Road 14/2, 560034 Bengaluru, India");
   });
 
   it("falls back to compact address when there is no street line", () => {
@@ -121,8 +121,8 @@ describe("formatDirectionsAddress", () => {
 
 describe("formatVenueName", () => {
   it("prefers the POI name", () => {
-    expect(formatVenueName({ name: "Złote Tarasy", street: "Złota", housenumber: "59" })).toBe(
-      "Złote Tarasy",
+    expect(formatVenueName({ name: "Szafirowe Zakątki", street: "Łąkowa", housenumber: "24" })).toBe(
+      "Szafirowe Zakątki",
     );
   });
 
