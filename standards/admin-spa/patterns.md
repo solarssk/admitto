@@ -46,3 +46,4 @@ Anything that can be empty (a list, a card with a list, a table) shows `EmptySta
 - A dialog starts with `<DialogHeader>` (`components/DialogHeader.tsx`): an icon in the round blue chip, the title, an optional description and an optional close button. Never write a title, description or icon class of your own.
 - The description is 13px muted text, 4px under the title, on the left edge of the panel with the content below it.
 - The panel has 24px of padding, no border, 16px between the header and the content and 16px before the actions. `dialog-header-css.test.ts` keeps this.
+- Two dialogs keep their own head on purpose: the user edit window (`UserEditModal`, an avatar that will show a public photo, name and email) and the check-in camera (full screen). Do not convert them. A date, time or zone picker is a popover, not a dialog.
