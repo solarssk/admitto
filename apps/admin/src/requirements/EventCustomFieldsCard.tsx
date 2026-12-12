@@ -367,7 +367,8 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
                 fields={fields}
                 event={event}
                 duplicateLabels={duplicateLabels}
-                movable={(siblingBlocks(rows, field.id)?.blocks.length ?? 0) > 1}
+                // The row is on the list, so it has blocks.
+                movable={siblingBlocks(rows, field.id)!.blocks.length > 1}
                 formControls={{
                   // Its own request only: a switch made while a move is on its way waits for the move behind it.
                   switchBusy: form.switching.has(field.id),
