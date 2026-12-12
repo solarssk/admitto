@@ -38,3 +38,9 @@ Anything that can be empty (a list, a card with a list, a table) shows `EmptySta
 - A settings page is a stack of cards in the order of the questions the person asks: what happens, who may, what is asked, how it behaves. One card holds one kind of thing.
 - A technical setting that needs knowledge of DNS, HTTPS or an identity provider goes on a separate tab for the people who set it up, with instructions written for them. A status or checklist is its own tab, not a card between the settings it points at.
 - A change of one control must not move anything else: a line that appears when a setting is dirty has its room reserved (`<Reveal>` slides a block in and out, see [ui-gotchas.md](ui-gotchas.md)) or is shown away from the content below it.
+
+## Dialogs
+
+- A dialog starts with `<DialogHeader>` (`components/DialogHeader.tsx`): an icon in the round blue chip, the title, an optional description and an optional close button. Never write a title, description or icon class of your own.
+- The description is 13px muted text, 4px under the title, on the left edge of the panel with the content below it.
+- The panel has 24px of padding, no border, 16px between the header and the content and 16px before the actions. `dialog-header-css.test.ts` keeps this.

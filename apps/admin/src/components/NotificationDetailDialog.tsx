@@ -3,6 +3,7 @@ import { Button, ModalBackdrop, Notice } from "@admitto/ui";
 import type { NotificationDto } from "../api/types.js";
 import { formatUtcPrimaryTime } from "../utils/event-dates.js";
 import { ActorOrViewerLocalTimeLine } from "./ActorOrViewerLocalTimeLine.js";
+import { DialogHeader } from "./DialogHeader.js";
 import { TimeStack } from "./TimeStack.js";
 import { NOTIFICATION_SEVERITY_ICON } from "./notificationSeverity.js";
 import { useModalFocusTrap } from "./useModalFocusTrap.js";
@@ -41,18 +42,12 @@ export function NotificationDetailDialog({
     <dialog open className="confirm-dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={bodyId}>
       <ModalBackdrop onClose={onClose} />
       <div ref={panelRef} className="confirm-dialog__panel notif-detail__panel">
-        <h3 id={titleId} className="confirm-dialog__title notif-detail__title">
-          <span
-            className={`status-circle status-circle--sm status-circle--${notification.severity}`}
-            aria-hidden="true"
-          >
-            <i
-              className={`ti ${NOTIFICATION_SEVERITY_ICON[notification.severity] ?? "ti-info-circle"}`}
-              aria-hidden="true"
-            />
-          </span>
-          {notification.title}
-        </h3>
+        <DialogHeader
+          headingLevel="h3"
+          titleId={titleId}
+          title={notification.title}
+          icon={<i className={`ti ${NOTIFICATION_SEVERITY_ICON[notification.severity] ?? "ti-info-circle"}`} />}
+        />
         {/* Focusable so a keyboard user can scroll a body long enough to overflow the panel. */}
         <p id={bodyId} className="notif-detail__body" tabIndex={0} /* NOSONAR - keyboard-scrollable region (WCAG 2.1.1), not a control; see comment above (typescript:S6845) */>
           {notification.body}

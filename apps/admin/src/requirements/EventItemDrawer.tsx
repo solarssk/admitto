@@ -1,5 +1,5 @@
 import { useMemo, useRef, useEffect, useState } from "react";
-import { Button, IconButton, Input, ModalBackdrop, Notice, Switch, Tooltip, useToast } from "@admitto/ui";
+import { Button, Input, ModalBackdrop, Notice, Switch, Tooltip, useToast } from "@admitto/ui";
 import {
   ApiError,
   deleteEventItem,
@@ -14,6 +14,7 @@ import { DEFAULT_EVENT_ITEM_ICON, IconPicker, normalizeEventItemIconForForm } fr
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import "./requirements.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 export interface EventItemDrawerProps {
   eventId: string;
@@ -194,18 +195,13 @@ export function EventItemDrawer({
         <ModalBackdrop />
         <div ref={panelRef} className="event-item-modal__panel">
           <div ref={scrollRef} className="event-item-modal__scroll at-scroll">
-            <div className="event-item-modal__header">
-              <div>
-                <h2 id="item-modal-title" className="event-item-modal__title">
-                  <i className={`ti ti-${headerIcon}`} aria-hidden="true" />
-                  {item.label}
-                </h2>
-                <p className="event-item-modal__id">
-                  Internal ID: <code>{item.key}</code>
-                </p>
-              </div>
-              <IconButton label="Close" onClick={onClose} icon={<i className="ti ti-x" />} />
-            </div>
+            <DialogHeader
+              titleId="item-modal-title"
+              title={item.label}
+              icon={<i className={`ti ti-${headerIcon}`} />}
+              description={<>Internal ID: <code>{item.key}</code></>}
+              onClose={onClose}
+            />
             <form id="item-edit-form" className="event-item-modal__body" onSubmit={(e) => void handleSave(e)}>
               {isDefaultItem && (
                 <Notice variant="info">

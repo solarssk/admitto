@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Input, ModalBackdrop, Notice, Tooltip } from "@admitto/ui";
+import { DialogHeader } from "./DialogHeader.js";
 import { useModalFocusTrap } from "./useModalFocusTrap.js";
 import "./confirm-dialog.css";
 
@@ -115,15 +116,14 @@ export function ConfirmDialog({
     >
       <ModalBackdrop onClose={loading ? undefined : onCancel} />
       <div ref={panelRef} className={`confirm-dialog__panel${wide ? " confirm-dialog__panel--wide" : ""}`}>
-        <h3 id={titleId} className="confirm-dialog__title">
-          <span className="confirm-dialog__icon" aria-hidden="true">
-            {icon ?? <i className={DEFAULT_ICONS[confirmVariant]} />}
-          </span>
-          {title}
-        </h3>
-        <p id={descriptionId} className="confirm-dialog__message">
-          {message}
-        </p>
+        <DialogHeader
+          headingLevel="h3"
+          titleId={titleId}
+          title={title}
+          icon={icon ?? <i className={DEFAULT_ICONS[confirmVariant]} />}
+          description={message}
+          descriptionId={descriptionId}
+        />
         {children}
         {errorMessage && (
           // `actionBusy`: when a retry from this dialog ends with the same error still there, the message is mounted

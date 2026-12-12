@@ -6,6 +6,7 @@ import type { SessionListDto } from "../../api/types.js";
 import { useModalFocusTrap } from "../../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../../hooks/useOverscrollBounceGuard.js";
 import "../../attendees/add-attendee-modal.css";
+import { DialogHeader } from "../../components/DialogHeader.js";
 
 export interface DeviceLabelEditModalProps {
   readonly open: boolean;
@@ -68,9 +69,11 @@ export function DeviceLabelEditModal({ open, session, onClose, onSaved }: Readon
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel add-attendee-modal__panel--w420">
       <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          <i className="ti ti-pencil" aria-hidden="true" /> Edit device label
-        </h2>
+        <DialogHeader
+          titleId={titleId}
+          title="Edit device label"
+          icon={<i className="ti ti-pencil" />}
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}

@@ -74,6 +74,7 @@ import { OverviewSkeleton } from "../overview/OverviewSkeleton.js";
 import { PanelLoadError } from "../settings/PanelLoadError.js";
 import { registrationReadiness } from "../registration/registrationReadiness.js";
 import { useRegistrationCounts } from "../registration/useRegistrationCounts.js";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const OVERVIEW_REFRESH_MS = 30_000;
 /** The region the page, its placeholder and its error sit in: where the focus goes when a Retry that held it works. */
@@ -762,11 +763,12 @@ function OverviewModal({
     <dialog open className="overview-modal" aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div ref={panelRef} className="overview-modal__panel">
-        <h2 id={titleId} className="overview-modal__title">
-          <i className={`ti ${iconClass}`} aria-hidden="true" />
-          {title}
-        </h2>
-        <p className="overview-modal__subtitle">{description}</p>
+        <DialogHeader
+          titleId={titleId}
+          title={title}
+          icon={<i className={`ti ${iconClass}`} />}
+          description={description}
+        />
         <div className="overview-modal__body">{children}</div>
         <div className="overview-modal__footer">{footer}</div>
       </div>

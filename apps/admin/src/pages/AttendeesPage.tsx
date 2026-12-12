@@ -94,6 +94,7 @@ import { pluralize } from "../utils/pluralize.js";
 import { guestQuestions } from "../utils/questionRecipient.js";
 import "../attendees/add-attendee-modal.css";
 import "../attendees/attendees.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const DEBOUNCE_MS = 300;
 
@@ -447,9 +448,11 @@ function SendTicketsDialog({
       <ModalBackdrop onClose={busy ? undefined : onClose} />
       <div className="add-attendee-modal__panel" ref={panelRef}>
       <div className="add-attendee-modal__scroll at-flow at-scroll" ref={scrollRef}>
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          Send tickets
-        </h2>
+        <DialogHeader
+          titleId={titleId}
+          title="Send tickets"
+          icon={<i className="ti ti-send" />}
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}
@@ -583,9 +586,11 @@ function CardPickerDialog<T>({
       <ModalBackdrop onClose={busy ? undefined : onClose} />
       <div className="add-attendee-modal__panel" ref={panelRef}>
       <div className="add-attendee-modal__scroll at-flow at-scroll" ref={scrollRef}>
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          {title}
-        </h2>
+        <DialogHeader
+          titleId={titleId}
+          title={title}
+          icon={<i className="ti ti-replace" />}
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}
@@ -712,9 +717,11 @@ function BulkTextFieldDialog({
       <ModalBackdrop />
       <div className="add-attendee-modal__panel add-attendee-modal__panel--w420" ref={panelRef}>
       <div className="add-attendee-modal__scroll at-flow at-scroll" ref={scrollRef}>
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          {title}
-        </h2>
+        <DialogHeader
+          titleId={titleId}
+          title={title}
+          icon={<i className="ti ti-pencil" />}
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}

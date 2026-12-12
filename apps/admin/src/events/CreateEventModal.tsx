@@ -14,6 +14,7 @@ import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import { useTimezoneFromPin } from "../hooks/useTimezoneFromPin.js";
 import { NO_AUTOFILL_PROPS } from "../settings/mailTransportFormParts.js";
 import "../attendees/add-attendee-modal.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 type CreateEventModalProps = {
   open: boolean;
@@ -122,12 +123,12 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel">
       <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          <i className="ti ti-calendar-plus" aria-hidden="true" /> New event
-        </h2>
-        <p className="add-attendee-modal__subtitle">
-          Add a title and date.
-        </p>
+        <DialogHeader
+          titleId={titleId}
+          title="New event"
+          icon={<i className="ti ti-calendar-plus" />}
+          description="Add a title and date."
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}

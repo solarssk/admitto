@@ -30,7 +30,6 @@
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   background: var(--surface-card);
-  border: 1px solid var(--border);
   border-radius: 12px;
   /* Scrolling lives on .add-attendee-modal__scroll below, not here - same reasoning and same
    * split as .identity-modal__panel/__scroll (staff.css): overflow: auto directly on this
@@ -57,7 +56,7 @@
    * the component for the element's own bounce past its edge, which this property alone
    * doesn't suppress in every browser. */
   overscroll-behavior: contain;
-  padding: 20px;
+  padding: var(--space-5);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -102,34 +101,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-
-.add-attendee-modal__title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 12px;
-  font-size: var(--fs-h3);
-}
-
-.add-attendee-modal__title i {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--primary-tint);
-  color: var(--primary);
-  font-size: 1rem;
-}
-
-.add-attendee-modal__subtitle {
-  margin: 0 0 20px;
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  line-height: 1.4;
 }
 
 /* The layout of the fields of an attendee form is attendee-fields-grid.css. Every other dialog that uses this class
@@ -195,11 +166,15 @@
   }
 }
 
-
 .add-attendee-modal__error {
   margin: 0 0 12px;
   color: var(--status-error);
   font-size: 0.875rem;
+}
+
+/* This shell has no gap between its children: the header is followed by the standard 16px. */
+.add-attendee-modal__scroll > .dialog-header {
+  margin-bottom: var(--space-4);
 }
 
 .add-attendee-modal__hint {

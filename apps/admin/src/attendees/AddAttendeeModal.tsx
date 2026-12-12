@@ -22,6 +22,7 @@ import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS, SLOW_NOTICE_MS } from "../utils/
 import { SectionLabel } from "./SectionLabel.js";
 import "./add-attendee-modal.css";
 import "./attendee-fields-grid.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 type AddAttendeeModalProps = {
   eventId: string;
@@ -290,12 +291,12 @@ export function AddAttendeeModal({ eventId, eventTimeZone, open, onClose, onCrea
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel add-attendee-modal__panel--w720">
       <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          <i className="ti ti-user-plus" aria-hidden="true" /> Add attendee
-        </h2>
-        <p className="add-attendee-modal__subtitle">
-          Enter their email, first name, and last name. Everything else is optional.
-        </p>
+        <DialogHeader
+          titleId={titleId}
+          title="Add attendee"
+          icon={<i className="ti ti-user-plus" />}
+          description="Enter their email, first name, and last name. Everything else is optional."
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}

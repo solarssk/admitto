@@ -7,6 +7,7 @@ import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import { IconPicker } from "../requirements/IconPicker.js";
 import { DEFAULT_TEMPLATE_ICON, TEMPLATE_ICONS } from "./templateIcons.js";
 import "../attendees/add-attendee-modal.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 /** Identity-only draft - label/icon/description, never subject/body/format. */
 export interface EditTemplateDraft {
@@ -97,13 +98,12 @@ export function EditTemplateModal({
       <ModalBackdrop />
       <div className="add-attendee-modal__panel" ref={panelRef}>
         <div className="add-attendee-modal__scroll at-flow at-scroll" ref={scrollRef}>
-          <h2 className="add-attendee-modal__title" id={titleId}>
-            Edit template
-          </h2>
-          <p className="add-attendee-modal__hint">
-            Rename this template, give it an icon, and add a short description to tell it apart
-            from the others in the picker. This does not change its subject or body.
-          </p>
+          <DialogHeader
+            titleId={titleId}
+            title="Edit template"
+            icon={<i className="ti ti-pencil" />}
+            description="Rename this template, give it an icon, and add a short description to tell it apart from the others in the picker. This does not change its subject or body."
+          />
           {lastEdited && <p className="add-attendee-modal__hint">Last edited {lastEdited}</p>}
           <div className="add-attendee-modal__fields">
             <Input

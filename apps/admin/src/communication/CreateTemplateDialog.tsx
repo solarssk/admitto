@@ -3,6 +3,7 @@ import { Button, Input, ModalBackdrop } from "@admitto/ui";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import "../attendees/add-attendee-modal.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 /** Props for {@link CreateTemplateDialog}. */
 export interface CreateTemplateDialogProps {
@@ -60,13 +61,12 @@ export function CreateTemplateDialog({
       <ModalBackdrop />
       <div className="add-attendee-modal__panel" ref={panelRef}>
       <div className="add-attendee-modal__scroll at-flow at-scroll" ref={scrollRef}>
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          New template
-        </h2>
-        <p className="add-attendee-modal__hint">
-          Creates a new, blank template for this event. Give it a short label to find it in the
-          picker later. You'll write the subject and body next.
-        </p>
+        <DialogHeader
+          titleId={titleId}
+          title="New template"
+          icon={<i className="ti ti-file-plus" />}
+          description="Creates a new, blank template for this event. Give it a short label to find it in the picker later. You'll write the subject and body next."
+        />
         <Input
           label="Template label"
           value={label}

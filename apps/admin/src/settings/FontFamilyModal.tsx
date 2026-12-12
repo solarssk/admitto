@@ -16,6 +16,7 @@ import { SearchableSelect } from "../components/SearchableSelect.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import "../attendees/add-attendee-modal.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const FONT_FILE_RE = /\.(woff2?|ttf|otf)$/i;
 
@@ -446,13 +447,12 @@ export function FontFamilyModal({ open, onClose, onSaved, initialFamily = null }
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel add-attendee-modal__panel--w640">
       <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          <i className="ti ti-typography" aria-hidden="true" />
-          {initialFamily ? `Edit "${initialFamily.name}"` : "Create font family"}
-        </h2>
-        <p className="add-attendee-modal__subtitle">
-          Upload one or more font files for this family. We guess weight and style from file names.
-        </p>
+        <DialogHeader
+          titleId={titleId}
+          title={initialFamily ? `Edit "${initialFamily.name}"` : "Create font family"}
+          icon={<i className="ti ti-typography" />}
+          description="Upload one or more font files for this family. We guess weight and style from file names."
+        />
         <div className="fontfam-modal-body">
           <Input
             label="Family name"

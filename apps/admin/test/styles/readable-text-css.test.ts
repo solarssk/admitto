@@ -360,10 +360,7 @@ describe("the Requests tab of the Registration page", () => {
     expect(sets(bodyOf(requests, ".registration-requests__mail"), "flex-direction", "column")).toBe(true);
   });
 
-  it("lets the name and the address of the request window wrap, gives a long answer the whole row, and has one column of pairs on a phone", () => {
-    for (const selector of [".request-detail__name, .request-detail__email"]) {
-      expect(sets(bodyOf(requestDetail, selector), "overflow-wrap", "anywhere"), selector).toBe(true);
-    }
+  it("gives a long answer the whole row and has one column of pairs on a phone (the name and the address wrap in the shared dialog header)", () => {
     expect(sets(bodyOf(requestDetail, ".request-detail__wide"), "grid-column", "1 / -1")).toBe(true);
     expect(sets(bodyOf(requestDetail, ".request-detail__grid", "@media (max-width: 520px)"), "grid-template-columns", "minmax\\(0, 1fr\\)")).toBe(true);
   });

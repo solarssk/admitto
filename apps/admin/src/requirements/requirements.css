@@ -138,7 +138,6 @@
 
 .requirements-item-id,
 .requirements-item-id code,
-.event-item-modal__id code,
 .add-item-label-row code.requirements-item-id {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--fs-mono);
@@ -163,17 +162,6 @@
   border: 0;
   font-size: inherit;
   color: inherit;
-}
-
-.event-item-modal__id {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  line-height: var(--lh-normal);
-}
-
-.event-item-modal__id code {
-  font-size: var(--fs-mono);
 }
 
 .requirements-item-actions {
@@ -630,7 +618,6 @@
   min-height: calc(var(--fs-xs) * var(--lh-normal));
 }
 
-
 .contents-row__required {
   display: flex;
   align-items: center;
@@ -681,7 +668,6 @@
    * behind 10 modals") - this is the third copy of that same pattern, not a bespoke one. */
   overflow: hidden;
   background: var(--surface-card);
-  border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
   display: flex;
@@ -707,42 +693,6 @@
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
-}
-
-.event-item-modal__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.event-item-modal__title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 600;
-}
-
-.event-item-modal__title i {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--primary-tint);
-  color: var(--primary);
-  font-size: 1rem;
-}
-
-.event-item-modal__subtitle {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  line-height: var(--lh-normal);
 }
 
 .add-item-label-row {
