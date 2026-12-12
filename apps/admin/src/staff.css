@@ -3755,6 +3755,18 @@ html:not(.icons-ready) .ti {
     align-self: flex-start;
   }
 
+  /* A row with a Switch is not a stack: the text takes the width and the switch stays at the right, at the middle of the text, as on
+     a wide screen (the switch is small, so it needs no line of its own). A row with buttons still stacks. */
+  .settings-row--switch:has(.at-switch) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .settings-row--switch:has(.at-switch) .settings-row__text {
+    flex: 1;
+    min-width: 0;
+  }
+
   /* Theme by surface's two paired controls (colour trigger + font select, each with its own
      min-width) sit inside .settings-row__controls, one level below the column-stack above - that
      alone still leaves them side by side and, on a narrow phone, wider than the card. Stack them

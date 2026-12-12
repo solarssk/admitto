@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Badge, Button, Card, Notice } from "@admitto/ui";
+import { Badge, Card, Notice } from "@admitto/ui";
 import type { RegistrationMode } from "@admitto/db/status";
 import type { RegistrationSettingsDto } from "../api/types.js";
 import {
@@ -12,14 +12,12 @@ import {
   readinessCopy,
   remedyFor,
   splitChecklist,
-  type ChecklistBanner,
   type ChecklistCheck,
   type ReadinessCopy,
   type ReadinessLink,
 } from "./accessReadiness.js";
 import type { AccessMethod } from "./accessSettings.js";
 import { leavesPage, linkTarget } from "./AccessReadinessCard.js";
-import { MODE_ON_START, type RegistrationSwitchState } from "./RegistrationSwitch.js";
 import "./registration-access.css";
 
 /** What the rows need to word themselves besides the check: the access method and its provider, the bot switch and the questions. */
@@ -72,7 +70,10 @@ function RowAction({ check, copy, link, context }: Readonly<{ check: ChecklistCh
       aria-label={`${label}: ${copy.title}`}
       data-step={check.key}
     >
-      {label}
+      <span className="access-check__action-full">{label}</span>
+      <span className="access-check__action-short" aria-hidden="true">
+        Open
+      </span>
     </Link>
   );
 }
@@ -156,25 +157,6 @@ function DoneCard({ checks, count, context }: Readonly<{ checks: readonly Checkl
 }
 
 /** The colour of the progress bar: green when nothing is open, red when registration is on and something is, yellow otherwise. */
-/** The button of the banner: it uses the switch of the page, so it does what the switch in the header does. */
-function BannerAction({ action, reg }: Readonly<{ action: ChecklistBanner["action"]; reg: RegistrationSwitchState }>) {
-  if (action === "turn_on") {
-    return (
-      <Button type="button" size="sm" loading={reg.busy} onClick={() => reg.request(MODE_ON_START)}>
-        Turn registration on
-      </Button>
-    );
-  }
-  if (action === "turn_off") {
-    return (
-      <Button type="button" variant="secondary" size="sm" loading={reg.busy} onClick={() => reg.request(null)}>
-        Turn off
-      </Button>
-    );
-  }
-  return undefined;
-}
-
 function barTone(open: number, mode: RegistrationMode | null): "ok" | "warn" | "error" {
   if (open === 0) return "ok";
   return mode === null ? "warn" : "error";
@@ -190,7 +172,6 @@ export function ReadinessChecklist({
   eventId,
   checks,
   superadmin,
-  reg,
   mode,
   archived,
   method,
@@ -200,8 +181,6 @@ export function ReadinessChecklist({
 }: Readonly<
   RowContext & {
     checks: readonly ChecklistCheck[];
-    /** The switch of the page: the banner turns registration on and off with it. */
-    reg: RegistrationSwitchState;
     mode: RegistrationMode | null;
     archived: boolean;
   }
@@ -220,11 +199,7 @@ export function ReadinessChecklist({
       <Card title="Registration checklist" actions={<Badge variant={tone}>{doneCount} of {total} done</Badge>}>
         <div className="overview-setup">
           <progress className={`overview-setup__bar overview-setup__bar--${tone}`} aria-label="Checklist progress" max={total} value={doneCount} />
-          <Notice
-            variant={banner.variant}
-            role={banner.variant === "error" ? "alert" : undefined}
-            action={<BannerAction action={banner.action} reg={reg} />}
-          >
+          <Notice variant={banner.variant} role={banner.variant === "error" ? "alert" : undefined}>
             {banner.text}
           </Notice>
         </div>

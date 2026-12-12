@@ -480,19 +480,20 @@ export function DeliveryLogTab({
 
   return (
     <Card
-      className="communication-delivery-header"
+      className="communication-delivery-header card-actions-icons"
       title={<HintLabel hint={DELIVERY_LOG_HINT}>Delivery log</HintLabel>}
       actions={
         <>
-          {/* On a phone the three are icons in the row of the title; the words stay for a screen reader. */}
+          {/* On a phone the three keep their icons in the row of the title (card-actions-icons.css). */}
           <Button
             type="button"
             variant="secondary"
             icon={<i className="ti ti-filter-off" aria-hidden="true" />}
+            title="Clear filters"
             aria-disabled={!hasActiveFilters}
             onClick={clearFilters}
           >
-            <span className="communication-log-action">Clear filters</span>
+            Clear filters
           </Button>
           <Button
             type="button"
@@ -500,9 +501,11 @@ export function DeliveryLogTab({
             icon={<i className="ti ti-download" aria-hidden="true" />}
             loading={exporting}
             loadingLabel="Exporting…"
+            title="Export log"
             onClick={() => void handleExport()}
           >
-            <span className="communication-log-action">Export log</span></Button>
+            Export log
+          </Button>
           <LiveToggleButton live={live} onToggle={() => setLive(!live)} compactOnPhone />
         </>
       }

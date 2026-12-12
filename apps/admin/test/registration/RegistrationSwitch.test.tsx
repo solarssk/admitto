@@ -102,17 +102,15 @@ describe("the header of the Registration page: its states", { timeout: 30_000 },
     expect(headerButton(/^More/)).toBeNull();
   });
 
-  it("is Not ready while a check is not met: the main button goes to the Checklist, and turning on is greyed in the menu with the number of steps", async () => {
+  it("is Not ready while a check is not met: the main button goes to the Checklist, and turning on is not offered a second time in the menu", async () => {
     await renderHeader(settings({ readiness: checks("legal_documents", "mail_provider") }));
 
     expect(status()).toBe("Not ready");
     expect(headerButton("Turn registration on")).toBeNull();
     openMenu();
-    expect(menuNames()).toEqual(["Turn registration on", "Copy link"]);
-    expect(isOff(menuItem("Turn registration on"))).toBe(true);
-    expect(getTooltipText(menuItem("Turn registration on"))).toBe("2 steps are open. See the Checklist.");
-    fireEvent.click(menuItem("Turn registration on"));
+    expect(menuNames()).toEqual(["Copy link"]);
     expect(api.saveRegistrationSettings).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: "Escape" });
 
     fireEvent.click(mainButton("See the Checklist"));
     await waitFor(() => expect(screen.getByRole("tab", { name: /^Checklist/ }).getAttribute("aria-selected")).toBe("true"));
@@ -128,7 +126,7 @@ describe("the header of the Registration page: its states", { timeout: 30_000 },
     expect(getTooltipText(mainButton("Turn registration on"))).toBe("1 step is open. See the Checklist.");
     expect(headerButton("See the Checklist")).toBeNull();
     openMenu();
-    expect(menuNames()).toEqual(["Turn registration on", "Copy link"]);
+    expect(menuNames()).toEqual(["Copy link"]);
   });
 
   it("is Open with Copy link as the main button, which copies the link, and a menu with Open the form, Turn registration off and the Checklist", async () => {
@@ -214,10 +212,11 @@ describe("the header of the Registration page: its states", { timeout: 30_000 },
   });
 
   it("gives the archived reason before the open steps on an archived event that is not ready", async () => {
-    await renderHeader(settings({ readiness: checks("legal_documents") }), { withEvent: archivedEvent });
+    api.fetchRegistrationSettings.mockResolvedValue(settings({ readiness: checks("legal_documents") }));
+    renderChecklist({ withEvent: archivedEvent });
+    await checklistLoaded();
 
-    openMenu();
-    expect(getTooltipText(menuItem("Turn registration on"))).toBe("This event is archived. Editing is disabled.");
+    expect(getTooltipText(mainButton("Turn registration on"))).toBe("This event is archived. Editing is disabled.");
   });
 
   it("has the buttons on every tab of the page", async () => {
@@ -474,27 +473,28 @@ describe("the header of the Registration page: turning registration off", { time
 });
 
 describe("the Checklist tab and the header are one state", { timeout: 30_000 }, () => {
-  it("has a primary button Turn registration on in the ready banner, which does what the header button does, and the header follows", async () => {
+  it("turns on from the header, the one place for it, and the banner follows without a button of its own", async () => {
     await renderOnChecklist(settings({ readiness: checks() }));
     expect(banner().textContent).toContain("Ready. Registration can be turned on.");
+    expect(within(banner()).queryByRole("button")).toBeNull();
     api.saveRegistrationSettings.mockResolvedValue(settings({ mode: "approval", readiness: checks() }));
 
-    fireEvent.click(within(banner()).getByRole("button", { name: "Turn registration on" }));
+    fireEvent.click(mainButton("Turn registration on"));
 
     await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { mode: "approval" }));
     await waitFor(() => expect(status()).toBe("Open"));
     expect(banner().textContent).toContain("Registration is open.");
-    expect(within(banner()).getByRole("button", { name: "Turn off" })).toBeTruthy();
-    expect(within(banner()).queryByRole("button", { name: "Turn registration on" })).toBeNull();
+    expect(within(banner()).queryByRole("button")).toBeNull();
     // Nothing was read again for it: the answer of the save is the state.
     expect(api.fetchRegistrationSettings).toHaveBeenCalledTimes(1);
   });
 
-  it("turns off from the banner with the same question, and the header follows", async () => {
+  it("turns off from the menu of the header with the question, and the banner follows", async () => {
     await renderOnChecklist(settings({ mode: "automatic", readiness: checks() }));
     expect(banner().textContent).toContain("Registration is open.");
 
-    fireEvent.click(within(banner()).getByRole("button", { name: "Turn off" }));
+    openMenu();
+    fireEvent.click(menuItem("Turn registration off"));
     const dialog = await screen.findByRole("dialog", { name: "Turn off registration?" });
     api.saveRegistrationSettings.mockResolvedValue(settings({ mode: null, readiness: checks() }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Turn off registration" }));
@@ -512,7 +512,7 @@ describe("the Checklist tab and the header are one state", { timeout: 30_000 }, 
     await waitFor(() => expect(banner().textContent).toContain("Registration is open."));
   });
 
-  it("has the banner without a button while steps are open, and the button is busy while the request runs", async () => {
+  it("has the banner without a button while steps are open, and the button of the header is busy while the request runs", async () => {
     await renderOnChecklist(settings({ readiness: checks("legal_documents") }));
     expect(within(banner()).queryByRole("button")).toBeNull();
     cleanup();
@@ -520,8 +520,8 @@ describe("the Checklist tab and the header are one state", { timeout: 30_000 }, 
     await renderOnChecklist(settings({ readiness: checks() }));
     const answer = deferred<RegistrationSettingsDto>();
     api.saveRegistrationSettings.mockReturnValue(answer.promise);
-    fireEvent.click(within(banner()).getByRole("button", { name: "Turn registration on" }));
-    await waitFor(() => expect(within(banner()).getByRole("button").getAttribute("aria-busy")).toBe("true"));
+    fireEvent.click(mainButton("Turn registration on"));
+    await waitFor(() => expect(mainButton("Turn registration on").getAttribute("aria-busy")).toBe("true"));
     await act(async () => answer.resolve(settings({ mode: "approval", readiness: checks() })));
   });
 

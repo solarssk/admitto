@@ -24,7 +24,7 @@ export function LegalTextsList({ controls, rows, missingNames, limits, onAddCons
   const addButton = (
     <ArchivedGuard event={event} reasonId="legal-add-consent-reason" disabled={consentLimitReached} tooltip={`This event has reached its limit of ${limits.consents} extra consents.`}>
       {(guard) => (
-        <Button variant="secondary" size="sm" icon={<i className="ti ti-plus" aria-hidden="true" />} onClick={onAddConsent} {...guard}>
+        <Button variant="secondary" size="sm" icon={<i className="ti ti-plus" aria-hidden="true" />} title="Add consent" onClick={onAddConsent} {...guard}>
           Add consent
         </Button>
       )}
@@ -34,11 +34,11 @@ export function LegalTextsList({ controls, rows, missingNames, limits, onAddCons
     <div className="legal-cards">
       <Card
         title="Required texts"
-        className="legal-texts-card"
+        className="legal-texts-card card-actions-icons"
         actions={
           <ArchivedGuard event={event} reasonId="legal-copy-reason">
             {(guard) => (
-              <Button variant="secondary" icon={<i className="ti ti-copy" aria-hidden="true" />} onClick={onCopy} {...guard}>
+              <Button variant="secondary" icon={<i className="ti ti-copy" aria-hidden="true" />} title="Copy from another event" onClick={onCopy} {...guard}>
                 Copy from another event
               </Button>
             )}
@@ -53,7 +53,7 @@ export function LegalTextsList({ controls, rows, missingNames, limits, onAddCons
           <LegalTextTable rows={required} showAsked={false} controls={controls} />
         </div>
       </Card>
-      <Card title="Extra consents" className="legal-texts-card" actions={addButton}>
+      <Card title="Extra consents" className="legal-texts-card card-actions-icons" actions={addButton}>
         <div className="legal-card-body">
           <p className="settings-card-intro">Extra checkboxes guests tick on the form, such as photos or a newsletter. Each has its own text, and only a published one can be switched on.</p>
           {consents.length === 0 ? (

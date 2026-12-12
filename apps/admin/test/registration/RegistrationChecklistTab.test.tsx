@@ -230,6 +230,15 @@ describe("RegistrationChecklistTab: the headers and the buttons", () => {
     }
     expect(checklistPanel().querySelectorAll(".overview-check__body a")).toHaveLength(0);
   });
+
+  it("keeps the whole name of the action for a screen reader, with a short word that stands in its place on a phone", async () => {
+    await renderChecklistLoaded(settings({ readiness: checks("legal_documents") }));
+
+    const link = checklistPanel().querySelector<HTMLElement>("li.access-check a")!;
+    expect(link.getAttribute("aria-label")).toMatch(/^Open [A-Za-z ]+: /);
+    expect(link.querySelector(".access-check__action-short")?.textContent).toBe("Open");
+    expect(link.querySelector(".access-check__action-short")?.getAttribute("aria-hidden")).toBe("true");
+  });
 });
 
 describe("RegistrationChecklistTab: a row is its name and one line", () => {
@@ -294,10 +303,10 @@ describe("RegistrationChecklistTab: the banner", () => {
     expect(banner().className).toContain(`at-notice--${variant}`);
   });
 
-  it("has the button to turn registration on when only the address stopped, since the server does not refuse for it, and still lists the address as an open step", async () => {
+  it("is the ready sentence when only the address stopped, since the server does not refuse for it, and still lists the address as an open step", async () => {
     await renderChecklistLoaded(settings({ own_address: STOPPED, readiness: checks() }));
 
-    expect(within(banner()).getByRole("button", { name: "Turn registration on" })).toBeTruthy();
+    expect(banner().textContent).toContain("Registration can be turned on");
     expect(within(card("Waiting for a superadmin")).getByText("Address for guests")).toBeTruthy();
   });
 
@@ -310,13 +319,13 @@ describe("RegistrationChecklistTab: the banner", () => {
     expect(banner().getAttribute("role")).toBeNull();
   });
 
-  it("has the button Turn registration on when everything is ready and registration is off, Turn off when it is on, and none otherwise", async () => {
+  it("has no button in any state: turning registration on or off is the header's, so it is in one place", async () => {
     await renderChecklistLoaded(settings({ readiness: checks() }));
-    expect(within(banner()).getByRole("button", { name: "Turn registration on" })).toBeTruthy();
+    expect(within(banner()).queryByRole("button")).toBeNull();
     cleanup();
 
     await renderChecklistLoaded(settings({ mode: "automatic", readiness: checks() }));
-    expect(within(banner()).getByRole("button", { name: "Turn off" })).toBeTruthy();
+    expect(within(banner()).queryByRole("button")).toBeNull();
     cleanup();
 
     await renderChecklistLoaded(settings({ readiness: checks("legal_documents") }));

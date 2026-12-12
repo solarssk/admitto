@@ -15,6 +15,7 @@ import "@admitto/ui/styles.css";
 import "@admitto/ui/shell.css";
 import "./staff.css";
 import "./components/floating-panel-motion.css";
+import "./components/card-actions-icons.css";
 
 installGlobalErrorReporting();
 polyfillCountryFlagEmojis(undefined, countryFlagFontUrl);

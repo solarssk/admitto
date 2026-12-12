@@ -19,6 +19,8 @@ Read this before you add a setting, a choice or a card to a settings page. It co
 ## Card header actions
 
 - The `actions` slot of `Card` holds at most two buttons, both small and secondary, usually with an icon. The slot sets the size itself, so a call site does not repeat `size="sm"` (`card-actions-standard.test.ts`). Labels stay within about three words, since the header has a fixed height.
+- On a phone (480px and down) the actions of a card that has `className="card-actions-icons"` stay in the row of the title and keep only their icons (`components/card-actions-icons.css`). Each such button carries its words as `title`. A card does not wrap its buttons under the title or stretch them to the card.
+- An action stands in one place. Turning registration on or off is the Registration page header's (the main button and the menu); the Checklist banner and the menu do not offer it a second time.
 - A primary (filled) button is not used in a card header. The primary action of a screen is the page's own Save, or the one button of an empty state.
 - A header holds an action or a summary, not both: a count such as "6 of 9 done" is text in the slot and no button stands beside it.
 - A control that acts on more than one field of the card (the Insert variable menu fills the Subject and the body) is a small button (`size="sm"`) at the right end of the row above the body, the same place in every view of the body. It is not a default-size button, which is out of scale with the toolbar or the hint beside it, and it stays out of the header slot, which holds the switch between the views.

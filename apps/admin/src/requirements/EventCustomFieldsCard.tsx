@@ -13,7 +13,7 @@ import { customFieldTypeIcon, customFieldTypeLabel } from "./customFieldType.js"
 import { disambiguatedLabel, findDuplicateLabels } from "./duplicateLabels.js";
 import { EventCustomFieldModal } from "./EventCustomFieldModal.js";
 import { conditionAnswerLine, conditionLine, deleteBlockedMessage } from "./fieldDependencies.js";
-import { fieldTreeRows } from "./fieldTree.js";
+import { fieldTreeRows, siblingBlocks } from "./fieldTree.js";
 import { useFieldDrag } from "./useFieldDrag.js";
 import { moveKey, useFieldFormControls, type FieldsChange, type MoveDirection } from "./useFieldFormControls.js";
 import "../attendees/attendees.css";
@@ -135,6 +135,7 @@ function CustomFieldRow({
   event,
   duplicateLabels,
   formControls,
+  movable,
   onEdit,
   onDelete,
 }: {
@@ -146,6 +147,8 @@ function CustomFieldRow({
   readonly event: EventDto;
   readonly duplicateLabels: ReadonlySet<string>;
   readonly formControls: RowFormControls;
+  /** Whether the question has a sibling to change places with: a question alone under its parent has nowhere to go, so it has no handle. */
+  readonly movable: boolean;
   readonly onEdit: () => void;
   readonly onDelete: () => void;
 }) {
@@ -158,14 +161,19 @@ function CustomFieldRow({
     <tr data-row-id={field.id}>
       <td>
         <div className="requirements-item-row">
-        <MoveHandle
-          field={field}
-          event={event}
-          name={name}
-          moving={formControls.moving}
-          onMove={formControls.onMove}
-          onDragStart={formControls.onDragStart}
-        />
+        {movable ? (
+          <MoveHandle
+            field={field}
+            event={event}
+            name={name}
+            moving={formControls.moving}
+            onMove={formControls.onMove}
+            onDragStart={formControls.onDragStart}
+          />
+        ) : (
+          // Keeps the place of the handle, so that the names of the questions stand on one line.
+          <span className="requirements-item-handle-gap" aria-hidden="true" />
+        )}
         <div
           className={depth > 0 ? "requirements-item-cell requirements-item-cell--child" : "requirements-item-cell"}
           style={depth > 0 ? ({ "--field-depth": depth } as React.CSSProperties) : undefined}
@@ -359,6 +367,8 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
                 fields={fields}
                 event={event}
                 duplicateLabels={duplicateLabels}
+                // The row is on the list, so it has blocks.
+                movable={siblingBlocks(rows, field.id)!.blocks.length > 1}
                 formControls={{
                   // Its own request only: a switch made while a move is on its way waits for the move behind it.
                   switchBusy: form.switching.has(field.id),
@@ -380,6 +390,7 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
   return (
     <section ref={sectionRef} className="requirements-section item-table requirements-section--registration">
       <Card
+        className="card-actions-icons"
         title={<HintLabel hint={CARD_TEXT.hint}>{CARD_TEXT.title}</HintLabel>}
         actions={
           <>
@@ -389,6 +400,7 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
                   ref={suggestButtonRef}
                   variant="secondary"
                   icon={<i className="ti ti-wand" />}
+                  title="Add suggested questions"
                   {...guard}
                   onClick={() => setSuggestOpen(true)}
                 >
@@ -401,6 +413,7 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
                 <Button
                   variant="secondary"
                   icon={<i className="ti ti-plus" />}
+                  title="Add field"
                   {...guard}
                   onClick={() => setAddOpen(true)}
                 >
