@@ -73,16 +73,13 @@ export function DeviceLabelEditModal({ open, session, onClose, onSaved }: Readon
           titleId={titleId}
           title="Edit device label"
           icon={<i className="ti ti-pencil" />}
+          description={`Correct the device label for ${session.userEmail}${session.deviceLabel ? ` (currently "${session.deviceLabel}")` : ""}.`}
         />
         {error && (
           <Notice variant="error" role="alert">
             {error}
           </Notice>
         )}
-        <p className="add-attendee-modal__hint">
-          Correct the device label for {session.userEmail}
-          {session.deviceLabel ? ` (currently "${session.deviceLabel}")` : ""}.
-        </p>
         <Input
           label="Device label"
           value={value}

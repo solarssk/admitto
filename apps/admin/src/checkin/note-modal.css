@@ -79,3 +79,8 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
+
+/* The panel gap is 12px; the header needs 16px before the textarea. */
+.note-modal__panel > .dialog-header {
+  margin-bottom: var(--space-1);
+}

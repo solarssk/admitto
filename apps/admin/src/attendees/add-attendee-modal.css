@@ -188,7 +188,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: var(--space-4);
 }
 
 .add-attendee-modal__required-hint {
