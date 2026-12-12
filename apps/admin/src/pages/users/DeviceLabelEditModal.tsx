@@ -46,6 +46,8 @@ export function DeviceLabelEditModal({ open, session, onClose, onSaved }: Readon
 
   if (!open || !session) return null;
 
+  const currentLabel = session.deviceLabel ? ` (currently "${session.deviceLabel}")` : "";
+  const description = `Correct the device label for ${session.userEmail}${currentLabel}.`;
   const trimmed = value.trim();
   const unchanged = trimmed === (session.deviceLabel ?? "");
 
@@ -73,7 +75,7 @@ export function DeviceLabelEditModal({ open, session, onClose, onSaved }: Readon
           titleId={titleId}
           title="Edit device label"
           icon={<i className="ti ti-pencil" />}
-          description={`Correct the device label for ${session.userEmail}${session.deviceLabel ? ` (currently "${session.deviceLabel}")` : ""}.`}
+          description={description}
         />
         {error && (
           <Notice variant="error" role="alert">
