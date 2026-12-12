@@ -98,8 +98,8 @@ describe("suggestedRows", () => {
     const own = [field("parking", "Parking space", { type: "boolean" })];
 
     const plateOf = (rows: ReturnType<typeof suggestedRows>) => rows.find((row) => row.key === "parking_plate")!;
-    expect(plateOf(suggestedRows(planSuggestedFields(own), own)).meta).toBe("Text. Shown only when “Parking space” is Yes");
-    expect(plateOf(suggestedRows(planSuggestedFields([]), [])).meta).toBe("Text. Shown only when “Do you need a parking space?” is Yes");
+    expect(plateOf(suggestedRows(planSuggestedFields(own), own)).meta).toBe("Shown only when “Parking space” is Yes");
+    expect(plateOf(suggestedRows(planSuggestedFields([]), [])).meta).toBe("Shown only when “Do you need a parking space?” is Yes");
   });
 
   it("explains a question that cannot be added", () => {

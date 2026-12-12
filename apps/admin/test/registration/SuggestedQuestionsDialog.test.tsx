@@ -86,12 +86,14 @@ describe("SuggestedQuestionsDialog: an event with none of the questions", () => 
   it("says what kind of answer each question takes, and that the registration number waits for a yes to parking", () => {
     renderDialog();
 
-    expect(rowOf("Do you need a parking space?").textContent).toContain("Yes / No");
-    expect(rowOf("Registration number").textContent).toContain("Text. Shown only when “Do you need a parking space?” is Yes");
-    expect(rowOf("How will you get here?").textContent).toContain("Single choice: Car, Train, Plane, Other");
-    expect(rowOf("Arrival (date and time)").textContent).toContain("Date and time");
-    expect(rowOf("Do you need accommodation?").textContent).toContain("Yes / No");
-    expect(rowOf("Do you have any accessibility needs we should know about?").textContent).toContain("Long text");
+    // The kind of answer is an icon with a name (not words under the question), and a plain question has no line of meta at all.
+    expect(rowOf("Do you need a parking space?").querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Yes / No");
+    expect(rowOf("Do you need a parking space?").querySelector(".suggested-questions__meta")).toBeNull();
+    expect(rowOf("Registration number").textContent).toContain("Shown only when “Do you need a parking space?” is Yes");
+    expect(rowOf("How will you get here?").textContent).toContain("Choices: Car, Train, Plane, Other");
+    expect(rowOf("Arrival (date and time)").querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Date and time");
+    expect(rowOf("Do you need accommodation?").querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Yes / No");
+    expect(rowOf("Do you have any accessibility needs we should know about?").querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Long text");
   });
 
   it("warns, under the accessibility question only, that its answers can be health data and are sensitive", () => {

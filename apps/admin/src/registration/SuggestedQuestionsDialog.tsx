@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Badge, Notice, type BadgeVariant } from "@admitto/ui";
+import { Badge, Notice, Tooltip, type BadgeVariant } from "@admitto/ui";
 import { planSuggestedFields } from "@admitto/shared";
 import { addSuggestedEventCustomFields } from "../api/client.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { AddSuggestedFieldsResponse, EventCustomFieldDto } from "../api/types.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import { customFieldTypeIcon } from "../requirements/customFieldType.js";
 import { confirmLabel, dialogMessage, limitMessage, suggestedRows, type SuggestedRowState } from "./suggestedQuestions.js";
 import "./suggested-questions.css";
 
@@ -91,9 +92,14 @@ export function SuggestedQuestionsDialog({ eventId, fields, onClose, onAdded }: 
         <ul className="suggested-questions__list" aria-label="Suggested questions">
           {rows.map((row) => (
             <li key={row.key} className={`suggested-questions__row suggested-questions__row--${row.state}`}>
+              <Tooltip content={row.typeLabel}>
+                <span className="suggested-questions__type" role="img" aria-label={row.typeLabel}>
+                  <i className={`ti ${customFieldTypeIcon(row.type)}`} aria-hidden="true" />
+                </span>
+              </Tooltip>
               <div className="suggested-questions__text">
                 <span className="suggested-questions__title">{row.label}</span>
-                <span className="suggested-questions__meta">{row.meta}</span>
+                {row.meta !== "" && <span className="suggested-questions__meta">{row.meta}</span>}
                 {row.note !== "" && <span className="suggested-questions__note">{row.note}</span>}
                 {row.warning !== "" && (
                   <span className="suggested-questions__note suggested-questions__warning">

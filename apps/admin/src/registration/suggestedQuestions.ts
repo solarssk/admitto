@@ -18,7 +18,10 @@ export interface SuggestedRow {
   /** The question a guest reads. */
   readonly label: string;
   readonly state: SuggestedRowState;
-  /** What kind of answer it takes, and the question it waits for: "Text. Shown only when “Do you need a parking space?” is Yes". */
+  /** The kind of answer it takes: the window shows its icon, and its name is the icon's name. */
+  readonly type: string;
+  readonly typeLabel: string;
+  /** What the icon does not say: the choices of a list, and the question it waits for ("Shown only when “Do you need a parking space?” is Yes"). Empty for a plain question. */
   readonly meta: string;
   /** Why a question that cannot be added is not; empty for the others. */
   readonly note: string;
@@ -51,8 +54,7 @@ function controllerName(key: string, fields: readonly EventCustomFieldDto[]): st
 }
 
 function metaOf(suggested: SuggestedEventField, fields: readonly EventCustomFieldDto[]): string {
-  const kind = customFieldTypeLabel(suggested.type);
-  const parts = [suggested.options ? `${kind}: ${suggested.options.join(", ")}` : kind];
+  const parts = suggested.options ? [`Choices: ${suggested.options.join(", ")}`] : [];
   const condition = suggested.rules?.show_when;
   if (condition) parts.push(`Shown only when ${quoted(controllerName(condition.field, fields))} is ${answerLabel(condition.value)}`);
   return parts.join(". ");
@@ -93,6 +95,8 @@ export function suggestedRows(plan: SuggestedFieldsPlan, fields: readonly EventC
       key: suggested.source_field,
       label: suggested.label,
       state,
+      type: suggested.type,
+      typeLabel: customFieldTypeLabel(suggested.type),
       meta: metaOf(suggested, fields),
       note: state === "blocked" ? blockedNote(suggested, fields) : "",
       warning: warningOf(suggested, state, fields),
