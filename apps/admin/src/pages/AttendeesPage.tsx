@@ -452,13 +452,13 @@ function SendTicketsDialog({
           titleId={titleId}
           title="Send tickets"
           icon={<i className="ti ti-send" />}
+          description="Choose who should receive a ticket email in this batch."
         />
         {error && (
           <Notice variant="error" role="alert">
             {error}
           </Notice>
         )}
-        <p className="mail-field-hint">Choose who should receive a ticket email in this batch.</p>
         <div className="mail-field-row">
           <label className="send-tickets-radio"> {/* NOSONAR — has real accessible text via the nested strong+hint spans below */}
             <input
@@ -590,15 +590,13 @@ function CardPickerDialog<T>({
           titleId={titleId}
           title={title}
           icon={<i className="ti ti-replace" />}
+          description={`Set the ${fieldLabel} for ${selectedCount} selected attendee${selectedCount === 1 ? "" : "s"}.`}
         />
         {error && (
           <Notice variant="error" role="alert">
             {error}
           </Notice>
         )}
-        <p className="mail-field-hint">
-          Set the {fieldLabel} for {selectedCount} selected attendee{selectedCount === 1 ? "" : "s"}.
-        </p>
         <div className="change-type-options">
           {options.map((option) => {
             const key = getKey(option);
@@ -721,15 +719,13 @@ function BulkTextFieldDialog({
           titleId={titleId}
           title={title}
           icon={<i className="ti ti-pencil" />}
+          description={`Set the ${fieldLabel} for ${selectedCount} selected attendee${selectedCount === 1 ? "" : "s"}.`}
         />
         {error && (
           <Notice variant="error" role="alert">
             {error}
           </Notice>
         )}
-        <p className="mail-field-hint">
-          Set the {fieldLabel} for {selectedCount} selected attendee{selectedCount === 1 ? "" : "s"}.
-        </p>
         <Input
           label={inputLabel}
           value={value}
