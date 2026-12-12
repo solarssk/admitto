@@ -79,6 +79,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 
 ### Changed
+- Give every dialog the same header: one icon style, one description style, the same spacing, and no panel border ([#2087](https://github.com/solarssk/admitto/pull/2087))
 - Make the mail Write view smoother: blocks slide into place, block fields sit behind a gear with plain picture names, dropdowns follow a scroll, and the preview gets a phone width ([#2079](https://github.com/solarssk/admitto/pull/2079))
 - Tidy the mail Write view: small toolbar buttons on one row, a switch of the standard size, and no block outline while Insert variable is open ([#2077](https://github.com/solarssk/admitto/pull/2077))
 - Write mail templates in MJML only: the HTML switch is gone and old HTML is kept in `<mj-raw>`; reload an admin tab opened before the upgrade ([#2068](https://github.com/solarssk/admitto/pull/2068))

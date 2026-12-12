@@ -11,7 +11,7 @@ Rules for the staff app in `apps/admin`. [apps/admin/AGENTS.md](../../apps/admin
 | ...on a card list, the delivery log, a record modal, a Reports tab, the Attendees list, the events picker, the attendee page | [loading-lists-and-reports.md](loading-lists-and-reports.md) |
 | ...on the send panels, Add attendee, Import, the setup wizard, the custom field editor, a lookup of options | [loading-flows-and-dialogs.md](loading-flows-and-dialogs.md) |
 | Change what a screen shows, in any state (placeholder, error, empty, loaded) | [readability.md](readability.md) |
-| Add a setting, a choice, a card header button, an empty state, or a card to a settings page | [patterns.md](patterns.md) |
+| Add a setting, a choice, a card header button, an empty state, a dialog header, or a card to a settings page | [patterns.md](patterns.md) |
 | Show a time: a timestamp, a "last updated", a "Today 14:05" | [time-display.md](time-display.md) |
 | Add a component, dropdown, modal, CSS file, font, or an import from a workspace package | [ui-gotchas.md](ui-gotchas.md) |
 | Write the words of an error or a notice | [docs/dev/error-and-notice-copy.md](../../docs/dev/error-and-notice-copy.md) |

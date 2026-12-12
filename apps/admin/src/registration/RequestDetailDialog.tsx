@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Badge, Button, IconButton, ModalBackdrop, Notice, StatusBadge } from "@admitto/ui";
+import { Badge, Button, ModalBackdrop, Notice, StatusBadge } from "@admitto/ui";
 import { fetchRegistration } from "../api/client.js";
 import type { RegistrationCompanionDto, RegistrationDetailDto, RegistrationListItemDto, RegistrationMailDto } from "../api/types.js";
 import { allCustomDataEntries, isLongAnswer } from "../attendees/customData.js";
@@ -21,6 +21,7 @@ import type { BusyDecision } from "./useRegistrationDecisions.js";
 import type { RequestLookups } from "./useRequestLookups.js";
 import "../communication/delivery-modals.css";
 import "./request-detail.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 /** What the window holds once it has read the request: the record, and the names behind its answers. */
 interface Loaded {
@@ -374,17 +375,13 @@ export function RequestDetailDialog({ eventId, event, row, lookups, canReveal = 
       <ModalBackdrop onClose={onClose} />
       <div ref={panelRef} className="delivery-modal__panel delivery-modal__panel--wide">
         <div ref={scrollRef} className="delivery-modal__scroll">
-          <div className="delivery-modal__header">
-            <div className="request-detail__who">
-              <h2 id="request-detail-title" className="delivery-modal__title request-detail__name">
-                {name}
-              </h2>
-              <p className="delivery-modal__subtitle request-detail__email">
-                <BreakableAddress address={row.email} />
-              </p>
-            </div>
-            <IconButton label="Close" onClick={onClose} icon={<i className="ti ti-x" aria-hidden="true" />} />
-          </div>
+          <DialogHeader
+            titleId="request-detail-title"
+            title={name}
+            icon={<i className="ti ti-user" />}
+            description={<BreakableAddress address={row.email} />}
+            onClose={onClose}
+          />
           <div className="delivery-modal__body">
             {view === "loading" && <RequestDetailSkeleton held={!panel.gate.showIndicator} slow={panel.slow} />}
             {view === "error" && (

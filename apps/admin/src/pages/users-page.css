@@ -534,7 +534,6 @@
 .users-modal__panel {
   position: relative;
   background: var(--surface-card);
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
   width: min(520px, 100%);

@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Button, HintLabel, IconButton, ModalBackdrop, Notice, StatusBadge } from "@admitto/ui";
+import { Button, HintLabel, ModalBackdrop, Notice, StatusBadge } from "@admitto/ui";
 import { fetchEventDelivery } from "../api/client.js";
 import type { DeliveryDetailDto, DeliveryDto } from "../api/types.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
@@ -10,6 +10,7 @@ import { describeSmtpBounceCode } from "../utils/smtpBounceCodes.js";
 import { deliveryStatusBadgeKey, formatDeliveryHistoryTime, purposeLabel, rowTimestamp, templateLabel } from "./delivery-format.js";
 import { DeliveryDetailsSkeleton } from "./DeliveryModalSkeleton.js";
 import "./delivery-modals.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const SENT_AT_HINT =
   "Confirmed only when the receiving mail server reports final delivery. Most providers (including SMTP and Microsoft Graph) only confirm that they accepted the message for delivery, so this is usually blank; Accepted at is the reliable timestamp.";
@@ -196,17 +197,13 @@ function DeliveryDetailsModalBody({
       <ModalBackdrop onClose={onClose} />
       <div ref={panelRef} className="delivery-modal__panel delivery-modal__panel--wide">
         <div ref={scrollRef} className="delivery-modal__scroll">
-          <div className="delivery-modal__header">
-            <div>
-              <h2 id="delivery-details-modal-title" className="delivery-modal__title">
-                Delivery details
-              </h2>
-              <p className="delivery-modal__subtitle">
-                {row.attendee_name} · {row.recipient_email ?? "no email on file"}
-              </p>
-            </div>
-            <IconButton label="Close" onClick={onClose} icon={<i className="ti ti-x" aria-hidden="true" />} />
-          </div>
+          <DialogHeader
+            titleId="delivery-details-modal-title"
+            title="Delivery details"
+            icon={<i className="ti ti-mail-check" />}
+            description={`${row.attendee_name} · ${row.recipient_email ?? "no email on file"}`}
+            onClose={onClose}
+          />
           <div className="delivery-modal__body">
             {view === "loading" && <DeliveryDetailsSkeleton held={!panel.gate.showIndicator} slow={panel.slow} />}
             {view === "error" && (

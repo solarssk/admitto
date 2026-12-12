@@ -853,7 +853,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  margin: var(--space-3) 0;
+  margin: 0 0 var(--space-3);
 }
 
 .change-type-option {
@@ -997,12 +997,6 @@
   gap: var(--space-4);
 }
 
-.attendee-resend-modal__title {
-  margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 600;
-}
-
 .attendee-resend-options {
   display: flex;
   flex-direction: column;
@@ -1051,35 +1045,6 @@
   gap: var(--space-4);
 }
 
-.attendee-edit-modal__title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-h3);
-  font-weight: 600;
-}
-
-.attendee-edit-modal__title i {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--primary-tint);
-  color: var(--primary);
-  font-size: 1rem;
-}
-
-.attendee-edit-modal__subtitle {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  line-height: 1.4;
-}
-
 /* The global .at-select rule (apps/admin/src/staff.css) caps native <select>
    elements at max-width: 24rem for filter-style contexts elsewhere in the app.
    Override it here so Ticket type and RSVP status match the other fields' full
@@ -1109,7 +1074,6 @@
 .attendee-readonly dd {
   margin: var(--space-1) 0 0;
 }
-
 
 /* Attendees v2 table */
 /* Capped, not just nowrap: an unbounded nowrap email let the column (and the whole table)

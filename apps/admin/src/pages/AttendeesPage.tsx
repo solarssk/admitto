@@ -94,6 +94,7 @@ import { pluralize } from "../utils/pluralize.js";
 import { guestQuestions } from "../utils/questionRecipient.js";
 import "../attendees/add-attendee-modal.css";
 import "../attendees/attendees.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const DEBOUNCE_MS = 300;
 
@@ -447,15 +448,17 @@ function SendTicketsDialog({
       <ModalBackdrop onClose={busy ? undefined : onClose} />
       <div className="add-attendee-modal__panel" ref={panelRef}>
       <div className="add-attendee-modal__scroll at-flow at-scroll" ref={scrollRef}>
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          Send tickets
-        </h2>
+        <DialogHeader
+          titleId={titleId}
+          title="Send tickets"
+          icon={<i className="ti ti-send" />}
+          description="Choose who should receive a ticket email in this batch."
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}
           </Notice>
         )}
-        <p className="mail-field-hint">Choose who should receive a ticket email in this batch.</p>
         <div className="mail-field-row">
           <label className="send-tickets-radio"> {/* NOSONAR — has real accessible text via the nested strong+hint spans below */}
             <input
@@ -583,17 +586,17 @@ function CardPickerDialog<T>({
       <ModalBackdrop onClose={busy ? undefined : onClose} />
       <div className="add-attendee-modal__panel" ref={panelRef}>
       <div className="add-attendee-modal__scroll at-flow at-scroll" ref={scrollRef}>
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          {title}
-        </h2>
+        <DialogHeader
+          titleId={titleId}
+          title={title}
+          icon={<i className="ti ti-replace" />}
+          description={`Set the ${fieldLabel} for ${selectedCount} selected attendee${selectedCount === 1 ? "" : "s"}.`}
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}
           </Notice>
         )}
-        <p className="mail-field-hint">
-          Set the {fieldLabel} for {selectedCount} selected attendee{selectedCount === 1 ? "" : "s"}.
-        </p>
         <div className="change-type-options">
           {options.map((option) => {
             const key = getKey(option);
@@ -712,17 +715,17 @@ function BulkTextFieldDialog({
       <ModalBackdrop />
       <div className="add-attendee-modal__panel add-attendee-modal__panel--w420" ref={panelRef}>
       <div className="add-attendee-modal__scroll at-flow at-scroll" ref={scrollRef}>
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          {title}
-        </h2>
+        <DialogHeader
+          titleId={titleId}
+          title={title}
+          icon={<i className="ti ti-pencil" />}
+          description={`Set the ${fieldLabel} for ${selectedCount} selected attendee${selectedCount === 1 ? "" : "s"}.`}
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}
           </Notice>
         )}
-        <p className="mail-field-hint">
-          Set the {fieldLabel} for {selectedCount} selected attendee{selectedCount === 1 ? "" : "s"}.
-        </p>
         <Input
           label={inputLabel}
           value={value}

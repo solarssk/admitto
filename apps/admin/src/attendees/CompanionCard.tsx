@@ -12,6 +12,7 @@ import { isLongAnswer, shownCustomFields, type CustomDataFieldDef } from "./cust
 import { useCompanionActions, type CompanionActionsInput } from "./useCompanionActions.js";
 import "./attendees.css";
 import "./attendee-fields-grid.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 export interface CompanionCardProps extends Pick<CompanionActionsInput, "eventId" | "attendeeId" | "onChanged" | "onArchived" | "onOutOfDate"> {
   event: EventDto;
@@ -69,10 +70,12 @@ function CompanionEditDialog({
     <dialog className="attendee-edit-modal" open aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <form ref={panelRef} className="attendee-edit-modal__panel" onSubmit={submit}>
-        <h2 id={titleId} className="attendee-edit-modal__title">
-          <i className="ti ti-users" aria-hidden="true" /> Edit companion
-        </h2>
-        <p className="attendee-edit-modal__subtitle">Correct the name and the answers of the person this guest brings.</p>
+        <DialogHeader
+          titleId={titleId}
+          title="Edit companion"
+          icon={<i className="ti ti-users" />}
+          description="Correct the name and the answers of the person this guest brings."
+        />
         {error && (
           <Notice variant="error" role="alert">
             {error}

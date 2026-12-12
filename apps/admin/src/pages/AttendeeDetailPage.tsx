@@ -141,6 +141,7 @@ import { ACTIVITY_PAGE_SIZE_OPTIONS, useActivityLog } from "../attendees/useActi
 import "../attendees/attendees.css";
 import "../attendees/attendee-fields-grid.css";
 import { TimeText } from "../components/TimeStack.js";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const TAB_IDS = ["overview", "activity", "notes"] as const;
 type TabId = (typeof TAB_IDS)[number];
@@ -3108,12 +3109,12 @@ export function AttendeeDetailPage() {
         <dialog className="attendee-edit-modal" open aria-modal="true" aria-labelledby={editTitleId}>
           <ModalBackdrop />
           <form ref={editPanelRef} className="attendee-edit-modal__panel at-flow" onSubmit={(e) => void handleSave(e)}>
-            <h2 id={editTitleId} className="attendee-edit-modal__title">
-              <i className="ti ti-pencil" aria-hidden="true" /> Edit attendee
-            </h2>
-            <p className="attendee-edit-modal__subtitle">
-              Update this attendee&apos;s profile and ticket details.
-            </p>
+            <DialogHeader
+              titleId={editTitleId}
+              title="Edit attendee"
+              icon={<i className="ti ti-pencil" />}
+              description="Update this attendee's profile and ticket details."
+            />
             {error && (
               <Notice variant="error" role="alert">
                 {error}
@@ -3301,7 +3302,12 @@ export function AttendeeDetailPage() {
         <dialog className="attendee-resend-modal" open aria-modal="true" aria-labelledby={resendTitleId}>
           <ModalBackdrop onClose={() => setResendOpen(false)} />
           <form ref={resendPanelRef} className="attendee-resend-modal__panel" onSubmit={(e) => void handleResend(e)}>
-            <h3 id={resendTitleId} className="attendee-resend-modal__title">Resend ticket</h3>
+            <DialogHeader
+              headingLevel="h3"
+              titleId={resendTitleId}
+              title="Resend ticket"
+              icon={<i className="ti ti-send" />}
+            />
             {resendError && <Notice variant="error" role="alert">{resendError}</Notice>}
             <div className="attendee-resend-options">
               <label>

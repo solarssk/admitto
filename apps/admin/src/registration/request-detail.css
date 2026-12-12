@@ -1,20 +1,7 @@
 /* The window of one request (RequestDetailDialog). It stands on the shell, the title, the sections and the grid of pairs of the delivery
    windows (delivery-modals.css, which the component imports itself, as every component imports the CSS it uses); what is here is what a
-   request adds: a name and an address that wrap, a long answer over the full row, the emails as a list, and a footer with Delete apart
+   request adds: a long answer over the full row, the emails as a list, and a footer with Delete apart
    from the decisions. */
-
-.request-detail__who {
-  min-width: 0;
-}
-
-.request-detail__name,
-.request-detail__email {
-  overflow-wrap: anywhere;
-}
-
-.request-detail__email {
-  font-family: var(--font-mono);
-}
 
 /* A long answer takes the whole row, under its question, instead of a column of half the window. */
 .request-detail__wide {

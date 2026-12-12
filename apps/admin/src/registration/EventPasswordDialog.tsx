@@ -8,6 +8,7 @@ import { redirectToLogin } from "../identity/loginRedirect.js";
 import { NO_AUTOFILL_PROPS } from "../utils/no-autofill.js";
 import "../attendees/add-attendee-modal.css";
 import "./event-password-dialog.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const LENGTH_MESSAGE = `The password needs ${REGISTRATION_PASSWORD_MIN} to ${REGISTRATION_PASSWORD_MAX} characters.`;
 
@@ -94,12 +95,12 @@ export function EventPasswordDialog({
       <ModalBackdrop />
       <div className="add-attendee-modal__panel add-attendee-modal__panel--w560" ref={panelRef}>
         <form className="add-attendee-modal__scroll at-flow at-scroll" onSubmit={(event) => void submit(event)}>
-          <h2 className="add-attendee-modal__title" id={titleId}>
-            {hasPassword ? "Change the event password" : "Set the event password"}
-          </h2>
-          <p className="add-attendee-modal__hint">
-            Guests enter this password before they see the form. You cannot read it again after you save it, so keep a copy to share with them.
-          </p>
+          <DialogHeader
+            titleId={titleId}
+            title={hasPassword ? "Change the event password" : "Set the event password"}
+            icon={<i className="ti ti-lock" />}
+            description="Guests enter this password before they see the form. You cannot read it again after you save it, so keep a copy to share with them."
+          />
           <div className="at-field">
             <label className="at-label" htmlFor={fieldId}>
               Password

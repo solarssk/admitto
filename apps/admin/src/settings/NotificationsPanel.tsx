@@ -43,6 +43,7 @@ import { SettingsPanelSkeleton, type SettingsSkeletonCard } from "./SettingsPane
 import "../requirements/requirements.css";
 import "../components/item-table.css";
 import "./notifications-panel.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const WEBHOOK_CARD_HINT = "Security alerts for admin staff - not attendee-facing email.";
 const WEBHOOK_CARD_INTRO =
@@ -282,15 +283,13 @@ function EditRecipientModal({
       <ModalBackdrop />
       <div ref={panelRef} className="event-item-modal__panel">
         <div className="event-item-modal__scroll at-scroll">
-          <div className="event-item-modal__header">
-            <div>
-              <h2 className="event-item-modal__title" id={titleId}>
-                <i className="ti ti-mail" aria-hidden="true" /> Edit recipient
-              </h2>
-              <p className="event-item-modal__subtitle">Update this recipient's email address or description.</p>
-            </div>
-            <IconButton label="Close" onClick={onCancel} icon={<i className="ti ti-x" aria-hidden="true" />} />
-          </div>
+          <DialogHeader
+            titleId={titleId}
+            title="Edit recipient"
+            icon={<i className="ti ti-mail" />}
+            description="Update this recipient's email address or description."
+            onClose={onCancel}
+          />
           <form
             id={EDIT_RECIPIENT_FORM_ID}
             className="event-item-modal__body"

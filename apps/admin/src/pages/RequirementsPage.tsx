@@ -29,6 +29,7 @@ import { assertPresent } from "../utils/assert-present.js";
 import { guestQuestions } from "../utils/questionRecipient.js";
 import "../components/item-table.css";
 import "../requirements/requirements.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const EVENT_ITEMS_HINT =
   "Once an item has been issued to attendees, you can't disable it until its returns are recorded.";
@@ -162,17 +163,12 @@ function AddItemModal({
       <ModalBackdrop />
       <div ref={addPanelRef} className="event-item-modal__panel">
         <div ref={scrollRef} className="event-item-modal__scroll at-scroll">
-          <div className="event-item-modal__header">
-            <div>
-              <h2 className="event-item-modal__title">
-                <i className="ti ti-package" aria-hidden="true" /> Add item
-              </h2>
-              <p className="event-item-modal__subtitle">
-                A physical item or resource issued or tracked at check-in, for example a gift
-                bag, badge, or headset. You can configure rules after creating it.
-              </p>
-            </div>
-          </div>
+          <DialogHeader
+            titleId="add-item-modal-title"
+            title="Add item"
+            icon={<i className="ti ti-package" />}
+            description="A physical item or resource issued or tracked at check-in, for example a gift bag, badge, or headset. You can configure rules after creating it."
+          />
           <form
             id="add-item-form"
             className="event-item-modal__body"

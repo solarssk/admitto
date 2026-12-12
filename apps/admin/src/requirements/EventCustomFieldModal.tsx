@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { EventCustomFieldType } from "@admitto/shared";
-import { Button, IconButton, ModalBackdrop, Notice, Tooltip, useToast } from "@admitto/ui";
+import { Button, ModalBackdrop, Notice, Tooltip, useToast } from "@admitto/ui";
 import { ApiError, createEventCustomField, updateEventCustomField } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventCustomFieldDto, EventCustomFieldRecipient } from "../api/types.js";
@@ -35,6 +35,7 @@ import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import { droppedOptionsOf, holdersOf } from "./optionRisk.js";
 import { useOptionUsage } from "./useOptionUsage.js";
 import "./requirements.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 export interface EventCustomFieldModalProps {
   eventId: string;
@@ -405,20 +406,17 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
       <ModalBackdrop />
       <div ref={panelRef} className="event-item-modal__panel event-item-modal__panel--wide">
         <div ref={scrollRef} className="event-item-modal__scroll at-scroll">
-          <div className="event-item-modal__header">
-            <div>
-              <h2 id="custom-field-modal-title" className="event-item-modal__title">
-                <i className="ti ti-forms" aria-hidden="true" />
-                {isEdit ? "Edit custom field" : "Add custom field"}
-              </h2>
-              <p className="event-item-modal__subtitle">
-                {isEdit
-                  ? "Update how this field appears to operators."
-                  : "Collect extra attendee details on import and show them to operators during check-in."}
-              </p>
-            </div>
-            <IconButton label="Close" onClick={requestClose} icon={<i className="ti ti-x" />} />
-          </div>
+          <DialogHeader
+            titleId="custom-field-modal-title"
+            title={isEdit ? "Edit custom field" : "Add custom field"}
+            icon={<i className="ti ti-forms" />}
+            description={
+            isEdit
+              ? "Update how this field appears to operators."
+              : "Collect extra attendee details on import and show them to operators during check-in."
+          }
+            onClose={requestClose}
+          />
           <form id="custom-field-form" className="event-item-modal__body" onSubmit={handleFormSubmit}>
             <SectionLabel>Question</SectionLabel>
             <div className="at-field">

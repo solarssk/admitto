@@ -56,7 +56,6 @@ html:not(.icons-ready) .ti {
   }
 }
 
-
 .event-grid--touch {
   grid-template-columns: 1fr;
 }
@@ -3182,7 +3181,6 @@ html:not(.icons-ready) .ti {
   font-size: var(--fs-sm);
 }
 
-
 @media (min-width: 900px) {
   .checkin-surface:not(.checkin-surface--split) {
     max-width: 960px;
@@ -3481,7 +3479,6 @@ html:not(.icons-ready) .ti {
 .identity-modal__panel {
   position: relative;
   background: var(--surface-card);
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   width: min(520px, 100%);
   max-height: min(90vh, 720px);
@@ -3520,38 +3517,6 @@ html:not(.icons-ready) .ti {
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
-}
-
-.identity-editor__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--border);
-  padding-bottom: var(--space-4);
-}
-
-.identity-editor__header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.identity-editor__header-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.identity-editor__title {
-  margin: 0;
-  font-size: var(--fs-h2);
-}
-
-.identity-editor__subtitle {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
 }
 
 .identity-editor {
@@ -6633,7 +6598,6 @@ output.mail-field-hint {
   max-width: none;
 }
 
-
 .system-log-panel__console {
   /* Scales with the viewport instead of a fixed 22rem - stayed a fixed size regardless of
      screen height, leaving a lot of empty space below on a tall monitor and feeling cramped
@@ -6805,7 +6769,6 @@ output.mail-field-hint {
   display: flex;
   gap: var(--space-2);
 }
-
 
 /* Event archiving panel */
 .archiving-status {
@@ -8005,35 +7968,6 @@ output.mail-field-hint {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-.overview-modal__title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 600;
-}
-
-.overview-modal__title i {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--primary-tint);
-  color: var(--primary);
-  font-size: 1rem;
-}
-
-.overview-modal__subtitle {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  line-height: 1.4;
 }
 
 .overview-modal__body {
