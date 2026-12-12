@@ -402,6 +402,13 @@ describe("the Registration page's suggested questions: the card header, the wind
     expect(read("apps/admin/src/requirements/EventCustomFieldsCard.tsx")).toContain('className="card-actions-icons"');
   });
 
+  it("keeps the switch of a settings row at the right on a phone, not under the text", () => {
+    const media = "@media (max-width: 640px)";
+    const row = bodyOf(staff, ".settings-row--switch:has(.at-switch)", media);
+    expect(sets(row, "flex-direction", "row")).toBe(true);
+    expect(sets(bodyOf(staff, ".settings-row--switch:has(.at-switch) .settings-row__text", media), "min-width", "0")).toBe(true);
+  });
+
   it("makes each question two lines on a phone (the name over the whole width, then the switch and the two buttons), so the name is never a few letters", () => {
     const media = "@container (max-width: 439px)";
     const row = bodyOf(requirements, ".requirements-section--registration .table tbody tr", media);

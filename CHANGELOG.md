@@ -144,6 +144,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Offer Turn registration on or off once, in the page header, and on a phone keep card header buttons in one row with icons only and the Checklist buttons at the right ([#2085](https://github.com/solarssk/admitto/pull/2085))
 - Show each question of the Fields list on two lines on a phone, so that its name stays readable ([#2085](https://github.com/solarssk/admitto/pull/2085))
 - Hide the drag handle of a question that has no other question to change places with ([#2085](https://github.com/solarssk/admitto/pull/2085))
+- Keep the on/off switch of a settings row at the right of its text on a phone ([#2085](https://github.com/solarssk/admitto/pull/2085))
 - Keep the bounce warning on Communication the same distance from the tabs above it and the panel below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Give a notice on an attendee's page the same space above and below it ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Put the Insert variable button at the right end of the row above the template body, at the standard small size ([#2071](https://github.com/solarssk/admitto/pull/2071), [#2075](https://github.com/solarssk/admitto/pull/2075))
