@@ -423,7 +423,9 @@ describe("the Registration page's suggested questions: the card header, the wind
   });
 
   it("puts the badge of a question under its words on a phone, as wide as its own words and not as a bar across the row", () => {
-    expect(sets(bodyOf(suggested, ".suggested-questions__row", "@media (max-width: 480px)"), "grid-template-columns", String.raw`minmax\(0, 1fr\)`)).toBe(true);
+    expect(sets(bodyOf(suggested, ".suggested-questions__row", "@media (max-width: 480px)"), "grid-template-columns", String.raw`auto minmax\(0, 1fr\)`)).toBe(true);
+    // Under the words, not under the icon: in the second column.
+    expect(sets(bodyOf(suggested, ".suggested-questions__row .at-badge", "@media (max-width: 480px)"), "grid-column", "2")).toBe(true);
     expect(sets(bodyOf(suggested, ".suggested-questions__row .at-badge", "@media (max-width: 480px)"), "justify-self", "start")).toBe(true);
   });
 
