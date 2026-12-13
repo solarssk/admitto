@@ -506,7 +506,7 @@ export function DeliveryLogTab({
           >
             Export log
           </Button>
-          <LiveToggleButton live={live} onToggle={() => setLive(!live)} compactOnPhone />
+          <LiveToggleButton live={live} onToggle={() => setLive(!live)} />
         </>
       }
     >

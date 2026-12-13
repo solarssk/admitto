@@ -74,6 +74,7 @@ import { OverviewSkeleton } from "../overview/OverviewSkeleton.js";
 import { PanelLoadError } from "../settings/PanelLoadError.js";
 import { registrationReadiness } from "../registration/registrationReadiness.js";
 import { useRegistrationCounts } from "../registration/useRegistrationCounts.js";
+import { LiveIndicator } from "../components/LiveToggleButton.js";
 import { DialogHeader } from "../components/DialogHeader.js";
 
 const OVERVIEW_REFRESH_MS = 30_000;
@@ -117,17 +118,6 @@ function formatRelativeTime(iso: string | null): string {
 }
 
 /** "13:00" -> "13:00–14:00" for the check-in progress card's busiest-hour glance stat. */
-/** Decorative live signal in card headers. Active look (not a disabled button) with a
- * breathing dot; Overview/Reports have no pause toggle. */
-function LiveStatusIndicator() {
-  return (
-    <output className="overview-live-indicator" aria-label="Live">
-      <span className="overview-live-indicator__dot" aria-hidden="true" />
-      <span>Live</span>
-    </output>
-  );
-}
-
 function formatBusiestHourRange(hour: string): string {
   const [hh, mm = "00"] = hour.split(":");
   const h = Number(hh);
@@ -643,7 +633,7 @@ function RecentActivityCard({
           {/* Decorative success Live button (role=status), matching Org Settings Logs —
            * a static design element, not gated on the SSE handshake, but not shown for an
            * archived event, which has no live feed. */}
-          {!archived && <LiveStatusIndicator />}
+          {!archived && <LiveIndicator />}
         </>
       }
     >

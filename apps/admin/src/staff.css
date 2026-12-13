@@ -7487,32 +7487,7 @@ output.mail-field-hint {
 }
 
 /* Recent activity */
-/* Decorative live indicator — solid success chip with a breathing white dot (not a disabled button). */
-.overview-live-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--control-h-sm);
-  padding: 0 10px;
-  border: none;
-  border-radius: var(--radius);
-  background: var(--status-ok-fg);
-  color: #fff;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1;
-  user-select: none;
-  pointer-events: none;
-}
-
-.overview-live-indicator__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #fff;
-  flex: none;
-}
-
+/* The breathing of the status dot in the top bar (.sys-status__dot, above). The Live chip has its own (live-toggle-button.css). */
 @keyframes overview-live-pulse {
   0%,
   100% {
@@ -7520,15 +7495,6 @@ output.mail-field-hint {
   }
   50% {
     opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* Keep the existing Badge pulse until Overview/Reports switch to .overview-live-indicator
-   * (stacked follow-up). Both selectors share the same keyframe. */
-  .overview-live-badge .at-badge__dot,
-  .overview-live-indicator__dot {
-    animation: overview-live-pulse 1.6s ease-in-out infinite;
   }
 }
 
