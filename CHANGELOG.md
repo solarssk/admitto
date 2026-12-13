@@ -140,6 +140,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the Wallet push history in the standard boxed table, with the three counts under the scope below 1180 px and cards below 1024 px ([#2002](https://github.com/solarssk/admitto/pull/2002))
 
 ### Fixed
+- Show the Live signal of Overview and Reports like the Live button of the logs: the same breathing antenna and colour
 - Open a new mail template in Write, show each template's description in the picker, and keep the ticket email's name, icon and description fixed ([#2081](https://github.com/solarssk/admitto/pull/2081))
 - Keep the MJML search (Ctrl+F) open while the page updates, and let the preview widen from a phone back to desktop from the middle ([#2083](https://github.com/solarssk/admitto/pull/2083))
 - Offer Turn registration on or off once, in the page header, and on a phone keep card header buttons in one row with icons only and the Checklist buttons at the right ([#2085](https://github.com/solarssk/admitto/pull/2085))

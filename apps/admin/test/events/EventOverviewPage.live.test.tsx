@@ -1106,10 +1106,10 @@ describe("EventOverviewPage redesign (#344-#350, #373, #374)", () => {
     const issuesButton = within(header).getByRole("radio", { name: "Issues" });
     expect(allButton).toBeTruthy();
     expect(issuesButton).toBeTruthy();
-    // Live indicator is a decorative chip (role=status) with a breathing dot — not a disabled button.
+    // Live indicator is the shared chip (role=status) with the breathing antenna of the Live button — not a disabled button.
     const liveIndicator = within(header).getByRole("status", { name: "Live" });
-    expect(liveIndicator.className).toContain("overview-live-indicator");
-    expect(liveIndicator.querySelector(".overview-live-indicator__dot")).toBeTruthy();
+    expect(liveIndicator.className).toContain("live-indicator");
+    expect(liveIndicator.querySelector(".live-toggle__pulse")).toBeTruthy();
     expect(liveIndicator.className).not.toContain("at-btn");
 
     // All/Issues render as the shared Segmented control (radiogroup/radio + aria-checked), the

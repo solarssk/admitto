@@ -37,6 +37,7 @@ import { peopleOnSiteBreakdown } from "../utils/peopleOnSite.js";
 import { handleExportRequestError } from "./handleExportRequestError.js";
 import "../components/item-table.css";
 import "./reports-page.css";
+import { LiveIndicator } from "../components/LiveToggleButton.js";
 import "./reports-log-table.css";
 import "../components/time-stack.css";
 
@@ -457,17 +458,6 @@ function checkinMethodBreakdownRows(
       color: CHECKIN_METHOD_COLOR[method],
     };
   });
-}
-
-/** Decorative live signal in card headers. Active look (not a disabled button) with a
- * breathing dot; Overview/Reports have no pause toggle. */
-function LiveStatusIndicator() {
-  return (
-    <output className="overview-live-indicator" aria-label="Live">
-      <span className="overview-live-indicator__dot" aria-hidden="true" />
-      <span>Live</span>
-    </output>
-  );
 }
 
 function operatorDisplayLabel(row: {
@@ -1185,7 +1175,7 @@ function ReportsPageBody({ eventId }: Readonly<{ eventId: string }>) {
                 <div className="reports-panels">
                   <Card
                     title="Hourly admissions"
-                    actions={isEventArchived(event) ? undefined : <LiveStatusIndicator />}
+                    actions={isEventArchived(event) ? undefined : <LiveIndicator />}
                   >
                     <HourlyChart byHour={data.by_hour} peakHour={data.summary.peak_hour} />
                   </Card>
