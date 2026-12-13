@@ -7487,6 +7487,17 @@ output.mail-field-hint {
 }
 
 /* Recent activity */
+/* The breathing of the status dot in the top bar (.sys-status__dot, above). The Live chip has its own (live-toggle-button.css). */
+@keyframes overview-live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* All/Issues filter — the shared Segmented control (.seg-control/.seg-btn, see Segmented.tsx),
  * same as AuditLogPanel's System/Audit toggle, rendered in the Card's header `actions` (next to
  * the live badge) rather than a row of its own above the timeline. Mirrors
