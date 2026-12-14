@@ -181,6 +181,9 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Move the Editor/HTML switch of a legal text to the right of its label, and drop the Checklist button beside the Registration title on a phone ([#2105](https://github.com/solarssk/admitto/pull/2105))
 - Fill the state badge in a card header with one bright palette, like the Live chip, so that all header signals look alike ([#2105](https://github.com/solarssk/admitto/pull/2105))
 - Keep the header buttons of the legal text editor and the Companion card in one row, icon only, on a phone ([#2105](https://github.com/solarssk/admitto/pull/2105))
+- Show sensitive answers with one click, no second question; a tooltip on its title says that it is recorded ([#2104](https://github.com/solarssk/admitto/pull/2104))
+- Add "Show current answer" to a sensitive question in the attendee and companion edit windows, for administrators, recorded like Show ([#2104](https://github.com/solarssk/admitto/pull/2104))
+- Read every time in a registration request window in the guest's own zone when it was kept, and name its sections with the blue label ([#2104](https://github.com/solarssk/admitto/pull/2104))
 
 ### Security
 

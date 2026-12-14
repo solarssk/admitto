@@ -7,7 +7,9 @@ import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { attendeeFieldAttrs } from "../utils/no-autofill.js";
 import { answerFor, companionAnswerEntries, companionFormChanged, companionFormFrom, type CompanionFormState } from "./companionForm.js";
 import { CustomDataFieldInput } from "./CustomDataFieldInput.js";
+import { revealAttendeeSensitive } from "../api/client.js";
 import { AttendeeSensitiveAnswers } from "./SensitiveAnswers.js";
+import { companionAnswers } from "./useSensitiveReveal.js";
 import { isLongAnswer, shownCustomFields, type CustomDataFieldDef } from "./customData.js";
 import { useCompanionActions, type CompanionActionsInput } from "./useCompanionActions.js";
 import "./attendees.css";
@@ -41,6 +43,9 @@ function CompanionEditDialog({
   companion,
   fields,
   event,
+  eventId,
+  attendeeId,
+  canReveal,
   saving,
   error,
   onSave,
@@ -49,6 +54,9 @@ function CompanionEditDialog({
   companion: AttendeeCompanionDto;
   fields: readonly CustomDataFieldDef[];
   event: EventDto;
+  eventId: string;
+  attendeeId: string;
+  canReveal: boolean;
   saving: boolean;
   error: string | null;
   onSave: (form: CompanionFormState) => void;
@@ -101,7 +109,12 @@ function CompanionEditDialog({
               value={answerFor(form.answers, field.source_field)}
               disabled={saving}
               mode="replace"
-              onChange={(next) => setForm({ ...form, answers: { ...form.answers, [field.source_field]: next } })}
+              revealCurrent={
+                canReveal && field.sensitive === true
+                  ? async () => companionAnswers(await revealAttendeeSensitive(eventId, attendeeId), companion.slot)[field.source_field] ?? ""
+                  : undefined
+              }
+              onChange={(next) => setForm((current) => ({ ...current, answers: { ...current.answers, [field.source_field]: next } }))}
             />
           ))}
         </div>
@@ -194,6 +207,9 @@ export function CompanionCard({ event, companion, fields, fieldsLoaded, canRevea
           companion={companion}
           fields={fields}
           event={event}
+          eventId={actionInput.eventId}
+          attendeeId={actionInput.attendeeId}
+          canReveal={canReveal}
           saving={actions.edit.saving}
           error={actions.edit.error}
           onSave={(form) => void actions.edit.save(form)}

@@ -39,8 +39,53 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The hints under a long answer's box, on the left of its count. */
+.custom-data-field__hints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 /* The note under the box of a sensitive question: the answer is write-only. */
 .custom-data-field__write-only {
   display: block;
   margin-top: var(--space-1);
+}
+
+.custom-data-field__hints .custom-data-field__write-only {
+  margin-top: 0;
+}
+
+/* "Show current answer" on the row of the question, at the right (an edit, for whoever may Show). The question leaves it room and wraps
+   before it; the button sits where the label row is, over the field's top edge, so a box of any type keeps its own layout. */
+.custom-data-field--revealable {
+  position: relative;
+}
+
+.custom-data-field--revealable .at-label {
+  padding-right: 11rem;
+}
+
+.custom-data-field__reveal {
+  position: absolute;
+  top: calc(-1 * var(--space-1));
+  right: calc(-1 * var(--space-2));
+}
+
+.custom-data-field__reveal-note {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+@media (max-width: 480px) {
+  /* On a phone the button goes under the box instead of beside a question that has no room to wrap. */
+  .custom-data-field--revealable .at-label {
+    padding-right: 0;
+  }
+
+  .custom-data-field__reveal {
+    position: static;
+    margin: var(--space-1) 0 0 calc(-1 * var(--space-2));
+  }
 }

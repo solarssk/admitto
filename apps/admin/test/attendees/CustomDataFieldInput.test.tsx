@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CustomDataFieldInput, WRITE_ONLY_REPLACE_NOTE } from "../../src/attendees/CustomDataFieldInput.js";
@@ -444,5 +444,230 @@ describe("CustomDataFieldInput: a sensitive question is write-only", () => {
     const { container } = render(<CustomDataFieldInput field={{ ...baseField, type: "text" } as EventCustomFieldDto} value="" onChange={vi.fn()} />);
 
     expect(container.querySelector(".custom-data-field__write-only")).toBeNull();
+  });
+});
+
+describe("CustomDataFieldInput: Show current answer in an edit", () => {
+  afterEach(cleanup);
+  const field = { ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto;
+
+  function Harness({ load }: Readonly<{ load?: () => Promise<string> }>) {
+    const [value, setValue] = useState("");
+    return <CustomDataFieldInput field={field} value={value} mode="replace" onChange={setValue} revealCurrent={load} />;
+  }
+
+  it("offers no link without the right to Show, and none when the box creates the answer", () => {
+    const view = render(<Harness />);
+    expect(screen.queryByRole("button", { name: /Show current answer/ })).toBeNull();
+    view.unmount();
+    render(<CustomDataFieldInput field={field} value="" mode="new" onChange={vi.fn()} revealCurrent={async () => "x"} />);
+    expect(screen.queryByRole("button", { name: /Show current answer/ })).toBeNull();
+  });
+
+  it("puts the saved answer in the box on one click, says what is recorded in a tooltip, and Hide empties the box again", async () => {
+    const load = vi.fn(async () => "Step-free access");
+    render(<Harness load={load} />);
+    const link = screen.getByRole("button", { name: /Show current answer/ });
+    expect(link.getAttribute("title")).toContain("recorded in the audit log");
+
+    fireEvent.click(link);
+    await screen.findByRole("button", { name: /Hide/ });
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Step-free access");
+    fireEvent.click(screen.getByRole("button", { name: /Hide/ }));
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("button", { name: /Show current answer/ })).toBeTruthy();
+  });
+
+  it("does not empty a box that was edited after the answer was shown", async () => {
+    render(<Harness load={async () => "Step-free access"} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await screen.findByRole("button", { name: /Hide/ });
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Step-free access, and a seat" } });
+
+    expect(screen.queryByRole("button", { name: /Hide/ })).toBeNull();
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Step-free access, and a seat");
+  });
+
+  it("says that no answer is saved, and what went wrong when the read fails", async () => {
+    const view = render(<Harness load={async () => ""} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await screen.findByText(/No answer is saved/);
+    view.unmount();
+
+    render(
+      <Harness
+        load={async () => {
+          throw new Error("raw server text");
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await screen.findByText("Could not show the answer.");
+    expect(document.body.textContent).not.toContain("raw server text");
+  });
+});
+
+describe("CustomDataFieldInput: an answer that arrives late", () => {
+  afterEach(cleanup);
+
+  it("does not put the saved answer over what was typed while it was on its way", async () => {
+    let release: (answer: string) => void = () => {};
+    const load = () => new Promise<string>((resolve) => (release = resolve));
+    function Harness() {
+      const [value, setValue] = useState("");
+      return <CustomDataFieldInput field={{ ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto} value={value} mode="replace" onChange={setValue} revealCurrent={load} />;
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "typed meanwhile" } });
+
+    await act(async () => release("saved answer"));
+
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("typed meanwhile");
+  });
+});
+
+describe("CustomDataFieldInput: Show current answer that does not come", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("gives up after 30 seconds, frees the button, and drops the answer that comes later", async () => {
+    vi.useFakeTimers();
+    let release: (answer: string) => void = () => {};
+    const load = () => new Promise<string>((resolve) => (release = resolve));
+    function Harness() {
+      const [value, setValue] = useState("");
+      return <CustomDataFieldInput field={{ ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto} value={value} mode="replace" onChange={setValue} revealCurrent={load} />;
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(screen.getByText(/did not answer in time/)).toBeTruthy();
+    await act(async () => release("late answer"));
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("button", { name: /Show current answer/ }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("drops the answer when the editor was closed before it came", async () => {
+    let release: (answer: string) => void = () => {};
+    const load = () => new Promise<string>((resolve) => (release = resolve));
+    const onChange = vi.fn();
+    const field = { ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto;
+    const view = render(<CustomDataFieldInput field={field} value="" mode="replace" onChange={onChange} revealCurrent={load} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    view.unmount();
+    await act(async () => release("saved answer"));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("CustomDataFieldInput: Show current answer asked twice or refused", () => {
+  afterEach(cleanup);
+  const field = { ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto;
+
+  it("sends one request while one is out", async () => {
+    let release: (answer: string) => void = () => {};
+    const load = vi.fn(() => new Promise<string>((resolve) => (release = resolve)));
+    render(<CustomDataFieldInput field={field} value="" mode="replace" onChange={() => {}} revealCurrent={load} />);
+    const button = screen.getByRole("button", { name: /Show current answer/ });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(load).toHaveBeenCalledTimes(1);
+    await act(async () => release("x"));
+  });
+
+  it("says it could not show the answer when the request fails, and drops a failure that came after the editor closed", async () => {
+    const load = vi.fn().mockRejectedValue(new Error("boom"));
+    const view = render(<CustomDataFieldInput field={field} value="" mode="replace" onChange={() => {}} revealCurrent={load} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    expect(await screen.findByText("Could not show the answer.")).toBeTruthy();
+    view.unmount();
+
+    let fail: (reason: Error) => void = () => {};
+    const late = vi.fn(() => new Promise<string>((_, reject) => (fail = reject)));
+    const second = render(<CustomDataFieldInput field={field} value="" mode="replace" onChange={() => {}} revealCurrent={late} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    second.unmount();
+    await act(async () => fail(new Error("late")));
+  });
+});
+
+describe("CustomDataFieldInput: the answer put in the box does not stay", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const field = { ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto;
+  function Harness({ start = "" }: Readonly<{ start?: string }>) {
+    const [value, setValue] = useState(start);
+    return <CustomDataFieldInput field={field} value={value} mode="replace" onChange={setValue} revealCurrent={async () => "saved answer"} />;
+  }
+  const box = () => screen.getByRole("textbox") as HTMLInputElement;
+
+  async function showAnswer() {
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await act(async () => {});
+    expect(box().value).toBe("saved answer");
+  }
+
+  it("empties the box after two minutes while it is not edited", async () => {
+    vi.useFakeTimers();
+    render(<Harness />);
+    await showAnswer();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120_000);
+    });
+    expect(box().value).toBe("");
+    expect(screen.getByRole("button", { name: /Show current answer/ })).toBeTruthy();
+  });
+
+  it("empties the box when the page is left", async () => {
+    render(<Harness />);
+    await showAnswer();
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(box().value).toBe("");
+  });
+
+  it("keeps what was edited after the answer was shown", async () => {
+    vi.useFakeTimers();
+    render(<Harness />);
+    await showAnswer();
+    fireEvent.change(box(), { target: { value: "my own words" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120_000);
+    });
+    expect(box().value).toBe("my own words");
+  });
+
+  it("empties an unedited answer when the editor is closed", async () => {
+    const onChange = vi.fn();
+    function Wrapper() {
+      const [value, setValue] = useState("");
+      return (
+        <CustomDataFieldInput
+          field={field}
+          value={value}
+          mode="replace"
+          onChange={(next) => {
+            onChange(next);
+            setValue(next);
+          }}
+          revealCurrent={async () => "saved answer"}
+        />
+      );
+    }
+    const view = render(<Wrapper />);
+    await showAnswer();
+    view.unmount();
+    expect(onChange).toHaveBeenLastCalledWith("");
   });
 });
