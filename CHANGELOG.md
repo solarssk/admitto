@@ -11,6 +11,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 ### Fixed
 
 - Respect reduced-motion preferences when opening font styles, and preserve autocomplete sizing and setup retry colours without forced CSS overrides ([#1846](https://github.com/solarssk/admitto/pull/1846)).
+- Shorten the pull-request fuzzing job timeout from 15 to 5 minutes, so a stalled GitHub API call fails fast ([#2106](https://github.com/solarssk/admitto/pull/2106))
 
 ### Security
 
