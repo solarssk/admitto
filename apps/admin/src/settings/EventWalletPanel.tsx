@@ -378,11 +378,11 @@ export function EventWalletPanel({
                     variant="secondary"
                     disabled={isArchived || saving || !form.walletTemplateId.trim()}
                     loading={walletTesting}
-                    loadingLabel="Testing…"
                     onClick={onTestWallet}
+                    aria-label="Test connection"
                     icon={<i className="ti ti-plug" aria-hidden="true" />}
                   >
-                    Test connection
+                    Test <span className="phone-hide">connection</span>
                   </Button>
                 </div>
               </div>

@@ -99,6 +99,7 @@ import "../communication/communication.css";
 import { isTemplateDirty } from "../communication/templateDirty.js";
 import { forcePreviewColorScheme } from "../communication/forcePreviewColorScheme.js";
 import { makeEmailPreviewInert } from "../communication/inertEmailPreview.js";
+import { setMailPreviewPrefs, useMailPreviewPrefs } from "../communication/mailPreviewPrefs.js";
 
 // Lazy: pulls in CodeMirror plus its language/lint/autocomplete extensions, which pushed this
 // page's own chunk over Vite's 500kB warning threshold even though most visits never open the
@@ -706,31 +707,12 @@ function EmailBounceBanner({ count, onViewLog }: Readonly<{ count: number; onVie
   );
 }
 
-/** Banner telling the operator they're viewing the org/global default rather than an
- * event-specific override; renders nothing once an event-specific template is active. */
-function DefaultTemplateBanner({
-  activeKey,
-  source,
-}: Readonly<{
-  activeKey: string;
-  source: EventTemplateDto["source"];
-}>) {
-  if (activeKey !== VIRTUAL_TICKET_KEY || source === "event") return null;
-  return (
-    <Notice variant="info">
-      This event has no template of its own yet, so it's sending the shared default shown below.
-      Edit and save it to create a copy that only affects this event.
-    </Notice>
-  );
-}
-
 /** Send tab: template picker (shares the same selection/preview state as the Templates tab, so
  * either tab reflects what the other last picked/rendered) plus the recipients/send panel. */
 function SendTab({
   event,
   templates,
   activeKey,
-  source,
   requestDirtyProtectedAction,
   eventId,
   sendTemplateId,
@@ -749,7 +731,6 @@ function SendTab({
   event: EventDto;
   templates: MailTemplateListItem[];
   activeKey: string;
-  source: EventTemplateDto["source"];
   requestDirtyProtectedAction: (action: DirtyProtectedAction) => void;
   eventId: string;
   sendTemplateId: string | undefined;
@@ -813,7 +794,6 @@ function SendTab({
                 onChange={(id) => requestDirtyProtectedAction({ kind: "select", key: id })}
               />
             </div>
-            <DefaultTemplateBanner activeKey={activeKey} source={source} />
             {!activeIsSystem && (
               <PreviewBody
                 previewHtml={previewHtml}
@@ -1009,6 +989,21 @@ function sanitizeSamplePreviewHtml(html: string): string {
   return html.split(SAMPLE_QR_IMAGE_URL).join(SAMPLE_QR_PLACEHOLDER_DATA_URI).split(SAMPLE_TICKET_URL).join("#");
 }
 
+/** True on a screen of a phone's width (the one the preview's own width choice is off on). Where the browser has no media queries (a test), it is false. */
+function usePhoneScreen(): boolean {
+  const query = "(max-width: 640px)";
+  const read = () => typeof window.matchMedia === "function" && window.matchMedia(query).matches;
+  const [phone, setPhone] = useState(read);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(query);
+    const onChange = (event: MediaQueryListEvent) => setPhone(event.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return phone;
+}
+
 /** Reads like a real inbox (Gmail-style toolbar + sender row) instead of a bare subject line
  * over an iframe, so a template preview looks like an email instead of pasted markup. The
  * toolbar icons are inert chrome (no back/archive/reply destination exists here) - hidden from
@@ -1040,8 +1035,12 @@ function PreviewBody({
    * "Loading preview…" line. */
   loading?: boolean;
 }>) {
-  const [colorScheme, setColorScheme] = useState<"light" | "dark">("light");
-  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  const { scheme: colorScheme, device: chosenDevice } = useMailPreviewPrefs();
+  // A phone screen is the phone width already, and the desktop width cannot be shown on it: the choice is off there, with the reason as its tooltip.
+  const phoneScreen = usePhoneScreen();
+  const device = phoneScreen ? "phone" : chosenDevice;
+  const setColorScheme = (scheme: "light" | "dark") => setMailPreviewPrefs({ scheme });
+  const setDevice = (next: "desktop" | "phone") => setMailPreviewPrefs({ device: next });
   if (!previewHtml && !loading) {
     return <div className="communication-preview-empty">Preview will appear here.</div>;
   }
@@ -1072,7 +1071,10 @@ function PreviewBody({
          * were removed - sitting next to one real, clickable control, they read as more buttons
          * that just don't work, not as decoration. */}
         <div className="communication-mail-client__toggles">
-        <fieldset className="communication-mail-client__scheme-toggle">
+        <fieldset
+          className="communication-mail-client__scheme-toggle communication-mail-client__device-toggle"
+          disabled={phoneScreen}
+        >
           <legend className="sr-only">Preview width</legend>
           <button
             type="button"
@@ -1118,6 +1120,7 @@ function PreviewBody({
         </fieldset>
         </div>
       </div>
+      {phoneScreen ? <p className="at-hint communication-mail-client__device-note">The preview is the width of your screen here.</p> : null}
       <div className="communication-mail-client__subject">{previewSubject}</div>
       <div className="communication-mail-client__from">
         <span className="communication-mail-client__avatar" aria-hidden="true">
@@ -2219,7 +2222,6 @@ function CommunicationPageBody({
             event={event}
             templates={templates}
             activeKey={activeKey}
-            source={source}
             requestDirtyProtectedAction={requestDirtyProtectedAction}
             eventId={eventId}
             sendTemplateId={sendTemplateId}

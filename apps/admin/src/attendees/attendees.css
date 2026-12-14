@@ -1133,6 +1133,16 @@
   line-height: 1.3;
 }
 
+/* On a phone the day and the time share a line (the card is wide enough for both), not two. */
+@media (max-width: 767px) {
+  .attendees-table-v2__checkin-lines {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 var(--space-2);
+  }
+}
+
 .attendees-table-v2__checkin-day {
   font-weight: 600;
   white-space: nowrap;

@@ -412,9 +412,11 @@ describe("AttendeesPage header actions on mobile (PO review — header must neve
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.getByRole("menuitem", { name: /^Import/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /^Send tickets/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^Export XLSX/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^Export CSV/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^Export PDF/ })).toBeTruthy();
+    // The formats are items under one "Export" group name, each named for the file it makes.
+    expect(screen.getByText("Export")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Excel/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Spreadsheet/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^PDF/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("menuitem", { name: /^Import/ }));
     expect(screen.getByText("import page")).toBeTruthy();
@@ -430,7 +432,7 @@ describe("AttendeesPage header actions on mobile (PO review — header must neve
     await screen.findByText("Ada");
 
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Export CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Spreadsheet/ }));
 
     await waitFor(() => expect(exportAttendees).toHaveBeenCalledTimes(1));
     expect(exportAttendees.mock.calls[0]![2]).toBe("csv");

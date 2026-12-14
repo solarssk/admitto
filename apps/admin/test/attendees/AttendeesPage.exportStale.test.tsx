@@ -13,7 +13,7 @@ describe("AttendeesPage Export while the list is changing", () => {
     renderPage();
     const button = await screen.findByRole("button", { name: "Export" });
     fireEvent.click(button);
-    const item = screen.getByRole("menuitem", { name: /^XLSX/ });
+    const item = screen.getByRole("menuitem", { name: /^Excel/ });
 
     first.resolve({ items: [], total: 0, page: 1, pageSize: 25 });
     await waitFor(() => expect(exportButton().disabled).toBe(true));

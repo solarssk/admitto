@@ -60,9 +60,9 @@ describe("UsersStatsSkeleton", () => {
     const grid = container.querySelector(".users-page__stats") as HTMLElement;
     expect(grid.getAttribute("aria-hidden")).toBe("true");
     expect(grid.className).toContain("at-loading-hold");
-    expect(grid.querySelectorAll(".users-page__stat-card")).toHaveLength(4);
+    expect(grid.querySelectorAll(".stat-tile-card")).toHaveLength(4);
     // The icon square is the real 44px, so the tile is as tall as a real one.
-    expect((grid.querySelector(".users-page__stat > .at-skeleton") as HTMLElement).style.height).toBe("44px");
+    expect((grid.querySelector(".stat-tile > .at-skeleton") as HTMLElement).style.height).toBe("44px");
     rerender(<UsersStatsSkeleton held={false} />);
     expect(container.querySelector(".users-page__stats")?.className).not.toContain("at-loading-hold");
   });

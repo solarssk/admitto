@@ -36,7 +36,6 @@ const TAB_SKELETONS: Readonly<Record<EventSettingsTab, TabSkeleton>> = {
   mail: { cards: [...EVENT_MAIL_SKELETON_CARDS, ...BOUNCE_SKELETON_CARDS], footer: true },
   wallet: { cards: rowsCard("wallet", "Wallet", 4, 76), footer: true },
   registration: { cards: REGISTRATION_SKELETON_CARDS, footer: true },
-  integrations: { cards: rowsCard("integrations", "Integrations", 3, 76), footer: false },
   "danger-zone": { cards: rowsCard("danger-zone", "Danger zone", 5, 72, false), footer: false },
 };
 

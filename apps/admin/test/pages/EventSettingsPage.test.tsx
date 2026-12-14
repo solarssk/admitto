@@ -3185,40 +3185,6 @@ describe("EventSettingsPage — wallet push confirm dialog before save", () => {
   });
 });
 
-describe("EventSettingsPage Integrations tab (superadmin-only)", () => {
-  it("shows the Integrations tab and roadmap placeholder for superadmin", async () => {
-    mockAssignments = superadminAssignments;
-    vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
-    renderSettings();
-    await screen.findByRole("tab", { name: "Integrations" });
-    fireEvent.click(screen.getByRole("tab", { name: "Integrations" }));
-    expect(
-      await screen.findByText("Event API connections are on the roadmap"),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(/Connect external systems to push attendee data into this event automatically/),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Maps and weather/)).toBeNull();
-  });
-
-  it("hides the Integrations tab entirely for a non-superadmin org admin", async () => {
-    mockAssignments = orgAdminAssignments;
-    vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
-    renderSettings();
-    await screen.findByRole("tab", { name: "General" });
-    expect(screen.queryByRole("tab", { name: "Integrations" })).toBeNull();
-  });
-
-  it("falls back to General when a non-superadmin deep-links ?tab=integrations directly", async () => {
-    mockAssignments = orgAdminAssignments;
-    vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
-    renderSettings("/admin/events/evt-1/settings?tab=integrations");
-    await screen.findByLabelText("Event title");
-    expect(screen.getByRole("tab", { name: "General" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.queryByText("Event API connections are on the roadmap")).toBeNull();
-  });
-});
-
 describe("EventSettingsPage Registration tab", () => {
   const registrationSettings = registrationSettingsFixture();
 
@@ -3248,7 +3214,6 @@ describe("EventSettingsPage Registration tab", () => {
       "Wallet",
       "Images",
       "Check-in",
-      "Integrations",
       "Danger zone",
     ]);
   });
@@ -4766,7 +4731,7 @@ describe("EventSettingsPage Danger zone: Export personal data", () => {
     expect(screen.getByText(/Downloads every attendee/)).toBeTruthy();
   });
 
-  it("shows the button busy, as 'Exporting…', while the file is made: it keeps its focus and ignores a second click", async () => {
+  it("shows the button busy while the file is made: it keeps its focus and ignores a second click", async () => {
     vi.mocked(fetchEventSettings).mockResolvedValue(activeEvent);
     const file = deferred<Response>();
     vi.mocked(exportEventPii).mockReturnValue(file.promise);
@@ -4777,9 +4742,8 @@ describe("EventSettingsPage Danger zone: Export personal data", () => {
     button.focus();
     fireEvent.click(button);
 
-    const busy = await screen.findByRole("button", { name: "Exporting…" });
-    expect(busy).toBe(button);
-    expect(busy.getAttribute("aria-busy")).toBe("true");
+    await waitFor(() => expect(button.getAttribute("aria-busy")).toBe("true"));
+    const busy = button;
     expect(busy.hasAttribute("disabled")).toBe(false);
     expect(document.activeElement).toBe(busy);
     fireEvent.click(busy);
@@ -4816,7 +4780,7 @@ describe("EventSettingsPage Wallet tab on the loading standard", () => {
     test.focus();
 
     fireEvent.click(test);
-    const busy = await screen.findByRole("button", { name: "Testing…" });
+    const busy = await waitFor(() => { const b = screen.getAllByRole("button", { name: "Test connection" }).find((x) => x.getAttribute("aria-busy") === "true"); if (!b) throw new Error("not busy"); return b; });
     expect(busy).toBe(test);
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(busy.hasAttribute("disabled")).toBe(false);

@@ -37,7 +37,7 @@ export function ItPanel({ text, children }: Readonly<{ /** What the button copie
           Setup for your IT team
         </Button>
         <Button type="button" variant="secondary" size="sm" icon={<i className="ti ti-copy" aria-hidden="true" />} onClick={() => void copyAll()}>
-          Copy instructions
+          Copy <span className="phone-hide">instructions</span>
         </Button>
       </div>
       <div id={bodyId} className="access-it__body">

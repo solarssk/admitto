@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Badge, Button, Skeleton, Tooltip, useToast } from "@admitto/ui";
+import { Button, Skeleton, Tooltip, useToast } from "@admitto/ui";
 import type { RegistrationMode } from "@admitto/db/status";
 import { ApiError, fetchRegistrationSettings, saveRegistrationSettings } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
@@ -144,7 +144,7 @@ async function copyLink(link: string, addToast: ReturnType<typeof useToast>["add
   }
 }
 
-/** What the header says about registration: the badge next to the title and the buttons follow it. */
+/** What the header says about registration: the buttons follow it. */
 export type RegistrationHeaderStatus = { kind: "loading" } | { kind: "open" } | { kind: "closed" } | { kind: "not_ready"; open: number };
 
 /**
@@ -162,16 +162,6 @@ export function registrationHeaderStatus(reg: RegistrationSwitchState, openSteps
 }
 
 const stepsOpen = (open: number) => `${open} ${open === 1 ? "step is" : "steps are"} open. See the Checklist.`;
-
-/** The state of registration, next to the title of the page. It says nothing while the first read is on its way. */
-export function RegistrationStatusBadge({ status }: Readonly<{ status: RegistrationHeaderStatus }>) {
-  if (status.kind === "loading") return null;
-  let badge;
-  if (status.kind === "open") badge = <Badge variant="ok" dot>Open</Badge>;
-  else if (status.kind === "closed") badge = <Badge variant="neutral" dot>Closed</Badge>;
-  else badge = <Badge variant="warn" dot>Not ready</Badge>;
-  return <span className="registration-status">{badge}</span>;
-}
 
 /** Why the link cannot be copied now, or undefined when it can. */
 function copyLinkReason(url: string | null, on: boolean): string | undefined {
@@ -209,6 +199,8 @@ function MainButton({
       </Tooltip>
     );
   }
+  // On a phone the header holds one button, "More": the main action, the Checklist (a tab right below) and the rest are lines of that menu.
+  if (!isDesktop) return null;
   if (status.kind === "not_ready" && !onChecklist) {
     return (
       <Button type="button" variant="secondary" onClick={onGoToChecklist}>
@@ -236,6 +228,7 @@ function MoreItems({
   onChecklist,
   close,
   deleteMatching,
+  isDesktop,
   onCopy,
   onGoToChecklist,
 }: Readonly<{
@@ -243,6 +236,7 @@ function MoreItems({
   reg: RegistrationSwitchState;
   archived: boolean;
   onChecklist: boolean;
+  isDesktop: boolean;
   /** What the Requests tab offers to delete, while it offers anything. */
   deleteMatching: DeleteMatchingOffer | null;
   close: () => void;
@@ -256,8 +250,24 @@ function MoreItems({
     close();
     action();
   };
+  let turnOnTip: string | undefined;
+  if (archived) turnOnTip = archivedTip;
+  else if (status.kind === "not_ready") turnOnTip = stepsOpen(status.open);
   return (
     <>
+      {!isDesktop && status.kind === "open" && (
+        <MoreActionsMenuItem icon="copy" label="Copy link" hint="Send it to guests" disabled={reason !== undefined} tooltip={reason} onClick={run(onCopy)} />
+      )}
+      {!isDesktop && status.kind !== "open" && (
+        <MoreActionsMenuItem
+          icon="player-play"
+          label="Turn registration on"
+          hint="Guests can open the form"
+          disabled={archived || status.kind === "not_ready"}
+          tooltip={turnOnTip}
+          onClick={run(() => reg.request(MODE_ON_START))}
+        />
+      )}
       {status.kind === "open" && url !== null && (
         <MoreActionsMenuItem icon="external-link" label="Open the form" hint="In a new tab" onClick={run(() => window.open(url, "_blank", "noopener"))} />
       )}
@@ -265,7 +275,7 @@ function MoreItems({
         <MoreActionsMenuItem icon="player-pause" label="Turn registration off" hint="Guests can no longer open the form" disabled={archived} tooltip={archivedTip} onClick={run(() => reg.request(null))} />
       )}
       {status.kind !== "open" && <MoreActionsMenuItem icon="copy" label="Copy link" hint="Works once registration is on" disabled tooltip={reason} onClick={run(onCopy)} />}
-      {!onChecklist && (status.kind === "open" || status.kind === "closed") && (
+      {!onChecklist && (status.kind === "open" || status.kind === "closed" || (status.kind === "not_ready" && !isDesktop)) && (
         <MoreActionsMenuItem icon="list-check" label="See the Checklist" hint="What is set up and what is not" onClick={run(onGoToChecklist)} />
       )}
       {deleteMatching && (
@@ -309,7 +319,7 @@ export function RegistrationHeaderActions({
   const isDesktop = useIsDesktop();
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { open, setOpen, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({ align: "end" });
+  const { open, setOpen, close, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({ align: "end" });
   if (status.kind === "loading") {
     return (
       <output className="registration-switch" aria-label="Loading the registration buttons">
@@ -324,12 +334,12 @@ export function RegistrationHeaderActions({
     <>
       <MainButton status={status} reg={reg} eventId={eventId} archived={archived} onChecklist={onChecklist} isDesktop={isDesktop} onCopy={onCopy} onGoToChecklist={onGoToChecklist} />
       <div className="more-actions-menu" ref={rootRef}>
-        <Button ref={triggerRef} type="button" variant="secondary" hasMenu aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Button ref={triggerRef} type="button" variant="secondary" hasMenu aria-haspopup="menu" aria-expanded={open} aria-label="More actions" loading={reg.busy && !isDesktop} onClick={() => setOpen((o) => !o)}>
           {isDesktop ? "More actions" : "More"}
         </Button>
         {open && (
           <div className="more-actions-menu__panel at-scroll" role="menu" ref={panelRef} style={panelStyle}>
-            <MoreItems status={status} reg={reg} archived={archived} onChecklist={onChecklist} deleteMatching={deleteMatching} close={() => setOpen(false)} onCopy={onCopy} onGoToChecklist={onGoToChecklist} />
+            <MoreItems status={status} reg={reg} archived={archived} onChecklist={onChecklist} isDesktop={isDesktop} deleteMatching={deleteMatching} close={() => close()} onCopy={onCopy} onGoToChecklist={onGoToChecklist} />
           </div>
         )}
       </div>

@@ -383,7 +383,7 @@ describe("EventCustomFieldsCard: the form controls of the Fields tab", () => {
       renderCard([dietaryField]);
 
       const buttons = within(document.querySelector(".at-card__actions") as HTMLElement).getAllByRole("button");
-      expect(buttons.map((button) => button.textContent)).toEqual(["Add suggested questions", "Add field"]);
+      expect(buttons.map((button) => button.textContent)).toEqual(["Add suggested questions", "Add"]);
       expect(suggestButton().className).toContain("at-btn--secondary");
       expect(suggestDialog()).toBeNull();
     });

@@ -585,11 +585,11 @@ function EventImageAssetLibraryBody({ eventId, disabled = false }: EventImageAss
                     aria-disabled={!canSubmit}
                     aria-describedby={!canSubmit && addReason ? addReasonId : undefined}
                     loading={adding}
-                    loadingLabel="Adding…"
+                    aria-label="Add image"
                     icon={<i className="ti ti-plus" aria-hidden="true" />}
                     onClick={() => void handleSubmit()}
                   >
-                    Add image
+                    Add
                   </Button>
                   {!canSubmit && addReason && (
                     <span id={addReasonId} className="sr-only">

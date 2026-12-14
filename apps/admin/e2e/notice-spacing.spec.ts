@@ -88,7 +88,6 @@ const SCREENS: Screen[] = [
   { name: "Registration, Legal", event: "checkin", path: (id) => `/admin/events/${id}/registration?tab=legal` },
   { name: "Registration, Checklist", event: "checkin", path: (id) => `/admin/events/${id}/registration?tab=checklist` },
   { name: "Registration, Checklist (registration on)", event: "registration", path: (id) => `/admin/events/${id}/registration?tab=checklist` },
-  { name: "Communication", event: "checkin", path: (id) => `/admin/events/${id}/communication` },
   // The warning above the tabs shows only when the event has bounced emails, which the seed has none of: the overview says it has.
   {
     name: "Communication (bounce warning)",

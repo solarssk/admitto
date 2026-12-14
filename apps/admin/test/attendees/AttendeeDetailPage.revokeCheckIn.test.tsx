@@ -91,7 +91,7 @@ afterEach(() => {
  * since each item also carries a hint line (e.g. "Revoke check-in Undo this attendee's
  * check-in"), same convention as the Attendees list's bulk menu tests. */
 function openMoreActionsMenu() {
-  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("button", { name: /^More( actions)?$/ }));
   return screen.getByRole("menu");
 }
 

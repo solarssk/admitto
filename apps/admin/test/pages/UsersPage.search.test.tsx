@@ -129,7 +129,7 @@ describe("UsersPage header", () => {
     renderAt("/admin/users");
 
     expect(await screen.findByText("100%")).toBeTruthy();
-    const icon = document.querySelector(".users-page__stat-icon--ok .ti-shield-check");
+    const icon = document.querySelector(".stat-tile__icon--ok .ti-shield-check");
     expect(icon).toBeTruthy();
   });
 
@@ -151,7 +151,7 @@ describe("UsersPage header", () => {
     renderAt("/admin/users");
 
     expect(await screen.findByText("67%")).toBeTruthy();
-    const icon = document.querySelector(".users-page__stat-icon--warn .ti-shield-check");
+    const icon = document.querySelector(".stat-tile__icon--warn .ti-shield-check");
     expect(icon).toBeTruthy();
   });
 
@@ -171,7 +171,7 @@ describe("UsersPage header", () => {
 
     expect(await screen.findByText("100%")).toBeTruthy();
     expect(screen.getByText("No local password accounts")).toBeTruthy();
-    const icon = document.querySelector(".users-page__stat-icon--ok .ti-shield-check");
+    const icon = document.querySelector(".stat-tile__icon--ok .ti-shield-check");
     expect(icon).toBeTruthy();
   });
 

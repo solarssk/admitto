@@ -24,8 +24,8 @@ export function LegalTextsList({ controls, rows, missingNames, limits, onAddCons
   const addButton = (
     <ArchivedGuard event={event} reasonId="legal-add-consent-reason" disabled={consentLimitReached} tooltip={`This event has reached its limit of ${limits.consents} extra consents.`}>
       {(guard) => (
-        <Button variant="secondary" size="sm" icon={<i className="ti ti-plus" aria-hidden="true" />} title="Add consent" onClick={onAddConsent} {...guard}>
-          Add consent
+        <Button variant="secondary" size="sm" icon={<i className="ti ti-plus" aria-hidden="true" />} aria-label="Add consent" title="Add consent" onClick={onAddConsent} {...guard}>
+          Add
         </Button>
       )}
     </ArchivedGuard>
@@ -53,7 +53,7 @@ export function LegalTextsList({ controls, rows, missingNames, limits, onAddCons
           <LegalTextTable rows={required} showAsked={false} controls={controls} />
         </div>
       </Card>
-      <Card title="Extra consents" className="legal-texts-card card-actions-icons" actions={addButton}>
+      <Card title="Extra consents" className="legal-texts-card" actions={addButton}>
         <div className="legal-card-body">
           <p className="settings-card-intro">Extra checkboxes guests tick on the form, such as photos or a newsletter. Each has its own text, and only a published one can be switched on.</p>
           {consents.length === 0 ? (

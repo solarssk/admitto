@@ -838,6 +838,7 @@ describe("AttendeeDetailPage: the page of an erased attendee", () => {
     await openErasedPage();
 
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    // The same short word as the other headers have on a phone.
     expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
   });
 

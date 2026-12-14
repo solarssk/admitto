@@ -1,0 +1,112 @@
+/* The KPI tiles of Overview, Reports and Users: one grid and one tile, so a fix to their size or to their phone shape is made here. */
+.stat-tiles {
+  display: grid;
+  /* minmax(0, 1fr), not a bare 1fr: a bare 1fr lets the column with the longest unbreakable label take more room. */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 1024px) {
+  .stat-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .stat-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The grid gives every card the height of the tallest in its row; the body centres its tile in that, so a taller sibling does not leave
+   the text of a shorter tile at the top. */
+.stat-tile-card > .at-card__body {
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.stat-tile {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex: 1 1 auto;
+  min-width: 0;
+  /* As tall as its icon, never a fixed height: a label that wraps makes the tile taller. overflow hidden is the backstop for one word
+     wider than the tile. */
+  min-height: 48px;
+  overflow: hidden;
+}
+
+.stat-tile__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  font-size: 20px;
+}
+
+.stat-tile__icon--neutral { background: var(--at-gray-100); color: var(--text-secondary); }
+.stat-tile__icon--primary { background: var(--primary-tint); color: var(--primary-active); }
+.stat-tile__icon--info    { background: var(--status-info-tint); color: var(--status-info-fg); }
+.stat-tile__icon--ok      { background: var(--status-ok-tint); color: var(--status-ok-fg); }
+.stat-tile__icon--warn    { background: var(--status-warn-tint); color: var(--status-warn-fg); }
+.stat-tile__icon--error   { background: var(--status-error-tint); color: var(--status-error-fg); }
+
+.stat-tile__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stat-tile__value {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-tile__label {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-secondary);
+  /* Wraps instead of an ellipsis that hides the word; the ellipsis is for one word that does not fit at all. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stat-tile__sub {
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+
+/* Two to a row on a phone, so the text column is what it has least of: less padding at the sides, a smaller icon and gap, a smaller
+   value that may wrap. Tighter above and below too, so a tile is no taller than its text. */
+@media (max-width: 640px) {
+  .stat-tile {
+    gap: 8px;
+  }
+
+  .stat-tile-card > .at-card__body {
+    padding: var(--space-3) 10px;
+  }
+
+  .stat-tile__icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 14px;
+  }
+
+  .stat-tile__value {
+    font-size: 20px;
+    white-space: normal;
+  }
+}

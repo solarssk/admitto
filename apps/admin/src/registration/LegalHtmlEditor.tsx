@@ -202,6 +202,8 @@ export interface LegalHtmlEditorProps {
   initialHtml: string;
   /** The id of the visible label that names the text field. */
   labelledBy: string;
+  /** When given, the editor draws this label itself (with `labelledBy` as its id) and the view switch stands at the right of it. */
+  labelText?: string;
   describedBy?: string;
   mode: LegalEditorMode;
   /** Called once the editor is there, and after every change, with the text as it would be sent. */
@@ -361,7 +363,7 @@ const VIEW_OPTIONS: ReadonlyArray<SegmentedOption<EditorView>> = [
   { value: "html", label: "HTML" },
 ];
 
-export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, onHtml, previewHtml, onSourcePending }: Readonly<LegalHtmlEditorProps>) {
+export function LegalHtmlEditor({ initialHtml, labelledBy, labelText, describedBy, mode, onHtml, previewHtml, onSourcePending }: Readonly<LegalHtmlEditorProps>) {
   const [view, setView] = useState<EditorView>("editor");
   const [sourceState, setSourceState] = useState<SourceState>("idle");
   const onHtmlRef = useRef(onHtml);
@@ -466,13 +468,25 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
   /* v8 ignore if */
   if (!editor) return null;
   const switcher = (
-    <Segmented ariaLabel="Text view" className="legal-editor-views" disabled={mode === "busy" || (view === "html" && sourceState === "checking")} value={view} onChange={showView} options={VIEW_OPTIONS} />
+    <Segmented ariaLabel="Text view" size="sm" className="legal-editor-views" disabled={mode === "busy" || (view === "html" && sourceState === "checking")} value={view} onChange={showView} options={VIEW_OPTIONS} />
   );
+  // With a label of its own the switch stands at the right of it, as the switch of the Templates card stands at the right of its title; without one it leads the bar.
+  const head =
+    labelText === undefined ? null : (
+      <div className="legal-editor-head">
+        <span id={labelledBy} className="at-label">
+          {labelText}
+        </span>
+        {switcher}
+      </div>
+    );
+  const inBar = head === null ? switcher : null;
   return (
     <div className="legal-editor-field">
+      {head}
       {view === "html" ? (
         <>
-          <div className="legal-editor-bar">{switcher}</div>
+          {inBar && <div className="legal-editor-bar">{inBar}</div>}
           <Suspense fallback={<SectionLoader label="Loading the HTML view" minHeight="16rem" />}>
             <HtmlSourcePane
               initialSource={serializeLegalEditor(editor)}
@@ -487,7 +501,7 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, describedBy, mode, on
         </>
       ) : (
         <>
-          {mode === "view" ? <div className="legal-editor-bar">{switcher}</div> : <Toolbar editor={editor} disabled={mode === "busy"} lead={switcher} />}
+          {mode === "view" ? inBar && <div className="legal-editor-bar">{inBar}</div> : <Toolbar editor={editor} disabled={mode === "busy"} lead={inBar} />}
           <div className="at-flow at-flow--top">
             <div className="legal-editor-surface">
               <EditorContent editor={editor} />

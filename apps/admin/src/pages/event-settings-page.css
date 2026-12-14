@@ -29,29 +29,16 @@
   color: var(--text-muted);
 }
 
-/* Below ~640px the description column gets squeezed to make room for the
-   button on the same line (as little as ~90px wide with real copy) - stack
-   the button under the text instead, full width for the text so it wraps
-   normally, button at its natural size like everywhere else in the app. */
+/* The button stays at the right of its row on a phone too: its label is a short word, the title beside it says what it acts on. */
 @media (max-width: 640px) {
   .danger-zone__item {
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: flex-start;
     gap: var(--space-3);
   }
 
-  .danger-zone__info {
-    width: 100%;
-  }
-
-  /* Full labels ("Export personal data", "Revoke all items issued", …) stay - shortening them
-     risked losing meaning for a destructive action - but a slightly smaller control still reads
-     clearly and keeps the row from looking oversized once it's no longer sharing the line with
-     the description. */
   .danger-zone__item .at-btn {
     height: var(--control-h-sm);
     font-size: var(--fs-sm);
+    flex-shrink: 0;
   }
 }
 
@@ -214,6 +201,12 @@
 @media (max-width: 640px) {
   .settings-field-row {
     grid-template-columns: 1fr;
+  }
+
+  /* Two times belong on one line, as on a desktop (event hours start and end, the venue's opening times): a time field is short. */
+  .settings-field-row--times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
   }
 }
 

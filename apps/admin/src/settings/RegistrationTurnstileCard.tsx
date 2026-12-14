@@ -106,11 +106,11 @@ export function RegistrationTurnstileCard({
                   type="button"
                   variant="secondary"
                   loading={testing}
-                  loadingLabel="Testing…"
                   onClick={() => void handleTest()}
+                  aria-label="Test connection"
                   icon={<i className="ti ti-plug" aria-hidden="true" />}
                 >
-                  Test connection
+                  Test <span className="phone-hide">connection</span>
                 </Button>
               </div>
             </div>

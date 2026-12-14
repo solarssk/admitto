@@ -190,7 +190,7 @@ describe("AttendeesPage custom-field select filter", () => {
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(await screen.findByRole("menuitem", { name: /CSV/i }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Spreadsheet/i }));
 
     await waitFor(() => {
       expect(exportAttendees).toHaveBeenCalledWith(

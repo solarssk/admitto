@@ -413,11 +413,12 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
                 <Button
                   variant="secondary"
                   icon={<i className="ti ti-plus" />}
+                  aria-label="Add field"
                   title="Add field"
                   {...guard}
                   onClick={() => setAddOpen(true)}
                 >
-                  Add field
+                  Add
                 </Button>
               )}
             </ArchivedGuard>

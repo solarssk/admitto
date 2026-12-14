@@ -62,8 +62,8 @@ function editorHint(saved: LegalDocumentWithContentDto | null): string | null {
 }
 
 function stateBadge(saved: LegalDocumentWithContentDto | null) {
-  if (saved === null) return <Badge variant="neutral" dot>Not saved</Badge>;
-  return <Badge variant={saved.published ? "ok" : "warn"} dot>{saved.published ? "Published" : "Draft"}</Badge>;
+  if (saved === null) return <Badge variant="neutral">Not saved</Badge>;
+  return <Badge variant={saved.published ? "ok" : "warn"}>{saved.published ? "Published" : "Draft"}</Badge>;
 }
 
 /** The header of the card: the page guests read (for a published text) and the state of the text. */
@@ -72,8 +72,16 @@ function HeaderActions({ saved }: Readonly<{ saved: LegalDocumentWithContentDto 
     <div className="legal-editor__header-actions">
       {stateBadge(saved)}
       {saved?.published && (
-        <a className="at-btn at-btn--secondary at-btn--sm" href={saved.public_path} target="_blank" rel="noopener noreferrer">
-          <i className="ti ti-external-link" aria-hidden="true" />{" "}
+        <a
+          className="at-btn at-btn--secondary at-btn--sm"
+          href={saved.public_path}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="View as a guest (opens in a new tab)"
+        >
+          <span className="at-btn__icon">
+            <i className="ti ti-external-link" aria-hidden="true" />
+          </span>
           <span>View as a guest</span>
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
@@ -485,7 +493,7 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
 
   return (
     <div className="legal-editor">
-      <Card title={KIND_LABEL[target.kind]} actions={<HeaderActions saved={saved} />}>
+      <Card className="card-actions-icons" title={KIND_LABEL[target.kind]} actions={<HeaderActions saved={saved} />}>
         <div className="legal-editor__body">
           <FormNotices changed={changed} lossy={lossy} />
           {draft.offer !== null && baseline !== null && (
@@ -510,14 +518,12 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
             onTitle={setTitle}
           />
           <div className="at-field">
-            <span id={labelId} className="at-label">
-              Text
-            </span>
             <Suspense fallback={<EditorFallback />}>
               <LegalHtmlEditor
                 key={editorVersion}
                 initialHtml={startHtml ?? saved?.content_html ?? ""}
                 labelledBy={labelId}
+                labelText="Text"
                 describedBy={hint === null ? undefined : hintId}
                 mode={editorMode(archived, saving)}
                 onHtml={handleHtml}

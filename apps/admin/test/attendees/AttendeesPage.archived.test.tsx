@@ -154,8 +154,8 @@ describe("AttendeesPage archived lockdown", () => {
     const exportTrigger = screen.getByRole("button", { name: "Export" });
     expect(exportTrigger.disabled).toBe(false);
     fireEvent.click(exportTrigger);
-    expect(screen.getByRole("menuitem", { name: /^XLSX/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^CSV/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Excel/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Spreadsheet/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /^PDF/ })).toBeTruthy();
   });
 

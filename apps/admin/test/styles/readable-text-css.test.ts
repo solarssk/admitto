@@ -107,38 +107,39 @@ describe("a notice with an action, on a phone", () => {
   });
 });
 
-describe("the stat tiles (Overview, Users, Reports): nothing is cut off", () => {
+describe("the stat tiles (Overview, Users, Reports): one tile, one sheet", () => {
+  const tiles = parse(read("apps/admin/src/components/stat-tile.css"));
   const media = "@media (max-width: 640px)";
-  const tiles = [
-    { name: "Overview", rules: staff, tile: ".overview-kpi", label: ".overview-kpi__label", icon: ".overview-kpi__icon", card: ".overview-kpi-card > .at-card__body", phoneMin: "96px" },
-    { name: "Users", rules: users, tile: ".users-page__stat", label: ".users-page__stat-label", icon: ".users-page__stat-icon", card: ".users-page__stat-card > .at-card__body", phoneMin: null },
-    { name: "Reports", rules: reports, tile: ".reports-stat", label: ".reports-stat__label", icon: ".reports-stat__icon", card: ".reports-stats-grid > .at-card > .at-card__body", phoneMin: "108px" },
-  ];
 
-  for (const { name, rules, tile, label, icon, card, phoneMin } of tiles) {
-    it(`${name}: the tile is at least 76px tall, never exactly, so a label that wraps makes it taller`, () => {
-      const body = bodyOf(rules, tile);
-      expect(sets(body, "min-height", "76px")).toBe(true);
-      expect(declares(body, "height")).toBe(false);
-    });
+  it("is at least as tall as its icon, never exactly, so a label that wraps makes it taller", () => {
+    const body = bodyOf(tiles, ".stat-tile");
+    expect(sets(body, "min-height", "48px")).toBe(true);
+    expect(declares(body, "height")).toBe(false);
+  });
 
-    it(`${name}: the label wraps, where an ellipsis would hide the word`, () => {
-      expect(declares(bodyOf(rules, label), "white-space")).toBe(false);
-    });
+  it("lets the label wrap, where an ellipsis would hide the word", () => {
+    expect(declares(bodyOf(tiles, ".stat-tile__label"), "white-space")).toBe(false);
+  });
 
-    it(`${name}: on a phone the tile gives its text more room (less padding at the sides, a smaller icon) and is not a fixed height`, () => {
-      const tilePhone = bodyOf(rules, tile, media);
-      if (phoneMin) expect(sets(tilePhone, "min-height", phoneMin)).toBe(true);
-      expect(declares(tilePhone, "height")).toBe(false);
-      expect(sets(bodyOf(rules, card, media), "padding-inline", "10px")).toBe(true);
-      expect(sets(bodyOf(rules, icon, media), "width", "30px")).toBe(true);
-    });
-  }
+  it("gives the text more room on a phone (less padding at the sides and above, a smaller icon) and is not a fixed height", () => {
+    expect(declares(bodyOf(tiles, ".stat-tile", media), "height")).toBe(false);
+    expect(sets(bodyOf(tiles, ".stat-tile-card > .at-card__body", media), "padding", String.raw`var\(--space-3\) 10px`)).toBe(true);
+    expect(sets(bodyOf(tiles, ".stat-tile__icon", media), "width", "30px")).toBe(true);
+  });
 
-  it("the Overview and Users cards centre their tile in the height the grid gives them, so a taller sibling does not leave the text at the top", () => {
-    for (const body of [bodyOf(staff, ".overview-kpi-card > .at-card__body"), bodyOf(users, ".users-page__stat-card > .at-card__body"), bodyOf(reports, ".reports-stats-grid > .at-card > .at-card__body")]) {
-      expect(sets(body, "display", "flex")).toBe(true);
-      expect(sets(body, "align-items", "center")).toBe(true);
+  it("centres the tile in the height the grid gives it, so a taller sibling does not leave the text at the top", () => {
+    const body = bodyOf(tiles, ".stat-tile-card > .at-card__body");
+    expect(sets(body, "display", "flex")).toBe(true);
+    expect(sets(body, "align-items", "center")).toBe(true);
+  });
+
+  it("is used by every page that shows the tiles, and none of them keeps a copy of its rules", () => {
+    for (const [path, own] of [
+      ["apps/admin/src/staff.css", ".overview-kpi"],
+      ["apps/admin/src/pages/reports-page.css", ".reports-stat"],
+      ["apps/admin/src/pages/users-page.css", ".users-page__stat-icon"],
+    ] as const) {
+      expect(read(path)).not.toContain(own);
     }
   });
 });
@@ -399,11 +400,41 @@ describe("the Registration page's suggested questions: the card header, the wind
     expect(read("apps/admin/src/requirements/EventCustomFieldsCard.tsx")).toContain('className="card-actions-icons"');
   });
 
+  it("keeps the header of the legal text editor and of the companion card in one row on a phone", () => {
+    expect(readFileSync(join(ROOT, "apps/admin/src/registration/LegalTextEditor.tsx"), "utf8")).toContain('className="card-actions-icons"');
+    expect(readFileSync(join(ROOT, "apps/admin/src/attendees/CompanionCard.tsx"), "utf8")).toContain('className="card-actions-icons"');
+    const legal = parse(read("apps/admin/src/registration/legal-texts.css"));
+    expect(sets(bodyOf(legal, ".legal-editor__header-actions", "@media (max-width: 480px)"), "flex-wrap", "nowrap")).toBe(true);
+  });
+
+  it("keeps the label of the legal text and its view switch in one row, the switch at the right", () => {
+    const sheet = parse(read("apps/admin/src/registration/legal-editor.css"));
+    const head = bodyOf(sheet, ".legal-editor-head");
+    expect(sets(head, "display", "flex")).toBe(true);
+    expect(sets(head, "justify-content", "space-between")).toBe(true);
+  });
+
+  it("fills the state badge of a card header with the colour of its state, like the Live chip, and leaves the badge of a row soft", () => {
+    const ui = parse(read("packages/ui/src/styles/components.css"));
+    expect(sets(bodyOf(ui, ":is(.at-card__actions, .at-card__meta) .at-badge--ok"), "background", String.raw`#248139`)).toBe(true);
+    expect(sets(bodyOf(ui, ":is(.at-card__actions, .at-card__meta) .at-badge--warn"), "background", String.raw`#bc5408`)).toBe(true);
+    expect(sets(bodyOf(ui, ":is(.at-card__actions, .at-card__meta) .at-badge:not(.at-badge--outline)"), "color", String.raw`var\(--text-on-primary\)`)).toBe(true);
+    // The rule is scoped to the header: the base badge keeps its tint.
+    expect(sets(bodyOf(ui, ".at-badge--ok"), "background", String.raw`var\(--status-ok-tint\)`)).toBe(true);
+  });
+
   it("keeps the switch of a settings row at the right on a phone, not under the text", () => {
     const media = "@media (max-width: 640px)";
     const row = bodyOf(staff, ".settings-row--switch:has(.at-switch)", media);
     expect(sets(row, "flex-direction", "row")).toBe(true);
     expect(sets(bodyOf(staff, ".settings-row--switch:has(.at-switch) .settings-row__text", media), "min-width", "0")).toBe(true);
+  });
+
+  it("keeps the button of a row that links to another tab at the right on a phone, and two times on one line", () => {
+    const media = "@media (max-width: 640px)";
+    expect(sets(bodyOf(staff, ".settings-row--go", "@media (max-width: 640px)") ?? bodyOf(staff, ".settings-row--go"), "flex-direction", "row")).toBe(true);
+    const times = bodyOf(parse(read("apps/admin/src/pages/event-settings-page.css")), ".settings-field-row--times", media);
+    expect(sets(times, "grid-template-columns", String.raw`repeat\(2, minmax\(0, 1fr\)\)`)).toBe(true);
   });
 
   it("makes each question two lines on a phone (the name over the whole width, then the switch and the two buttons), so the name is never a few letters", () => {

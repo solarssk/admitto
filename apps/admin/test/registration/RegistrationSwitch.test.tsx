@@ -31,7 +31,12 @@ const refusal = (status: number, code: string, blockers?: string[]) => new ApiEr
 
 const header = () => document.querySelector(".at-pageheader") as HTMLElement;
 /** What the badge next to the title says: Open, Closed, or Not ready (the number of steps is on the Checklist tab). */
-const status = () => header().querySelector(".registration-status")?.textContent ?? null;
+// The header no longer shows the state as a badge: it is read from the main button (Copy link when on, a way to the Checklist when a step is open).
+const status = () => {
+  if (headerButton("Copy link")) return "Open";
+  if (headerButton(/^(See the )?Checklist$/) ?? headerButton(/^Turn (registration )?on$/)?.hasAttribute("aria-disabled")) return "Not ready";
+  return headerButton(/^Turn (registration )?on$/) ? "Closed" : null;
+};
 const headerButton = (name: string | RegExp) => within(header()).queryByRole("button", { name });
 const mainButton = (name: string | RegExp) => within(header()).getByRole("button", { name });
 const moreButton = () => within(header()).getByRole("button", { name: /^More/ });
@@ -228,22 +233,48 @@ describe("the header of the Registration page: its states", { timeout: 30_000 },
     }
   });
 
-  it("shortens the labels on a narrow screen, as the Attendees header does", async () => {
+  it("holds only the More button on a narrow screen: the main action and the Checklist are lines of its menu", async () => {
     setViewport(false);
     await renderHeader();
-    expect(mainButton("Turn on")).toBeTruthy();
+    expect(within(header()).getAllByRole("button")).toEqual([moreButton()]);
     expect(moreButton().textContent).toBe("More");
+    expect(moreButton().getAttribute("aria-label")).toBe("More actions");
+    openMenu();
+    expect(menuNames()).toContain("Turn registration on");
+    expect(isOff(menuItem("Turn registration on"))).toBe(false);
     cleanup();
 
     await renderHeader(settings({ readiness: checks("legal_documents") }));
-    expect(mainButton("Checklist")).toBeTruthy();
+    expect(within(header()).getAllByRole("button")).toEqual([moreButton()]);
     expect(moreButton().textContent).toBe("More");
+    openMenu();
+    expect(menuNames()).toContain("See the Checklist");
+    expect(isOff(menuItem("Turn registration on"))).toBe(true);
   });
 
-  it("has the name of the page and the state in the title, and the long labels on a wide screen", async () => {
+  it("puts Copy link first in the menu of a narrow screen while registration is on, and the reasons on Turn registration on while it cannot be", async () => {
+    setViewport(false);
+    await renderHeader(settings({ mode: "automatic", readiness: checks() }));
+    openMenu();
+    expect(menuNames()).toEqual(["Copy link", "Open the form", "Turn registration off", "See the Checklist"]);
+    expect(isOff(menuItem("Copy link"))).toBe(false);
+    cleanup();
+
+    await renderHeader(settings({ readiness: checks("legal_documents") }));
+    openMenu();
+    expect(getTooltipText(menuItem("Turn registration on"))).toBe("1 step is open. See the Checklist.");
+    cleanup();
+
+    await renderHeader(settings({ readiness: checks() }), { withEvent: archivedEvent });
+    openMenu();
+    expect(isOff(menuItem("Turn registration on"))).toBe(true);
+    expect(getTooltipText(menuItem("Turn registration on"))).toBe("This event is archived. Editing is disabled.");
+  });
+
+  it("has the name of the page in the title, and the long labels on a wide screen", async () => {
     await renderHeader();
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("RegistrationClosed");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Registration");
     expect(moreButton().textContent).toBe("More actions");
   });
 });
@@ -274,6 +305,20 @@ describe("the header of the Registration page: turning registration on", { timeo
     expect(api.saveRegistrationSettings).toHaveBeenCalledTimes(1);
     await act(async () => answer.resolve(settings({ mode: "approval", readiness: checks() })));
     await waitFor(() => expect(status()).toBe("Open"));
+  });
+
+  it("shows the work on the More button of a narrow screen while the request runs", async () => {
+    setViewport(false);
+    await renderHeader();
+    const answer = deferred<RegistrationSettingsDto>();
+    api.saveRegistrationSettings.mockReturnValue(answer.promise);
+    openMenu();
+
+    fireEvent.click(menuItem("Turn registration on"));
+    await waitFor(() => expect(moreButton().getAttribute("aria-busy")).toBe("true"));
+
+    await act(async () => answer.resolve(settings({ mode: "approval", readiness: checks() })));
+    await waitFor(() => expect(moreButton().getAttribute("aria-busy")).not.toBe("true"));
   });
 
   it("says what is missing at the header when the server refuses, in the words of the app, and reads the settings again", async () => {

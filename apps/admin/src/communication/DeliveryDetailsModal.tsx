@@ -334,31 +334,36 @@ function DeliveryDetailsModalBody({
                 type="button"
                 variant="secondary"
                 icon={<i className="ti ti-download" aria-hidden="true" />}
+                aria-label="Export as .txt"
                 onClick={() =>
                   downloadTextFile(`delivery-${detail.id}.txt`, buildExportText(detail))
                 }
               >
-                Export as .txt
+                Export<span className="phone-hide"> as .txt</span>
               </Button>
             )}
             <Button
               type="button"
               variant="secondary"
               icon={<i className="ti ti-mail" aria-hidden="true" />}
+              aria-label="View sent message"
               onClick={() => onViewSentMessage(row)}
             >
-              View sent message
+              <span className="phone-hide">View sent </span>Message
             </Button>
             {showOpenAttendee && (
               <Link
                 className="at-btn at-btn--secondary"
                 to={`/admin/events/${eventId}/attendees/${row.attendee_id}`}
+                aria-label="Open attendee"
                 onClick={onClose}
               >
                 <span className="at-btn__icon" aria-hidden="true">
                   <i className="ti ti-user" aria-hidden="true" />
                 </span>
-                <span>Open attendee</span>
+                <span>
+                  <span className="phone-hide">Open </span>Attendee
+                </span>
               </Link>
             )}
           </div>
