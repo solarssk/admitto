@@ -172,6 +172,9 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Stop the page from jumping when a switch is clicked, and make the Legal and Check-in header buttons and the space under the Requests notice match the other pages ([#1948](https://github.com/solarssk/admitto/pull/1948))
 - Stop a browser extension's button beside a field on the guest form from squeezing the input; the button now goes below it ([#1981](https://github.com/solarssk/admitto/pull/1981))
 - Move a field on the Fields tab at once, with a short slide, and keep the On the form switches usable while it is saved ([#1982](https://github.com/solarssk/admitto/pull/1982))
+- Show sensitive answers with one click, no second question; a tooltip on its title says that it is recorded
+- Add "Show current answer" to a sensitive question in the attendee and companion edit windows, for administrators, recorded like Show
+- Read every time in a registration request window in the guest's own zone when it was kept, and name its sections with the blue label
 
 ### Security
 

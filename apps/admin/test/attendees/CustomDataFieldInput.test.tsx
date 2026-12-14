@@ -446,3 +446,66 @@ describe("CustomDataFieldInput: a sensitive question is write-only", () => {
     expect(container.querySelector(".custom-data-field__write-only")).toBeNull();
   });
 });
+
+describe("CustomDataFieldInput: Show current answer in an edit", () => {
+  afterEach(cleanup);
+  const field = { ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto;
+
+  function Harness({ load }: Readonly<{ load?: () => Promise<string> }>) {
+    const [value, setValue] = useState("");
+    return <CustomDataFieldInput field={field} value={value} mode="replace" onChange={setValue} revealCurrent={load} />;
+  }
+
+  it("offers no link without the right to Show, and none when the box creates the answer", () => {
+    const view = render(<Harness />);
+    expect(screen.queryByRole("button", { name: /Show current answer/ })).toBeNull();
+    view.unmount();
+    render(<CustomDataFieldInput field={field} value="" mode="new" onChange={vi.fn()} revealCurrent={async () => "x"} />);
+    expect(screen.queryByRole("button", { name: /Show current answer/ })).toBeNull();
+  });
+
+  it("puts the saved answer in the box on one click, says what is recorded in a tooltip, and Hide empties the box again", async () => {
+    const load = vi.fn(async () => "Step-free access");
+    render(<Harness load={load} />);
+    const link = screen.getByRole("button", { name: /Show current answer/ });
+    expect(link.getAttribute("title")).toContain("recorded in the audit log");
+
+    fireEvent.click(link);
+    await screen.findByRole("button", { name: /Hide/ });
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Step-free access");
+    fireEvent.click(screen.getByRole("button", { name: /Hide/ }));
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("button", { name: /Show current answer/ })).toBeTruthy();
+  });
+
+  it("does not empty a box that was edited after the answer was shown", async () => {
+    render(<Harness load={async () => "Step-free access"} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await screen.findByRole("button", { name: /Hide/ });
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Step-free access, and a seat" } });
+
+    expect(screen.queryByRole("button", { name: /Hide/ })).toBeNull();
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Step-free access, and a seat");
+  });
+
+  it("says that no answer is saved, and what went wrong when the read fails", async () => {
+    const view = render(<Harness load={async () => ""} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await screen.findByText(/No answer is saved/);
+    view.unmount();
+
+    render(
+      <Harness
+        load={async () => {
+          throw new Error("raw server text");
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await screen.findByText("Could not show the answer.");
+    expect(document.body.textContent).not.toContain("raw server text");
+  });
+});

@@ -7,8 +7,8 @@ import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../utils/loading-timing.j
 /** How long the answers stay on screen after "Show" (D-E6). */
 export const REVEAL_VISIBLE_MS = 120_000;
 
-/** What the screen of one person's sensitive answers is in. `asking` is the confirmation that the click is recorded. */
-export type RevealState = { step: "hidden" } | { step: "asking" } | { step: "loading" } | { step: "shown"; answers: Readonly<Record<string, string>> };
+/** What the screen of one person's sensitive answers is in. */
+export type RevealState = { step: "hidden" } | { step: "loading" } | { step: "shown"; answers: Readonly<Record<string, string>> };
 
 const COULD_NOT_SHOW = "Could not show the answers.";
 
@@ -33,9 +33,8 @@ export interface SensitiveReveal {
   error: string | null;
   /** Said to assistive tech when the answers went away again. */
   hiddenNotice: string;
-  ask: () => void;
-  cancel: () => void;
-  confirm: () => void;
+  /** "Show": reads the answers; the click is recorded by the server in the activity log and the audit log. */
+  show: () => void;
   hide: () => void;
 }
 
@@ -80,12 +79,6 @@ export function useSensitiveReveal(load: () => Promise<Record<string, string>>, 
     [stopTimeout],
   );
 
-  const ask = useCallback(() => {
-    setError(null);
-    setHiddenNotice("");
-    setState({ step: "asking" });
-  }, []);
-  const cancel = useCallback(() => setState({ step: "hidden" }), []);
   const hide = useCallback(() => {
     request.current += 1;
     stopTimeout();
@@ -104,7 +97,9 @@ export function useSensitiveReveal(load: () => Promise<Record<string, string>>, 
   useEffect(() => {
     if (!allowed && step !== "hidden") hide();
   }, [allowed, hide, step]);
-  const confirm = useCallback(() => {
+  const show = useCallback(() => {
+    setError(null);
+    setHiddenNotice("");
     request.current += 1;
     const mine = request.current;
     setState({ step: "loading" });
@@ -132,5 +127,5 @@ export function useSensitiveReveal(load: () => Promise<Record<string, string>>, 
       });
   }, [stopTimeout]);
 
-  return { state: allowed ? state : HIDDEN, error, hiddenNotice, ask, cancel, confirm, hide };
+  return { state: allowed ? state : HIDDEN, error, hiddenNotice, show, hide };
 }

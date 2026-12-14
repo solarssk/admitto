@@ -1,13 +1,13 @@
-import { useEffect, useRef } from "react";
 import { Button, Notice } from "@admitto/ui";
 import { revealAttendeeSensitive, revealRegistrationSensitive } from "../api/client.js";
 import type { SensitiveRevealDto } from "../api/types.js";
 import { formatAnswerFor, type CustomDataFieldDef } from "./customData.js";
 import { companionAnswers, guestAnswers, useSensitiveReveal } from "./useSensitiveReveal.js";
+import { SectionLabel } from "./SectionLabel.js";
 import "./sensitive-answers.css";
 
-/** What the confirmation says before the first answer is shown (D-E6): what the audit log keeps of the click. */
-export const REVEAL_CONFIRM_TEXT = "Showing sensitive answers is recorded in the audit log: who, when and which questions, never the answers.";
+/** What "Show" tells the person who points at it: what the audit log keeps of the click. */
+export const REVEAL_RECORDED_TEXT = "Showing sensitive answers is recorded in the audit log: who, when and which questions, never the answers.";
 
 export interface SensitiveAnswersProps {
   /** The sensitive questions that are asked of this person, in the order of the form. */
@@ -49,21 +49,11 @@ function AnswerValue({ shown, value }: Readonly<{ shown: boolean; value: string 
 
 /**
  * The sensitive questions of one person with a mask for each answer, and one button for the person: the server hands back every sensitive
- * answer of the person at once and writes one audit entry for the click (D-E6). The button asks first, in place (a dialog would suspend the
- * focus trap of the window this sits in), and the answers are held only in the state of this component (`useSensitiveReveal`).
+ * answer of the person at once and writes one audit entry for the click (D-E6). The button shows them at once (what it records is said in its tooltip and under the answers), and the answers are held only in the state of this component (`useSensitiveReveal`).
  */
 export function SensitiveAnswers({ fields, canReveal, load, who, timezone }: Readonly<SensitiveAnswersProps>) {
   const reveal = useSensitiveReveal(load, canReveal);
-  const confirmRef = useRef<HTMLButtonElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const { step } = reveal.state;
-  const wasAsking = useRef(false);
-  // The keyboard follows the control that took the place of the one pressed, in the effect that follows the render.
-  useEffect(() => {
-    if (step === "asking") confirmRef.current?.focus();
-    else if (wasAsking.current) triggerRef.current?.focus();
-    wasAsking.current = step === "asking";
-  }, [step]);
 
   if (fields.length === 0) return null;
   const answers = reveal.state.step === "shown" ? reveal.state.answers : {};
@@ -72,37 +62,23 @@ export function SensitiveAnswers({ fields, canReveal, load, who, timezone }: Rea
   return (
     <div className="sensitive-answers">
       <div className="sensitive-answers__head">
-        <span className="sensitive-answers__title">
-          <i className="ti ti-lock" aria-hidden="true" /> Sensitive answers
-        </span>
-        {canReveal && step !== "asking" ? (
+        <SectionLabel className="sensitive-answers__title" title={REVEAL_RECORDED_TEXT}>
+          Sensitive answers
+        </SectionLabel>
+        {canReveal ? (
           <Button
-            ref={triggerRef}
-            variant="secondary"
+            variant="ghost"
             size="sm"
             icon={<i className={`ti ${showing ? "ti-eye-off" : "ti-eye"}`} aria-hidden="true" />}
             loading={step === "loading"}
             aria-label={`${showing ? "Hide" : "Show"} sensitive answers${named}`}
-            onClick={showing ? reveal.hide : reveal.ask}
+            title={showing ? undefined : REVEAL_RECORDED_TEXT}
+            onClick={showing ? reveal.hide : reveal.show}
           >
             {showing ? "Hide" : "Show"}
           </Button>
         ) : null}
       </div>
-      {step === "asking" ? (
-        <fieldset className="sensitive-answers__confirm">
-          <legend className="sr-only">{`Show sensitive answers${named}?`}</legend>
-          <p className="sensitive-answers__confirm-text">{REVEAL_CONFIRM_TEXT}</p>
-          <div className="sensitive-answers__confirm-actions">
-            <Button ref={confirmRef} size="sm" onClick={reveal.confirm}>
-              Show
-            </Button>
-            <Button variant="ghost" size="sm" onClick={reveal.cancel}>
-              Cancel
-            </Button>
-          </div>
-        </fieldset>
-      ) : null}
       {reveal.error ? (
         <Notice variant="error" role="alert">
           {reveal.error}

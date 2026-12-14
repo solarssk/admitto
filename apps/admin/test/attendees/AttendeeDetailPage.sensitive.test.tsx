@@ -103,7 +103,6 @@ const cardOf = (title: string) => screen.getByText(title, { selector: ".at-card_
 const showOf = (who: string) => screen.getByRole("button", { name: `Show sensitive answers of ${who}` });
 async function reveal(who: string) {
   fireEvent.click(showOf(who));
-  fireEvent.click(within(screen.getByRole("group", { name: `Show sensitive answers of ${who}?` })).getByRole("button", { name: "Show" }));
   await act(async () => {});
 }
 
@@ -368,7 +367,6 @@ describe("the answers on screen when the page changes under them", { timeout: 30
     const late = deferred<{ guest: Record<string, string>; companions: [] }>();
     revealAttendeeSensitive.mockReturnValueOnce(late.promise);
     fireEvent.click(showOf("guest"));
-    fireEvent.click(within(screen.getByRole("group", { name: "Show sensitive answers of guest?" })).getByRole("button", { name: "Show" }));
     const next = deferred<ReturnType<typeof nextAttendee>>();
     loadAttendeeDetailData.mockReturnValueOnce(next.promise);
     fireEvent.click(screen.getByRole("button", { name: "Go to the next attendee" }));

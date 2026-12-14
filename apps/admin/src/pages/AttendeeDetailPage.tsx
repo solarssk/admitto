@@ -45,6 +45,7 @@ import {
   updateAttendeeNote,
   voidWalletPass,
   type EventFullMeta,
+  revealAttendeeSensitive,
 } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { AttendeeDetailDto, DeliveryDto, EraseAttendeesResponse, EventDto, NoteAuthorRole, RsvpStatus, TicketTypeDto, UpdateAttendeePatch, WalletPassActionDto } from "../api/types.js";
@@ -78,6 +79,7 @@ import {
 } from "../attendees/attendeeTimeline.js";
 import { CompanionCard } from "../attendees/CompanionCard.js";
 import { AttendeeSensitiveAnswers, sensitiveQuestions } from "../attendees/SensitiveAnswers.js";
+import { guestAnswers } from "../attendees/useSensitiveReveal.js";
 import { EraseAttendeeDialog, EraseWalletResultDialog } from "../attendees/EraseDialogs.js";
 import { ErasedAttendeeView } from "../attendees/ErasedAttendeeView.js";
 import {
@@ -3273,6 +3275,11 @@ export function AttendeeDetailPage() {
                         })
                       }
                       mode="replace"
+                      revealCurrent={
+                        canRevealHere && field.sensitive === true
+                          ? async () => guestAnswers(await revealAttendeeSensitive(event.id, attendeeId))[field.source_field] ?? ""
+                          : undefined
+                      }
                     />
                   ))}
                 </div>

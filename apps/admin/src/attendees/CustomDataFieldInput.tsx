@@ -1,12 +1,15 @@
+import { useState, type ReactNode } from "react";
 import { CONTACT_PHONE_MAX_LENGTH, sanitizeContactPhoneInput } from "@admitto/shared";
-import { Input, type InputProps } from "@admitto/ui";
+import { Button, Input, type InputProps } from "@admitto/ui";
 import { DatePicker } from "../components/DatePicker.js";
 import { PhoneNumberInput } from "../components/PhoneNumberInput.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { TimeInput } from "../components/TimeInput.js";
+import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import { attendeeFieldAttrs } from "../utils/no-autofill.js";
 import { answerHint, codePointLength, joinDateTime, longTextLimit, splitDateTime } from "./answerFormat.js";
 import { customDataFieldLabel, type CustomDataFieldDef } from "./customData.js";
+import { REVEAL_RECORDED_TEXT } from "./SensitiveAnswers.js";
 import "./custom-data-field-input.css";
 
 export interface CustomDataFieldInputProps {
@@ -19,11 +22,16 @@ export interface CustomDataFieldInputProps {
   /** Where the box is drawn: when the form creates the answer (`new`) or corrects one that is saved (`replace`). A sensitive question is
    * write-only in both: the box is empty, never filled with what is saved (the server does not send it), and a note says so. */
   mode?: "new" | "replace";
+  /** Only for whoever may use "Show": reads the saved answer of a sensitive question (the one recorded "Show" of the server) so it can be
+   * edited in the box. Without it the box stays write-only. */
+  revealCurrent?: () => Promise<string>;
+  /** A line under a long answer's box, with its count: the write-only note of a sensitive question. */
+  note?: ReactNode;
 }
 
 /** A long answer: a box that grows by hand, with a count of the characters as the server counts them (an emoji is one) against
  * the limit, so that a text that is too long is seen before it is sent. */
-function LongTextInput({ field, value, disabled, onChange }: Readonly<CustomDataFieldInputProps>) {
+function LongTextInput({ field, value, disabled, onChange, note }: Readonly<CustomDataFieldInputProps>) {
   const fieldId = `custom-field-${field.source_field}`;
   const limit = longTextLimit(field);
   const count = codePointLength(value.trim());
@@ -47,9 +55,14 @@ function LongTextInput({ field, value, disabled, onChange }: Readonly<CustomData
         onChange={(e) => onChange(e.target.value)}
       />
       <div className="custom-data-field__meta">
-        {hint ? (
-          <span id={`${fieldId}-hint`} className="at-hint">
-            {hint}
+        {hint || note ? (
+          <span className="custom-data-field__hints">
+            {hint ? (
+              <span id={`${fieldId}-hint`} className="at-hint">
+                {hint}
+              </span>
+            ) : null}
+            {note}
           </span>
         ) : null}
         <span id={`${fieldId}-count`} className={`at-hint custom-data-field__count${over ? " at-hint--error" : ""}`}>
@@ -142,19 +155,64 @@ function LineInput({ field, value, disabled, onChange }: Readonly<CustomDataFiel
 export const WRITE_ONLY_NEW_NOTE = "Hidden after saving.";
 export const WRITE_ONLY_REPLACE_NOTE = "Hidden after saving. Type a new value to replace it; leave it empty to keep the current one.";
 
+/** "Show current answer" under the box of a sensitive question in an edit: reads the saved answer once, with the recorded "Show", and puts it in
+ * the box. "Hide" empties the box again while it still holds that answer (a box that was edited is not emptied behind the editor's back). */
+function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: string; disabled?: boolean; load: () => Promise<string>; onChange: (value: string) => void }>) {
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function show() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const answer = await load();
+      setRevealed(answer);
+      if (answer !== "") onChange(answer);
+    } catch (err) {
+      setError(operatorApiErrorMessage(err, "Could not show the answer."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const canHide = revealed !== null && revealed !== "" && value === revealed;
+  return (
+    <>
+      {canHide ? (
+        <Button type="button" variant="ghost" size="sm" className="custom-data-field__reveal" icon={<i className="ti ti-eye-off" aria-hidden="true" />} onClick={() => { setRevealed(null); onChange(""); }}>
+          Hide
+        </Button>
+      ) : (
+        <Button type="button" variant="ghost" size="sm" className="custom-data-field__reveal" icon={<i className="ti ti-eye" aria-hidden="true" />} title={REVEAL_RECORDED_TEXT} loading={busy} aria-disabled={disabled || undefined} onClick={() => void show()}>
+          Show current answer
+        </Button>
+      )}
+      {revealed === "" ? <span className="at-hint custom-data-field__reveal-note">No answer is saved.</span> : null}
+      {error ? <span className="at-hint at-hint--error custom-data-field__reveal-note">{error}</span> : null}
+    </>
+  );
+}
+
 /** Render one event-item custom_data field with type-aware controls. A sensitive question is the same control, empty, with the note
  * that it is write-only; in an edit it is not required (an empty box keeps the answer that is saved), so the browser does not block
- * the save for it. */
+ * the save for it. Whoever may use "Show" gets "Show current answer" in an edit (`revealCurrent`). */
 export function CustomDataFieldInput(props: Readonly<CustomDataFieldInputProps>) {
-  const { field, mode = "new" } = props;
+  const { field, mode = "new", revealCurrent } = props;
   if (field.sensitive !== true) return <TypedFieldInput {...props} />;
   const shown = mode === "replace" && field.required ? { ...field, required: false } : field;
+  const note = (
+    <span className="at-hint custom-data-field__write-only">
+      <i className="ti ti-lock" aria-hidden="true" /> {mode === "replace" ? WRITE_ONLY_REPLACE_NOTE : WRITE_ONLY_NEW_NOTE}
+    </span>
+  );
+  const long = field.type === "long_text";
+  const canReveal = mode === "replace" && revealCurrent !== undefined;
+  const classes = [long ? "custom-data-field--wide" : "", canReveal ? "custom-data-field--revealable" : ""].filter(Boolean).join(" ");
   return (
-    <div className={field.type === "long_text" ? "custom-data-field--wide" : undefined}>
-      <TypedFieldInput {...props} field={shown} />
-      <span className="at-hint custom-data-field__write-only">
-        <i className="ti ti-lock" aria-hidden="true" /> {mode === "replace" ? WRITE_ONLY_REPLACE_NOTE : WRITE_ONLY_NEW_NOTE}
-      </span>
+    <div className={classes || undefined}>
+      <TypedFieldInput {...props} field={shown} note={long ? note : undefined} />
+      {long ? null : note}
+      {canReveal ? <RevealCurrent value={props.value} disabled={props.disabled} load={revealCurrent} onChange={props.onChange} /> : null}
     </div>
   );
 }
