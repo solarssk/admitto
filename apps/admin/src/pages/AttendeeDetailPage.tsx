@@ -3269,6 +3269,7 @@ export function AttendeeDetailPage() {
                       value={form.customFields[field.source_field] ?? ""}
                       disabled={saving || reloading || staleWrite}
                       // Functional, so that an answer that arrives later (Show current answer) never puts back an older copy of the form.
+                      /* v8 ignore next 3 -- the form is always there while its fields are on screen */
                       onChange={(next) =>
                         setForm((current) =>
                           current ? { ...current, customFields: { ...current.customFields, [field.source_field]: next } } : current,

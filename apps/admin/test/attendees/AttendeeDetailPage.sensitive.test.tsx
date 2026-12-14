@@ -194,6 +194,22 @@ describe("the boxes of the edit form are write-only", { timeout: 30_000 }, () =>
   }
   const box = (label: string) => screen.getByLabelText(new RegExp(`^${label}`)) as HTMLInputElement;
 
+  it("fills the guest's box with the saved answer on Show current answer, for an administrator only", async () => {
+    await openEdit();
+    const buttons = screen.getAllByRole("button", { name: /Show current answer/ });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]!);
+    await waitFor(() => expect(box("Accessibility needs").value).toBe(SECRET));
+    expect(revealAttendeeSensitive).toHaveBeenCalledWith("evt-1", "att-1");
+    fireEvent.click(screen.getAllByRole("button", { name: /Show current answer/ })[0]!);
+    expect(await screen.findByText("No answer is saved.")).toBeTruthy();
+    cleanup();
+
+    assignments = [{ role: "operator", scope_type: "event", scope_id: "evt-1" } as RoleAssignment];
+    await openEdit();
+    expect(screen.queryByRole("button", { name: /Show current answer/ })).toBeNull();
+  });
+
   it("starts empty, whatever the detail carries, and says it is hidden after saving and what an empty box does", async () => {
     load({ custom_data: { shirt: "M", access: STORED, badge: STORED } });
     await openEdit();
