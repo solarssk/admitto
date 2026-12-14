@@ -25,7 +25,10 @@ permissions: {}
 jobs:
   pr-fuzz:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A healthy run takes under 2 minutes. The action's GitHub artifacts lookup has no request
+    # timeout, so when that API call stalls the job hangs until this limit; keep it short so a
+    # stalled run fails fast and can be re-run instead of blocking for 15 minutes.
+    timeout-minutes: 5
     permissions:
       contents: read
     steps:
