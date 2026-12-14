@@ -529,3 +529,41 @@ describe("CustomDataFieldInput: an answer that arrives late", () => {
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("typed meanwhile");
   });
 });
+
+describe("CustomDataFieldInput: Show current answer that does not come", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("gives up after 30 seconds, frees the button, and drops the answer that comes later", async () => {
+    vi.useFakeTimers();
+    let release: (answer: string) => void = () => {};
+    const load = () => new Promise<string>((resolve) => (release = resolve));
+    function Harness() {
+      const [value, setValue] = useState("");
+      return <CustomDataFieldInput field={{ ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto} value={value} mode="replace" onChange={setValue} revealCurrent={load} />;
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+    expect(screen.getByText(/did not answer in time/)).toBeTruthy();
+    await act(async () => release("late answer"));
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("button", { name: /Show current answer/ }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("drops the answer when the editor was closed before it came", async () => {
+    let release: (answer: string) => void = () => {};
+    const load = () => new Promise<string>((resolve) => (release = resolve));
+    const onChange = vi.fn();
+    const field = { ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto;
+    const view = render(<CustomDataFieldInput field={field} value="" mode="replace" onChange={onChange} revealCurrent={load} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    view.unmount();
+    await act(async () => release("saved answer"));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

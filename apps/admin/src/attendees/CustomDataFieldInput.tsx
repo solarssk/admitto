@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CONTACT_PHONE_MAX_LENGTH, sanitizeContactPhoneInput } from "@admitto/shared";
 import { Button, Input, type InputProps } from "@admitto/ui";
 import { DatePicker } from "../components/DatePicker.js";
@@ -6,6 +6,7 @@ import { PhoneNumberInput } from "../components/PhoneNumberInput.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { TimeInput } from "../components/TimeInput.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
+import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../utils/loading-timing.js";
 import { attendeeFieldAttrs } from "../utils/no-autofill.js";
 import { answerHint, codePointLength, joinDateTime, longTextLimit, splitDateTime } from "./answerFormat.js";
 import { customDataFieldLabel, type CustomDataFieldDef } from "./customData.js";
@@ -157,6 +158,8 @@ export const WRITE_ONLY_REPLACE_NOTE = "Hidden after saving. Type a new value to
 
 /** "Show current answer" under the box of a sensitive question in an edit: reads the saved answer once, with the recorded "Show", and puts it in
  * the box. "Hide" empties the box again while it still holds that answer (a box that was edited is not emptied behind the editor's back). */
+const TIMED_OUT = Symbol("timed out");
+
 function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: string; disabled?: boolean; load: () => Promise<string>; onChange: (value: string) => void }>) {
   const [revealed, setRevealed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -164,18 +167,33 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
   // The box as it is now: an answer that arrives after the person typed in it is not put over what they typed.
   const latest = useRef(value);
   latest.current = value;
+  // Which request may still answer: a new one, the 30 second limit and closing the editor each end the one before.
+  const request = useRef(0);
+  useEffect(() => () => void (request.current += 1), []);
   async function show() {
     if (busy) return;
     setBusy(true);
     setError(null);
+    request.current += 1;
+    const mine = request.current;
     const before = value;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // An answer that has not come in 30 seconds is given up, and the one that comes after is dropped.
+    const limit = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(TIMED_OUT), LOAD_TIMEOUT_MS);
+    });
     try {
-      const answer = await load();
+      const answer = await Promise.race([load(), limit]);
+      if (request.current !== mine) return;
       setRevealed(answer);
       if (answer !== "" && latest.current === before) onChange(answer);
     } catch (err) {
-      setError(operatorApiErrorMessage(err, "Could not show the answer."));
+      if (request.current !== mine) return;
+      request.current += 1;
+      setError(err === TIMED_OUT ? LOAD_TIMEOUT_MESSAGE : operatorApiErrorMessage(err, "Could not show the answer."));
     } finally {
+      clearTimeout(timer);
+      // Closing the editor ends the request without a state update on a component that is gone.
       setBusy(false);
     }
   }
