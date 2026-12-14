@@ -176,3 +176,11 @@
 .more-actions-menu__item--warning:hover {
   background: var(--status-warn-tint);
 }
+
+/* A named group of lines in the menu (the export formats), without the frame of a fieldset. */
+.more-actions-menu__fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}

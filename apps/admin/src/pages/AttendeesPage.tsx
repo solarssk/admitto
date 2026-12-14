@@ -931,7 +931,7 @@ function HeaderMoreMenu({
             <>
               <hr className="more-actions-menu__divider" />
               <p className="more-actions-menu__group" id="attendees-export-group">Export</p>
-              <div role="group" aria-labelledby="attendees-export-group">
+              <fieldset className="more-actions-menu__fieldset" aria-labelledby="attendees-export-group">
               {EXPORT_FORMATS.map((format) => (
                 <MoreActionsMenuItem
                   key={format.key}
@@ -946,7 +946,7 @@ function HeaderMoreMenu({
                   }}
                 />
               ))}
-              </div>
+              </fieldset>
             </>
           )}
         </div>
