@@ -169,7 +169,12 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
   latest.current = value;
   // Which request may still answer: a new one, the 30 second limit and closing the editor each end the one before.
   const request = useRef(0);
-  useEffect(() => () => void (request.current += 1), []);
+  useEffect(
+    () => () => {
+      request.current += 1;
+    },
+    [],
+  );
   async function show() {
     // A busy button ignores clicks (aria-disabled), so a second request cannot start while one is out.
     setBusy(true);
