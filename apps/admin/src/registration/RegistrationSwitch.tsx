@@ -263,7 +263,7 @@ function MoreItems({
           icon="player-play"
           label="Turn registration on"
           hint="Guests can open the form"
-          disabled={archived || status.kind === "not_ready" || reg.busy}
+          disabled={archived || status.kind === "not_ready"}
           tooltip={turnOnTip}
           onClick={run(() => reg.request(MODE_ON_START))}
         />
