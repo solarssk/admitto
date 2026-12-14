@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type React
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
 import { SectionLabel } from "../../attendees/SectionLabel.js";
+import { useRichTextSurface } from "../../components/richtext/useRichTextSurface.js";
 import { HistoryButtons, MarkButtons, ToolbarButton, ToolbarLinkForm, ToolbarRule, useToolbarLink } from "../../components/richtext/RichTextToolbar.js";
 import { mailBlocksFromMarkup, mailDocToMjml, mailTextKind, newMailBlock, type MailBlockKind, type MailDoc } from "../mailDoc.js";
 import { mailLinkFromInput } from "./mailLink.js";
@@ -184,23 +185,15 @@ export const MailWriteEditor = forwardRef<MailWriteHandle, MailWriteEditorProps>
 
   useBlockSlide(editor, rootRef);
 
-  useEffect(() => {
-    // Without `false` Tiptap reports an update, and the page would take the template for edited.
-    editor.setEditable(!readOnly, false);
-  }, [editor, readOnly]);
-
-  useEffect(() => {
-    editor.setOptions({
-      editorProps: {
-        handlePaste: (_view, event) => {
-          pastePlainText(editor, (event.clipboardData as DataTransfer).getData("text/plain"));
-          // Always taken, wherever the selection is: a paste on a field block must not replace the block with text.
-          return true;
-        },
-        attributes: { "aria-label": ariaLabel, "aria-multiline": "true", ...(readOnly ? { "aria-readonly": "true" } : {}) },
-      },
-    });
-  }, [editor, ariaLabel, readOnly]);
+  useRichTextSurface(editor, {
+    editable: !readOnly,
+    ariaLabel,
+    // Always taken, wherever the selection is: a paste on a field block must not replace the block with text.
+    onPaste: (event) => {
+      pastePlainText(editor, (event.clipboardData as DataTransfer).getData("text/plain"));
+      return true;
+    },
+  });
 
   const setting = useRef(false);
   useEffect(() => {
