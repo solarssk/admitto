@@ -250,6 +250,9 @@ function MoreItems({
     close();
     action();
   };
+  let turnOnTip: string | undefined;
+  if (archived) turnOnTip = archivedTip;
+  else if (status.kind === "not_ready") turnOnTip = stepsOpen(status.open);
   return (
     <>
       {!isDesktop && status.kind === "open" && (
@@ -261,7 +264,7 @@ function MoreItems({
           label="Turn registration on"
           hint="Guests can open the form"
           disabled={archived || status.kind === "not_ready"}
-          tooltip={archived ? archivedTip : status.kind === "not_ready" ? stepsOpen(status.open) : undefined}
+          tooltip={turnOnTip}
           onClick={run(() => reg.request(MODE_ON_START))}
         />
       )}
