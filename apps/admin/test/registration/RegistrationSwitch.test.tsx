@@ -251,6 +251,25 @@ describe("the header of the Registration page: its states", { timeout: 30_000 },
     expect(isOff(menuItem("Turn registration on"))).toBe(true);
   });
 
+  it("puts Copy link first in the menu of a narrow screen while registration is on, and the reasons on Turn registration on while it cannot be", async () => {
+    setViewport(false);
+    await renderHeader(settings({ mode: "automatic", readiness: checks() }));
+    openMenu();
+    expect(menuNames()).toEqual(["Copy link", "Open the form", "Turn registration off", "See the Checklist"]);
+    expect(isOff(menuItem("Copy link"))).toBe(false);
+    cleanup();
+
+    await renderHeader(settings({ readiness: checks("legal_documents") }));
+    openMenu();
+    expect(getTooltipText(menuItem("Turn registration on"))).toBe("1 step is open. See the Checklist.");
+    cleanup();
+
+    await renderHeader(settings({ readiness: checks() }), { withEvent: archivedEvent });
+    openMenu();
+    expect(isOff(menuItem("Turn registration on"))).toBe(true);
+    expect(getTooltipText(menuItem("Turn registration on"))).toBe("This event is archived. Editing is disabled.");
+  });
+
   it("has the name of the page in the title, and the long labels on a wide screen", async () => {
     await renderHeader();
 
