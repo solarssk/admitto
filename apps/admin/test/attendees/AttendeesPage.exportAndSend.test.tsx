@@ -466,6 +466,14 @@ describe("AttendeesPage export and header Send tickets", () => {
     });
   });
 
+  it("names the three export items of the narrow More menu by the group they are in", async () => {
+    mockMatchMedia(false);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    const group = screen.getByRole("group", { name: "Export" });
+    expect(within(group).getAllByRole("menuitem")).toHaveLength(3);
+  });
+
   it("hides the header 'Push updates' item when wallet platforms are enabled but not configured (bot review)", async () => {
     useOutletContextMock.mockReturnValue({
       event: {

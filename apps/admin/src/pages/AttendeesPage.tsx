@@ -930,7 +930,8 @@ function HeaderMoreMenu({
           {!isDesktop && (
             <>
               <hr className="more-actions-menu__divider" />
-              <p className="more-actions-menu__group">Export</p>
+              <p className="more-actions-menu__group" id="attendees-export-group">Export</p>
+              <div role="group" aria-labelledby="attendees-export-group">
               {EXPORT_FORMATS.map((format) => (
                 <MoreActionsMenuItem
                   key={format.key}
@@ -945,6 +946,7 @@ function HeaderMoreMenu({
                   }}
                 />
               ))}
+              </div>
             </>
           )}
         </div>

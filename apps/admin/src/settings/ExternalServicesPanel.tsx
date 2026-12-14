@@ -611,6 +611,7 @@ export function ExternalServicesPanel() {
                     disabled={saving}
                     loading={weatherTesting}
                     onClick={() => void handleTestWeather()}
+                    aria-label="Test connection"
                     icon={<i className="ti ti-plug" aria-hidden="true" />}
                   >
                     Test <span className="phone-hide">connection</span>
@@ -723,6 +724,7 @@ export function ExternalServicesPanel() {
                     disabled={saving}
                     loading={mapsTesting}
                     onClick={() => void handleTestMaps()}
+                    aria-label="Test connection"
                     icon={<i className="ti ti-plug" aria-hidden="true" />}
                   >
                     Test <span className="phone-hide">connection</span>

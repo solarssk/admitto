@@ -685,6 +685,7 @@ export const EventBounceIngestPanel = forwardRef<
                       loading={testing}
                       aria-describedby={testBlockedReason ? testReasonId : undefined}
                       onClick={() => void handleTest()}
+                      aria-label="Test connection"
                       icon={<i className="ti ti-plug" aria-hidden="true" />}
                     >
                       Test <span className="phone-hide">connection</span>

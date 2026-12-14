@@ -839,7 +839,7 @@ describe("AttendeeDetailPage: the page of an erased attendee", () => {
 
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     // The same short word as the other headers have on a phone.
-    expect(screen.getByRole("button", { name: "More" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
   });
 
   it("shows the Wallet card only when the event offers wallet passes or the entry still has one", async () => {

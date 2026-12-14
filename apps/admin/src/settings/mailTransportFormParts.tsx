@@ -659,6 +659,7 @@ export function SmtpConnectionCard({
                     loading={testing}
                     aria-describedby={testBlockedReason ? probeReasonId : undefined}
                     onClick={onTestConnection}
+                    aria-label="Test connection"
                     icon={<i className="ti ti-plug" aria-hidden="true" />}
                   >
                     Test <span className="phone-hide">connection</span>

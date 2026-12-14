@@ -379,6 +379,7 @@ export function EventWalletPanel({
                     disabled={isArchived || saving || !form.walletTemplateId.trim()}
                     loading={walletTesting}
                     onClick={onTestWallet}
+                    aria-label="Test connection"
                     icon={<i className="ti ti-plug" aria-hidden="true" />}
                   >
                     Test <span className="phone-hide">connection</span>

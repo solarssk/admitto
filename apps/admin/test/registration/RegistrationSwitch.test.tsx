@@ -236,15 +236,16 @@ describe("the header of the Registration page: its states", { timeout: 30_000 },
   it("holds only the More button on a narrow screen: the main action and the Checklist are lines of its menu", async () => {
     setViewport(false);
     await renderHeader();
-    expect(headerButton("Turn on")).toBeNull();
+    expect(within(header()).getAllByRole("button")).toEqual([moreButton()]);
     expect(moreButton().textContent).toBe("More");
+    expect(moreButton().getAttribute("aria-label")).toBe("More actions");
     openMenu();
     expect(menuNames()).toContain("Turn registration on");
     expect(isOff(menuItem("Turn registration on"))).toBe(false);
     cleanup();
 
     await renderHeader(settings({ readiness: checks("legal_documents") }));
-    expect(headerButton("Checklist")).toBeNull();
+    expect(within(header()).getAllByRole("button")).toEqual([moreButton()]);
     expect(moreButton().textContent).toBe("More");
     openMenu();
     expect(menuNames()).toContain("See the Checklist");

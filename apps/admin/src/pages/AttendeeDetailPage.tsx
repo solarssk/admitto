@@ -273,6 +273,7 @@ function MoreActionsMenu({
         hasMenu
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label="More actions"
         onClick={() => setOpen((o) => !o)}
       >
         {moreIsDesktop ? "More actions" : "More"}

@@ -78,6 +78,7 @@ function ErasedActionsMenu({
         hasMenu
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label="More actions"
         onClick={() => setOpen((o) => !o)}
       >
         {isDesktopMenu ? "More actions" : "More"}

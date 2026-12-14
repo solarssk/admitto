@@ -319,7 +319,7 @@ export function RegistrationHeaderActions({
   const isDesktop = useIsDesktop();
   const navigate = useNavigate();
   const { addToast } = useToast();
-  const { open, setOpen, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({ align: "end" });
+  const { open, setOpen, close, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({ align: "end" });
   if (status.kind === "loading") {
     return (
       <output className="registration-switch" aria-label="Loading the registration buttons">
@@ -334,12 +334,12 @@ export function RegistrationHeaderActions({
     <>
       <MainButton status={status} reg={reg} eventId={eventId} archived={archived} onChecklist={onChecklist} isDesktop={isDesktop} onCopy={onCopy} onGoToChecklist={onGoToChecklist} />
       <div className="more-actions-menu" ref={rootRef}>
-        <Button ref={triggerRef} type="button" variant="secondary" hasMenu aria-haspopup="menu" aria-expanded={open} loading={reg.busy && !isDesktop} onClick={() => setOpen((o) => !o)}>
+        <Button ref={triggerRef} type="button" variant="secondary" hasMenu aria-haspopup="menu" aria-expanded={open} aria-label="More actions" loading={reg.busy && !isDesktop} onClick={() => setOpen((o) => !o)}>
           {isDesktop ? "More actions" : "More"}
         </Button>
         {open && (
           <div className="more-actions-menu__panel at-scroll" role="menu" ref={panelRef} style={panelStyle}>
-            <MoreItems status={status} reg={reg} archived={archived} onChecklist={onChecklist} isDesktop={isDesktop} deleteMatching={deleteMatching} close={() => setOpen(false)} onCopy={onCopy} onGoToChecklist={onGoToChecklist} />
+            <MoreItems status={status} reg={reg} archived={archived} onChecklist={onChecklist} isDesktop={isDesktop} deleteMatching={deleteMatching} close={() => close()} onCopy={onCopy} onGoToChecklist={onGoToChecklist} />
           </div>
         )}
       </div>
