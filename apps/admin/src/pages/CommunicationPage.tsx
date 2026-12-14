@@ -1074,7 +1074,6 @@ function PreviewBody({
         <fieldset
           className="communication-mail-client__scheme-toggle communication-mail-client__device-toggle"
           disabled={phoneScreen}
-          title={phoneScreen ? "The preview is the width of your screen here" : undefined}
         >
           <legend className="sr-only">Preview width</legend>
           <button
@@ -1121,6 +1120,7 @@ function PreviewBody({
         </fieldset>
         </div>
       </div>
+      {phoneScreen ? <p className="at-hint communication-mail-client__device-note">The preview is the width of your screen here.</p> : null}
       <div className="communication-mail-client__subject">{previewSubject}</div>
       <div className="communication-mail-client__from">
         <span className="communication-mail-client__avatar" aria-hidden="true">

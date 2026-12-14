@@ -306,6 +306,20 @@ describe("the header of the Registration page: turning registration on", { timeo
     await waitFor(() => expect(status()).toBe("Open"));
   });
 
+  it("shows the work on the More button of a narrow screen while the request runs", async () => {
+    setViewport(false);
+    await renderHeader();
+    const answer = deferred<RegistrationSettingsDto>();
+    api.saveRegistrationSettings.mockReturnValue(answer.promise);
+    openMenu();
+
+    fireEvent.click(menuItem("Turn registration on"));
+    await waitFor(() => expect(moreButton().getAttribute("aria-busy")).toBe("true"));
+
+    await act(async () => answer.resolve(settings({ mode: "approval", readiness: checks() })));
+    await waitFor(() => expect(moreButton().getAttribute("aria-busy")).not.toBe("true"));
+  });
+
   it("says what is missing at the header when the server refuses, in the words of the app, and reads the settings again", async () => {
     await renderHeader();
     api.saveRegistrationSettings.mockRejectedValue(refusal(409, "registration_not_ready", ["legal_documents"]));

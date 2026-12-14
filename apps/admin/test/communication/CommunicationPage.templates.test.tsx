@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { CommunicationPage, recoverLegacyAfterDelete, resolveTestSendTemplateLabel } from "../../src/pages/CommunicationPage.js";
 import { makeEmailPreviewInert } from "../../src/communication/inertEmailPreview.js";
-import { advanceTimers, deferred, getTooltipText, hangUntilAborted, isOff, renderWithToast } from "../test-utils.js";
+import { advanceTimers, deferred, getTooltipText, hangUntilAborted, isOff, renderWithToast, setViewport } from "../test-utils.js";
 import { TemplateEditorFallback } from "../../src/communication/CommunicationSkeleton.js";
 import { reportApiError } from "../../src/connection/ConnectionStateProvider.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
@@ -427,6 +427,19 @@ describe("CommunicationPage templates", () => {
     fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
 
     expect(frame.className).not.toContain("communication-preview-frame--phone");
+  });
+
+  it("says in words, on a phone screen, why the width of the preview cannot be chosen", async () => {
+    // Every media query matches here, among them the one of a phone's width.
+    setViewport(true);
+    fetchEventTemplates.mockResolvedValue([ticketRow]);
+    previewEventTemplateById.mockResolvedValue({ subject: "Subject", html: "<p>Body</p>" });
+
+    renderPage();
+
+    await screen.findByTitle<HTMLIFrameElement>("Email preview");
+    expect(screen.getByText("The preview is the width of your screen here.")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Preview width" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("narrows the placeholder of the preview to the width of a phone too while the preview is still loading", async () => {

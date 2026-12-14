@@ -263,7 +263,7 @@ function MoreItems({
           icon="player-play"
           label="Turn registration on"
           hint="Guests can open the form"
-          disabled={archived || status.kind === "not_ready"}
+          disabled={archived || status.kind === "not_ready" || reg.busy}
           tooltip={turnOnTip}
           onClick={run(() => reg.request(MODE_ON_START))}
         />
@@ -334,7 +334,7 @@ export function RegistrationHeaderActions({
     <>
       <MainButton status={status} reg={reg} eventId={eventId} archived={archived} onChecklist={onChecklist} isDesktop={isDesktop} onCopy={onCopy} onGoToChecklist={onGoToChecklist} />
       <div className="more-actions-menu" ref={rootRef}>
-        <Button ref={triggerRef} type="button" variant="secondary" hasMenu aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Button ref={triggerRef} type="button" variant="secondary" hasMenu aria-haspopup="menu" aria-expanded={open} loading={reg.busy && !isDesktop} onClick={() => setOpen((o) => !o)}>
           {isDesktop ? "More actions" : "More"}
         </Button>
         {open && (
