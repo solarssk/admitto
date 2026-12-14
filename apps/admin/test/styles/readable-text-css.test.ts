@@ -416,8 +416,8 @@ describe("the Registration page's suggested questions: the card header, the wind
 
   it("fills the state badge of a card header with the colour of its state, like the Live chip, and leaves the badge of a row soft", () => {
     const ui = parse(read("packages/ui/src/styles/components.css"));
-    expect(sets(bodyOf(ui, ":is(.at-card__actions, .at-card__meta) .at-badge--ok"), "background", String.raw`#2a8f3f`)).toBe(true);
-    expect(sets(bodyOf(ui, ":is(.at-card__actions, .at-card__meta) .at-badge--warn"), "background", String.raw`#c85a0a`)).toBe(true);
+    expect(sets(bodyOf(ui, ":is(.at-card__actions, .at-card__meta) .at-badge--ok"), "background", String.raw`#248139`)).toBe(true);
+    expect(sets(bodyOf(ui, ":is(.at-card__actions, .at-card__meta) .at-badge--warn"), "background", String.raw`#bc5408`)).toBe(true);
     expect(sets(bodyOf(ui, ":is(.at-card__actions, .at-card__meta) .at-badge:not(.at-badge--outline)"), "color", String.raw`var\(--text-on-primary\)`)).toBe(true);
     // The rule is scoped to the header: the base badge keeps its tint.
     expect(sets(bodyOf(ui, ".at-badge--ok"), "background", String.raw`var\(--status-ok-tint\)`)).toBe(true);
