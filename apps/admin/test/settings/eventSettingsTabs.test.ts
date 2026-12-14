@@ -49,7 +49,6 @@ describe("inPageTabFromSearch", () => {
       "wallet",
       "images",
       "checkin-behaviour",
-      "integrations",
       "danger-zone",
     ]);
   });

@@ -76,6 +76,21 @@
   gap: var(--space-2);
 }
 
+/* On a phone the three actions share one line: short names (Export, Message, Attendee), the full ones are their accessible names. */
+@media (max-width: 480px) {
+  .delivery-modal__footer {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .delivery-modal__footer .at-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--space-2);
+    justify-content: center;
+  }
+}
+
 /* "View sent message" preview - sandboxed iframe (the privacy notice above it is a shared
  * <Notice variant="highlight">, see Notice.tsx). */
 .delivery-modal-preview-subject {

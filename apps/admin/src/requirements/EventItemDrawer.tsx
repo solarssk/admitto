@@ -10,6 +10,7 @@ import type { EventCustomFieldDto, EventItemConfigDto, EventItemDto } from "../a
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import { customFieldTypeIcon } from "./customFieldType.js";
 import { disambiguatedLabel, findDuplicateLabels } from "./duplicateLabels.js";
+import { SectionLabel } from "../attendees/SectionLabel.js";
 import { DEFAULT_EVENT_ITEM_ICON, IconPicker, normalizeEventItemIconForForm } from "./IconPicker.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
@@ -199,7 +200,6 @@ export function EventItemDrawer({
               titleId="item-modal-title"
               title={item.label}
               icon={<i className={`ti ti-${headerIcon}`} />}
-              description={<>Internal ID: <code>{item.key}</code></>}
               onClose={onClose}
             />
             <form id="item-edit-form" className="event-item-modal__body" onSubmit={(e) => void handleSave(e)}>
@@ -210,7 +210,7 @@ export function EventItemDrawer({
                 </Notice>
               )}
               <div>
-                <h3 className="event-item-modal__section-title">Details</h3>
+                <SectionLabel>Details</SectionLabel>
                 <div className="requirements-field-stack">
                   <Input
                     label="Display name"
@@ -242,7 +242,7 @@ export function EventItemDrawer({
               </div>
 
               <div>
-                <h3 className="event-item-modal__section-title">Icon</h3>
+                <SectionLabel>Icon</SectionLabel>
                 <p className="requirements-section-hint">Shown on the check-in card for operators.</p>
                 <IconPicker
                   key={item.id}
@@ -252,7 +252,7 @@ export function EventItemDrawer({
               </div>
 
               <div>
-                <h3 className="event-item-modal__section-title">Attendee data field</h3>
+                <SectionLabel>Attendee data field</SectionLabel>
                 <p className="requirements-section-hint">
                   Show one or more custom attendee fields next to this item at check-in. Useful when
                   the item varies per person (e.g. shirt size on a gift bag). Manage the fields
@@ -306,7 +306,7 @@ export function EventItemDrawer({
               </div>
 
               <div>
-                <h3 className="event-item-modal__section-title">Item behaviour</h3>
+                <SectionLabel>Item behaviour</SectionLabel>
                 <div className="requirements-field-stack">
                   <div className="requirements-toggle-row">
                     <div className="requirements-toggle-row__text">

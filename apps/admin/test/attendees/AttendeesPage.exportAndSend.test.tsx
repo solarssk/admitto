@@ -214,7 +214,7 @@ describe("AttendeesPage export and header Send tickets", () => {
     });
     // Export formats live behind a single "Export" menu button (#354).
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^XLSX/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Excel/ }));
     await waitFor(() => {
       expect(addToast).toHaveBeenCalledWith("Export failed.", "error");
     });
@@ -227,7 +227,7 @@ describe("AttendeesPage export and header Send tickets", () => {
       expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
     });
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^XLSX/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Excel/ }));
     await waitFor(() => {
       expect(addToast).toHaveBeenCalledWith("Export failed.", "error");
     });
@@ -242,7 +242,7 @@ describe("AttendeesPage export and header Send tickets", () => {
       expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
     });
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^XLSX/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Excel/ }));
     await waitFor(() => {
       expect(exportAttendees.mock.calls).toHaveLength(callsBefore + 1);
     });
@@ -443,7 +443,7 @@ describe("AttendeesPage export and header Send tickets", () => {
       "No attendees to export.",
     );
     fireEvent.click(exportButton);
-    expect(screen.queryByRole("menuitem", { name: /^XLSX/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /^Excel/ })).toBeNull();
     unmount();
 
     setListItems([sampleRow]);
@@ -453,7 +453,7 @@ describe("AttendeesPage export and header Send tickets", () => {
       expect((enabled as HTMLButtonElement).disabled).toBe(false);
     });
     fireEvent.click(enabled);
-    expect(screen.getByRole("menuitem", { name: /^XLSX/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Excel/ })).toBeTruthy();
   });
 
   it("disables the Export items of the More menu on a narrow screen when there are no attendees", async () => {
@@ -462,7 +462,7 @@ describe("AttendeesPage export and header Send tickets", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "More" }));
     await waitFor(() => {
-      expect((screen.getByRole("menuitem", { name: /^Export XLSX/ }) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByRole("menuitem", { name: /^Excel/ }) as HTMLButtonElement).disabled).toBe(true);
     });
   });
 

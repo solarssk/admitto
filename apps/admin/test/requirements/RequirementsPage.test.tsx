@@ -100,7 +100,6 @@ function renderPageWithRegistration() {
 const placeholder = () => screen.queryByRole("status", { name: "Loading event items" });
 const requirementsRegion = () => screen.getByRole("region", { name: "Event items" });
 const FIELDS_LINK = "Fields tab of the Registration page";
-const fieldsLink = () => screen.getByRole("link", { name: FIELDS_LINK });
 
 /** Waits until the card is on screen: its placeholder draws the same title and headings, so a title alone is not the answer. */
 async function pageLoaded() {
@@ -669,57 +668,6 @@ describe("RequirementsPage: the attendee fields", () => {
     }
     expect(screen.queryByText("Shirt size")).toBeNull();
     expect(within(requirementsRegion()).getAllByRole("table")).toHaveLength(1);
-  });
-
-  it("says where they are, below the items: a link to the Fields tab of this event's Registration page", async () => {
-    fetchEventItems.mockResolvedValue([badgeItem]);
-
-    renderPage();
-    const link = await screen.findByRole("link", { name: FIELDS_LINK });
-
-    expect(link.getAttribute("href")).toBe("/admin/events/evt-1/registration?tab=fields");
-    const note = link.closest("p") as HTMLElement;
-    expect(note.textContent).toBe("Attendee fields are on the Fields tab of the Registration page.");
-    const order = [...requirementsRegion().querySelectorAll("section.requirements-section, p.requirements-section-hint")];
-    expect(order.map((element) => element.tagName)).toEqual(["SECTION", "P"]);
-    expect(order[1]).toBe(note);
-  });
-
-  it("is a link like any other for the keyboard: in the tab order, after the controls of the items, and it opens the Fields tab", async () => {
-    fetchEventItems.mockResolvedValue([badgeItem]);
-
-    const router = renderPageWithRegistration();
-    const link = await screen.findByRole("link", { name: FIELDS_LINK });
-
-    expect(link.tagName).toBe("A");
-    expect(link.hasAttribute("tabindex")).toBe(false);
-    const tabStops = [...requirementsRegion().querySelectorAll<HTMLElement>("a[href], button, input, [tabindex]")];
-    expect(tabStops.at(-1)).toBe(link);
-    link.focus();
-    expect(document.activeElement).toBe(link);
-
-    fireEvent.click(link);
-
-    expect(router.state.location.pathname).toBe("/admin/events/evt-1/registration");
-    expect(router.state.location.search).toBe("?tab=fields");
-    expect(await screen.findByText("The Registration page")).toBeTruthy();
-  });
-
-  it("keeps the link usable while a refresh runs: it says where something is, not what the read answered", async () => {
-    const refresh = deferred<EventItemDto[]>();
-    fetchEventItems.mockResolvedValueOnce([badgeItem]).mockReturnValueOnce(refresh.promise);
-    createEventItem.mockResolvedValueOnce(giftBag);
-
-    const router = renderPageWithRegistration();
-    await addGiftBag();
-    await waitFor(() => expect(fetchEventItems).toHaveBeenCalledTimes(2));
-    expect(requirementsRegion().querySelector(".refetch-card--busy")).not.toBeNull();
-
-    expect(fieldsLink().closest(".refetch-card")).toBeNull();
-    fireEvent.click(fieldsLink());
-
-    expect(router.state.location.pathname).toBe("/admin/events/evt-1/registration");
-    await act(async () => refresh.resolve([badgeItem, giftBag]));
   });
 
   it("is a failed page, not a page without hints, when only the read of the fields fails: Retry reads both again", async () => {

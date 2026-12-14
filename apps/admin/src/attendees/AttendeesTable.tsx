@@ -434,7 +434,7 @@ function AttendeeCard({
         ) : (
           <span className="attendee-readonly">Not checked in</span>
         )}
-        <WalletColumnCell status={row.wallet_status} enabledPlatforms={walletPlatforms} />
+        <WalletColumnCell status={row.wallet_status} enabledPlatforms={walletPlatforms} grouped />
       </div>
     </div>
   );

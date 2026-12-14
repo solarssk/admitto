@@ -138,15 +138,14 @@ export function EventDangerZonePanel({
             tooltip={exportPiiTooltip}
           >
             {(guard) => (
-              <Button
+              <Button aria-label="Export personal data"
                 variant="secondary"
                 icon={<i className="ti ti-file-text" aria-hidden="true" />}
                 {...guard}
                 loading={exporting}
-                loadingLabel="Exporting…"
                 onClick={onExportPii}
               >
-                Export personal data
+                Export
               </Button>
             )}
           </ArchivedGuard>
@@ -164,13 +163,13 @@ export function EventDangerZonePanel({
             tooltip={revokeCheckinsTooltip}
           >
             {(guard) => (
-              <Button
+              <Button aria-label="Revoke all check-ins"
                 variant="danger"
                 icon={<i className="ti ti-arrow-back-up" aria-hidden="true" />}
                 {...guard}
                 onClick={onOpenRevokeCheckins}
               >
-                Revoke all check-ins
+                Revoke
               </Button>
             )}
           </ArchivedGuard>
@@ -188,13 +187,13 @@ export function EventDangerZonePanel({
             tooltip={revokeItemsTooltip}
           >
             {(guard) => (
-              <Button
+              <Button aria-label="Revoke all items issued"
                 variant="danger"
                 icon={<i className="ti ti-package-off" aria-hidden="true" />}
                 {...guard}
                 onClick={onOpenRevokeItems}
               >
-                Revoke all items issued
+                Revoke
               </Button>
             )}
           </ArchivedGuard>
@@ -213,8 +212,8 @@ export function EventDangerZonePanel({
           ) : (
             <ArchivedGuard event={null} reasonId="archive-event-reason" disabled tooltip="Superadmin only">
               {(guard) => (
-                <Button variant="danger" icon={<i className="ti ti-archive" aria-hidden="true" />} {...guard}>
-                  Archive event
+                <Button aria-label="Archive event" variant="danger" icon={<i className="ti ti-archive" aria-hidden="true" />} {...guard}>
+                  Archive
                 </Button>
               )}
             </ArchivedGuard>
@@ -233,13 +232,13 @@ export function EventDangerZonePanel({
             tooltip={deleteEventTooltip}
           >
             {(guard) => (
-              <Button
+              <Button aria-label="Delete event"
                 variant="danger"
                 icon={<i className="ti ti-trash" aria-hidden="true" />}
                 {...guard}
                 onClick={onOpenDelete}
               >
-                Delete event
+                Delete
               </Button>
             )}
           </ArchivedGuard>

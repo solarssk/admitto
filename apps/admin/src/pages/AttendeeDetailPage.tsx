@@ -247,6 +247,7 @@ function MoreActionsMenu({
   onDeleteWallet: () => void;
   onRemoveWallet: () => void;
 }>) {
+  const moreIsDesktop = useIsDesktop();
   const { open, setOpen, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({
     align: "end",
   });
@@ -274,7 +275,7 @@ function MoreActionsMenu({
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        More actions
+        {moreIsDesktop ? "More actions" : "More"}
       </Button>
       {open && (
         <div className="more-actions-menu__panel at-scroll" role="menu" ref={panelRef} style={panelStyle}>

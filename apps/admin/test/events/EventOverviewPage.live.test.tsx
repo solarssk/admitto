@@ -562,8 +562,8 @@ describe("EventOverviewPage redesign (#344-#350, #373, #374)", () => {
     await waitFor(() => {
       expect(within(statsRow()).getByText("Attendees")).toBeTruthy();
     });
-    expect(statsRow().querySelectorAll(".overview-kpi")).toHaveLength(4);
-    expect(statsRow().querySelectorAll(".overview-kpi__icon")).toHaveLength(4);
+    expect(statsRow().querySelectorAll(".stat-tile")).toHaveLength(4);
+    expect(statsRow().querySelectorAll(".stat-tile__icon")).toHaveLength(4);
     // @admitto/ui's generic Stat component (icon-circle-top-right layout) this once diverged
     // from has since been removed entirely (see #590) - .at-stat can no longer render anywhere.
     expect(statsRow().querySelector(".at-stat")).toBeNull();
@@ -583,7 +583,7 @@ describe("EventOverviewPage redesign (#344-#350, #373, #374)", () => {
         expect(within(statsRow()).getByText("Attendees")).toBeTruthy();
       });
 
-      const labels = Array.from(statsRow().querySelectorAll(".overview-kpi__label")).map(
+      const labels = Array.from(statsRow().querySelectorAll(".stat-tile__label")).map(
         (el) => el.textContent,
       );
       expect(labels).toEqual(["Attendees", "Tickets sent", "Event countdown", "Failed delivery"]);
@@ -2008,10 +2008,10 @@ describe("EventOverviewPage redesign (#344-#350, #373, #374)", () => {
       renderPage();
 
       await screen.findByText("3 days ago");
-      const values = Array.from(statsRow().querySelectorAll(".overview-kpi__value"));
+      const values = Array.from(statsRow().querySelectorAll(".stat-tile__value"));
       expect(values).toHaveLength(4);
       for (const value of values) {
-        expect(value.className).toBe("overview-kpi__value");
+        expect(value.className).toBe("stat-tile__value");
       }
     } finally {
       vi.useRealTimers();
@@ -2081,9 +2081,9 @@ describe("EventOverviewPage first read", () => {
     }
     // The three counts are grey bars; the countdown comes from the event, so it is real from the start.
     expect(statsRow().querySelectorAll(".at-skeleton")).toHaveLength(3);
-    const countdownTile = statsRow().querySelectorAll(".overview-kpi__body")[2] as HTMLElement;
+    const countdownTile = statsRow().querySelectorAll(".stat-tile__body")[2] as HTMLElement;
     expect(countdownTile.querySelector(".at-skeleton")).toBeNull();
-    expect(countdownTile.querySelector(".overview-kpi__value")?.textContent).not.toBe("");
+    expect(countdownTile.querySelector(".stat-tile__value")?.textContent).not.toBe("");
     expect(countdownTile.textContent).toMatch(/Days to event|Days since event|Event countdown|Event ended/);
     // The checklist's rows and the notes' sections are known by their names.
     for (const label of ["Attendees imported", "Tickets sent", "Email delivery", "Check-in staff", "Event items", "Pinned note", "Key contacts", "Links & files"]) {
@@ -2202,8 +2202,8 @@ describe("EventOverviewPage first read", () => {
     renderPage();
     await advanceTimers(0);
 
-    const countdown = statsRow().querySelectorAll(".overview-kpi__body")[2] as HTMLElement;
-    expect(countdown.querySelector(".overview-kpi__value")?.textContent).toBe("29");
+    const countdown = statsRow().querySelectorAll(".stat-tile__body")[2] as HTMLElement;
+    expect(countdown.querySelector(".stat-tile__value")?.textContent).toBe("29");
   });
 
   it("is a fresh page for another event, with a placeholder instead of the previous event's numbers", async () => {

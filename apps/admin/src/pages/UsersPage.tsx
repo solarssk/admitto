@@ -14,6 +14,7 @@ import { roleLabel } from "../auth/role-labels.js";
 import { fetchAdminUsers, fetchUserStats } from "../api/client.js";
 import type { UserListItemDto, UserStatsDto } from "../api/types.js";
 import { FiltersMenu } from "../components/FiltersMenu.js";
+import { StatTile } from "../components/StatTile.js";
 import { paginationHandlers, PaginationFooter } from "../components/PaginationFooter.js";
 import { ScrollFadeTabs } from "../components/ScrollFadeTabs.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
@@ -212,59 +213,17 @@ export function UsersPage() {
       {superadmin && !stats && !gate.showContent && <UsersStatsSkeleton held={!gate.showIndicator} />}
 
       {superadmin && stats && (
-        <div className="users-page__stats">
-          <Card className="users-page__stat-card">
-            <div className="users-page__stat">
-              <div className="users-page__stat-icon users-page__stat-icon--neutral">
-                <i className="ti ti-users" aria-hidden="true" />
-              </div>
-              <div className="users-page__stat-body">
-                <span className="users-page__stat-value">{stats.total}</span>
-                <span className="users-page__stat-label">Staff users</span>
-                <span className="users-page__stat-sub">{stats.active} active</span>
-              </div>
-            </div>
-          </Card>
-          <Card className="users-page__stat-card">
-            <div className="users-page__stat">
-              <div className="users-page__stat-icon users-page__stat-icon--info">
-                <i className="ti ti-cloud-lock" aria-hidden="true" />
-              </div>
-              <div className="users-page__stat-body">
-                <span className="users-page__stat-value">{stats.sso}</span>
-                <span className="users-page__stat-label">Via identity provider</span>
-                <span className="users-page__stat-sub">of {stats.total} total</span>
-              </div>
-            </div>
-          </Card>
-          <Card className="users-page__stat-card">
-            <div className="users-page__stat">
-              <div
-                className={`users-page__stat-icon users-page__stat-icon--${mfaPct === 100 ? "ok" : "warn"}`}
-              >
-                <i className="ti ti-shield-check" aria-hidden="true" />
-              </div>
-              <div className="users-page__stat-body">
-                <span className="users-page__stat-value">{mfaPct}%</span>
-                <span className="users-page__stat-label">Two-factor coverage</span>
-                <span className="users-page__stat-sub">
-                  {passwordUserTotal === 0 ? "No local password accounts" : `${stats.mfa} of ${passwordUserTotal} local accounts enrolled`}
-                </span>
-              </div>
-            </div>
-          </Card>
-          <Card className="users-page__stat-card">
-            <div className="users-page__stat">
-              <div className="users-page__stat-icon users-page__stat-icon--ok">
-                <i className="ti ti-plug-connected" aria-hidden="true" />
-              </div>
-              <div className="users-page__stat-body">
-                <span className="users-page__stat-value">{stats.active_sessions}</span>
-                <span className="users-page__stat-label">Active sessions</span>
-                <span className="users-page__stat-sub">across {stats.active_sessions_users} users</span>
-              </div>
-            </div>
-          </Card>
+        <div className="users-page__stats stat-tiles">
+          <StatTile tone="neutral" icon={<i className="ti ti-users" aria-hidden="true" />} value={stats.total} label="Staff users" sub={`${stats.active} active`} />
+          <StatTile tone="info" icon={<i className="ti ti-cloud-lock" aria-hidden="true" />} value={stats.sso} label="Via identity provider" sub={`of ${stats.total} total`} />
+          <StatTile
+            tone={mfaPct === 100 ? "ok" : "warn"}
+            icon={<i className="ti ti-shield-check" aria-hidden="true" />}
+            value={`${mfaPct}%`}
+            label="Two-factor coverage"
+            sub={passwordUserTotal === 0 ? "No local password accounts" : `${stats.mfa} of ${passwordUserTotal} local accounts enrolled`}
+          />
+          <StatTile tone="ok" icon={<i className="ti ti-plug-connected" aria-hidden="true" />} value={stats.active_sessions} label="Active sessions" sub={`across ${stats.active_sessions_users} users`} />
         </div>
       )}
 

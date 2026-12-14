@@ -1,4 +1,4 @@
-/** Event Settings tab ids — General/Location/Ticket types/Registration/Mailing/Wallet/Images/Check-in/Integrations/
+/** Event Settings tab ids — General/Location/Ticket types/Registration/Mailing/Wallet/Images/Check-in/
  * Danger zone, in the order an event is set up (single in-page tab row, no nested routes). */
 export type EventSettingsTab =
   | "general"
@@ -9,7 +9,6 @@ export type EventSettingsTab =
   | "mail"
   | "wallet"
   | "registration"
-  | "integrations"
   | "danger-zone";
 
 export const EVENT_SETTINGS_TABS = [
@@ -21,12 +20,11 @@ export const EVENT_SETTINGS_TABS = [
   { id: "wallet", label: "Wallet" },
   { id: "images", label: "Images" },
   { id: "checkin-behaviour", label: "Check-in" },
-  { id: "integrations", label: "Integrations" },
   { id: "danger-zone", label: "Danger zone" },
 ] as const;
 
 /** Tabs whose contents are superadmin-only (technical/API concerns kept out of non-technical org-admin view). */
-export const SUPERADMIN_ONLY_TABS: ReadonlySet<EventSettingsTab> = new Set(["mail", "wallet", "integrations"]);
+export const SUPERADMIN_ONLY_TABS: ReadonlySet<EventSettingsTab> = new Set(["mail", "wallet"]);
 
 export function isEventSettingsTab(id: string): id is EventSettingsTab {
   return EVENT_SETTINGS_TABS.some((tab) => tab.id === id);

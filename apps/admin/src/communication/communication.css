@@ -923,6 +923,15 @@
   box-shadow: 0 0 0 1px #9aa0a6;
 }
 
+/* The width choice on a phone screen: greyed out, the preview is the width of the screen. */
+.communication-mail-client__scheme-toggle:disabled {
+  opacity: 0.5;
+}
+
+.communication-mail-client__scheme-toggle-btn:disabled {
+  cursor: not-allowed;
+}
+
 .communication-mail-client__scheme-toggle-btn:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -1028,6 +1037,12 @@
   width: 375px;
   max-width: 100%;
   border-inline-color: #e8eaed;
+}
+
+@media (max-width: 640px) {
+  .communication-preview-frame--phone {
+    width: 100%;
+  }
 }
 
 /* Same box as the iframe above (so swapping between them causes no layout shift) with a

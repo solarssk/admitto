@@ -3732,6 +3732,22 @@ html:not(.icons-ready) .ti {
     min-width: 0;
   }
 
+  /* A row that links to another tab (Open Fields) is the same: the text, and the button at the right. */
+  .settings-row--go {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .settings-row--go .settings-row__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .settings-row--go .settings-row__controls {
+    flex-direction: row;
+    align-items: center;
+  }
+
   /* Theme by surface's two paired controls (colour trigger + font select, each with its own
      min-width) sit inside .settings-row__controls, one level below the column-stack above - that
      alone still leaves them side by side and, on a narrow phone, wider than the card. Stack them
@@ -6868,154 +6884,6 @@ output.mail-field-hint {
   color: var(--text-secondary);
 }
 
-.overview-stats {
-  display: grid;
-  /* minmax(0, 1fr), not a bare 1fr (= minmax(auto, 1fr)) — a bare 1fr lets whichever column
-   * has the larger min-content (e.g. an unbreakable label) win extra width, so the 4/2/2 columns
-   * render unevenly and the widest one overflows the grid at narrow widths. minmax(0, 1fr) keeps
-   * every column equal and lets the tile's own text wrap instead. */
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-
-/* 1024px (not 900px, unlike .overview-row below) — these 4 tiles keep a fixed-width icon
- * square + value/label text (not a title-only card), so they need roughly 2x the per-tile
- * width .overview-row's cards do before wrapping looks acceptable. At tablet widths
- * (768-1024px) 4-up left the longer tiles ("In 4 days", "Failed delivery") wrapping their
- * value/label onto two lines. */
-@media (max-width: 1024px) {
-  .overview-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* .overview-stats is a grid, so its direct children (each tile's outer .at-card) already
- * stretch to the row's tallest tile (CSS Grid's default align-items: stretch) — but @admitto/ui's
- * own .at-card__body only ever gets its content's height (no card elsewhere in the app needs it
- * to do otherwise), so on tiles shorter than their row's tallest sibling (e.g. "Attendees" next to
- * "Event countdown", whose longer label/value wraps at in-between 4-column widths, see #612) the
- * icon+text block was left stranded at the top of unused blank space below it, instead of
- * centered in the full card. Scoped to this tile only (via Card's className prop) rather than
- * widening .at-card__body itself, which every other card in the app also uses. The body is a flex
- * box that centres the tile (the tile is only as tall as its text needs, below), so a tile that is
- * taller than its siblings makes the whole row taller and the others keep their text in the middle. */
-.overview-kpi-card > .at-card__body {
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-
-/* KPI tiles (D, E2) — icon-square-left layout scoped to Overview's 4 top tiles only. Sizing
- * (icon box, value, label, and their own 640px shrink) now matches ReportsPage's own
- * .reports-stat tile (reports-page.css) at every width, so the two pages' KPI cards read as one
- * consistent system instead of two independently-tuned sets of pixel values — only the color
- * tones stay page-specific (below), matching each page's own set of KPI meanings. Left-anchored
- * (not centered as a unit) so all 4 tiles' icons line up in one column regardless of
- * value/label length — centering each tile's content independently made icons drift sideways
- * per tile, which read worse than the "empty" space it was meant to fix. */
-.overview-kpi {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  /* At least 76px, never a hard height: the value is one line (nowrap, below), so in the usual case
-   * the tile keeps the footprint it always had (76px also fits .reports-stat's 3-line stack, and both
-   * share it, reports-page.css), but a label that wraps (a narrow tile) makes the tile taller instead
-   * of being cut off, and the row with it (the grid stretches its tiles). overflow hidden stays as a
-   * backstop for a single word that is wider than the tile. */
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 76px;
-  overflow: hidden;
-}
-
-.overview-kpi__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  font-size: 20px;
-}
-
-.overview-kpi__icon--primary { background: var(--primary-tint); color: var(--primary-active); }
-.overview-kpi__icon--info    { background: var(--status-info-tint); color: var(--status-info-fg); }
-.overview-kpi__icon--ok      { background: var(--status-ok-tint); color: var(--status-ok-fg); }
-.overview-kpi__icon--error   { background: var(--status-error-tint); color: var(--status-error-fg); }
-
-.overview-kpi__body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.overview-kpi__value {
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.overview-kpi__label {
-  /* fs-sm here supersedes an earlier fs-h3 choice (a past PO review called fs-sm "too big a
-   * jump" from a fs-display value above it) - the value directly above dropped from fs-display
-   * to 26px in this same pass, so the two now step down together instead of the label alone
-   * closing that gap. Revisit both together if this combination reads as too big a jump again. */
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-secondary);
-  /* Wraps (balanced, from the body) instead of an ellipsis that hides the word: "Via identity provi…"
-   * and "Event countd…" read worse than a second line (PO review, below). overflow hidden + ellipsis
-   * stay only for a single word that does not fit at all. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.overview-kpi__sub {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
-
-/* Stays 2-up rather than collapsing to a single column (PO review: a 1x4 stack read as an
- * oversized, sparse list on a phone) — the icon and value shrink instead so the "Failed
- * delivery" / "In 4 days" tiles still fit their content in roughly half the tablet breakpoint's
- * per-tile width. Same breakpoint and shrunk values as .reports-stat's own 640px rule. */
-@media (max-width: 640px) {
-  /* Taller (not the desktop tiles' 76px) - at 2-up mobile width there's less per-tile horizontal
-   * room, so the value/label below are allowed to wrap onto a 2nd line instead of truncating with
-   * an ellipsis (PO review: truncated "Failed deli…"/"Event cou…" read worse than just wrapping).
-   * The tile has room for two wrapped lines and grows past that rather than cutting a third. */
-  .overview-kpi {
-    gap: 8px;
-    min-height: 96px;
-  }
-
-  /* The text column is what a phone has least of: 162px a tile, of which the card's padding, the
-   * icon and the gap took 101px, leaving 61px, which cut "Attendees" (64px) to "Attende…". Less
-   * padding on the sides, a smaller icon and gap leave 103px, enough for "Attendees", "Tickets sent",
-   * "Failed delivery" and "In 3 days" on one line, and two lines for "Event countdown". */
-  .overview-kpi-card > .at-card__body {
-    padding-inline: 10px;
-  }
-
-  .overview-kpi__icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    font-size: 14px;
-  }
-
-  .overview-kpi__value {
-    font-size: 20px;
-    white-space: normal;
-  }
-}
-
 /* Everything below the Overview's header (the page, its placeholder and its error) is one column with the same rhythm as
  * .screen, whose flex gap does not collapse with the KPI row's margin; the page itself sits in a wrapper that fades in and keeps
  * that rhythm. */
@@ -7075,7 +6943,7 @@ output.mail-field-hint {
 
 .overview-row {
   display: grid;
-  /* minmax(0, 1fr), not a bare 1fr (= minmax(auto, 1fr)) — see .overview-stats above. Recent
+  /* minmax(0, 1fr), not a bare 1fr (= minmax(auto, 1fr)) — see .stat-tiles in components/stat-tile.css. Recent
    * activity's timeline content (attendee names, timestamps) can't shrink below its own
    * min-content, so a bare 1fr let it force the whole row (and the page) wider than the
    * viewport at narrow widths instead of wrapping. */
@@ -7428,15 +7296,44 @@ output.mail-field-hint {
   color: var(--text-muted);
 }
 
+/* On a phone the card keeps the shape it has on a desktop (the ring beside its count, the two facts side by side), only smaller, instead
+   of a tall stack of the ring, the count and the facts. */
 @media (max-width: 480px) {
+  .overview-checkin {
+    gap: var(--space-4);
+  }
+
   .overview-checkin__hero {
-    flex-direction: column;
-    gap: var(--space-3);
-    text-align: center;
+    gap: var(--space-4);
+  }
+
+  .overview-ring {
+    --ring-size: 104px;
+  }
+
+  .overview-ring__hole {
+    width: calc(var(--ring-size) - 22px);
+    height: calc(var(--ring-size) - 22px);
+  }
+
+  .overview-checkin__count {
+    font-size: 28px;
   }
 
   .overview-glance {
-    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .overview-glance__tile {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .overview-glance__icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 15px;
   }
 }
 
@@ -8727,4 +8624,11 @@ output.mail-field-hint {
 /* A closed collapsible card in a placeholder: the header alone, with no line under it, as the card is when it is loaded. */
 .settings-skeleton__closed .at-card__header {
   border-bottom-color: transparent;
+}
+
+/* A word that a phone has no room for (the rest of the label says it, or the icon beside it does): "Copy instructions" is "Copy" there. */
+@media (max-width: 480px) {
+  .phone-hide {
+    display: none;
+  }
 }

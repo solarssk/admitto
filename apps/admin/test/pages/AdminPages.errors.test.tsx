@@ -696,7 +696,7 @@ describe("ReportsPage operator errors", () => {
       expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
     });
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Spreadsheet/ }));
     await waitFor(() => {
       expect(screen.getByTestId("at-toast").textContent).toMatch(/Export failed/);
     });
@@ -741,7 +741,7 @@ describe("ReportsPage operator errors", () => {
       expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
     });
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Spreadsheet/ }));
     await waitFor(() => {
       expect(window.location.assign).toHaveBeenCalledWith("/login?next=%2Fadmin%2Fevents%2Fevt-1%2Freports");
     });
@@ -761,7 +761,7 @@ describe("ReportsPage operator errors", () => {
       expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
     });
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Spreadsheet/ }));
     await waitFor(() => {
       expect(screen.getByTestId("at-toast").textContent).toMatch(/Export failed/);
     });
@@ -946,19 +946,19 @@ describe("ReportsPage stat tiles", () => {
     // Scoped to each tile by its own label, not a bare getByText("10") - a bare number is
     // fragile against any future breakdown row that happens to render the same digits.
     function statValue(label: string): string | null | undefined {
-      const labelEl = Array.from(container.querySelectorAll(".reports-stat__label")).find(
+      const labelEl = Array.from(container.querySelectorAll(".stat-tile__label")).find(
         (el) => el.textContent === label,
       );
-      return labelEl?.closest(".reports-stat")?.querySelector(".reports-stat__value")?.textContent;
+      return labelEl?.closest(".stat-tile")?.querySelector(".stat-tile__value")?.textContent;
     }
     expect(statValue("Total attendees")).toBe("10");
     expect(statValue("Admitted")).toBe("7");
     expect(statValue("No-shows")).toBe("3");
     expect(statValue("Peak hour")).toBe("14:00");
-    expect(container.querySelector(".reports-stat__icon--neutral")).toBeTruthy();
-    expect(container.querySelector(".reports-stat__icon--ok")).toBeTruthy();
-    expect(container.querySelector(".reports-stat__icon--warn")).toBeTruthy();
-    expect(container.querySelector(".reports-stat__icon--info")).toBeTruthy();
+    expect(container.querySelector(".stat-tile__icon--neutral")).toBeTruthy();
+    expect(container.querySelector(".stat-tile__icon--ok")).toBeTruthy();
+    expect(container.querySelector(".stat-tile__icon--warn")).toBeTruthy();
+    expect(container.querySelector(".stat-tile__icon--primary")).toBeTruthy();
   });
 
   it("shows the No-shows rate to one decimal place, matching Admitted's own precision", async () => {

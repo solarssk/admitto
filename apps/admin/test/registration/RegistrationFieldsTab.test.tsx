@@ -284,28 +284,6 @@ describe("RegistrationFieldsTab: what the read answers", () => {
     expect(screen.getByRole("button", { name: "Add field" })).toBeTruthy();
   });
 
-  it("is where the note on the Event items page leads: the Fields tab of the same event, with the card and its fields", async () => {
-    fetchEventCustomFields.mockResolvedValue([dietary, shirt, parking]);
-    render(
-      <ToastProvider>
-        <MemoryRouter initialEntries={["/admin/events/evt-1/event-items"]}>
-          <Routes>
-            <Route element={<EventFrame />}>
-              <Route path="/admin/events/:eventId/event-items" element={<RequirementsPage />} />
-              <Route path="/admin/events/:eventId/registration" element={<RegistrationPage />} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
-      </ToastProvider>,
-    );
-
-    fireEvent.click(await screen.findByRole("link", { name: "Fields tab of the Registration page" }));
-
-    await screen.findByRole("tabpanel", { name: "Fields" });
-    await cardLoaded();
-    expect(within(fieldsPanel()).getByText("Attendee fields")).toBeTruthy();
-    expect(rowNames()).toEqual(["Dietary requirements", "Shirt size", "Needs parking"]);
-  });
 });
 
 describe("RegistrationFieldsTab: a load that failed", () => {

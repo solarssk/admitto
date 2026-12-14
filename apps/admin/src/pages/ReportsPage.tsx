@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useOutletContext, useParams, useSearchParams } from "react-router";
+import { StatTile } from "../components/StatTile.js";
 import { Badge, Button, Card, EmptyState, HintLabel, PageHeader, Tabs, ticketTypeChartColor, useToast } from "@admitto/ui";
 import { enabledWalletPlatforms } from "@admitto/shared";
 import {
@@ -97,8 +97,8 @@ const CHECKIN_METHOD_COLOR: Record<"scan" | "manual", string> = {
 type ExportFormat = "csv" | "pdf";
 
 const EXPORT_FORMATS: { key: ExportFormat; label: string; icon: string; hint: string }[] = [
-  { key: "csv", label: "CSV", icon: "file-text", hint: "Raw data, opens in Excel/Sheets" },
-  { key: "pdf", label: "PDF", icon: "file-type-pdf", hint: "Formatted summary for sharing" },
+  { key: "csv", label: "Spreadsheet", icon: "file-text", hint: ".csv, opens in Excel or Sheets" },
+  { key: "pdf", label: "PDF document", icon: "file-type-pdf", hint: ".pdf, a summary for sharing" },
 ];
 
 interface ReportsExportMenuProps {
@@ -221,33 +221,6 @@ function admissionLogSpansMultipleDates(
 function formatAdmittedTime(iso: string, timeZone: string, includeDate: boolean): string {
   if (includeDate) return formatEventDateTime(iso, timeZone);
   return formatEventTime(iso, timeZone);
-}
-
-interface ReportStatProps {
-  readonly icon: ReactNode;
-  readonly variant: "neutral" | "ok" | "warn" | "info";
-  readonly value: string;
-  readonly label: string;
-  readonly sub: string;
-}
-
-/** Reports-page-scoped KPI tile - deliberately not a shared component; @admitto/ui's generic
- * `Stat` this once diverged from has since been removed entirely, having ended up with zero
- * remaining consumers once this and EventOverviewPage both migrated to their own bespoke tiles
- * (see #590). */
-function ReportStat({ icon, variant, value, label, sub }: ReportStatProps) {
-  return (
-    <div className="reports-stat">
-      <div className={`reports-stat__icon reports-stat__icon--${variant}`} aria-hidden="true">
-        {icon}
-      </div>
-      <div className="reports-stat__body">
-        <span className="reports-stat__value">{value}</span>
-        <span className="reports-stat__label">{label}</span>
-        <span className="reports-stat__sub">{sub}</span>
-      </div>
-    </div>
-  );
 }
 
 // The mockup's own example window (08-16) is 9 hours - a couple of widely-spaced check-ins
@@ -1116,51 +1089,35 @@ function ReportsPageBody({ eventId }: Readonly<{ eventId: string }>) {
 
               {data && !eventDayEmpty && (
                 <>
-                <div className="reports-stats-grid">
-                  <Card>
-                    <ReportStat
-                      variant="neutral"
-                      icon={<i className="ti ti-users" aria-hidden="true" />}
-                      value={data.summary.total_attendees.toString()}
-                      label="Total attendees"
-                      sub={
-                        data.event.capacity != null
-                          ? `of ${data.event.capacity} capacity`
-                          : "No capacity set"
-                      }
-                    />
-                  </Card>
-                  <Card>
-                    <ReportStat
-                      variant="ok"
-                      icon={<i className="ti ti-circle-check" aria-hidden="true" />}
-                      value={liveAdmitted.toString()}
-                      label="Admitted"
-                      sub={`${liveRatePct}% admission rate`}
-                    />
-                  </Card>
-                  <Card>
-                    <ReportStat
-                      variant="warn"
-                      icon={<i className="ti ti-circle-x" aria-hidden="true" />}
-                      value={liveNoShows.toString()}
-                      label="No-shows"
-                      sub={`${liveNoShowRatePct}% of total`}
-                    />
-                  </Card>
-                  <Card>
-                    <ReportStat
-                      variant="info"
-                      icon={<i className="ti ti-clock" aria-hidden="true" />}
-                      value={data.summary.peak_hour ?? "-"}
-                      label="Peak hour"
-                      sub={
-                        data.summary.peak_hour
-                          ? `${data.summary.peak_hour_count} admissions`
-                          : "No check-ins yet"
-                      }
-                    />
-                  </Card>
+                <div className="reports-stats-grid stat-tiles">
+                  <StatTile
+                    tone="neutral"
+                    icon={<i className="ti ti-users" aria-hidden="true" />}
+                    value={data.summary.total_attendees.toString()}
+                    label="Total attendees"
+                    sub={data.event.capacity != null ? `of ${data.event.capacity} capacity` : "No capacity set"}
+                  />
+                  <StatTile
+                    tone="ok"
+                    icon={<i className="ti ti-circle-check" aria-hidden="true" />}
+                    value={liveAdmitted.toString()}
+                    label="Admitted"
+                    sub={`${liveRatePct}% admission rate`}
+                  />
+                  <StatTile
+                    tone="warn"
+                    icon={<i className="ti ti-circle-x" aria-hidden="true" />}
+                    value={liveNoShows.toString()}
+                    label="No-shows"
+                    sub={`${liveNoShowRatePct}% of total`}
+                  />
+                  <StatTile
+                    tone="primary"
+                    icon={<i className="ti ti-clock" aria-hidden="true" />}
+                    value={data.summary.peak_hour ?? "-"}
+                    label="Peak hour"
+                    sub={data.summary.peak_hour ? `${data.summary.peak_hour_count} admissions` : "No check-ins yet"}
+                  />
                 </div>
 
                 {/* Only once a companion has been let in. The cards above stay on the guests (the heads); this one

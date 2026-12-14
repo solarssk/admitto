@@ -930,11 +930,12 @@ function HeaderMoreMenu({
           {!isDesktop && (
             <>
               <hr className="more-actions-menu__divider" />
+              <p className="more-actions-menu__group">Export</p>
               {EXPORT_FORMATS.map((format) => (
                 <MoreActionsMenuItem
                   key={format.key}
                   icon={format.icon}
-                  label={`Export ${format.label}`}
+                  label={format.label}
                   hint={format.hint}
                   disabled={exportingFormat !== null || nothingToExport}
                   tooltip={nothingToExport ? NOTHING_TO_EXPORT_TOOLTIP : undefined}
@@ -963,9 +964,9 @@ interface ExportMenuProps {
 const NOTHING_TO_EXPORT_TOOLTIP = "No attendees to export.";
 
 const EXPORT_FORMATS: { key: ExportFormat; label: string; icon: string; hint: string }[] = [
-  { key: "xlsx", label: "XLSX", icon: "table", hint: "Excel workbook" },
-  { key: "csv", label: "CSV", icon: "file-text", hint: "Plain text file" },
-  { key: "pdf", label: "PDF", icon: "file-type-pdf", hint: "Ready to print" },
+  { key: "xlsx", label: "Excel", icon: "table", hint: ".xlsx workbook" },
+  { key: "csv", label: "Spreadsheet", icon: "file-text", hint: ".csv, opens in any app" },
+  { key: "pdf", label: "PDF document", icon: "file-type-pdf", hint: ".pdf, ready to print" },
 ];
 
 /** Single "Export" entry point — opens a small menu for XLSX/CSV/PDF, replacing three separate buttons. */

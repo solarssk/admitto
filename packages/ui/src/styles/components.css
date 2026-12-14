@@ -68,7 +68,18 @@
    The look (primary, secondary) is still the call site's. A header that needs the large button passes size="lg". */
 .at-card__actions .at-btn:not(.at-btn--lg) { height: var(--control-h-sm); font-size: var(--fs-sm); padding: 0 var(--space-2); }
 /* A state badge in the header of a card is as tall and as square as the buttons beside it (Published beside View as a guest). */
-.at-card__actions .at-badge { height: var(--control-h-sm); padding: 0 var(--space-3); font-size: var(--fs-sm); border-radius: var(--radius); }
+:is(.at-card__actions, .at-card__meta) .at-badge { height: var(--control-h-sm); padding: 0 var(--space-3); font-size: var(--fs-sm); border-radius: var(--radius); }
+/* ...and it is filled (also a count in the title bar of a card, such as Done 4), like the Live chip: one palette of mid tones, each with white words (about 4:1 and bold),
+   so none is as dark as the text colour of its state and none needs black words, which read badly on green and orange. */
+:is(.at-card__actions, .at-card__meta) .at-badge:not(.at-badge--outline) { color: var(--text-on-primary); font-weight: var(--fw-semibold); }
+:is(.at-card__actions, .at-card__meta) .at-badge--neutral { background: var(--at-gray-500); }
+:is(.at-card__actions, .at-card__meta) .at-badge--primary { background: var(--primary); }
+:is(.at-card__actions, .at-card__meta) .at-badge--ok { background: #2a8f3f; }
+:is(.at-card__actions, .at-card__meta) .at-badge--warn { background: #c85a0a; }
+:is(.at-card__actions, .at-card__meta) .at-badge--error { background: var(--status-error); }
+:is(.at-card__actions, .at-card__meta) .at-badge--info { background: #2f7fc4; }
+:is(.at-card__actions, .at-card__meta) .at-badge--confirmed { background: #0b8f67; }
+:is(.at-card__actions, .at-card__meta) .at-badge--vip { background: var(--status-vip); }
 .at-btn--block { display: flex; width: 100%; }
 
 .at-btn--primary { background: var(--primary); color: var(--text-on-primary); }

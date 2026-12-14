@@ -206,7 +206,7 @@ describe("ExternalServicesPanel", () => {
     const [weatherButton, mapsButton] = screen.getAllByRole("button", { name: "Test connection" });
     weatherButton!.focus();
     fireEvent.click(weatherButton!);
-    const busy = await screen.findByRole("button", { name: "Testing…" });
+    const busy = await waitFor(() => { const b = screen.getAllByRole("button", { name: "Test connection" }).find((x) => x.getAttribute("aria-busy") === "true"); if (!b) throw new Error("not busy"); return b; });
     expect(busy).toBe(weatherButton);
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect((busy as HTMLButtonElement).disabled).toBe(false);
@@ -225,7 +225,7 @@ describe("ExternalServicesPanel", () => {
     mockTestMaps.mockReturnValueOnce(new Promise((resolve) => (resolveMaps = resolve)));
     const [weatherButton, mapsButton] = screen.getAllByRole("button", { name: "Test connection" });
     fireEvent.click(mapsButton!);
-    const busy = await screen.findByRole("button", { name: "Testing…" });
+    const busy = await waitFor(() => { const b = screen.getAllByRole("button", { name: "Test connection" }).find((x) => x.getAttribute("aria-busy") === "true"); if (!b) throw new Error("not busy"); return b; });
     expect(busy).toBe(mapsButton);
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect((busy as HTMLButtonElement).disabled).toBe(false);
@@ -1109,7 +1109,7 @@ describe("ExternalServicesPanel, bot protection card", () => {
     mockTestTurnstile.mockReturnValueOnce(new Promise((_resolve, rej) => (reject = rej)));
     await renderLoaded();
     fireEvent.click(within(card()).getByRole("button", { name: "Test connection" }));
-    const busy = await within(card()).findByRole("button", { name: "Testing…" });
+    const busy = await waitFor(() => { const b = within(card()).getAllByRole("button", { name: "Test connection" }).find((x) => x.getAttribute("aria-busy") === "true"); if (!b) throw new Error("not busy"); return b; });
     expect(busy.getAttribute("aria-busy")).toBe("true");
     await act(async () => reject(new ApiError(500, "secret_probe")));
     await waitFor(() => expect(screen.getByTestId("at-toast").textContent).toMatch(/Could not test the connection/));

@@ -1,6 +1,6 @@
 import { Card, Skeleton } from "@admitto/ui";
 import { SettingsSkeletonRegion } from "../settings/SettingsPanelSkeleton.js";
-import { OverviewKpiTile } from "./OverviewKpiTile.js";
+import { StatTile } from "../components/StatTile.js";
 
 /** The value of a KPI tile that depends on the first read. */
 function KpiValue() {
@@ -11,16 +11,16 @@ function KpiValue() {
  * read); the three counts are grey bars. */
 function KpiRowSkeleton({ countdown }: Readonly<{ countdown: { value: string; label: string } }>) {
   return (
-    <div className="overview-stats">
-      <OverviewKpiTile tone="primary" icon={<i className="ti ti-users" aria-hidden="true" />} label="Attendees" value={<KpiValue />} />
-      <OverviewKpiTile tone="info" icon={<i className="ti ti-mail-check" aria-hidden="true" />} label="Tickets sent" value={<KpiValue />} />
-      <OverviewKpiTile
+    <div className="overview-stats stat-tiles">
+      <StatTile tone="primary" icon={<i className="ti ti-users" aria-hidden="true" />} label="Attendees" value={<KpiValue />} />
+      <StatTile tone="info" icon={<i className="ti ti-mail-check" aria-hidden="true" />} label="Tickets sent" value={<KpiValue />} />
+      <StatTile
         tone="ok"
         icon={<i className="ti ti-calendar-event" aria-hidden="true" />}
         label={countdown.label}
         value={countdown.value}
       />
-      <OverviewKpiTile
+      <StatTile
         tone="error"
         icon={<i className="ti ti-alert-triangle" aria-hidden="true" />}
         label="Failed delivery"

@@ -148,7 +148,7 @@ export function EventGeneralInfoPanel({
 
           <div className="settings-event-schedule">
             <div className="settings-event-schedule__hours">
-              <div className="settings-field-row">
+              <div className="settings-field-row settings-field-row--times">
                 <div className="settings-field-group">
                   <TimeInput
                     label="Event hours (start)"

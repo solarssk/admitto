@@ -109,8 +109,17 @@
   overflow-wrap: anywhere;
 }
 
-.wallet-push-history__item-counts {
+.wallet-push-history__item > .time-stack,
+.wallet-push-history__item > .time-text {
   font-size: var(--fs-sm);
+}
+
+.wallet-push-history__item {
+  gap: var(--space-1);
+}
+
+.wallet-push-history__item-counts {
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 

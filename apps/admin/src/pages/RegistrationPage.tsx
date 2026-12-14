@@ -15,7 +15,6 @@ import type { DeleteMatchingOffer } from "../registration/useDeleteMatchingOffer
 import {
   registrationHeaderStatus,
   RegistrationHeaderActions,
-  RegistrationStatusBadge,
   RegistrationSwitchOverlays,
   useRegistrationSwitch,
   type RegistrationSwitchState,
@@ -112,12 +111,7 @@ function RegistrationPageBody({ eventId }: Readonly<{ eventId: string | undefine
     <div className="screen">
       <PageHeader
         className="registration-pageheader"
-        title={
-          <>
-            Registration
-            {!switchUnavailable && <RegistrationStatusBadge status={status} />}
-          </>
-        }
+        title="Registration"
         subtitle="Who gets in, and what you ask them."
         actions={eventId && !switchUnavailable ? <RegistrationHeaderActions reg={reg} eventId={eventId} archived={archived} status={status} onChecklist={tab.id === "checklist"} deleteMatching={deleteMatching} /> : undefined}
       />

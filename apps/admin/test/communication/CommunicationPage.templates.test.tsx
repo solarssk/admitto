@@ -1386,9 +1386,8 @@ describe("CommunicationPage templates", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Email/i }));
     await screen.findByRole("tab", { name: /Email/i, selected: true });
 
-    expect(
-      await screen.findByText(/This event has no template of its own yet/),
-    ).toBeTruthy();
+    // The shared default is what is sent: the page does not say so in a notice of its own.
+    expect(screen.queryByText(/This event has no template of its own yet/)).toBeNull();
   });
 
   it("lets the operator cancel out of creating an override for the shared default template", async () => {

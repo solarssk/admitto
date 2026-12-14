@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Link, useOutletContext, useParams } from "react-router";
+import { useOutletContext, useParams } from "react-router";
 import { Button, Card, HintLabel, IconButton, ModalBackdrop, PageHeader, Switch, useToast } from "@admitto/ui";
 import {
   ApiError,
@@ -49,7 +49,6 @@ const NO_ITEMS: EventItemDto[] = [];
 const NO_FIELDS: EventCustomFieldDto[] = [];
 
 /** Where the event's attendee fields are edited: the Fields tab of its Registration page (`registrationTabs.ts`). */
-const attendeeFieldsPath = (eventId: string) => `/admin/events/${encodeURIComponent(eventId)}/registration?tab=fields`;
 
 function EventItemsTableBody({
   items,
@@ -414,10 +413,6 @@ function RequirementsPageBody({ eventId }: Readonly<{ eventId: string }>) {
             </Card>
           </section>
         </RefetchRegion>
-        {/* Outside the refetch region: it says where something is, not what the read answered, so a refresh does not block it. */}
-        <p className="requirements-section-hint requirements-section-hint--page">
-          Attendee fields are on the <Link to={attendeeFieldsPath(eventId)}>Fields tab of the Registration page</Link>.
-        </p>
       </div>
     );
   }

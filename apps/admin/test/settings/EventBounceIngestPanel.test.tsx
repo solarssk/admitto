@@ -996,7 +996,7 @@ describe("EventBounceIngestPanel on the loading standard", () => {
     test.focus();
 
     fireEvent.click(test);
-    const busy = await screen.findByRole("button", { name: "Testing…" });
+    const busy = await waitFor(() => { const b = screen.getAllByRole("button", { name: "Test connection" }).find((x) => x.getAttribute("aria-busy") === "true"); if (!b) throw new Error("not busy"); return b; });
     expect(busy).toBe(test);
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(busy.hasAttribute("disabled")).toBe(false);

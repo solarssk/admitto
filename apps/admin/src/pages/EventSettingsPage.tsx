@@ -1476,6 +1476,7 @@ function EventSettingsPageBody({ eventId }: Readonly<{ eventId: string }>) {
 
   const archiveToggleButton = isArchived ? (
     <Button
+      aria-label="Restore event"
       variant="secondary"
       disabled={archiving}
       icon={<i className="ti ti-archive-off" aria-hidden="true" />}
@@ -1484,10 +1485,11 @@ function EventSettingsPageBody({ eventId }: Readonly<{ eventId: string }>) {
         setArchiveOpen(true);
       }}
     >
-      Restore event
+      Restore
     </Button>
   ) : (
     <Button
+      aria-label="Archive event"
       variant="danger"
       disabled={archiving}
       icon={<i className="ti ti-archive" aria-hidden="true" />}
@@ -1496,7 +1498,7 @@ function EventSettingsPageBody({ eventId }: Readonly<{ eventId: string }>) {
         setArchiveOpen(true);
       }}
     >
-      Archive event
+      Archive
     </Button>
   );
 
@@ -1729,21 +1731,6 @@ function EventSettingsPageBody({ eventId }: Readonly<{ eventId: string }>) {
           onSavingChange={setRegistrationSaving}
         />
       </EventSettingsTabPanel>
-
-      {isSa && (
-        <EventSettingsTabPanel
-          tab="integrations"
-          activeTab={tab}
-          visited={visitedTabs}
-          label="Integrations"
-        >
-          <EmptyState
-            icon={<i className="ti ti-plug-connected" aria-hidden="true" />}
-            title="Event API connections are on the roadmap"
-            description="Connect external systems to push attendee data into this event automatically."
-          />
-        </EventSettingsTabPanel>
-      )}
 
       <EventSettingsTabPanel tab="danger-zone" activeTab={tab} visited={visitedTabs} label="Danger zone">
         <EventDangerZonePanel

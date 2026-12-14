@@ -1,3 +1,4 @@
+import "../../components/stat-tile.css";
 import type { ReactNode } from "react";
 import { Card, Skeleton } from "@admitto/ui";
 import { SLOW_NOTICE_TEXT } from "../../utils/loading-timing.js";
@@ -86,12 +87,12 @@ export function UsersListSkeleton({ label, held, slow, columns, tableClass, rows
 /** The four KPI tiles at the top of the page while their numbers load: the icon square and three lines each, at the tile's real height. */
 export function UsersStatsSkeleton({ held }: Readonly<{ held: boolean }>) {
   return (
-    <div className={held ? "users-page__stats at-loading-hold" : "users-page__stats"} aria-hidden="true">
+    <div className={held ? "users-page__stats stat-tiles at-loading-hold" : "users-page__stats stat-tiles"} aria-hidden="true">
       {Array.from({ length: 4 }, (_, i) => (
-        <Card key={i} className="users-page__stat-card">
-          <div className="users-page__stat">
+        <Card key={i} className="stat-tile-card">
+          <div className="stat-tile">
             <Skeleton variant="rect" width={44} height={44} />
-            <div className="users-page__stat-body">
+            <div className="stat-tile__body">
               <Skeleton variant="rect" width={48} height={26} />
               <Skeleton variant="rect" width="70%" height={13} className="users-page__stat-skeleton-line" />
               <Skeleton variant="rect" width="55%" height={12} className="users-page__stat-skeleton-line" />

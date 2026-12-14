@@ -31,7 +31,12 @@ const refusal = (status: number, code: string, blockers?: string[]) => new ApiEr
 
 const header = () => document.querySelector(".at-pageheader") as HTMLElement;
 /** What the badge next to the title says: Open, Closed, or Not ready (the number of steps is on the Checklist tab). */
-const status = () => header().querySelector(".registration-status")?.textContent ?? null;
+// The header no longer shows the state as a badge: it is read from the main button (Copy link when on, a way to the Checklist when a step is open).
+const status = () => {
+  if (headerButton("Copy link")) return "Open";
+  if (headerButton(/^(See the )?Checklist$/) ?? headerButton(/^Turn (registration )?on$/)?.hasAttribute("aria-disabled")) return "Not ready";
+  return headerButton(/^Turn (registration )?on$/) ? "Closed" : null;
+};
 const headerButton = (name: string | RegExp) => within(header()).queryByRole("button", { name });
 const mainButton = (name: string | RegExp) => within(header()).getByRole("button", { name });
 const moreButton = () => within(header()).getByRole("button", { name: /^More/ });
@@ -228,22 +233,28 @@ describe("the header of the Registration page: its states", { timeout: 30_000 },
     }
   });
 
-  it("shortens the labels on a narrow screen, as the Attendees header does", async () => {
+  it("holds only the More button on a narrow screen: the main action and the Checklist are lines of its menu", async () => {
     setViewport(false);
     await renderHeader();
-    expect(mainButton("Turn on")).toBeTruthy();
+    expect(headerButton("Turn on")).toBeNull();
     expect(moreButton().textContent).toBe("More");
+    openMenu();
+    expect(menuNames()).toContain("Turn registration on");
+    expect(isOff(menuItem("Turn registration on"))).toBe(false);
     cleanup();
 
     await renderHeader(settings({ readiness: checks("legal_documents") }));
-    expect(mainButton("Checklist")).toBeTruthy();
+    expect(headerButton("Checklist")).toBeNull();
     expect(moreButton().textContent).toBe("More");
+    openMenu();
+    expect(menuNames()).toContain("See the Checklist");
+    expect(isOff(menuItem("Turn registration on"))).toBe(true);
   });
 
-  it("has the name of the page and the state in the title, and the long labels on a wide screen", async () => {
+  it("has the name of the page in the title, and the long labels on a wide screen", async () => {
     await renderHeader();
 
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("RegistrationClosed");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Registration");
     expect(moreButton().textContent).toBe("More actions");
   });
 });

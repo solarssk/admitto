@@ -1,4 +1,5 @@
 import { Card, Skeleton } from "@admitto/ui";
+import { StatTile } from "../components/StatTile.js";
 import "../components/item-table.css";
 import { useIsDesktop } from "../hooks/useIsDesktop.js";
 import "../pages/reports-log-table.css";
@@ -10,7 +11,7 @@ const STAT_TILES = [
   { variant: "neutral", icon: "users", label: "Total attendees" },
   { variant: "ok", icon: "circle-check", label: "Admitted" },
   { variant: "warn", icon: "circle-x", label: "No-shows" },
-  { variant: "info", icon: "clock", label: "Peak hour" },
+  { variant: "primary", icon: "clock", label: "Peak hour" },
 ] as const;
 
 /** The hours the chart shows at the least (the real chart pads sparse data out to as many columns), as bars of varying height. */
@@ -123,24 +124,16 @@ export function ReportsEventDaySkeleton({ held, slow }: Readonly<{ held: boolean
   return (
     <SettingsSkeletonRegion label="Loading the report" held={held} slow={slow}>
       <div className="reports-eventday reports-skeleton" aria-hidden="true">
-        <div className="reports-stats-grid">
+        <div className="reports-stats-grid stat-tiles">
           {STAT_TILES.map((tile) => (
-            <Card key={tile.label}>
-              <div className="reports-stat">
-                <div className={`reports-stat__icon reports-stat__icon--${tile.variant}`} aria-hidden="true">
-                  <i className={`ti ti-${tile.icon}`} />
-                </div>
-                <div className="reports-stat__body">
-                  <span className="reports-stat__value">
-                    <Skeleton variant="rect" width={56} height={22} />
-                  </span>
-                  <span className="reports-stat__label">{tile.label}</span>
-                  <span className="reports-stat__sub">
-                    <Skeleton variant="rect" width={96} height={12} />
-                  </span>
-                </div>
-              </div>
-            </Card>
+            <StatTile
+              key={tile.label}
+              tone={tile.variant}
+              icon={<i className={`ti ti-${tile.icon}`} />}
+              value={<Skeleton variant="rect" width={56} height={22} />}
+              label={tile.label}
+              sub={<Skeleton variant="rect" width={96} height={12} />}
+            />
           ))}
         </div>
 

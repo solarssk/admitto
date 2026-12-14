@@ -69,7 +69,7 @@ import { isValidEmailFormat } from "../utils/email.js";
 import { mailtoHref, telHref } from "../utils/contactLinks.js";
 import { assertPresent } from "../utils/assert-present.js";
 import { peopleOnSiteBreakdown } from "../utils/peopleOnSite.js";
-import { OverviewKpiTile } from "../overview/OverviewKpiTile.js";
+import { StatTile } from "../components/StatTile.js";
 import { OverviewSkeleton } from "../overview/OverviewSkeleton.js";
 import { PanelLoadError } from "../settings/PanelLoadError.js";
 import { registrationReadiness } from "../registration/registrationReadiness.js";
@@ -1737,8 +1737,8 @@ function EventOverviewPageBody() {
     body = (
       // What replaces the placeholder fades in; the wrapper is a column of its own with the stack's rhythm.
       <div className="overview-stack__page at-fade-in">
-        <div className="overview-stats">
-          <OverviewKpiTile
+        <div className="overview-stats stat-tiles">
+          <StatTile
             tone="primary"
             icon={<i className="ti ti-users" aria-hidden="true" />}
             label="Attendees"
@@ -1747,7 +1747,7 @@ function EventOverviewPageBody() {
             // 5 -> 4) the instant the real active-only overview count arrived.
             value={String(overview.attendee_count)}
           />
-          <OverviewKpiTile
+          <StatTile
             tone="info"
             icon={<i className="ti ti-mail-check" aria-hidden="true" />}
             label="Tickets sent"
@@ -1760,13 +1760,13 @@ function EventOverviewPageBody() {
            * below, so this slot now carries information the KPI row didn't have yet. Reuses the
            * existing event-countdown util (computeLabel/useCountdown, added for #160, previously
            * wired into the now-merged EventInfoCard) rather than reimplementing the date math. */}
-          <OverviewKpiTile
+          <StatTile
             tone="ok"
             icon={<i className="ti ti-calendar-event" aria-hidden="true" />}
             label={daysToEventLabel}
             value={countdownValue}
           />
-          <OverviewKpiTile
+          <StatTile
             tone="error"
             icon={<i className="ti ti-alert-triangle" aria-hidden="true" />}
             label="Failed delivery"

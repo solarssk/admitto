@@ -203,16 +203,16 @@ function renderPage(search = "") {
 }
 
 function admittedValue(): string {
-  const labels = Array.from(document.querySelectorAll(".reports-stat__label"));
+  const labels = Array.from(document.querySelectorAll(".stat-tile__label"));
   const admittedLabel = labels.find((el) => el.textContent === "Admitted");
-  const value = admittedLabel?.closest(".reports-stat")?.querySelector(".reports-stat__value");
+  const value = admittedLabel?.closest(".stat-tile")?.querySelector(".stat-tile__value");
   return value?.textContent ?? "";
 }
 
 function noShowsValue(): string {
-  const labels = Array.from(document.querySelectorAll(".reports-stat__label"));
+  const labels = Array.from(document.querySelectorAll(".stat-tile__label"));
   const label = labels.find((el) => el.textContent === "No-shows");
-  const value = label?.closest(".reports-stat")?.querySelector(".reports-stat__value");
+  const value = label?.closest(".stat-tile")?.querySelector(".stat-tile__value");
   return value?.textContent ?? "";
 }
 
@@ -878,7 +878,7 @@ describe("ReportsPage — Wallets tab", () => {
     await clickWalletsTab();
 
     fireEvent.click(screen.getByRole("button", { name: /Export/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Spreadsheet/ }));
 
     await waitFor(() => expect(exportEventWalletReportsCsv).toHaveBeenCalledTimes(1));
   });
@@ -889,7 +889,7 @@ describe("ReportsPage — Wallets tab", () => {
     await waitFor(() => expect(fetchEventReports).toHaveBeenCalledTimes(1));
 
     fireEvent.click(screen.getByRole("button", { name: /Export/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Spreadsheet/ }));
 
     await waitFor(() => expect(exportEventReportsCsv).toHaveBeenCalledTimes(1));
     expect(fetchEventWalletReports).not.toHaveBeenCalled();
@@ -906,7 +906,7 @@ describe("ReportsPage — Wallets tab", () => {
     await clickWalletsTab();
 
     fireEvent.click(screen.getByRole("button", { name: /Export/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Spreadsheet/ }));
 
     // Matches AdminPages.errors.test.tsx's own proven-reliable pattern for this exact scenario
     // (toasts a generic export failure for a non-API error) - getByTestId + textContent + toMatch
@@ -927,7 +927,7 @@ describe("ReportsPage — Wallets tab", () => {
     await clickWalletsTab();
 
     fireEvent.click(screen.getByRole("button", { name: /Export/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Spreadsheet/ }));
 
     // reportApiError is only called inside the `err instanceof ApiError` branch of
     // handleExportCsv's catch block, before either the toast or the 401 redirect - checking it
@@ -1234,7 +1234,7 @@ describe("ReportsPage: the export", () => {
     const trigger = screen.getByRole("button", { name: /Export/ });
     trigger.focus();
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole("menuitem", { name: /CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Spreadsheet/ }));
     await act(async () => {});
     return trigger;
   }
@@ -1329,7 +1329,7 @@ describe("ReportsPage: Export is off while the tab has nothing to export", () =>
     fetchEventMailReports.mockReturnValueOnce(read.promise);
     renderPage("?tab=mail");
     fireEvent.click(exportButton());
-    const csv = screen.getByRole("menuitem", { name: /CSV/ });
+    const csv = screen.getByRole("menuitem", { name: /Spreadsheet/ });
 
     read.resolve({ delivery: { total_attempts: 0 } });
     await screen.findByText("No emails sent yet");

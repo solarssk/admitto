@@ -67,6 +67,7 @@ function ErasedActionsMenu({
   const { open, setOpen, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({
     align: "end",
   });
+  const isDesktopMenu = useIsDesktop();
   return (
     <div className="more-actions-menu" ref={rootRef}>
       <Button
@@ -79,7 +80,7 @@ function ErasedActionsMenu({
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
-        More actions
+        {isDesktopMenu ? "More actions" : "More"}
       </Button>
       {open && (
         <div className="more-actions-menu__panel at-scroll" role="menu" ref={panelRef} style={panelStyle}>

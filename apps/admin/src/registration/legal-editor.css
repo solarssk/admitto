@@ -6,6 +6,14 @@
   gap: var(--space-2);
 }
 
+/* The label of the text and, at the right of it, the switch between the editor and the HTML: one row on a phone too. */
+.legal-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 /* The writing surface looks like the product's own input: the same border, radius and focus ring. */
 .legal-editor-surface {
   min-height: 16rem;

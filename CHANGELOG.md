@@ -172,6 +172,15 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Stop the page from jumping when a switch is clicked, and make the Legal and Check-in header buttons and the space under the Requests notice match the other pages ([#1948](https://github.com/solarssk/admitto/pull/1948))
 - Stop a browser extension's button beside a field on the guest form from squeezing the input; the button now goes below it ([#1981](https://github.com/solarssk/admitto/pull/1981))
 - Move a field on the Fields tab at once, with a short slide, and keep the On the form switches usable while it is saved ([#1982](https://github.com/solarssk/admitto/pull/1982))
+- Name the export files on a phone Excel, Spreadsheet and PDF under one Export heading, with the file extension below
+- Use the same short "+ Add" button in card headers, show "More" and one-line actions on a phone, and drop the Internal ID from an event item
+- Tidy Event settings on a phone: hours in pairs, short map links and buttons, a compact Ticket types list; remove the empty Integrations tab
+- Use one stat tile on Overview, Reports and Users, smaller on a phone, and keep the Check-in card, day and time, and More in one shape there
+- Keep one mail preview choice (width, light or dark) across Send and Templates, drop the shared default notice on Send, and tighten the Overview tiles
+- Remove the Open, Closed and Not ready badge beside the Registration title
+- Move the Editor/HTML switch of a legal text to the right of its label, and drop the Checklist button beside the Registration title on a phone
+- Fill the state badge in a card header with one bright palette, like the Live chip, so that all header signals look alike
+- Keep the header buttons of the legal text editor and the Companion card in one row, icon only, on a phone
 
 ### Security
 

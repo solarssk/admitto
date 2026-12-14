@@ -683,12 +683,11 @@ export const EventBounceIngestPanel = forwardRef<
                       variant="secondary"
                       disabled={testBlocked}
                       loading={testing}
-                      loadingLabel="Testing…"
                       aria-describedby={testBlockedReason ? testReasonId : undefined}
                       onClick={() => void handleTest()}
                       icon={<i className="ti ti-plug" aria-hidden="true" />}
                     >
-                      Test connection
+                      Test <span className="phone-hide">connection</span>
                     </Button>
                   </Tooltip>
                   {testBlockedReason && (

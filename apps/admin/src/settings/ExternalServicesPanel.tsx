@@ -309,7 +309,7 @@ function patchDraft<T>(
 
 /**
  * Organisation Settings → External services (ADR 0040).
- * Weather and Maps are editable; distinct from Event Settings → Integrations.
+ * Weather and Maps are editable.
  */
 export function ExternalServicesPanel() {
   const { addToast } = useToast();
@@ -610,11 +610,10 @@ export function ExternalServicesPanel() {
                     variant="secondary"
                     disabled={saving}
                     loading={weatherTesting}
-                    loadingLabel="Testing…"
                     onClick={() => void handleTestWeather()}
                     icon={<i className="ti ti-plug" aria-hidden="true" />}
                   >
-                    Test connection
+                    Test <span className="phone-hide">connection</span>
                   </Button>
                 </div>
               </div>
@@ -723,11 +722,10 @@ export function ExternalServicesPanel() {
                     variant="secondary"
                     disabled={saving}
                     loading={mapsTesting}
-                    loadingLabel="Testing…"
                     onClick={() => void handleTestMaps()}
                     icon={<i className="ti ti-plug" aria-hidden="true" />}
                   >
-                    Test connection
+                    Test <span className="phone-hide">connection</span>
                   </Button>
                 </div>
                 <p className="at-hint">{MAPS_PROVIDER_DESC}</p>
