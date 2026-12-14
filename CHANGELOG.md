@@ -196,6 +196,8 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Send HSTS from the application alone on every HTTPS answer, with no `includeSubDomains` on a guest address, and stop the bundled nginx adding its own ([#1921](https://github.com/solarssk/admitto/pull/1921))
 - Pin `effect` to 3.22.5 (high: ReDoS in `Schema.TemplateLiteral`, GHSA-7589-6fvf-x4pw), the copy that Prisma's config loader uses and pins exactly ([#1959](https://github.com/solarssk/admitto/pull/1959), [#1977](https://github.com/solarssk/admitto/pull/1977))
 - Move `unzipper`, a helper inside the spreadsheet library, to 0.12.5 (high: Zip Slip, GHSA-2756-j7rr-9464); Admitto never extracts an archive to disk ([#2069](https://github.com/solarssk/admitto/pull/2069))
+- Bump `effect` to 3.22.5 (high: ReDoS in Schema.TemplateLiteral, GHSA-7589-6fvf-x4pw) (Prisma pins it exactly) ([#1977](https://github.com/solarssk/admitto/pull/1977))
+- Bump `css-what` to 8.1.0 and the semgrep `wcmatch` and `opentelemetry` pins past moderate advisories ([#2109](https://github.com/solarssk/admitto/pull/2109))
 
 ## [0.7.7] - 2026-10-18
 
