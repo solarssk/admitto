@@ -3268,11 +3268,11 @@ export function AttendeeDetailPage() {
                       /* v8 ignore next */
                       value={form.customFields[field.source_field] ?? ""}
                       disabled={saving || reloading || staleWrite}
+                      // Functional, so that an answer that arrives later (Show current answer) never puts back an older copy of the form.
                       onChange={(next) =>
-                        setForm({
-                          ...form,
-                          customFields: { ...form.customFields, [field.source_field]: next },
-                        })
+                        setForm((current) =>
+                          current ? { ...current, customFields: { ...current.customFields, [field.source_field]: next } } : current,
+                        )
                       }
                       mode="replace"
                       revealCurrent={

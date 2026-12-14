@@ -114,7 +114,7 @@ function CompanionEditDialog({
                   ? async () => companionAnswers(await revealAttendeeSensitive(eventId, attendeeId), companion.slot)[field.source_field] ?? ""
                   : undefined
               }
-              onChange={(next) => setForm({ ...form, answers: { ...form.answers, [field.source_field]: next } })}
+              onChange={(next) => setForm((current) => ({ ...current, answers: { ...current.answers, [field.source_field]: next } }))}
             />
           ))}
         </div>

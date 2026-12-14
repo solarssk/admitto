@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CustomDataFieldInput, WRITE_ONLY_REPLACE_NOTE } from "../../src/attendees/CustomDataFieldInput.js";
@@ -507,5 +507,25 @@ describe("CustomDataFieldInput: Show current answer in an edit", () => {
     fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
     await screen.findByText("Could not show the answer.");
     expect(document.body.textContent).not.toContain("raw server text");
+  });
+});
+
+describe("CustomDataFieldInput: an answer that arrives late", () => {
+  afterEach(cleanup);
+
+  it("does not put the saved answer over what was typed while it was on its way", async () => {
+    let release: (answer: string) => void = () => {};
+    const load = () => new Promise<string>((resolve) => (release = resolve));
+    function Harness() {
+      const [value, setValue] = useState("");
+      return <CustomDataFieldInput field={{ ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto} value={value} mode="replace" onChange={setValue} revealCurrent={load} />;
+    }
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "typed meanwhile" } });
+
+    await act(async () => release("saved answer"));
+
+    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("typed meanwhile");
   });
 });

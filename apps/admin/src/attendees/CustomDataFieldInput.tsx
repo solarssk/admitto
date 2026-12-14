@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { CONTACT_PHONE_MAX_LENGTH, sanitizeContactPhoneInput } from "@admitto/shared";
 import { Button, Input, type InputProps } from "@admitto/ui";
 import { DatePicker } from "../components/DatePicker.js";
@@ -161,14 +161,18 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
   const [revealed, setRevealed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The box as it is now: an answer that arrives after the person typed in it is not put over what they typed.
+  const latest = useRef(value);
+  latest.current = value;
   async function show() {
     if (busy) return;
     setBusy(true);
     setError(null);
+    const before = value;
     try {
       const answer = await load();
       setRevealed(answer);
-      if (answer !== "") onChange(answer);
+      if (answer !== "" && latest.current === before) onChange(answer);
     } catch (err) {
       setError(operatorApiErrorMessage(err, "Could not show the answer."));
     } finally {
