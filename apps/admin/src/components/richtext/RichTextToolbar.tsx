@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Editor } from "@tiptap/core";
 import { Button, IconButton, Input, Tooltip, type IconButtonProps } from "@admitto/ui";
+import { Reveal } from "../Reveal.js";
 import "./rich-text.css";
 
 /** The pieces the toolbars of the rich text editors share (the legal text, the mail Write view). */
@@ -132,5 +133,88 @@ export function LinkForm({
         </Button>
       </div>
     </fieldset>
+  );
+}
+
+/** Whether the link field under a toolbar is open. It closes by itself while the editor is off (busy), so that it does not wait behind
+ * the toolbar and come back, taking the focus from the button that was pressed, when the request is over. */
+export function useToolbarLink(editor: Editor, disabled: boolean) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+  const close = () => {
+    setOpen(false);
+    editor.commands.focus();
+  };
+  return { open, close, toggle: () => (open ? close() : setOpen(true)) };
+}
+
+/** The link field of a toolbar, slid open under it. `onFieldFocus` is told when the person goes into the address (a form that lies
+ * outside the writing surface, which does not see that). */
+export function ToolbarLinkForm({
+  editor,
+  open,
+  disabled,
+  resolve,
+  onClose,
+  onFieldFocus,
+}: Readonly<{
+  editor: Editor;
+  open: boolean;
+  disabled: boolean;
+  resolve: (raw: string) => LinkResolution;
+  onClose: () => void;
+  onFieldFocus?: (field: HTMLInputElement) => void;
+}>) {
+  const shown = open && !disabled;
+  const form = <LinkForm editor={editor} resolve={resolve} onClose={onClose} />;
+  return (
+    <Reveal open={shown}>
+      {shown &&
+        (onFieldFocus ? (
+          <div
+            onFocusCapture={(event) => {
+              if (event.target instanceof HTMLInputElement) onFieldFocus(event.target);
+            }}
+          >
+            {form}
+          </div>
+        ) : (
+          form
+        ))}
+    </Reveal>
+  );
+}
+
+/** Undo and Redo, which every rich text toolbar starts with. */
+export function HistoryButtons({
+  editor,
+  disabled,
+  canUndo,
+  canRedo,
+  size,
+}: Readonly<{ editor: Editor; disabled: boolean; canUndo: boolean; canRedo: boolean; size?: IconButtonProps["size"] }>) {
+  return (
+    <>
+      <ToolbarButton size={size} label="Undo" icon="arrow-back-up" pressed={false} disabled={disabled || !canUndo} onClick={() => editor.chain().focus().undo().run()} />
+      <ToolbarButton size={size} label="Redo" icon="arrow-forward-up" pressed={false} disabled={disabled || !canRedo} onClick={() => editor.chain().focus().redo().run()} />
+    </>
+  );
+}
+
+/** Bold and Italic. */
+export function MarkButtons({
+  editor,
+  disabled,
+  bold,
+  italic,
+  size,
+}: Readonly<{ editor: Editor; disabled: boolean; bold: boolean; italic: boolean; size?: IconButtonProps["size"] }>) {
+  return (
+    <>
+      <ToolbarButton size={size} label="Bold" icon="bold" pressed={bold} disabled={disabled} onClick={() => editor.chain().focus().toggleBold().run()} />
+      <ToolbarButton size={size} label="Italic" icon="italic" pressed={italic} disabled={disabled} onClick={() => editor.chain().focus().toggleMark("italic").run()} />
+    </>
   );
 }

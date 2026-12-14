@@ -1,9 +1,8 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import type { Editor } from "@tiptap/core";
 import { SectionLabel } from "../../attendees/SectionLabel.js";
-import { Reveal } from "../../components/Reveal.js";
-import { LinkForm, ToolbarButton, ToolbarRule } from "../../components/richtext/RichTextToolbar.js";
+import { HistoryButtons, MarkButtons, ToolbarButton, ToolbarLinkForm, ToolbarRule, useToolbarLink } from "../../components/richtext/RichTextToolbar.js";
 import { mailBlocksFromMarkup, mailDocToMjml, mailTextKind, newMailBlock, type MailBlockKind, type MailDoc } from "../mailDoc.js";
 import { mailLinkFromInput } from "./mailLink.js";
 import {
@@ -87,7 +86,7 @@ function MailToolbar({
   onAddress: (field: HTMLInputElement) => void;
   end?: ReactNode;
 }>) {
-  const [linkOpen, setLinkOpen] = useState(false);
+  const link = useToolbarLink(editor, disabled);
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -108,17 +107,11 @@ function MailToolbar({
   // A list is made inside one text block: across two, the button would look on and a click would do nothing.
   const listOff = disabled || !active.inOneText;
 
-  function closeLink() {
-    setLinkOpen(false);
-    editor.commands.focus();
-  }
-
   return (
     <>
       <div className="mail-write__bar">
         <ToolGroup label="History" onWork={onWork}>
-          <ToolbarButton size="sm" label="Undo" icon="arrow-back-up" pressed={false} disabled={disabled || !active.canUndo} onClick={() => editor.chain().focus().undo().run()} />
-          <ToolbarButton size="sm" label="Redo" icon="arrow-forward-up" pressed={false} disabled={disabled || !active.canRedo} onClick={() => editor.chain().focus().redo().run()} />
+          <HistoryButtons editor={editor} size="sm" disabled={disabled} canUndo={active.canUndo} canRedo={active.canRedo} />
         </ToolGroup>
         <ToolbarRule />
         <ToolGroup label="Text type" onWork={onWork}>
@@ -127,9 +120,8 @@ function MailToolbar({
         </ToolGroup>
         <ToolbarRule />
         <ToolGroup label="Text style" onWork={onWork}>
-          <ToolbarButton size="sm" label="Bold" icon="bold" pressed={active.bold} disabled={textOff} onClick={() => editor.chain().focus().toggleBold().run()} />
-          <ToolbarButton size="sm" label="Italic" icon="italic" pressed={active.italic} disabled={textOff} onClick={() => editor.chain().focus().toggleMark("italic").run()} />
-          <ToolbarButton size="sm" label="Link" icon="link" pressed={active.link || linkOpen} disabled={textOff} onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))} />
+          <MarkButtons editor={editor} size="sm" disabled={textOff} bold={active.bold} italic={active.italic} />
+          <ToolbarButton size="sm" label="Link" icon="link" pressed={active.link || link.open} disabled={textOff} onClick={link.toggle} />
         </ToolGroup>
         <ToolbarRule />
         <ToolGroup label="Paragraph" onWork={onWork}>
@@ -154,18 +146,7 @@ function MailToolbar({
             It stands at the right end of the row of buttons, or alone at the right end of the next row when that is full. */}
         {end && <div className="mail-write__end">{end}</div>}
       </div>
-      <Reveal open={linkOpen && !disabled}>
-        {linkOpen && !disabled && (
-          // The form lies outside the writing surface, which would not see the person go into the address: this does.
-          <div
-            onFocusCapture={(event) => {
-              if (event.target instanceof HTMLInputElement) onAddress(event.target);
-            }}
-          >
-            <LinkForm editor={editor} resolve={mailLinkFromInput} onClose={closeLink} />
-          </div>
-        )}
-      </Reveal>
+      <ToolbarLinkForm editor={editor} open={link.open} disabled={disabled} resolve={mailLinkFromInput} onClose={link.close} onFieldFocus={onAddress} />
     </>
   );
 }

@@ -13,10 +13,9 @@ import { isInTable, selectedRect } from "@tiptap/pm/tables";
 import { Gapcursor, UndoRedo } from "@tiptap/extensions";
 import { Notice, SectionLoader } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
-import { Reveal } from "../components/Reveal.js";
 import type { SourceState } from "./HtmlSourcePane.js";
 import type { LegalHtmlPreviewDto } from "../api/types.js";
-import { LinkForm, ToolbarButton, ToolbarRule } from "../components/richtext/RichTextToolbar.js";
+import { HistoryButtons, MarkButtons, ToolbarButton, ToolbarLinkForm, ToolbarRule, useToolbarLink } from "../components/richtext/RichTextToolbar.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
 import { describeLegalHtmlRemoved, legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
 import "./legal-editor.css";
@@ -215,7 +214,7 @@ export interface LegalHtmlEditorProps {
 }
 
 function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled: boolean; lead: ReactNode }>) {
-  const [linkOpen, setLinkOpen] = useState(false);
+  const link = useToolbarLink(editor, disabled);
   const active = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -236,26 +235,12 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
     }),
   });
 
-  // While the editor is busy the toolbar is gone. The link field must not wait behind it and come back, taking the
-  // focus from the button that was pressed, when the request is over.
-  useEffect(() => {
-    if (disabled) {
-      setLinkOpen(false);
-    }
-  }, [disabled]);
-
-  function closeLink() {
-    setLinkOpen(false);
-    editor.commands.focus();
-  }
-
   return (
     <>
       <div className="legal-editor-bar">
       {lead}
       <fieldset aria-label="Text formatting" className="rt-toolbar">
-        <ToolbarButton label="Undo" icon="arrow-back-up" pressed={false} disabled={disabled || !active.canUndo} onClick={() => editor.chain().focus().undo().run()} />
-        <ToolbarButton label="Redo" icon="arrow-forward-up" pressed={false} disabled={disabled || !active.canRedo} onClick={() => editor.chain().focus().redo().run()} />
+        <HistoryButtons editor={editor} disabled={disabled} canUndo={active.canUndo} canRedo={active.canRedo} />
         <ToolbarRule />
         <ToolbarButton
           label="Heading"
@@ -279,20 +264,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
           onClick={() => editor.chain().focus().toggleHeading({ level: 4 }).run()}
         />
         <ToolbarRule />
-        <ToolbarButton
-          label="Bold"
-          icon="bold"
-          pressed={active.bold}
-          disabled={disabled}
-          onClick={() => editor.chain().focus().toggleBold().run()}
-        />
-        <ToolbarButton
-          label="Italic"
-          icon="italic"
-          pressed={active.italic}
-          disabled={disabled}
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-        />
+        <MarkButtons editor={editor} disabled={disabled} bold={active.bold} italic={active.italic} />
         <ToolbarRule />
         <ToolbarButton
           label="Bulleted list"
@@ -327,9 +299,9 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
         <ToolbarButton
           label="Link"
           icon="link"
-          pressed={active.link || linkOpen}
+          pressed={active.link || link.open}
           disabled={disabled}
-          onClick={() => (linkOpen ? closeLink() : setLinkOpen(true))}
+          onClick={link.toggle}
         />
         {active.table && !disabled && (
           <>
@@ -343,7 +315,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
         )}
       </fieldset>
       </div>
-      <Reveal open={linkOpen && !disabled}>{linkOpen && !disabled && <LinkForm editor={editor} resolve={legalLinkFromInput} onClose={closeLink} />}</Reveal>
+      <ToolbarLinkForm editor={editor} open={link.open} disabled={disabled} resolve={legalLinkFromInput} onClose={link.close} />
     </>
   );
 }
