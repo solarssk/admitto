@@ -169,6 +169,13 @@
   }
 }
 
+/* On the narrowest phones the three do not fit one line: they wrap rather than run out of the card. */
+@media (max-width: 359px) {
+  .location-map-footer__links {
+    flex-wrap: wrap;
+  }
+}
+
 /* Utility: copy actions stay muted so they do not compete with the fix action. */
 .location-map-footer__link--copy {
   color: var(--text-muted, var(--text-secondary));
