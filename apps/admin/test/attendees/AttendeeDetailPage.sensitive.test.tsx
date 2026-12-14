@@ -103,7 +103,6 @@ const cardOf = (title: string) => screen.getByText(title, { selector: ".at-card_
 const showOf = (who: string) => screen.getByRole("button", { name: `Show sensitive answers of ${who}` });
 async function reveal(who: string) {
   fireEvent.click(showOf(who));
-  fireEvent.click(within(screen.getByRole("group", { name: `Show sensitive answers of ${who}?` })).getByRole("button", { name: "Show" }));
   await act(async () => {});
 }
 
@@ -195,6 +194,22 @@ describe("the boxes of the edit form are write-only", { timeout: 30_000 }, () =>
   }
   const box = (label: string) => screen.getByLabelText(new RegExp(`^${label}`)) as HTMLInputElement;
 
+  it("fills the guest's box with the saved answer on Show current answer, for an administrator only", async () => {
+    await openEdit();
+    const buttons = screen.getAllByRole("button", { name: /Show current answer/ });
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]!);
+    await waitFor(() => expect(box("Accessibility needs").value).toBe(SECRET));
+    expect(revealAttendeeSensitive).toHaveBeenCalledWith("evt-1", "att-1");
+    fireEvent.click(screen.getAllByRole("button", { name: /Show current answer/ })[0]!);
+    expect(await screen.findByText("No answer is saved.")).toBeTruthy();
+    cleanup();
+
+    assignments = [{ role: "operator", scope_type: "event", scope_id: "evt-1" } as RoleAssignment];
+    await openEdit();
+    expect(screen.queryByRole("button", { name: /Show current answer/ })).toBeNull();
+  });
+
   it("starts empty, whatever the detail carries, and says it is hidden after saving and what an empty box does", async () => {
     load({ custom_data: { shirt: "M", access: STORED, badge: STORED } });
     await openEdit();
@@ -267,6 +282,20 @@ describe("the companion's edit dialog is write-only too", { timeout: 30_000 }, (
 
     await waitFor(() => expect(updateAttendeeCompanion).toHaveBeenCalled());
     expect(updateAttendeeCompanion.mock.calls[0]![2]).toEqual({ name: "Piotr K.", custom_data: { diet: "vegan" } });
+  });
+
+  it("fills the companion's box with the saved answer on Show current answer", async () => {
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Show current answer/ }));
+    await waitFor(() => expect((within(dialog).getByLabelText(/^Allergies/) as HTMLInputElement).value).toBe("peanuts"));
+    expect(revealAttendeeSensitive).toHaveBeenCalledWith("evt-1", "att-1");
+  });
+
+  it("says no answer is saved when the companion has none", async () => {
+    revealAttendeeSensitive.mockResolvedValue({ guest: {}, companions: [{ slot: 1, answers: {} }] });
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Show current answer/ }));
+    expect(await within(dialog).findByText("No answer is saved.")).toBeTruthy();
   });
 
   it("is no change while the box is empty, and sends the box that was typed in", async () => {
@@ -368,7 +397,6 @@ describe("the answers on screen when the page changes under them", { timeout: 30
     const late = deferred<{ guest: Record<string, string>; companions: [] }>();
     revealAttendeeSensitive.mockReturnValueOnce(late.promise);
     fireEvent.click(showOf("guest"));
-    fireEvent.click(within(screen.getByRole("group", { name: "Show sensitive answers of guest?" })).getByRole("button", { name: "Show" }));
     const next = deferred<ReturnType<typeof nextAttendee>>();
     loadAttendeeDetailData.mockReturnValueOnce(next.promise);
     fireEvent.click(screen.getByRole("button", { name: "Go to the next attendee" }));

@@ -60,13 +60,24 @@
   gap: var(--space-4);
 }
 
+/* The name of a group of facts: the blue label with a rule after it, as every labelled break of the admin (SectionLabel), so it is told from the grey labels of the facts under it. */
 .delivery-modal__section-title {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+  letter-spacing: 0.03em;
+  color: var(--primary-active);
+}
+
+.delivery-modal__section-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
 }
 
 .delivery-modal__footer {

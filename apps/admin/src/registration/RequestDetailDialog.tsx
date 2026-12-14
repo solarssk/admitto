@@ -58,11 +58,11 @@ function Pair({ label, wide = false, children }: Readonly<{ label: string; wide?
 
 /** What the address check came to: when the guest confirmed it, that it is still waited for, or that nothing asked for it (single sign-on, or an event that does not check). */
 function AddressCheck({ detail }: Readonly<{ detail: RegistrationDetailDto }>) {
-  if (detail.email_verified_at) return <RequestInlineTime iso={detail.email_verified_at} />;
+  if (detail.email_verified_at) return <RequestInlineTime iso={detail.email_verified_at} timeZone={detail.origin.time_zone} />;
   if (detail.confirm_expires_at) {
     return (
       <>
-        Not confirmed yet. The link works until <RequestInlineTime iso={detail.confirm_expires_at} />.
+        Not confirmed yet. The link works until <RequestInlineTime iso={detail.confirm_expires_at} timeZone={detail.origin.time_zone} />.
       </>
     );
   }
@@ -73,7 +73,7 @@ function Decision({ detail }: Readonly<{ detail: RegistrationDetailDto }>) {
   if (!detail.decided_at) return <>-</>;
   return (
     <>
-      <RequestInlineTime iso={detail.decided_at} />
+      <RequestInlineTime iso={detail.decided_at} timeZone={detail.origin.time_zone} />
       {detail.decided_by ? ` by ${detail.decided_by.name}` : ""}
     </>
   );
@@ -205,7 +205,7 @@ function RequestSection({
           <Pair label="Address confirmed">
             <AddressCheck detail={detail} />
           </Pair>
-          <Pair label="Terms accepted">{detail.accepted_at ? <RequestInlineTime iso={detail.accepted_at} /> : "-"}</Pair>
+          <Pair label="Terms accepted">{detail.accepted_at ? <RequestInlineTime iso={detail.accepted_at} timeZone={detail.origin.time_zone} /> : "-"}</Pair>
           <Pair label="Decision">
             <Decision detail={detail} />
           </Pair>
@@ -218,7 +218,7 @@ function RequestSection({
           <dl className="delivery-modal-kv request-detail__grid">
             {consents.map(([key, given]) => (
               <Pair key={key} label={lookups.consentTitles.get(key) ?? humanizeFieldKey(key)}>
-                Given <RequestInlineTime iso={given} />
+                Given <RequestInlineTime iso={given} timeZone={detail.origin.time_zone} />
               </Pair>
             ))}
           </dl>
@@ -229,10 +229,10 @@ function RequestSection({
 }
 
 /** When an email went out, or was last tried, or is waiting: the one time that says most about it. */
-function MailTime({ mail }: Readonly<{ mail: RegistrationMailDto }>) {
-  if (mail.sent_at) return <>Sent <RequestInlineTime iso={mail.sent_at} /></>;
-  if (mail.attempted_at) return <>Last tried <RequestInlineTime iso={mail.attempted_at} /></>;
-  return <>Queued <RequestInlineTime iso={mail.queued_at} /></>;
+function MailTime({ mail, timeZone }: Readonly<{ mail: RegistrationMailDto; timeZone: string | null }>) {
+  if (mail.sent_at) return <>Sent <RequestInlineTime iso={mail.sent_at} timeZone={timeZone} /></>;
+  if (mail.attempted_at) return <>Last tried <RequestInlineTime iso={mail.attempted_at} timeZone={timeZone} /></>;
+  return <>Queued <RequestInlineTime iso={mail.queued_at} timeZone={timeZone} /></>;
 }
 
 function isFailed(mail: Pick<RegistrationMailDto, "status">): boolean {
@@ -241,6 +241,7 @@ function isFailed(mail: Pick<RegistrationMailDto, "status">): boolean {
 
 function MailRow({
   mail,
+  timeZone,
   last,
   attendeeId,
   eventId,
@@ -249,6 +250,8 @@ function MailRow({
   onRetry,
 }: Readonly<{
   mail: RegistrationMailDto;
+  /** The guest's zone, when the event kept it: the emails are read in the clock of the person they went to. */
+  timeZone: string | null;
   last: boolean;
   attendeeId: string | null;
   eventId: string;
@@ -265,7 +268,7 @@ function MailRow({
         <Badge variant={tone.variant}>{tone.label}</Badge>
       </div>
       <p className="request-detail__mail-meta">
-        <MailTime mail={mail} />
+        <MailTime mail={mail} timeZone={timeZone} />
         {mail.attempts > 1 ? `. ${mail.attempts} attempts` : ""}
       </p>
       {isFailed(mail) && mail.error ? <p className="request-detail__mail-error">{mail.error}</p> : null}
@@ -317,6 +320,7 @@ function MailsSection({
             <MailRow
               key={mail.id}
               mail={mail}
+              timeZone={detail.origin.time_zone}
               last={index === detail.mails.length - 1}
               attendeeId={detail.attendee_id}
               eventId={eventId}

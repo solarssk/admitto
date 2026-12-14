@@ -60,7 +60,6 @@ async function openWindow({ waitForAnswers = true } = {}) {
 const sectionOf = (box: HTMLElement, title: string) => within(box).getByRole("heading", { name: title }).parentElement as HTMLElement;
 async function show(section: HTMLElement, who: string) {
   fireEvent.click(within(section).getByRole("button", { name: `Show sensitive answers of ${who}` }));
-  fireEvent.click(within(within(section).getByRole("group")).getByRole("button", { name: "Show" }));
   await act(async () => {});
 }
 

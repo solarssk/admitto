@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import { CODE_MESSAGES } from "../../src/api/operator-api-error.js";
 import type { EventCustomFieldDto, SensitiveRevealDto } from "../../src/api/types.js";
-import { AttendeeSensitiveAnswers, REVEAL_CONFIRM_TEXT, RequestSensitiveAnswers } from "../../src/attendees/SensitiveAnswers.js";
+import { AttendeeSensitiveAnswers, REVEAL_RECORDED_TEXT, RequestSensitiveAnswers } from "../../src/attendees/SensitiveAnswers.js";
 import { LOAD_TIMEOUT_MESSAGE, LOAD_TIMEOUT_MS } from "../../src/utils/loading-timing.js";
 import { REVEAL_VISIBLE_MS, useSensitiveReveal } from "../../src/attendees/useSensitiveReveal.js";
 import { advanceTimers, deferred } from "../test-utils.js";
@@ -53,7 +53,6 @@ function renderGuest(props: { canReveal?: boolean; slot?: number | null; id?: st
 const showButton = () => screen.getByRole("button", { name: "Show sensitive answers of guest" });
 async function reveal() {
   fireEvent.click(showButton());
-  fireEvent.click(within(screen.getByRole("group", { name: "Show sensitive answers of guest?" })).getByRole("button", { name: "Show" }));
   await act(async () => {});
 }
 const rowOf = (label: string) => screen.getByText(label, { selector: "dt" }).parentElement as HTMLElement;
@@ -105,20 +104,15 @@ describe("the masks", { timeout: 30_000 }, () => {
 });
 
 describe("Show", { timeout: 30_000 }, () => {
-  it("asks first, in words that say what is recorded, and Cancel calls nothing and gives the focus back", () => {
+  it("shows at once, and the button's tooltip says what is recorded", () => {
     renderGuest();
 
+    expect(showButton().getAttribute("title")).toBe(REVEAL_RECORDED_TEXT);
+    expect(REVEAL_RECORDED_TEXT).toBe("Showing sensitive answers is recorded in the audit log: who, when and which questions, never the answers.");
     fireEvent.click(showButton());
 
-    const box = screen.getByRole("group", { name: "Show sensitive answers of guest?" });
-    expect(box.textContent).toContain(REVEAL_CONFIRM_TEXT);
-    expect(REVEAL_CONFIRM_TEXT).toBe("Showing sensitive answers is recorded in the audit log: who, when and which questions, never the answers.");
-    expect(document.activeElement).toBe(within(box).getByRole("button", { name: "Show" }));
-    fireEvent.click(within(box).getByRole("button", { name: "Cancel" }));
-    expect(api.attendee).not.toHaveBeenCalled();
+    expect(api.attendee).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("group")).toBeNull();
-    expect(document.activeElement).toBe(showButton());
-    expect(within(rowOf("Allergies")).getByText("Hidden")).toBeTruthy();
   });
 
   it("shows the answers of the person when it is confirmed, and 'No answer' for a question without one", async () => {
@@ -194,7 +188,6 @@ describe("Show", { timeout: 30_000 }, () => {
     renderGuest();
 
     fireEvent.click(showButton());
-    fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Show" }));
     await act(async () => {});
 
     const busy = showButton();
@@ -229,7 +222,6 @@ describe("a refusal", { timeout: 30_000 }, () => {
 describe("an answer that does not come", { timeout: 30_000 }, () => {
   async function startReveal() {
     fireEvent.click(showButton());
-    fireEvent.click(within(screen.getByRole("group", { name: "Show sensitive answers of guest?" })).getByRole("button", { name: "Show" }));
     await act(async () => {});
   }
 
@@ -265,7 +257,7 @@ describe("an answer that does not come", { timeout: 30_000 }, () => {
     expect(screen.getByRole("alert").textContent).toBe(LOAD_TIMEOUT_MESSAGE);
   });
 
-  it("lets the guest ask again through the same confirmation, and then shows the answers", async () => {
+  it("lets the guest ask again, and then shows the answers", async () => {
     vi.useFakeTimers();
     api.attendee.mockReturnValueOnce(deferred<SensitiveRevealDto>().promise).mockResolvedValueOnce(answer({ access: SECRET }));
     renderGuest();
@@ -351,7 +343,6 @@ describe("hiding again", { timeout: 30_000 }, () => {
     api.attendee.mockReturnValueOnce(held.promise);
     const view = renderGuest({ id: "att-1" });
     fireEvent.click(showButton());
-    fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Show" }));
 
     view.rerender(
       <AttendeeSensitiveAnswers key="att-2" eventId="evt-1" attendeeId="att-2" questions={QUESTIONS} slot={null} who="guest" canReveal timezone="UTC" />,
@@ -367,7 +358,6 @@ describe("hiding again", { timeout: 30_000 }, () => {
     api.attendee.mockReturnValueOnce(held.promise);
     const view = renderGuest({ id: "att-1" });
     fireEvent.click(showButton());
-    fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Show" }));
 
     view.rerender(
       <AttendeeSensitiveAnswers key="att-2" eventId="evt-1" attendeeId="att-2" questions={QUESTIONS} slot={null} who="guest" canReveal timezone="UTC" />,
@@ -396,7 +386,6 @@ describe("hiding again", { timeout: 30_000 }, () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const view = renderGuest();
     fireEvent.click(showButton());
-    fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Show" }));
 
     view.unmount();
     await act(async () => held.resolve(answer({ access: SECRET })));
@@ -434,7 +423,6 @@ describe("when the right to see the answers goes", { timeout: 30_000 }, () => {
     api.attendee.mockReturnValueOnce(held.promise);
     const view = renderGuest();
     fireEvent.click(showButton());
-    fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Show" }));
 
     view.rerender(guestWith(false));
     await act(async () => held.resolve(answer({ access: SECRET })));
@@ -451,7 +439,7 @@ describe("when the right to see the answers goes", { timeout: 30_000 }, () => {
     function Probe({ allowed }: Readonly<{ allowed: boolean }>) {
       const probe = useSensitiveReveal(async () => (await api.attendee()).guest, allowed);
       steps.push(probe.state.step);
-      return <button onClick={probe.confirm}>go</button>;
+      return <button onClick={probe.show}>go</button>;
     }
     const view = render(<Probe allowed />);
     fireEvent.click(screen.getByRole("button", { name: "go" }));
@@ -463,20 +451,6 @@ describe("when the right to see the answers goes", { timeout: 30_000 }, () => {
 
     expect(steps.length).toBeGreaterThan(0);
     expect(steps).not.toContain("shown");
-  });
-
-  it("closes the confirmation that was open, and it does not come back with the right", () => {
-    const view = renderGuest();
-    fireEvent.click(showButton());
-    expect(screen.getByRole("group", { name: "Show sensitive answers of guest?" })).toBeTruthy();
-
-    view.rerender(guestWith(false));
-    expect(screen.queryByRole("group")).toBeNull();
-    view.rerender(guestWith(true));
-
-    expect(screen.queryByRole("group")).toBeNull();
-    expect(showButton()).toBeTruthy();
-    expect(api.attendee).not.toHaveBeenCalled();
   });
 });
 
@@ -501,7 +475,6 @@ describe("when the page is hidden", { timeout: 30_000 }, () => {
     api.attendee.mockReturnValueOnce(held.promise);
     renderGuest();
     fireEvent.click(showButton());
-    fireEvent.click(within(screen.getByRole("group")).getByRole("button", { name: "Show" }));
 
     hidePage();
     await act(async () => held.resolve(answer({ access: SECRET })));

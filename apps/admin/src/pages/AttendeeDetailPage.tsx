@@ -45,6 +45,7 @@ import {
   updateAttendeeNote,
   voidWalletPass,
   type EventFullMeta,
+  revealAttendeeSensitive,
 } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { AttendeeDetailDto, DeliveryDto, EraseAttendeesResponse, EventDto, NoteAuthorRole, RsvpStatus, TicketTypeDto, UpdateAttendeePatch, WalletPassActionDto } from "../api/types.js";
@@ -78,6 +79,7 @@ import {
 } from "../attendees/attendeeTimeline.js";
 import { CompanionCard } from "../attendees/CompanionCard.js";
 import { AttendeeSensitiveAnswers, sensitiveQuestions } from "../attendees/SensitiveAnswers.js";
+import { guestAnswers } from "../attendees/useSensitiveReveal.js";
 import { EraseAttendeeDialog, EraseWalletResultDialog } from "../attendees/EraseDialogs.js";
 import { ErasedAttendeeView } from "../attendees/ErasedAttendeeView.js";
 import {
@@ -3266,13 +3268,19 @@ export function AttendeeDetailPage() {
                       /* v8 ignore next */
                       value={form.customFields[field.source_field] ?? ""}
                       disabled={saving || reloading || staleWrite}
+                      // Functional, so that an answer that arrives later (Show current answer) never puts back an older copy of the form.
+                      /* v8 ignore next 3 -- the form is always there while its fields are on screen */
                       onChange={(next) =>
-                        setForm({
-                          ...form,
-                          customFields: { ...form.customFields, [field.source_field]: next },
-                        })
+                        setForm((current) =>
+                          current ? { ...current, customFields: { ...current.customFields, [field.source_field]: next } } : current,
+                        )
                       }
                       mode="replace"
+                      revealCurrent={
+                        canRevealHere && field.sensitive === true
+                          ? async () => guestAnswers(await revealAttendeeSensitive(event.id, attendeeId))[field.source_field] ?? ""
+                          : undefined
+                      }
                     />
                   ))}
                 </div>
