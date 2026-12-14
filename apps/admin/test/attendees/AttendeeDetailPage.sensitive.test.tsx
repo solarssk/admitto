@@ -268,6 +268,20 @@ describe("the companion's edit dialog is write-only too", { timeout: 30_000 }, (
     expect(updateAttendeeCompanion.mock.calls[0]![2]).toEqual({ name: "Piotr K.", custom_data: { diet: "vegan" } });
   });
 
+  it("fills the companion's box with the saved answer on Show current answer", async () => {
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Show current answer/ }));
+    await waitFor(() => expect((within(dialog).getByLabelText(/^Allergies/) as HTMLInputElement).value).toBe("peanuts"));
+    expect(revealAttendeeSensitive).toHaveBeenCalledWith("evt-1", "att-1");
+  });
+
+  it("says no answer is saved when the companion has none", async () => {
+    revealAttendeeSensitive.mockResolvedValue({ guest: {}, companions: [{ slot: 1, answers: {} }] });
+    const dialog = await openDialog();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Show current answer/ }));
+    expect(await within(dialog).findByText("No answer is saved.")).toBeTruthy();
+  });
+
   it("is no change while the box is empty, and sends the box that was typed in", async () => {
     updateAttendeeCompanion.mockResolvedValue(detail());
     const dialog = await openDialog();

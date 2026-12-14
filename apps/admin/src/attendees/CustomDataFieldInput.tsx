@@ -158,7 +158,7 @@ export const WRITE_ONLY_REPLACE_NOTE = "Hidden after saving. Type a new value to
 
 /** "Show current answer" under the box of a sensitive question in an edit: reads the saved answer once, with the recorded "Show", and puts it in
  * the box. "Hide" empties the box again while it still holds that answer (a box that was edited is not emptied behind the editor's back). */
-const TIMED_OUT = Symbol("timed out");
+class TimedOut extends Error {}
 
 function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: string; disabled?: boolean; load: () => Promise<string>; onChange: (value: string) => void }>) {
   const [revealed, setRevealed] = useState<string | null>(null);
@@ -171,7 +171,7 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
   const request = useRef(0);
   useEffect(() => () => void (request.current += 1), []);
   async function show() {
-    if (busy) return;
+    // A busy button ignores clicks (aria-disabled), so a second request cannot start while one is out.
     setBusy(true);
     setError(null);
     request.current += 1;
@@ -180,7 +180,7 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
     let timer: ReturnType<typeof setTimeout> | undefined;
     // An answer that has not come in 30 seconds is given up, and the one that comes after is dropped.
     const limit = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(TIMED_OUT), LOAD_TIMEOUT_MS);
+      timer = setTimeout(() => reject(new TimedOut()), LOAD_TIMEOUT_MS);
     });
     try {
       const answer = await Promise.race([load(), limit]);
@@ -190,7 +190,7 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
     } catch (err) {
       if (request.current !== mine) return;
       request.current += 1;
-      setError(err === TIMED_OUT ? LOAD_TIMEOUT_MESSAGE : operatorApiErrorMessage(err, "Could not show the answer."));
+      setError(err instanceof TimedOut ? LOAD_TIMEOUT_MESSAGE : operatorApiErrorMessage(err, "Could not show the answer."));
     } finally {
       clearTimeout(timer);
       // Closing the editor ends the request without a state update on a component that is gone.

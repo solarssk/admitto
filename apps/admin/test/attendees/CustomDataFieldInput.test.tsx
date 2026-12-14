@@ -567,3 +567,34 @@ describe("CustomDataFieldInput: Show current answer that does not come", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 });
+
+describe("CustomDataFieldInput: Show current answer asked twice or refused", () => {
+  afterEach(cleanup);
+  const field = { ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto;
+
+  it("sends one request while one is out", async () => {
+    let release: (answer: string) => void = () => {};
+    const load = vi.fn(() => new Promise<string>((resolve) => (release = resolve)));
+    render(<CustomDataFieldInput field={field} value="" mode="replace" onChange={() => {}} revealCurrent={load} />);
+    const button = screen.getByRole("button", { name: /Show current answer/ });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(load).toHaveBeenCalledTimes(1);
+    await act(async () => release("x"));
+  });
+
+  it("says it could not show the answer when the request fails, and drops a failure that came after the editor closed", async () => {
+    const load = vi.fn().mockRejectedValue(new Error("boom"));
+    const view = render(<CustomDataFieldInput field={field} value="" mode="replace" onChange={() => {}} revealCurrent={load} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    expect(await screen.findByText("Could not show the answer.")).toBeTruthy();
+    view.unmount();
+
+    let fail: (reason: Error) => void = () => {};
+    const late = vi.fn(() => new Promise<string>((_, reject) => (fail = reject)));
+    const second = render(<CustomDataFieldInput field={field} value="" mode="replace" onChange={() => {}} revealCurrent={late} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    second.unmount();
+    await act(async () => fail(new Error("late")));
+  });
+});
