@@ -11,6 +11,7 @@ import { attendeeFieldAttrs } from "../utils/no-autofill.js";
 import { answerHint, codePointLength, joinDateTime, longTextLimit, splitDateTime } from "./answerFormat.js";
 import { customDataFieldLabel, type CustomDataFieldDef } from "./customData.js";
 import { REVEAL_RECORDED_TEXT } from "./SensitiveAnswers.js";
+import { REVEAL_VISIBLE_MS } from "./useSensitiveReveal.js";
 import "./custom-data-field-input.css";
 
 export interface CustomDataFieldInputProps {
@@ -169,9 +170,32 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
   latest.current = value;
   // Which request may still answer: a new one, the 30 second limit and closing the editor each end the one before.
   const request = useRef(0);
+  // The answer put in the box lives as long as a shown answer does (two minutes, and until the page is left): then the box is emptied,
+  // unless it was edited, and so is the closing of the editor. What the person typed is never emptied behind their back.
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const shown = useRef<string | null>(null);
+  shown.current = revealed;
+  const clearUnedited = () => {
+    if (shown.current !== null && shown.current !== "" && latest.current === shown.current) onChangeRef.current("");
+  };
+  useEffect(() => {
+    if (revealed === null || revealed === "") return;
+    const expire = () => {
+      clearUnedited();
+      setRevealed(null);
+    };
+    const timer = setTimeout(expire, REVEAL_VISIBLE_MS);
+    window.addEventListener("pagehide", expire);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pagehide", expire);
+    };
+  }, [revealed]);
   useEffect(
     () => () => {
       request.current += 1;
+      clearUnedited();
     },
     [],
   );

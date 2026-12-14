@@ -598,3 +598,76 @@ describe("CustomDataFieldInput: Show current answer asked twice or refused", () 
     await act(async () => fail(new Error("late")));
   });
 });
+
+describe("CustomDataFieldInput: the answer put in the box does not stay", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const field = { ...baseField, sensitive: true, type: "text" } as EventCustomFieldDto;
+  function Harness({ start = "" }: Readonly<{ start?: string }>) {
+    const [value, setValue] = useState(start);
+    return <CustomDataFieldInput field={field} value={value} mode="replace" onChange={setValue} revealCurrent={async () => "saved answer"} />;
+  }
+  const box = () => screen.getByRole("textbox") as HTMLInputElement;
+
+  async function showAnswer() {
+    fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
+    await act(async () => {});
+    expect(box().value).toBe("saved answer");
+  }
+
+  it("empties the box after two minutes while it is not edited", async () => {
+    vi.useFakeTimers();
+    render(<Harness />);
+    await showAnswer();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120_000);
+    });
+    expect(box().value).toBe("");
+    expect(screen.getByRole("button", { name: /Show current answer/ })).toBeTruthy();
+  });
+
+  it("empties the box when the page is left", async () => {
+    render(<Harness />);
+    await showAnswer();
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(box().value).toBe("");
+  });
+
+  it("keeps what was edited after the answer was shown", async () => {
+    vi.useFakeTimers();
+    render(<Harness />);
+    await showAnswer();
+    fireEvent.change(box(), { target: { value: "my own words" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(120_000);
+    });
+    expect(box().value).toBe("my own words");
+  });
+
+  it("empties an unedited answer when the editor is closed", async () => {
+    const onChange = vi.fn();
+    function Wrapper() {
+      const [value, setValue] = useState("");
+      return (
+        <CustomDataFieldInput
+          field={field}
+          value={value}
+          mode="replace"
+          onChange={(next) => {
+            onChange(next);
+            setValue(next);
+          }}
+          revealCurrent={async () => "saved answer"}
+        />
+      );
+    }
+    const view = render(<Wrapper />);
+    await showAnswer();
+    view.unmount();
+    expect(onChange).toHaveBeenLastCalledWith("");
+  });
+});
