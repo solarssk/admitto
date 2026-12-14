@@ -15,6 +15,7 @@ import { Notice, SectionLoader } from "@admitto/ui";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
 import type { SourceState } from "./HtmlSourcePane.js";
 import type { LegalHtmlPreviewDto } from "../api/types.js";
+import { useRichTextSurface } from "../components/richtext/useRichTextSurface.js";
 import { HistoryButtons, MarkButtons, ToolbarButton, ToolbarLinkForm, ToolbarRule, useToolbarLink } from "../components/richtext/RichTextToolbar.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
 import { describeLegalHtmlRemoved, legalLinkFromInput, legalTextIsBlank, normalizeLegalHtml, safeLegalHref } from "./legalHtml.js";
@@ -413,28 +414,17 @@ export function LegalHtmlEditor({ initialHtml, labelledBy, labelText, describedB
     },
   });
 
-  useEffect(() => {
-    editor?.setEditable(editable);
-  }, [editor, editable]);
-
-  useEffect(() => {
-    // The attributes that name the field, and say that it cannot be typed in while it is read-only.
-    editor?.setOptions({
-      editorProps: {
-        handlePaste: (_view, event) => {
-          const pasted = event.clipboardData?.getData("text/html");
-          if (pasted) checkPaste(pasted);
-          return false;
-        },
-        attributes: {
-          "aria-labelledby": labelledBy,
-          "aria-multiline": "true",
-          ...(describedBy ? { "aria-describedby": describedBy } : {}),
-          ...(editable ? {} : { "aria-readonly": "true" }),
-        },
-      },
-    });
-  }, [editor, labelledBy, describedBy, editable]);
+  useRichTextSurface(editor, {
+    editable,
+    labelledBy,
+    describedBy,
+    reportSwitch: true,
+    onPaste: (event) => {
+      const pasted = event.clipboardData?.getData("text/html");
+      if (pasted) checkPaste(pasted);
+      return false;
+    },
+  });
 
   // The editor is created in the same render pass; null is the first draw only.
   /* v8 ignore if */
