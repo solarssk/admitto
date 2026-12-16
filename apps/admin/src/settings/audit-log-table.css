@@ -173,3 +173,12 @@
     display: block;
   }
 }
+
+/* Below 1024px the table scrolls sideways, and scrolling cannot bring back text that a two-line clamp cut off: the whole scope wraps. */
+@media (max-width: 1023px) {
+  .audit-log-table .audit-log-scope {
+    display: block;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+}
