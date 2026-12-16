@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import type { RegistrationListDto } from "../../src/api/types.js";
 import { reportApiError } from "../../src/connection/ConnectionStateProvider.js";
-import { formatActorTime } from "../../src/utils/event-dates.js";
+import { formatUtcDateTime, formatZonedClockTime } from "../../src/utils/event-dates.js";
 import { LOAD_TIMEOUT_MESSAGE, SLOW_NOTICE_TEXT } from "../../src/utils/loading-timing.js";
 import { advanceTimers, deferred, hangUntilAborted, isOff, mockMatchMedia } from "../test-utils.js";
 import { answer, bodyRows, counts, guestNames, renderTab, request, requestsPanel, table } from "./requestsFixtures.js";
@@ -102,18 +102,6 @@ describe("RegistrationRequestsTab: the first read", () => {
     expect(screen.queryByText(SLOW_NOTICE_TEXT)).toBeNull();
 
     await advanceTimers(8000);
-    expect(within(placeholder()!.closest("output") as HTMLElement).getByText(SLOW_NOTICE_TEXT)).toBeTruthy();
-  });
-
-  it("draws three grey cards in the placeholder on a narrow screen, so that the note about the long wait stays in view under them", async () => {
-    mockMatchMedia(false);
-    renderTab();
-    await advanceTimers(200);
-    await advanceTimers(8000);
-
-    expect(requestsPanel().querySelector("table")).toBeNull();
-    const cards = requestsPanel().querySelectorAll(".registration-requests__cards .at-skeleton");
-    expect(cards).toHaveLength(3);
     expect(within(placeholder()!.closest("output") as HTMLElement).getByText(SLOW_NOTICE_TEXT)).toBeTruthy();
   });
 
@@ -255,7 +243,7 @@ describe("RegistrationRequestsTab: the requests", () => {
     expect(time.getAttribute("title")).toBeNull();
   });
 
-  it("shows the time of a request in the zone of the guest's browser when it was kept, on one line, in the table and in the cards, and in UTC when it was not", async () => {
+  it("shows the time of a request in UTC, and under it the guest's own clock when the zone of the guest's browser was kept", async () => {
     fetchRegistrations.mockResolvedValue(
       answer([request("r1", { time_zone: "Asia/Tokyo" }), request("r2", { time_zone: null }), request("r3", { time_zone: "America/New_York", created_at: "2026-10-23T22:30:00.000Z" })]),
     );
@@ -263,19 +251,14 @@ describe("RegistrationRequestsTab: the requests", () => {
     await listLoaded();
 
     const [tokyo, none, newYork] = bodyRows().map((row) => row.querySelector("time"));
-    expect(tokyo?.textContent).toBe(formatActorTime("2026-10-23T10:14:00.000Z", "Asia/Tokyo"));
-    expect(tokyo?.getAttribute("title")).toBe("Guest's local time");
-    expect(none?.textContent).toBe(formatActorTime("2026-10-23T10:14:00.000Z", null));
-    expect(newYork?.textContent).toBe(formatActorTime("2026-10-23T22:30:00.000Z", "America/New_York"));
-    expect(bodyRows()[0]!.querySelector(".time-stack__local")).toBeNull();
-
-    cleanup();
-    mockMatchMedia(false);
-    renderTab();
-    const list = await screen.findByRole("list", { name: "Requests" });
-    const cards = within(list).getAllByRole("listitem");
-    expect(cards[0]!.querySelector("time")?.textContent).toBe(formatActorTime("2026-10-23T10:14:00.000Z", "Asia/Tokyo"));
-    expect(cards[1]!.querySelector("time")?.textContent).toBe(formatActorTime("2026-10-23T10:14:00.000Z", null));
+    // The time of a row is the same UTC text for every guest; the guest's own clock is the line under it, and a request that kept no zone has none.
+    expect(tokyo?.textContent).toBe(formatUtcDateTime("2026-10-23T10:14:00.000Z"));
+    expect(none?.textContent).toBe(formatUtcDateTime("2026-10-23T10:14:00.000Z"));
+    expect(newYork?.textContent).toBe(formatUtcDateTime("2026-10-23T22:30:00.000Z"));
+    const [tokyoRow, noneRow, newYorkRow] = bodyRows();
+    expect(tokyoRow!.querySelector(".time-stack__local")?.textContent).toContain(formatZonedClockTime("2026-10-23T10:14:00.000Z", "Asia/Tokyo"));
+    expect(noneRow!.querySelector(".time-stack__local")).toBeNull();
+    expect(newYorkRow!.querySelector(".time-stack__local")?.textContent).toContain(formatZonedClockTime("2026-10-23T22:30:00.000Z", "America/New_York"));
   });
 
   it("marks a guest who brings someone, and says so to a screen reader", async () => {
@@ -323,52 +306,6 @@ describe("RegistrationRequestsTab: the requests", () => {
     for (const heading of within(table()).getAllByRole("columnheader")) {
       expect(heading.getAttribute("scope")).toBe("col");
     }
-  });
-});
-
-describe("RegistrationRequestsTab: on a narrow screen", () => {
-  beforeEach(() => {
-    mockMatchMedia(false);
-  });
-
-  it("draws the table from 1024px, the width it needs, and cards below it", async () => {
-    // Only a query for 1024px matches: any other width would draw the cards.
-    const matchMedia = vi.fn((query: string) => ({
-      matches: query === "(min-width: 1024px)",
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
-    vi.stubGlobal("matchMedia", matchMedia);
-    renderTab();
-
-    await listLoaded();
-
-    expect(matchMedia).toHaveBeenCalledWith("(min-width: 1024px)");
-    expect(screen.queryByRole("list", { name: "Requests" })).toBeNull();
-  });
-
-  it("lists the requests as cards, each with its guest, company, state, time and last email", async () => {
-    fetchRegistrations.mockResolvedValue(
-      answer([
-        request("r1", { company: "Nethervane Ltd", department: "Marketing", last_mail: { template_name: "registration-waitlist", status: "queued", retryable: null, can_retry: false } }),
-        request("r2", { first_name: "Bo", last_name: "Lee", status: "waitlist" }),
-      ]),
-    );
-    renderTab();
-
-    const list = await screen.findByRole("list", { name: "Requests" });
-
-    expect(screen.queryByRole("table")).toBeNull();
-    const [first, second] = within(list).getAllByRole("listitem");
-    expect(within(first!).getByText("Ann Kowalska")).toBeTruthy();
-    expect(within(first!).getByText("Nethervane Ltd · Marketing")).toBeTruthy();
-    expect(within(first!).getByText("Waiting for a decision")).toBeTruthy();
-    expect(within(first!).getByText("Last email")).toBeTruthy();
-    expect(within(first!).getByText("Pending")).toBeTruthy();
-    expect(within(first!).getByText("Waiting list notice")).toBeTruthy();
-    expect(within(second!).getByText("Waiting list")).toBeTruthy();
-    expect(within(second!).getByText("None")).toBeTruthy();
   });
 });
 
