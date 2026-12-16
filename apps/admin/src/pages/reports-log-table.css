@@ -1,7 +1,18 @@
-/* The Admission log of the Reports page in the shared boxed table (components/item-table.css) from 1024px, and the cards below it (`useIsDesktop(1024)` in ReportsPage.tsx). Every
+/* The Admission log of the Reports page in the shared boxed table (components/item-table.css) at every width: below 1024px it keeps all five columns (49rem) and scrolls sideways (components/scroll-table.css). Every
    column has a width, so a box wider than their sum is shared among them in proportion. From 1180px the table has all five columns (49rem in the 50.6rem of its box at that width,
    with the classic scrollbar). Below it Items folds into a line under the guest and four columns are left (40rem in the 40.8rem of 1024px). The time of an admission is text that
    wraps ("Jun 01, 2026, 10:05 AM UTC+1" is two lines in its 9rem when the log spans more than one day), so the column needs no width for the longest form. */
+
+/* Below 1024px nothing folds: the five columns are 49rem. */
+.item-table.reports-log-box .table {
+  min-width: 49rem;
+}
+
+@media (min-width: 1024px) {
+  .item-table.reports-log-box .table {
+    min-width: 0;
+  }
+}
 
 /* Attendee, Ticket type, Admitted at, Checked in by, Items. */
 .item-table.reports-log-box .table :is(th, td):nth-child(1) {
@@ -50,7 +61,7 @@
   color: var(--text-muted);
 }
 
-@media (max-width: 1179px) {
+@media (min-width: 1024px) and (max-width: 1179px) {
   /* No size for the text either: a hidden cell that kept its text would still be as tall as it, in a cell of no width. */
   .item-table.reports-log-box .table :is(th, td).reports-log-table__from-1180 {
     width: 0;

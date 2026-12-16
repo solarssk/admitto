@@ -47,8 +47,15 @@ function parse(css: string): Rule[] {
   return rules;
 }
 
+/** The tables fold their columns only from 1024px (below it they keep every column and scroll sideways), so a ladder written as `(max-width: N)` is `(min-width: 1024px) and (max-width: N)` in the CSS. */
+function foldedFrom1024(media: string | null): string | null {
+  const m = media === null ? null : /^@media \(max-width: (\d+px)\)$/.exec(media);
+  return m ? `@media (min-width: 1024px) and (max-width: ${m[1]})` : null;
+}
+
 function bodyOf(rules: Rule[], selector: string, media: string | null = null): string {
-  const found = rules.find((r) => r.selector === selector && r.media === media);
+  const alt = foldedFrom1024(media);
+  const found = rules.find((r) => r.selector === selector && r.media === media) ?? rules.find((r) => r.selector === selector && r.media === alt);
   expect(found, `no rule for ${selector}${media ? ` in ${media}` : ""}`).toBeDefined();
   return found!.body;
 }
@@ -820,11 +827,11 @@ describe("the Admission log table of the Reports page", () => {
     expect(sets(bodyOf(reportsLog, ".reports-log-table__below-1180"), "display", "none")).toBe(true);
   });
 
-  it("wraps a long word in any cell, balances a time that wraps, and lets the label of a ticket type wrap inside its badge in the table and in the cards", () => {
+  it("wraps a long word in any cell, balances a time that wraps, and lets the label of a ticket type wrap inside its badge", () => {
     expect(sets(bodyOf(reportsLog, ".item-table.reports-log-box .table td"), "overflow-wrap", "anywhere")).toBe(true);
     // "Jun 01, 2026, 11:05 AM UTC+2": balanced, it breaks after the date, not between 11:05 and AM.
     expect(sets(bodyOf(reportsLog, ".item-table.reports-log-box .table td.time-text"), "text-wrap", "balance")).toBe(true);
-    for (const badge of [bodyOf(reportsLog, ".item-table.reports-log-box .table .at-badge"), bodyOf(reportsPage, ".reports-log-card__meta .at-badge")]) {
+    for (const badge of [bodyOf(reportsLog, ".item-table.reports-log-box .table .at-badge")]) {
       expect(sets(badge, "white-space", "normal")).toBe(true);
       expect(sets(badge, "max-width", "100%")).toBe(true);
     }
