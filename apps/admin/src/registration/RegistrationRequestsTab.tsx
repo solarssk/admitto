@@ -9,7 +9,6 @@ import { RetryEmptyState } from "../components/RetryEmptyState.js";
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
 import { useCardLoad } from "../hooks/useCardLoad.js";
 import { useFocusHandover } from "../hooks/useFocusHandover.js";
-import { useIsDesktop } from "../hooks/useIsDesktop.js";
 import type { ListLoad } from "../hooks/useListLoad.js";
 import { assertPresent } from "../utils/assert-present.js";
 import { RequestDecisionDialogs } from "./RequestDecisionDialogs.js";
@@ -268,9 +267,8 @@ function RequestsBody({
   onClearFilters: () => void;
   onClearFocus: () => void;
 }>) {
-  const isDesktop = useIsDesktop(1024);
   if (card.idle || !card.gate.showContent) {
-    return <RequestsSkeleton isDesktop={isDesktop} held={card.idle || !card.gate.showIndicator} slow={card.slow} />;
+    return <RequestsSkeleton held={card.idle || !card.gate.showIndicator} slow={card.slow} />;
   }
   if (card.failure.error) {
     return (
@@ -291,7 +289,7 @@ function RequestsBody({
         {answer.items.length === 0 ? (
           <RequestsEmpty kind={emptyKind(answer)} onClearFilters={onClearFilters} onClearFocus={onClearFocus} />
         ) : (
-          <RequestsRows items={answer.items} isDesktop={isDesktop} selection={selection} onOpen={onOpen} />
+          <RequestsRows items={answer.items} selection={selection} onOpen={onOpen} />
         )}
       </RefetchRegion>
     </div>
