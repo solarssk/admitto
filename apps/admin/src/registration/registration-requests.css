@@ -1,5 +1,5 @@
 /* The Requests tab of the Registration page: a card with the Attendees list's toolbar and bulk bar (attendees.css, which both
-   import), the banner of the requests that wait, the requests as a boxed table or as cards, and the pager. The toolbar, the bulk bar, the table headings,
+   import), the banner of the requests that wait, the requests as a boxed table, and the pager. The toolbar, the bulk bar, the table headings,
    the checkboxes and the busy and dimmed states are the ones the other lists use; what is here is the shape of a request. */
 
 /* The notice and the card are 12px apart, the space the notice has under the tabs: the same on both sides of it. */
@@ -20,9 +20,13 @@
    (60.9rem with the classic scrollbar). Below it Company folds into a line under the guest and 49.25rem are left (49.6rem at 1180px); below 1180px Last email folds into a line
    under the Status and 39rem are left (39.9rem at 1024px). The Status is 10.5rem for its longest badge ("Waiting for a decision"), the last email 10.25rem for the longest
    name of a mail ("Address confirmation") on one line. The time is text that wraps ("Oct 23, 2026, 10:14 AM UTC" is one line from a 13rem column, two below it), so the column
-   needs no width for the longest form. Below 1024px the requests are cards. */
+   needs no width for the longest form. Below 1024px nothing folds: the table keeps its columns, is 60.5rem wide and scrolls sideways. */
 .registration-requests__box {
   margin: var(--space-4);
+}
+
+.item-table.registration-requests__box .table {
+  min-width: 60.5rem;
 }
 
 .item-table.registration-requests__box .table :is(th, td):nth-child(1) {
@@ -69,7 +73,22 @@
   color: var(--status-error-fg);
 }
 
-@media (max-width: 1359px) {
+/* A selected row is tinted, and the muted grey of the address, the department and the name of the email is under 4.5:1 on that
+   tint (axe, serious). While it is selected they take the secondary grey, which is not. */
+.attendees-table-v2__row--selected .registration-requests__email,
+.attendees-table-v2__row--selected .registration-requests__department,
+.attendees-table-v2__row--selected .registration-requests__mail-kind,
+.attendees-table-v2__row--selected .registration-requests__none,
+.attendees-table-v2__row--selected .registration-requests__below-1360,
+.attendees-table-v2__row--selected .registration-requests__below-1180 {
+  color: var(--text-secondary);
+}
+
+@media (min-width: 1024px) and (max-width: 1359px) {
+  .item-table.registration-requests__box .table {
+    min-width: 0;
+  }
+
   /* No size for the text either: a hidden cell that kept its text would still be as tall as it, in a cell of no width. */
   .item-table.registration-requests__box .table :is(th, td).registration-requests__from-1360 {
     width: 0;
@@ -91,7 +110,7 @@
   }
 }
 
-@media (max-width: 1179px) {
+@media (min-width: 1024px) and (max-width: 1179px) {
   .item-table.registration-requests__box .table :is(th, td).registration-requests__from-1180 {
     width: 0;
     padding: 0;
@@ -196,113 +215,6 @@
    touches the edge of the box. Its colours are those of every time (time-stack.css): the digits dark and the zone quiet. */
 .item-table.registration-requests__box .time-stack__utc {
   text-wrap: balance;
-}
-
-/* Cards, below the width the table fits: one request each, in a box that looks like the table's (a border, rounded corners, a grey
-   head row with the checkbox that selects the page, hairlines between the cards). */
-.registration-requests__cards-wrap {
-  margin: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.registration-requests__selectall {
-  display: flex;
-  align-items: center;
-  padding: var(--space-2) var(--space-4);
-  background: var(--surface-sunken);
-  border-bottom: 1px solid var(--border);
-}
-
-.registration-requests__cards {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.registration-requests__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.registration-requests__card:last-child {
-  border-bottom: 0;
-}
-
-.registration-requests__card--selected {
-  background: var(--primary-tint);
-}
-
-/* A selected row or card is tinted, and the muted grey of the address, the department and the name of the email is under 4.5:1 on that
-   tint (axe, serious). While it is selected they take the secondary grey, which is not. */
-.attendees-table-v2__row--selected .registration-requests__email,
-.attendees-table-v2__row--selected .registration-requests__department,
-.attendees-table-v2__row--selected .registration-requests__mail-kind,
-.attendees-table-v2__row--selected .registration-requests__none,
-.attendees-table-v2__row--selected .registration-requests__below-1360,
-.attendees-table-v2__row--selected .registration-requests__below-1180,
-.registration-requests__card--selected .registration-requests__email,
-.registration-requests__card--selected .registration-requests__affiliation,
-.registration-requests__card--selected .registration-requests__mail-kind,
-.registration-requests__card--selected .registration-requests__card-label,
-.registration-requests__card--selected .registration-requests__none {
-  color: var(--text-secondary);
-}
-
-/* The checkbox beside the guest, and the lines under the name indented to start under it (the Attendees cards' rhythm). */
-.registration-requests__card-top {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.registration-requests__card-cb {
-  padding-top: 3px;
-}
-
-.registration-requests__card-open {
-  flex: 1;
-  min-width: 0;
-}
-
-.registration-requests__card-detail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-left: 1.75rem;
-}
-
-.registration-requests__card-facts,
-.registration-requests__card-mail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  font-size: var(--fs-sm);
-}
-
-.registration-requests__card-label {
-  color: var(--text-muted);
-}
-
-/* In a card the badge and what the email was share a line, as the label shares it with them. */
-.registration-requests__card-mail .registration-requests__mail {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-/* The line under the placeholder after 8 seconds of waiting. Its status region is empty, and has no height, until then. */
-.registration-requests__slow {
-  display: block;
-  padding: var(--space-3) var(--space-3) var(--space-1);
-  text-align: center;
 }
 
 /* PaginationFooter assumes a padded card body; this card has none, so the table can reach its edges. */
