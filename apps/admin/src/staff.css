@@ -4000,8 +4000,8 @@ html:not(.icons-ready) .ti {
   border-radius: var(--radius);
   background: var(--surface-card);
   color: var(--text-primary);
+  /* The size of the font select beside it (it inherits the body's): two sizes in one row looked like two kinds of control. */
   font: inherit;
-  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -4339,6 +4339,7 @@ html:not(.icons-ready) .ti {
 
 .fontfam-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   border-radius: var(--radius-sm);
@@ -4372,7 +4373,6 @@ html:not(.icons-ready) .ti {
 }
 
 .fontfam-row__file {
-  flex: 1;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -4382,7 +4382,9 @@ html:not(.icons-ready) .ti {
   cursor: pointer;
   font-size: var(--fs-sm);
   color: var(--text-muted);
-  min-width: 140px;
+  /* Room for a name, and no more: a long file name is cut with dots and never widens the window. The file takes a line of its own when it has less than that beside the other controls. */
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 
 /* The spinner is a status element, not a glyph: with a long file name beside it, it would be squeezed into an oval. */
@@ -4749,14 +4751,10 @@ output.mail-field-hint {
   flex: 0 0 auto;
 }
 
+/* On a phone the row is the whole column, and the button, shortened to "Test", stays beside the select. */
 @media (max-width: 640px) {
   .external-provider-and-test {
     max-width: none;
-    flex-wrap: wrap;
-  }
-
-  .external-provider-and-test .at-btn {
-    width: 100%;
   }
 }
 
@@ -5814,14 +5812,6 @@ output.mail-field-hint {
   .smtp-connection-tls-pair {
     grid-template-columns: 1fr;
   }
-
-  .smtp-connection-password-and-test {
-    flex-wrap: wrap;
-  }
-
-  .smtp-connection-probe__control {
-    width: 100%;
-  }
 }
 
 /* mail-field-label — used as <legend> text in fieldset */
@@ -5989,7 +5979,6 @@ output.mail-field-hint {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  flex-wrap: wrap;
 }
 
 /* Unlike the Filters panel's own 220px-wide field, this picker sits directly in a full-width
@@ -5998,8 +5987,12 @@ output.mail-field-hint {
    24rem matches .at-select's own established max-width for a filter-style control. */
 .sessions-bulk-row .searchable-select {
   flex: 1 1 auto;
-  min-width: 16rem;
+  min-width: 0;
   max-width: 24rem;
+}
+
+.sessions-bulk-row .at-btn {
+  flex: 0 0 auto;
 }
 
 /* Audit log panel (Settings) */

@@ -240,6 +240,7 @@ function Toolbar({ editor, disabled, lead }: Readonly<{ editor: Editor; disabled
     <>
       <div className="legal-editor-bar">
       {lead}
+      {lead ? <ToolbarRule /> : null}
       <fieldset aria-label="Text formatting" className="rt-toolbar">
         <HistoryButtons editor={editor} disabled={disabled} canUndo={active.canUndo} canRedo={active.canRedo} />
         <ToolbarRule />

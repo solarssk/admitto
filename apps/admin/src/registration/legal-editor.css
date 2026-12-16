@@ -181,17 +181,11 @@
   height: 16rem;
 }
 
-.legal-editor-bar .rt-toolbar {
-  padding-inline-start: var(--space-4);
-  border-inline-start: 1px solid var(--border);
-}
-
+/* The line between the switch and the buttons is a rule like the ones between the groups of buttons, and only when there is a switch in the bar. */
 /* On a phone the buttons wrap onto lines of their own: a divider at the start of a line, or beside the switch, would point at nothing, so the groups are told apart by the gap alone (the shared sheet hides the rules). */
 @media (max-width: 640px) {
   .legal-editor-bar .rt-toolbar {
     flex: 1 1 100%;
-    padding-inline-start: 0;
-    border-inline-start: 0;
   }
 }
 

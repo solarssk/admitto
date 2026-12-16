@@ -929,7 +929,6 @@ function HeaderMoreMenu({
           )}
           {!isDesktop && (
             <>
-              <hr className="more-actions-menu__divider" />
               <p className="more-actions-menu__group" id="attendees-export-group">Export</p>
               <fieldset className="more-actions-menu__fieldset" aria-labelledby="attendees-export-group">
               {EXPORT_FORMATS.map((format) => (

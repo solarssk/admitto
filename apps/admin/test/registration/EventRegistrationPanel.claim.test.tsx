@@ -162,15 +162,13 @@ describe("the Company SSO card", () => {
     await renderPanel(ssoSettings());
     const text = plain(ssoCard().textContent);
 
-    expect(text).toMatch(/Limit who can register\. The identity provider tells us facts about each guest, called claims\./);
-    expect(text).toMatch(/Name a claim and list the values that may register\./);
-    expect(text).toMatch(/Example: the claim tid with the ID of your company, so only people of that company can register\./);
-    expect(text).toMatch(/A claim that holds a list, such as groups, works too: a guest who is in any listed group can register\./);
+    expect(text).toMatch(/Only guests whose sign-in data matches can register\./);
+    expect(text).toMatch(/A change counts at once, also for guests who are already signed in\./);
     expect(text).toMatch(/Leave both fields empty for no limit\./);
-    expect(text).toMatch(/The name of the fact to check, for example tid\./);
-    expect(text).toMatch(/The grey lines are an example, not values\./);
-    expect(text).toMatch(/Values must match exactly, capital letters too\./);
-    expect(text).toMatch(/Never use the end of an email address/);
+    expect(text).toMatch(/The field to check, such as tid, the ID of your company\./);
+    expect(text).toMatch(/A field that holds a list, such as groups, matches when any item is allowed\./);
+    expect(text).toMatch(/They must match exactly, capital letters too\./);
+    expect(text).toMatch(/Do not use the end of an email address/);
     expect(text).not.toMatch(/[–—]/);
   });
 

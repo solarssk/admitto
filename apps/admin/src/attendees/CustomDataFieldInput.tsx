@@ -238,7 +238,7 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
           Show current answer
         </Button>
       )}
-      {revealed === "" ? <span className="at-hint custom-data-field__reveal-note">No answer is saved.</span> : null}
+      {revealed === "" ? <span className="at-hint custom-data-field__reveal custom-data-field__reveal-empty">No answer is saved.</span> : null}
       {error ? <span className="at-hint at-hint--error custom-data-field__reveal-note">{error}</span> : null}
     </>
   );

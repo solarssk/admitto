@@ -96,8 +96,13 @@
   text-align: left;
 }
 
+/* The lock and the word stay on one line, so that a long question wraps instead of the lock standing over "Hidden". */
 .sensitive-answers__mask {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 /* Show and Hide swap the mask and the answer: the new one fades in instead of jumping. */

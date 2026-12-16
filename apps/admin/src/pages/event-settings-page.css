@@ -307,7 +307,7 @@
    :first-of-type elsewhere in this file: both check tag/DOM position, not class). The adjacent
    sibling combinator instead matches the one row that actually sits right after that wrapper. */
 .wallet-field-mapping__header-and-notice + .wallet-field-mapping__row {
-  margin-top: var(--space-1);
+  margin-top: var(--space-3);
 }
 
 .wallet-field-mapping__row-detail {
