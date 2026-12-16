@@ -530,7 +530,7 @@ describe("AuditLogPanel rendering", () => {
     }
   });
 
-  it("renders one card per entry on mobile instead of a table, with a working copy-row action", async () => {
+  it("keeps the table on a narrow screen, with a working copy-row action", async () => {
     mockMatchMedia(false);
     vi.mocked(fetchAuditLog).mockResolvedValue({
       entries: [
@@ -549,8 +549,8 @@ describe("AuditLogPanel rendering", () => {
       renderAuditPanel();
 
       await screen.findAllByText("Event created");
-      expect(screen.queryByRole("table")).toBeNull();
-      const cards = document.querySelectorAll(".audit-log-card");
+      expect(screen.getByRole("table")).toBeTruthy();
+      const cards = document.querySelectorAll("tbody tr");
       expect(cards).toHaveLength(2);
       const firstCard = cards[0] as HTMLElement;
       expect(within(firstCard).getByText("Alice Admin")).toBeTruthy();
@@ -831,30 +831,6 @@ describe("AuditLogPanel rendering", () => {
     expect(within(table).queryByText("user_profile_updated")).toBeNull();
     expect(within(table).queryByText("role_changed")).toBeNull();
     expect(within(table).getByText("Role changed").className).toContain("audit-log-action--info");
-  });
-
-  it("wraps long mobile audit action names so the timestamp stays visible", async () => {
-    mockMatchMedia(false);
-    vi.mocked(fetchAuditLog).mockResolvedValue({
-      entries: [
-        makeAuditEntry({
-          id: "long-label",
-          action_type: "bounce_ingest_manual_run",
-        }),
-      ],
-      total: 1,
-      page: 1,
-      pageSize: 25,
-    });
-
-    renderAuditPanel();
-
-    const label = await screen.findByText("Bounce check run manually");
-    const actionWrap = label.closest(".audit-log-card__action");
-    expect(actionWrap).toBeTruthy();
-    expect(actionWrap?.getAttribute("title")).toBe("Bounce check run manually");
-    const card = label.closest(".audit-log-card") as HTMLElement;
-    expect(within(card).getByText(/UTC/)).toBeTruthy();
   });
 
   it("shows a friendly label for support_contact_updated", async () => {
@@ -2065,7 +2041,7 @@ describe("AuditLogPanel Security view rendering", () => {
     expect(screen.queryByText("View")).toBeNull();
   });
 
-  it("renders one card per entry on mobile instead of a table, with a working copy-row action", async () => {
+  it("keeps the table on a narrow screen, with a working copy-row action", async () => {
     mockMatchMedia(false);
     vi.mocked(fetchSecurityAuditLog).mockResolvedValueOnce({
       entries: [makeSecurityEntry(), makeSecurityEntry({ id: "sec-2", user_id: null, user_email: null, user_display_name: null })],
@@ -2081,8 +2057,8 @@ describe("AuditLogPanel Security view rendering", () => {
       renderSecurityPanel();
 
       await screen.findAllByText("Login succeeded");
-      expect(screen.queryByRole("table")).toBeNull();
-      const cards = document.querySelectorAll(".audit-log-card");
+      expect(screen.getByRole("table")).toBeTruthy();
+      const cards = document.querySelectorAll("tbody tr");
       expect(cards).toHaveLength(2);
       const firstCard = cards[0] as HTMLElement;
       expect(within(firstCard).getByText("Alice Admin")).toBeTruthy();
