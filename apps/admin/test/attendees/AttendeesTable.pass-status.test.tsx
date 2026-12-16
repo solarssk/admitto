@@ -433,11 +433,11 @@ describe("AttendeesTable loading states (#271)", () => {
       expect(skeletonRows(renderFirstLoad().container)).toBe(6);
     });
 
-    it("sizes the mobile card skeleton the same way", () => {
+    it("sizes the skeleton the same way on a narrow screen", () => {
       mockMatchMedia(false);
       localStorage.setItem("admitto_attendees_rows_evt-1", "2");
       const { container } = renderFirstLoad();
-      expect(container.querySelectorAll(".attendees-cards .attendees-card")).toHaveLength(2);
+      expect(container.querySelectorAll("table[aria-hidden='true'] tbody tr")).toHaveLength(2);
     });
 
     it("remembers how many rows a finished load showed", () => {

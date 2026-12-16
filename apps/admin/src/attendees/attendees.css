@@ -472,117 +472,6 @@
   margin: 0 0 var(--space-2);
 }
 
-/* Mobile card list (< 768px) — same data as the table, one attendee per card
-   instead of a horizontally-scrolling row. Rendered instead of the table
-   (AttendeesTable picks one or the other via useIsDesktop), not alongside it. */
-.attendees-cards {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Mobile equivalent of the desktop table's header checkbox — there's no header row to put it
-   in, so it gets its own thin strip above the first card. */
-.attendees-cards__selectall {
-  display: flex;
-  align-items: center;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.attendees-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.attendees-card:last-child {
-  border-bottom: 0;
-}
-
-.attendees-card--selected {
-  background: var(--primary-tint);
-}
-
-.attendees-card__top {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.attendees-card__cb {
-  padding-top: 3px;
-}
-
-.attendees-card__identity {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.attendees-card__name {
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  color: var(--text-primary);
-}
-
-.attendees-card__email {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  font-family: var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.attendees-card__meta {
-  padding-left: 1.75rem;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
-
-.attendees-card__badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding-left: 1.75rem;
-}
-
-/* Card-only context: the desktop table gets "Pass status"/"Attendance"/"Mail" for free from its
-   column headers, but these three badges have nothing to say what each refers to once they're
-   stacked in a mobile card instead of a labeled column - a field icon (FieldIcon in
-   AttendeesTable.tsx) stands in for those same header terms, with the full word on hover/focus
-   via Tooltip. A text label was tried first and dropped (PO review, 2026-09-01): at the
-   word-length "Attendance" needs, the three fields' combined width regularly pushed "Mail" onto
-   its own line on an iPhone-width card, and a same-weight label read as a continuation of the
-   colored badge text next to it rather than a separate field name. */
-.attendees-card__badge-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.attendees-card__field-icon {
-  font-size: 0.9375rem;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.attendees-card__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  padding-left: 1.75rem;
-  border-top: 1px solid var(--border);
-  margin-top: 2px;
-  font-size: var(--fs-sm);
-}
-
 /* Detail drawer */
 .attendee-drawer-backdrop {
   position: fixed;
@@ -1871,22 +1760,19 @@
 
 /* Erased entries (the privacy-request action keeps the record, drops the person). Muted rows, no
    checkbox that can be ticked; the switch that lists them is in the Filters. */
-.attendees-table-v2__row--erased td,
-.attendees-card--erased {
+.attendees-table-v2__row--erased td {
   background: var(--surface-muted);
   color: var(--text-muted);
 }
 
-.attendees-table-v2__row--erased .attendees-table-v2__name,
-.attendees-card--erased .attendees-card__name {
+.attendees-table-v2__row--erased .attendees-table-v2__name {
   font-style: italic;
   font-weight: 500;
   color: var(--text-secondary);
 }
 
 /* The date an entry was erased is a sentence, not an address. */
-.attendees-table-v2__email--note,
-.attendees-card__email--note {
+.attendees-table-v2__email--note {
   font-family: inherit;
 }
 

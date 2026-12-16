@@ -7,10 +7,21 @@
    - below 1280px the Company is one line cut with an ellipsis (the department is in its tooltip) and the Ticket is its icon in the colour of the type (the name
      is in the tooltip);
    - below 1180px the Company column goes (it is on the attendee's page, and the Sort by in the Filters menu still sorts by it);
-   - below 1024px the attendees are cards.
+   - below 1024px nothing else folds: the table keeps its columns (the Mail as an icon) and scrolls sideways (components/scroll-table.css).
    Media queries, not container queries: a container holds the fixed panel of a menu (the kebab menu, a tooltip) inside its own box. */
 .attendees-list__box {
   margin: var(--space-4);
+}
+
+/* Below 1024px: 3 + 12 + 10 + 5.5 + 7.5 + 8 + 4.5 + 6.5 = 57rem. */
+.item-table.attendees-list__box .table {
+  min-width: 57rem;
+}
+
+@media (min-width: 1024px) {
+  .item-table.attendees-list__box .table {
+    min-width: 0;
+  }
 }
 
 /* The widths, in rem, with the box the table has at the narrowest screen of each step (the screen width less 386px, the classic scrollbar counted; the badges are
@@ -202,7 +213,7 @@
   }
 }
 
-@media (max-width: 1179px) {
+@media (min-width: 1024px) and (max-width: 1179px) {
   .item-table.attendees-list__box .table :is(th, td):nth-child(2) {
     width: 9rem;
   }
@@ -220,5 +231,32 @@
 
   .item-table.attendees-list__box .table :is(th, td).attendees-list__from-1180 > * {
     display: none;
+  }
+}
+
+/* Scrolling sideways there is room, so every column is as wide as its header and its sort arrow need (the 1279px widths above are for a box that must fit). */
+@media (max-width: 1023px) {
+  .item-table.attendees-list__box .table :is(th, td):nth-child(2) {
+    width: 12rem;
+  }
+
+  .item-table.attendees-list__box .table :is(th, td):nth-child(3) {
+    width: 10rem;
+  }
+
+  .item-table.attendees-list__box .table :is(th, td):nth-child(4) {
+    width: 5.5rem;
+  }
+
+  .item-table.attendees-list__box .table :is(th, td):nth-child(5) {
+    width: 7.5rem;
+  }
+
+  .item-table.attendees-list__box .table :is(th, td):nth-child(6) {
+    width: 8rem;
+  }
+
+  .item-table.attendees-list__box .table :is(th, td):nth-child(9) {
+    width: 6.5rem;
   }
 }

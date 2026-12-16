@@ -47,8 +47,15 @@ function parse(css: string): Rule[] {
   return rules;
 }
 
+/** The tables fold their columns only from 1024px (below it they keep every column and scroll sideways), so a ladder written as `(max-width: N)` is `(min-width: 1024px) and (max-width: N)` in the CSS. */
+function foldedFrom1024(media: string | null): string | null {
+  const m = media === null ? null : /^@media \(max-width: (\d+px)\)$/.exec(media);
+  return m ? `@media (min-width: 1024px) and (max-width: ${m[1]})` : null;
+}
+
 function bodyOf(rules: Rule[], selector: string, media: string | null = null): string {
-  const found = rules.find((r) => r.selector === selector && r.media === media);
+  const alt = foldedFrom1024(media);
+  const found = rules.find((r) => r.selector === selector && r.media === media) ?? rules.find((r) => r.selector === selector && r.media === alt);
   expect(found, `no rule for ${selector}${media ? ` in ${media}` : ""}`).toBeDefined();
   return found!.body;
 }
