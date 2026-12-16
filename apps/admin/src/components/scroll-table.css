@@ -6,6 +6,6 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
-  /* A phone's browser widens the whole page to the table inside (and centres every dialog in that width) unless the box says its overflow stays in it. */
-  contain: paint;
+  /* The box is the containing block of absolutely placed things inside the table (hidden labels, tooltips), so that a wide table's far end cannot widen the whole page on a phone. Not `contain: paint`: that would also clip the fixed panel of a row menu. */
+  position: relative;
 }
