@@ -1728,12 +1728,7 @@ describe("AccountPage: Sessions pagination and responsive layout", () => {
     expect(screen.getByText("Page 1 of 2")).toBeTruthy();
   });
 
-  it("draws the sessions in the shared box of a padded card and asks for the 1024px breakpoint, not 768px", async () => {
-    const queries: string[] = [];
-    vi.stubGlobal("matchMedia", (query: string) => {
-      queries.push(query);
-      return { matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined };
-    });
+  it("draws the sessions in the shared box of a padded card, which scrolls sideways", async () => {
     mockLoadedAccount();
     const { currentSession, otherSession } = makeCurrentAndOtherSessions();
     mockFetchSessions.mockResolvedValue({ sessions: [currentSession, otherSession] });
@@ -1742,12 +1737,10 @@ describe("AccountPage: Sessions pagination and responsive layout", () => {
     await screen.findByRole("table");
 
     // A box inside the padded body of the card, not the table bled to the card's edges, and no scroll region of its own around it.
-    const box = container.querySelector(".item-table.account-sessions-table > .attendees-table-wrap > table.table");
+    const box = container.querySelector(".item-table.account-sessions-table > .attendees-table-wrap.scroll-table > table.table");
     expect(box).toBeTruthy();
     expect(box!.closest(".at-card")?.querySelector(".at-card__body")?.contains(box)).toBe(true);
     expect(container.querySelector(".account-sessions-table-wrap")).toBeNull();
-    expect(queries).toContain("(min-width: 1024px)");
-    expect(queries).not.toContain("(min-width: 768px)");
   });
 
   it("keeps the columns in the order their widths are written for, with Sign-in the only one a laptop-width box drops", async () => {
@@ -1768,26 +1761,19 @@ describe("AccountPage: Sessions pagination and responsive layout", () => {
     }
   });
 
-  it("keeps the device and the Current badge of this browser's session in one wrapper, in the table and in a card", async () => {
+  it("keeps the device and the Current badge of this browser's session in one wrapper", async () => {
     mockLoadedAccount();
     const { currentSession, otherSession } = makeCurrentAndOtherSessions();
     mockFetchSessions.mockResolvedValue({ sessions: [currentSession, otherSession] });
 
-    const desktop = renderWithToast(<AccountPage activeTab="sessions" />);
+    const { container } = renderWithToast(<AccountPage activeTab="sessions" />);
     await screen.findByRole("table");
     // The wrapper lays the two out on one line while they fit (CSS); only the current session has a badge.
-    let devices = [...desktop.container.querySelectorAll(".account-sessions-table .sessions-device")];
-    expect(devices.map((d) => d.textContent)).toEqual(["This deviceCurrent", "Other"]);
-    cleanup();
-
-    mockMatchMedia(false);
-    const mobile = renderWithToast(<AccountPage activeTab="sessions" />);
-    await screen.findByText("Other");
-    devices = [...mobile.container.querySelectorAll(".account-sessions-card__head .sessions-device")];
+    const devices = [...container.querySelectorAll(".account-sessions-table .sessions-device")];
     expect(devices.map((d) => d.textContent)).toEqual(["This deviceCurrent", "Other"]);
   });
 
-  it("shows a stacked card layout instead of a table below the desktop breakpoint", async () => {
+  it("keeps the table on a narrow screen, with a working revoke button", async () => {
     mockMatchMedia(false);
     mockLoadedAccount();
     const { currentSession, otherSession } = makeCurrentAndOtherSessions();
@@ -1798,7 +1784,7 @@ describe("AccountPage: Sessions pagination and responsive layout", () => {
       expect(screen.getByText("Other")).toBeTruthy();
     });
 
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("table")).toBeTruthy();
     expect(screen.getByText("This device")).toBeTruthy();
     expect(screen.getByText("Showing 1–2 of 2")).toBeTruthy();
 

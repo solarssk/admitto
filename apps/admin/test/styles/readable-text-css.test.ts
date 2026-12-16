@@ -257,7 +257,7 @@ describe("the Users cards, on a phone", () => {
 
 describe("the sessions table (Users & roles), on a laptop", () => {
   it("drops its Sign-in column from 1181px to 1499px, right after the tablet range that drops three columns: Device and IP address stay", () => {
-    expect(sets(bodyOf(staff, ".sessions-col-tablet-hide", "@media (min-width: 768px) and (max-width: 1180px)"), "display", "none")).toBe(true);
+    expect(sets(bodyOf(staff, ".sessions-col-tablet-hide", "@media (min-width: 1024px) and (max-width: 1180px)"), "display", "none")).toBe(true);
     expect(sets(bodyOf(staff, ".sessions-col-laptop-hide", "@media (min-width: 1181px) and (max-width: 1499px)"), "display", "none")).toBe(true);
   });
 
@@ -1083,10 +1083,9 @@ describe("the sessions of the Account page", () => {
     expect(account.some((r) => r.selector.includes("account-sessions-table") && /width\s*:\s*auto/.test(r.body))).toBe(false);
   });
 
-  it("wraps a long word in any cell of the table and in a card, where a fixed layout and a narrow card would let it paint past its edge", () => {
+  it("wraps a long word in any cell of the table, where a fixed layout would let it paint past its edge", () => {
     expect(sets(bodyOf(account, ".item-table.account-sessions-table .table td"), "overflow-wrap", "anywhere")).toBe(true);
     // A device label of 120 characters pushed a 390px page to 1064px; an IPv6 address has no break in it either.
-    expect(sets(bodyOf(account, ".account-sessions-card__head > :first-child, .account-sessions-card__meta dd"), "overflow-wrap", "anywhere")).toBe(true);
   });
 
   it("keeps the device and the badge of the current session on one line while they fit and puts the badge under the name when they do not", () => {
