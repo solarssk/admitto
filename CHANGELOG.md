@@ -85,6 +85,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Write mail templates in MJML only: the HTML switch is gone and old HTML is kept in `<mj-raw>`; reload an admin tab opened before the upgrade ([#2068](https://github.com/solarssk/admitto/pull/2068))
 - Make the Templates body editor taller, keep its preview in view while you scroll, and move the variable chips into an Insert variable menu with search ([#2071](https://github.com/solarssk/admitto/pull/2071))
 - Run the database migrations inside the `app` container instead of a separate `migrate` service, so a new version can never serve on an old schema ([#2032](https://github.com/solarssk/admitto/pull/2032))
+- Polish the admin screens: Show current answer button, menu group labels, font icons, one-row phone number, shorter SSO hints ([#2118](https://github.com/solarssk/admitto/pull/2118))
 - Show the Delivery log as one table that scrolls sideways on a phone, instead of a list of cards ([#2111](https://github.com/solarssk/admitto/pull/2111))
 - Make the container image about 120 MB smaller by leaving out the libraries the staff app already carries inside its own files ([#2030](https://github.com/solarssk/admitto/pull/2030))
 - Replace the up and down arrows of the Fields list with a handle you drag (or move with the arrow keys), taking the questions under a question with it ([#2026](https://github.com/solarssk/admitto/pull/2026))
