@@ -11,12 +11,12 @@ import { ApiError, archiveEvent, fetchAdminEvents, unarchiveEvent } from "../api
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
 import { useCardLoad } from "../hooks/useCardLoad.js";
 import { useListLoad } from "../hooks/useListLoad.js";
-import { useIsDesktop } from "../hooks/useIsDesktop.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventDto } from "../api/types.js";
 import { formatActorTime, formatEventDateTime } from "../utils/event-dates.js";
 import { UsersListSkeleton, type SkeletonColumn } from "../pages/users/UsersListSkeleton.js";
 import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./archiving-table.css";
 
 type ConfirmAction = { type: "archive" | "unarchive"; event: EventDto };
@@ -88,8 +88,6 @@ function foldedSummary(event: EventDto): { text: string; title: string } {
 export function EventArchivingPanel() {
   const { addToast } = useToast();
   const { reportApiError } = useConnectionState();
-  // The table needs 28.5rem for its columns and a name: below 1024px the box (653px at 1024px) is too narrow, and the cards take over.
-  const isDesktop = useIsDesktop(1024);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -200,10 +198,10 @@ export function EventArchivingPanel() {
         description={emptyDescription}
       />
     );
-  } else if (isDesktop) {
+  } else {
     content = (
       <div className={`item-table archiving-table archiving-table--${view}`}>
-        <div className="attendees-table-wrap">
+        <div className="attendees-table-wrap scroll-table">
           <table className="table">
             <thead>
               <tr>
@@ -265,53 +263,6 @@ export function EventArchivingPanel() {
         </div>
       </div>
     );
-  } else {
-    content = (
-      <div className="archiving-cards">
-        {displayedRows.map((event) => (
-          <div className="archiving-card" key={event.id}>
-            <div className="archiving-card__head">
-              <div>
-                <Link to={`/admin/events/${event.id}/overview`}>{event.title}</Link>
-              </div>
-              {renderAction(event)}
-            </div>
-            <div className="archiving-card__row">
-              <span className="archiving-card__label">Event date</span>
-              <span>{formatEventDateTime(event.date, event.timezone)}</span>
-            </div>
-            <div className="archiving-card__row">
-              <span className="archiving-card__label">Attendees</span>
-              <span>{event.attendee_count ?? "-"}</span>
-            </div>
-            <div className="archiving-card__row">
-              <span className="archiving-card__label">Created</span>
-              <span>
-                {actorCell(
-                  event.created_at,
-                  event.created_by_timezone,
-                  event.created_by_display_name,
-                  event.created_by_email,
-                )}
-              </span>
-            </div>
-            {view === "archived" && (
-              <div className="archiving-card__row">
-                <span className="archiving-card__label">Archived</span>
-                <span>
-                  {actorCell(
-                    event.archived_at,
-                    event.archived_by_timezone,
-                    event.archived_by_display_name,
-                    event.archived_by_email,
-                  )}
-                </span>
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-    );
   }
 
   return (
@@ -342,8 +293,6 @@ export function EventArchivingPanel() {
             tableClass={`archiving-table archiving-table--${view}`}
             rows={5}
             rowHeight={40}
-            cards={3}
-            cardHeight={170}
           />
         )}
 

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { UserListItemDto } from "../../../src/api/types.js";
-import { StaffUserCard, StaffUserTableRow } from "../../../src/pages/users/StaffUserListItem.js";
+import { StaffUserTableRow } from "../../../src/pages/users/StaffUserListItem.js";
 
 afterEach(() => cleanup());
 
@@ -198,23 +198,6 @@ describe("StaffUserTableRow", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Edit profile for/ }));
 
-    expect(onEdit).toHaveBeenCalledWith(user);
-  });
-});
-
-describe("StaffUserCard", () => {
-  it("shows Edit as a small icon button next to the status badge, not a full-width labeled footer", () => {
-    const onEdit = vi.fn();
-    render(<StaffUserCard user={user} onEdit={onEdit} />);
-
-    const editBtn = screen.getByRole("button", { name: "Edit profile for new-staff@example.com" });
-    expect(editBtn.className).toContain("at-iconbtn--sm");
-    expect(screen.queryByText("Edit")).toBeNull();
-    // No separate Reset sessions shortcut here - it's one click further in, via Edit's own
-    // "More actions" menu, so it doesn't duplicate that control.
-    expect(screen.queryByRole("button", { name: /Reset sessions/ })).toBeNull();
-
-    fireEvent.click(editBtn);
     expect(onEdit).toHaveBeenCalledWith(user);
   });
 });

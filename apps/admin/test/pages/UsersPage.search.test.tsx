@@ -76,7 +76,7 @@ afterEach(() => {
 });
 
 describe("UsersPage staff list layout", () => {
-  it("draws the staff list in the shared boxed table of a padded card, with three columns for a wide screen only, and the cards for a narrower one", async () => {
+  it("draws the staff list in the shared boxed table of a padded card, with three columns for a wide screen only", async () => {
     vi.mocked(fetchAdminUsers).mockResolvedValue({ users: [makeStaffUser("u1", "Anna Nowak")], total: 1, page: 1, pageSize: 25 });
 
     renderAt("/admin/users");
@@ -86,7 +86,8 @@ describe("UsersPage staff list layout", () => {
     expect(box.querySelector(":scope > .attendees-table-wrap > table.table")).toBeTruthy();
     expect(box.closest(".at-card__body")).toBeTruthy();
     expect([...box.querySelectorAll("th.users-table__wide-only")].map((th) => th.textContent)).toEqual(["Sign-in", "Two-factor", "Sessions"]);
-    expect(document.querySelector(".users-page__cards--narrow .users-page__card")).toBeTruthy();
+    expect(box.querySelector(".attendees-table-wrap.scroll-table")).toBeTruthy();
+    expect(document.querySelector(".users-page__card")).toBeNull();
   });
 });
 

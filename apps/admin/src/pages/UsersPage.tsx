@@ -33,9 +33,10 @@ import {
 } from "./users/list-changes.js";
 import { RoleAssignmentsTab } from "./users/RoleAssignmentsTab.js";
 import { ActiveSessionsTab } from "./users/ActiveSessionsTab.js";
-import { StaffUserCard, StaffUserTableRow } from "./users/StaffUserListItem.js";
+import { StaffUserTableRow } from "./users/StaffUserListItem.js";
 import { UsersListSkeleton, UsersStatsSkeleton, type SkeletonColumn } from "./users/UsersListSkeleton.js";
 import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./users-page.css";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -323,8 +324,6 @@ export function UsersPage() {
               tableClass="users-table--staff"
               rows={SKELETON_ROWS}
               rowHeight={40}
-              cards={3}
-              cardHeight={238}
             />
           )}
 
@@ -370,8 +369,8 @@ export function UsersPage() {
 
               {users.length > 0 && (
                 <>
-                  <div className="item-table users-table users-table--staff users-page__table-wrap--desktop">
-                    <div className="attendees-table-wrap">
+                  <div className="item-table users-table users-table--staff">
+                    <div className="attendees-table-wrap scroll-table">
                       <table className="table">
                         <thead>
                           <tr>
@@ -392,12 +391,6 @@ export function UsersPage() {
                         </tbody>
                       </table>
                     </div>
-                  </div>
-
-                  <div className="users-page__cards users-page__cards--narrow">
-                    {users.map((user) => (
-                      <StaffUserCard key={user.id} user={user} onEdit={setEditUser} />
-                    ))}
                   </div>
 
                   <PaginationFooter

@@ -3249,20 +3249,6 @@ describe("EventArchivingPanel rendering", () => {
     ]);
   });
 
-  it("asks for the 1024px breakpoint, not 768px: the cards stay until the boxed table fits", async () => {
-    const queries: string[] = [];
-    vi.stubGlobal("matchMedia", (query: string) => {
-      queries.push(query);
-      return { matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined };
-    });
-    vi.mocked(fetchAdminEvents).mockResolvedValueOnce([makeEvent({ title: "Spring Summit" })]);
-    renderWithToastAndRouter(<EventArchivingPanel />);
-
-    await screen.findByRole("link", { name: "Spring Summit" });
-    expect(queries).toContain("(min-width: 1024px)");
-    expect(queries).not.toContain("(min-width: 768px)");
-  });
-
   it("shows the Created date in the creator's own timezone rather than UTC, when known", async () => {
     // 11:30 PM UTC on the 21st is already the 22nd in Kolkata (UTC+5:30) - an unambiguous way to
     // tell the two apart without depending on exact formatted-string equality.
@@ -3360,7 +3346,7 @@ describe("EventArchivingPanel rendering", () => {
     expect(screen.getByText("Event 25")).toBeTruthy();
   });
 
-  it("renders a one-card-per-event list instead of a table below the desktop breakpoint", async () => {
+  it("keeps the table on a narrow screen and the action in its row", async () => {
     mockMatchMedia(false);
     vi.mocked(fetchAdminEvents).mockResolvedValueOnce([
       makeEvent({ title: "Mobile Meetup", attendee_count: 7, created_by_display_name: "Dana Admin" }),
@@ -3368,33 +3354,8 @@ describe("EventArchivingPanel rendering", () => {
     renderWithToastAndRouter(<EventArchivingPanel />);
 
     await screen.findByText("Mobile Meetup");
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getByText("Event date")).toBeTruthy();
-    expect(screen.getByText("7")).toBeTruthy();
-    expect(screen.getByText("by Dana Admin")).toBeTruthy();
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(document.querySelector(".attendees-table-wrap.scroll-table")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
-  });
-
-  it("shows the Archived row and attendee fallback in the mobile card view when viewing archived events", async () => {
-    mockMatchMedia(false);
-    vi.mocked(fetchAdminEvents).mockResolvedValueOnce([
-      makeEvent({
-        title: "Archived Mobile Meetup",
-        created_at: "2026-01-10T09:00:00.000Z",
-        created_by_display_name: "Erin Creator",
-        archived_at: "2026-02-15T10:30:00.000Z",
-        archived_by_display_name: "Carol Superadmin",
-      }),
-    ]);
-    renderWithToastAndRouter(<EventArchivingPanel />);
-
-    await screen.findByText("No active events");
-    fireEvent.click(screen.getByRole("radio", { name: "Archived" }));
-
-    await screen.findByText("Archived Mobile Meetup");
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getByText("Attendees")).toBeTruthy();
-    expect(screen.getByText("-")).toBeTruthy();
-    expect(screen.getByText("by Carol Superadmin")).toBeTruthy();
   });
 });
