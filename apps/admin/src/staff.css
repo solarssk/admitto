@@ -5918,12 +5918,10 @@ output.mail-field-hint {
   text-align: center;
 }
 
-/* Tablet portrait (769-1180px): the desktop table stays a table here (unlike the mobile-card
-   breakpoint below), but 8 columns still don't comfortably fit without horizontal scroll. Drop
-   the 3 most supplementary columns (still fully visible via the mobile card layout, and via
-   Device's own title= tooltip on desktop) rather than forcing a scrollbar or the more drastic
-   card layout at a width that isn't actually a phone. */
-@media (min-width: 768px) and (max-width: 1180px) {
+/* Narrow laptop (1024-1180px): 8 columns still don't comfortably fit without horizontal scroll. Drop
+   the 3 most supplementary columns (still fully visible in Device's own title= tooltip) rather than
+   forcing a scrollbar. Below 1024px the tables keep every column and scroll sideways (components/scroll-table.css). */
+@media (min-width: 1024px) and (max-width: 1180px) {
   .sessions-col-tablet-hide {
     display: none;
   }

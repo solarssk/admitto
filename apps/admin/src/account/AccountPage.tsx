@@ -51,12 +51,12 @@ import { useDropdownMenu } from "../components/useDropdownMenu.js";
 import { NOTIFICATION_SEVERITY_ICON, NOTIFICATION_TYPE_DESCRIPTIONS } from "../components/notificationSeverity.js";
 import { NO_AUTOFILL_PROPS } from "../settings/mailTransportFormParts.js";
 import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "../settings/notifications-panel.css";
 import { SessionRevokeAction, SessionSignIn } from "../pages/users/SessionListItem.js";
 import { TimeStack } from "../components/TimeStack.js";
 import { useDelayedLoading, useLoadingGate, useMinimumBusy } from "../hooks/useDelayedLoading.js";
 import { useFocusAfterPageRetry } from "../hooks/useFocusAfterPageRetry.js";
-import { useIsDesktop } from "../hooks/useIsDesktop.js";
 import { useRetryKeepingError } from "../hooks/useRetryKeepingError.js";
 import { ActorOrViewerLocalTimeLine } from "../components/ActorOrViewerLocalTimeLine.js";
 import { formatRelativeTime, formatUtcPrimaryTime } from "../utils/event-dates.js";
@@ -830,10 +830,6 @@ export function AccountPage({ activeTab = "profile" }: Readonly<{ activeTab?: Ac
     errorHadFocusRef,
     ACCOUNT_RETRY_FOCUS_TARGETS,
   );
-  // Desktop table (the shared boxed table, from 1024px) vs. stacked cards below it, same breakpoint-driven switch as Users &
-  // roles' own Active sessions tab - only one ever renders (not both, CSS-hidden), so a row's
-  // content never appears twice in the accessibility tree.
-  const isSessionsDesktop = useIsDesktop(1024);
 
   if (!accountGate.showContent) {
     return (
@@ -2340,13 +2336,13 @@ export function AccountPage({ activeTab = "profile" }: Readonly<{ activeTab?: Ac
           />
         )}
         {sessionsGate.showContent && !sessionsFailure.error && sessions.length === 0 && <p className="sessions-status">No active sessions.</p>}
-        {/* Only Sign-in drops between 1024px and 1180px (.sessions-col-tablet-hide) - unlike
+        {/* Below 1024px the table scrolls sideways with all its columns. Only Sign-in drops between 1024px and 1180px (.sessions-col-tablet-hide) - unlike
             Users & roles' own 8-column table, this one only has 5 content columns to begin with,
             and Device/IP address are both things an admin reviewing their own sessions wants to
             keep seeing (PO review) rather than trimmed down to just Logged in/Last active. */}
-        {sessionsGate.showContent && !sessionsFailure.error && sessions.length > 0 && isSessionsDesktop && (
+        {sessionsGate.showContent && !sessionsFailure.error && sessions.length > 0 && (
           <div className="item-table account-sessions-table">
-            <div className="attendees-table-wrap">
+            <div className="attendees-table-wrap scroll-table">
               <table className="table">
                 <thead>
                   <tr>
@@ -2398,54 +2394,6 @@ export function AccountPage({ activeTab = "profile" }: Readonly<{ activeTab?: Ac
                 </tbody>
               </table>
             </div>
-          </div>
-        )}
-        {sessionsGate.showContent && !sessionsFailure.error && sessions.length > 0 && !isSessionsDesktop && (
-          <div className="account-sessions-cards">
-            {sessionsPageSlice.map((s) => (
-              <article key={s.id} className="account-sessions-card">
-                <div className="account-sessions-card__head">
-                  <div className="sessions-device" title={s.userAgent ?? undefined}>
-                    <strong>{s.deviceLabel || parseUserAgent(s.userAgent)}</strong>
-                    {s.isCurrent && <Badge variant="neutral">Current</Badge>}
-                  </div>
-                  <div className="sessions-row-actions">
-                    <SessionRevokeAction
-                      session={s}
-                      onRevoke={(session) => {
-                        setRevokeError(null);
-                        setRevokeTarget(session);
-                      }}
-                    />
-                  </div>
-                </div>
-                <dl className="account-sessions-card__meta">
-                  <div>
-                    <dt>IP address</dt>
-                    <dd>
-                      {s.ip ?? "-"}
-                      {s.ip && <div className="sessions-subdued"><GeoCell location={s.country} /></div>}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Logged in</dt>
-                    <dd>
-                      <TimeStack primary={formatUtcPrimaryTime(s.loginAt)}>
-                        <ActorOrViewerLocalTimeLine iso={s.loginAt} actorTimezone={s.timezone} actorTitle="Signer's local time" />
-                      </TimeStack>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Last active</dt>
-                    <dd>{formatRelativeTime(s.lastSeenAt)}</dd>
-                  </div>
-                  <div>
-                    <dt>Sign-in</dt>
-                    <dd><SessionSignIn authMethod={s.authMethod} /></dd>
-                  </div>
-                </dl>
-              </article>
-            ))}
           </div>
         )}
         {sessionsGate.showContent && !sessionsFailure.error && sessions.length > 0 && (
