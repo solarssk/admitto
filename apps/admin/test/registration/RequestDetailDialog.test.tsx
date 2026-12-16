@@ -95,10 +95,10 @@ describe("opening a request", () => {
     expect(button.textContent).toContain("Ann Kowalska");
   });
 
-  it("opens the request of the card on a narrow screen as well", async () => {
+  it("opens the request on a narrow screen as well", async () => {
     mockMatchMedia(false);
     renderTab({ search: EVERY_STATE });
-    await screen.findByRole("list", { name: "Requests" });
+    await screen.findByRole("table", { name: "Requests" });
 
     const box = await openRequest("r2", "Bo Lee");
 

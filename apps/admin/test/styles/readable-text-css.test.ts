@@ -310,7 +310,7 @@ describe("the Requests tab of the Registration page", () => {
 
   it("gives the muted texts of a selected row and card the secondary grey, which is readable on the tint (the muted one is under 4.5:1)", () => {
     for (const selector of [
-      ".attendees-table-v2__row--selected .registration-requests__email, .attendees-table-v2__row--selected .registration-requests__department, .attendees-table-v2__row--selected .registration-requests__mail-kind, .attendees-table-v2__row--selected .registration-requests__none, .attendees-table-v2__row--selected .registration-requests__below-1360, .attendees-table-v2__row--selected .registration-requests__below-1180, .registration-requests__card--selected .registration-requests__email, .registration-requests__card--selected .registration-requests__affiliation, .registration-requests__card--selected .registration-requests__mail-kind, .registration-requests__card--selected .registration-requests__card-label, .registration-requests__card--selected .registration-requests__none",
+      ".attendees-table-v2__row--selected .registration-requests__email, .attendees-table-v2__row--selected .registration-requests__department, .attendees-table-v2__row--selected .registration-requests__mail-kind, .attendees-table-v2__row--selected .registration-requests__none, .attendees-table-v2__row--selected .registration-requests__below-1360, .attendees-table-v2__row--selected .registration-requests__below-1180",
     ]) {
       expect(sets(bodyOf(requests, selector), "color", "var\\(--text-secondary\\)")).toBe(true);
     }
@@ -325,25 +325,18 @@ describe("the Requests tab of the Registration page", () => {
   it("insets the banner of the waiting requests and the boxed table by the card's own spacing, so neither touches its edge", () => {
     expect(sets(bodyOf(requests, ".registration-requests__banner"), "padding", "var\\(--space-4\\) var\\(--space-4\\) 0")).toBe(true);
     expect(sets(bodyOf(requests, ".registration-requests__box"), "margin", "var\\(--space-4\\)")).toBe(true);
-    expect(sets(bodyOf(requests, ".registration-requests__cards-wrap"), "margin", "var\\(--space-4\\)")).toBe(true);
   });
 
-  it("keeps the shared fixed layout of the boxed table: no minimum width, no automatic layout and no sideways scroll of its own, which were what squeezed the guest to 59px at 1024px", () => {
+  it("keeps the shared fixed layout of the boxed table: a minimum width only below 1024px (where it scrolls), no automatic layout and no scroll of its own, which were what squeezed the guest to 59px at 1024px", () => {
     for (const rule of requests.filter((r) => r.selector.includes("registration-requests__box") || r.selector.includes("registration-requests__table"))) {
-      for (const property of ["min-width", "table-layout", "overflow-x"]) expect(declares(rule.body, property), `${rule.selector} ${property}`).toBe(false);
+      for (const property of ["table-layout", "overflow-x"]) expect(declares(rule.body, property), `${rule.selector} ${property}`).toBe(false);
     }
+    expect(sets(bodyOf(requests, ".item-table.registration-requests__box .table"), "min-width", "60.5rem")).toBe(true);
+    expect(sets(bodyOf(requests, ".item-table.registration-requests__box .table", "@media (min-width: 1024px) and (max-width: 1359px)"), "min-width", "0")).toBe(true);
     expect(requests.some((r) => r.selector.includes("table-wrap"))).toBe(false);
   });
 
-  it("gives the cards a box that looks like the table's: a border, rounded corners and a grey head row for Select all", () => {
-    expect(sets(bodyOf(requests, ".registration-requests__cards-wrap"), "border", "1px solid var\\(--border\\)")).toBe(true);
-    expect(sets(bodyOf(requests, ".registration-requests__cards-wrap"), "overflow", "hidden")).toBe(true);
-    expect(sets(bodyOf(requests, ".registration-requests__selectall"), "background", "var\\(--surface-sunken\\)")).toBe(true);
-  });
-
-  it("puts the badge and the name of the last email on one line in a card, and in a column in the table", () => {
-    const card = bodyOf(requests, ".registration-requests__card-mail .registration-requests__mail");
-    expect(sets(card, "flex-direction", "row")).toBe(true);
+  it("puts the badge and the name of the last email in a column in the table", () => {
     expect(sets(bodyOf(requests, ".registration-requests__mail"), "flex-direction", "column")).toBe(true);
   });
 
@@ -357,12 +350,6 @@ describe("the Requests tab of the Registration page", () => {
     expect(sets(bodyOf(requestDetail, ".request-detail__delete"), "margin-right", "auto")).toBe(true);
   });
 
-  it("is a column of cards, a card a column of lines, with no fixed height", () => {
-    expect(sets(bodyOf(requests, ".registration-requests__cards"), "flex-direction", "column")).toBe(true);
-    const card = bodyOf(requests, ".registration-requests__card");
-    expect(sets(card, "flex-direction", "column")).toBe(true);
-    expect(declares(card, "height")).toBe(false);
-  });
 });
 
 describe("the Registration page's suggested questions: the card header, the window and its badges (looked at in real Chrome at 1280px and 390px)", () => {

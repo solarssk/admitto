@@ -140,19 +140,18 @@ describe("the table of the Requests tab", () => {
   });
 });
 
-describe("the cards of the Requests tab", () => {
+describe("the Requests table on a narrow screen", () => {
   beforeEach(() => {
     mockMatchMedia(false);
   });
 
-  it("have no folded line: a card always has the company and the last email of its own", async () => {
+  it("is the same table, in a wrapper that scrolls sideways", async () => {
     const { container } = render();
-    await screen.findByRole("list", { name: "Requests" });
+    await screen.findByRole("table", { name: "Requests" });
 
-    expect(container.querySelectorAll(".registration-requests__card")).toHaveLength(5);
-    expect(container.querySelector(".registration-requests__below-1360")).toBeNull();
-    expect(container.querySelector(".registration-requests__below-1180")).toBeNull();
-    expect(container.querySelector(BOX)).toBeNull();
+    expect(container.querySelector(".attendees-table-wrap.scroll-table")).not.toBeNull();
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(5);
+    expect(container.querySelector(".registration-requests__cards")).toBeNull();
   });
 });
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { TimeText } from "../components/TimeStack.js";
-import { formatActorTime } from "../utils/event-dates.js";
+import { LocalTimeLine, TimeStack, TimeText } from "../components/TimeStack.js";
+import { formatActorTime, formatUtcDateTime, formatZonedClockTime } from "../utils/event-dates.js";
 
 /**
  * A time of a request in a sentence or a list of facts ("The link works until ...", "Sent ..."): the same text for every viewer. A thing the guest did is in
@@ -23,5 +23,23 @@ export function RequestSentTime({ iso, timeZone }: Readonly<{ iso: string; timeZ
     <time dateTime={iso} title={timeZone ? "Guest's local time" : undefined}>
       <TimeText>{formatActorTime(iso, timeZone)}</TimeText>
     </time>
+  );
+}
+
+/**
+ * The time of a request in a list: the UTC time, the same for every viewer and every row, and under it, when the browser of the guest told the zone it was in
+ * (`timeZone`), the guest's own clock. A request that kept no zone has the one line.
+ */
+export function RequestListTime({ iso, timeZone }: Readonly<{ iso: string; timeZone: string | null | undefined }>): ReactNode {
+  return (
+    <TimeStack
+      primary={
+        <time dateTime={iso}>
+          <TimeText>{formatUtcDateTime(iso)}</TimeText>
+        </time>
+      }
+    >
+      {timeZone ? <LocalTimeLine title="Guest's local time">{formatZonedClockTime(iso, timeZone)}</LocalTimeLine> : null}
+    </TimeStack>
   );
 }
