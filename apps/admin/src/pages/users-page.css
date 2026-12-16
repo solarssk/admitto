@@ -839,18 +839,27 @@
   color: var(--text-secondary);
 }
 
-/* The sum of the columns, for the widths below 1024px that scroll. */
-.item-table.users-table--staff .table {
-  /* The other seven columns are 44.5rem; the User keeps 14rem. */
-  min-width: 58.5rem;
-}
+/* Below 1024px the table keeps all its columns and scrolls: its minimum is the sum of the columns. A name and an address wrap there, because
+   scrolling cannot bring back what an ellipsis cut off. From 1024px the columns fold and the table fits its box. */
+@media (max-width: 1023px) {
+  .item-table.users-table--staff .table {
+    /* The other seven columns are 44.5rem; the User keeps 14rem. */
+    min-width: 58.5rem;
+  }
 
-.item-table.users-table--roles .table {
-  min-width: 52rem;
-}
+  .item-table.users-table--roles .table {
+    min-width: 52rem;
+  }
 
-.item-table.users-table--sessions .table {
-  min-width: 66rem;
+  .item-table.users-table--sessions .table {
+    min-width: 66rem;
+  }
+
+  .item-table :is(.users-page__user-name, .users-page__user-email) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
 }
 
 /* Staff users: User takes what the others leave. From 1280px all eight columns (44.5rem, so the name keeps 14rem in a box of 936px); below it
