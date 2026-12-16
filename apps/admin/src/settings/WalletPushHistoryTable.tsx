@@ -5,6 +5,7 @@ import { TimeStack } from "../components/TimeStack.js";
 import { formatUtcDateTime } from "../utils/event-dates.js";
 import { SLOW_NOTICE_TEXT } from "../utils/loading-timing.js";
 import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./wallet-push-history-table.css";
 
 /** This is when the push job ran on the server, not an event-schedule fact - always UTC-primary
@@ -29,17 +30,15 @@ function describeWalletPushScope(scope: WalletPushHistoryScope | null): string {
   return "Whole event";
 }
 
-/** The three counts of a push as one line: what a screen with no room for their columns (and a card) shows of them. */
+/** The three counts of a push as one line: what a screen with no room for their columns shows of them. */
 const countsLine = (entry: WalletPushHistoryEntry): string => `${entry.reissued} updated · ${entry.skipped} skipped · ${entry.errored} errored`;
 
 /** The three number columns, which a screen under 1180px folds into a line under the scope (wallet-push-history-table.css). */
 const COUNT_COLUMNS = ["Updated", "Skipped", "Errored"] as const;
 const COUNT_CELL = "wallet-push-history__count wallet-push-history__from-1180";
 const SKELETON_ROWS = 3;
-const SKELETON_CARDS = 3;
-/** The bar inside a row (66px with its cell padding, as a row with a time and a local-time line is at its widest column) and inside a card, measured in Chrome. */
+/** The bar inside a row (66px with its cell padding, as a row with a time and a local-time line is at its widest column), measured in Chrome. */
 const ROW_BAR_HEIGHT = 41;
-const CARD_BAR_HEIGHT = 96;
 
 function PushTime({ entry }: Readonly<{ entry: WalletPushHistoryEntry }>) {
   return (
@@ -96,35 +95,11 @@ function PushRow({ entry }: Readonly<{ entry: WalletPushHistoryEntry }>) {
   );
 }
 
-/** A push as a card, for a screen too narrow for the table. */
-function PushCard({ entry }: Readonly<{ entry: WalletPushHistoryEntry }>) {
-  return (
-    <li className="wallet-push-history__item">
-      <div className="wallet-push-history__item-head">
-        <StatusBadge status={entry.status} />
-        <span className="wallet-push-history__item-scope">{describeWalletPushScope(entry.scope)}</span>
-      </div>
-      <PushTime entry={entry} />
-      <div className="wallet-push-history__item-counts">{countsLine(entry)}</div>
-      {entry.status === "failed" && entry.error && <div className="wallet-push-history__error">{entry.error}</div>}
-    </li>
-  );
-}
-
-/** The pushes of one page: a table in the shared box on a wide screen, cards on a narrow one (`isDesktop` is `useIsDesktop(1024)`). */
-export function WalletPushHistoryRows({ rows, isDesktop }: Readonly<{ rows: readonly WalletPushHistoryEntry[]; isDesktop: boolean }>) {
-  if (!isDesktop) {
-    return (
-      <ul className="wallet-push-history__cards">
-        {rows.map((entry) => (
-          <PushCard key={entry.id} entry={entry} />
-        ))}
-      </ul>
-    );
-  }
+/** The pushes of one page: one table at every width, scrolling sideways on a narrow screen. */
+export function WalletPushHistoryRows({ rows }: Readonly<{ rows: readonly WalletPushHistoryEntry[] }>) {
   return (
     <div className="item-table wallet-push-history-box">
-      <div className="attendees-table-wrap">
+      <div className="attendees-table-wrap scroll-table">
         <table className="table">
           <thead>
             <ColumnHeads withHint />
@@ -141,41 +116,31 @@ export function WalletPushHistoryRows({ rows, isDesktop }: Readonly<{ rows: read
 }
 
 /**
- * The placeholder of the first read: the table with the real column headings (or the cards, for the narrow layout the real list switches to), rows as
+ * The placeholder of the first read: the table with the real column headings, rows as
  * tall as real ones, in a status region named after what is loading. `held` is the first 200ms, when the room is reserved and nothing is drawn; after 8
  * seconds (`slow`) the region says it is taking longer than usual.
  */
-export function WalletPushHistorySkeleton({ held, slow, desktop }: Readonly<{ held: boolean; slow: boolean; desktop: boolean }>) {
+export function WalletPushHistorySkeleton({ held, slow }: Readonly<{ held: boolean; slow: boolean }>) {
   return (
     <output aria-label="Loading wallet push history" className={held ? "wallet-push-history__skeleton at-loading-hold" : "wallet-push-history__skeleton"}>
-      {desktop ? (
-        <div className="item-table wallet-push-history-box" aria-hidden="true">
-          <div className="attendees-table-wrap">
-            <table className="table">
-              <thead>
-                <ColumnHeads withHint={false} />
-              </thead>
-              <tbody>
-                {Array.from({ length: SKELETON_ROWS }, (_, row) => (
-                  <tr key={row}>
-                    <td colSpan={COUNT_COLUMNS.length + 3}>
-                      <Skeleton variant="rect" height={ROW_BAR_HEIGHT} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      <div className="item-table wallet-push-history-box" aria-hidden="true">
+        <div className="attendees-table-wrap scroll-table">
+          <table className="table">
+            <thead>
+              <ColumnHeads withHint={false} />
+            </thead>
+            <tbody>
+              {Array.from({ length: SKELETON_ROWS }, (_, row) => (
+                <tr key={row}>
+                  <td colSpan={COUNT_COLUMNS.length + 3}>
+                    <Skeleton variant="rect" height={ROW_BAR_HEIGHT} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ) : (
-        <ul className="wallet-push-history__cards" aria-hidden="true">
-          {Array.from({ length: SKELETON_CARDS }, (_, card) => (
-            <li key={card} className="wallet-push-history__item">
-              <Skeleton variant="rect" height={CARD_BAR_HEIGHT} />
-            </li>
-          ))}
-        </ul>
-      )}
+      </div>
       {slow ? <span className="at-hint wallet-push-history__skeleton-note">{SLOW_NOTICE_TEXT}</span> : null}
     </output>
   );

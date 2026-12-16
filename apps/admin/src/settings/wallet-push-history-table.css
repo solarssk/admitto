@@ -1,7 +1,12 @@
-/* The Wallet push history in the shared boxed table (components/item-table.css) from 1024px, and cards below it (`useIsDesktop(1024)` in EventWalletPanel.tsx). Every column has a
+/* The Wallet push history in the shared boxed table (components/item-table.css) at every width: below 1024px it scrolls sideways (components/scroll-table.css). Every column has a
    width, so a box wider than their sum is shared in proportion. From 1180px the table has all six columns (49.25rem in the 49.6rem of its box at that width, with the classic
    scrollbar). Below it Updated, Skipped and Errored fold into one line under the scope and three columns are left (32rem in the 39.9rem of 1024px). The date is 12.25rem: the UTC
    time ("Jun 07, 2026, 10:00 AM UTC") is one line in it from about 1280px and two balanced lines below, and a number column is 5.75rem for its heading in capitals. */
+
+/* Below 1024px nothing folds: the six columns are 49.25rem. */
+.item-table.wallet-push-history-box .table {
+  min-width: 49.25rem;
+}
 
 /* Date, Status, Scope, Updated, Skipped, Errored. */
 .item-table.wallet-push-history-box .table :is(th, td):nth-child(1) {
@@ -53,7 +58,11 @@
   color: var(--text-muted);
 }
 
-@media (max-width: 1179px) {
+@media (min-width: 1024px) and (max-width: 1179px) {
+  .item-table.wallet-push-history-box .table {
+    min-width: 0;
+  }
+
   /* No size for the text either: a hidden cell that kept its text would still be as tall as it, in a cell of no width. And not read either: the numbers are in the
      line under the scope, so a screen reader would read each of them twice (`visibility` keeps the cell, and its zero width, where it is in the layout). */
   .item-table.wallet-push-history-box .table :is(th, td).wallet-push-history__from-1180 {
@@ -76,50 +85,7 @@
   }
 }
 
-/* Cards, below the width the table fits: one push each, in a box that looks like the table's (a border, rounded corners, hairlines between the cards). */
-.wallet-push-history__cards {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.wallet-push-history__item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.wallet-push-history__item:last-child {
-  border-bottom: 0;
-}
-
-.wallet-push-history__item-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-
-.wallet-push-history__item-scope {
-  overflow-wrap: anywhere;
-}
-
-.wallet-push-history__item > .time-stack,
-.wallet-push-history__item > .time-text {
-  font-size: var(--fs-sm);
-}
-
-.wallet-push-history__item-counts {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
-
-/* The placeholder is a block that holds the box (or the cards) and, after 8 seconds, the note that the wait is long. */
+/* The placeholder is a block that holds the box and, after 8 seconds, the note that the wait is long. */
 .wallet-push-history__skeleton {
   display: block;
 }

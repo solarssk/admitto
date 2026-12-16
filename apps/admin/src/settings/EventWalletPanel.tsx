@@ -17,7 +17,6 @@ import { PaginationFooter } from "../components/PaginationFooter.js";
 import { RefetchRegion } from "../components/RefetchRegion.js";
 import { RetryEmptyState } from "../components/RetryEmptyState.js";
 import { useCardLoad } from "../hooks/useCardLoad.js";
-import { useIsDesktop } from "../hooks/useIsDesktop.js";
 import type { WalletPushHistoryState } from "../hooks/useEventSettingsWalletTab.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { SamsungWalletIcon } from "../components/SamsungWalletIcon.js";
@@ -230,7 +229,6 @@ interface WalletPushHistoryCardProps {
  * its own separate history there. */
 function WalletPushHistoryCard({ history }: WalletPushHistoryCardProps) {
   const { list, page, pageSize, setPage, setPageSize } = history;
-  const isDesktop = useIsDesktop(1024);
   const card = useCardLoad(list);
   const rows = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
@@ -239,7 +237,7 @@ function WalletPushHistoryCard({ history }: WalletPushHistoryCardProps) {
 
   let body: ReactNode;
   if (!card.gate.showContent || card.idle) {
-    body = <WalletPushHistorySkeleton held={!card.gate.showIndicator} slow={card.slow} desktop={isDesktop} />;
+    body = <WalletPushHistorySkeleton held={!card.gate.showIndicator} slow={card.slow} />;
   } else if (card.failure.error) {
     body = (
       <RetryEmptyState
@@ -259,7 +257,7 @@ function WalletPushHistoryCard({ history }: WalletPushHistoryCardProps) {
             description="Pushes appear here after a bulk wallet push for this event, such as a ticket-type change."
           />
         ) : (
-          <WalletPushHistoryRows rows={rows} isDesktop={isDesktop} />
+          <WalletPushHistoryRows rows={rows} />
         )}
       </RefetchRegion>
     );

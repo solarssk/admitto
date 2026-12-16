@@ -5,8 +5,12 @@
 /* These tables are short on columns and short on content per cell: opt out of the wide-table min-width meant for the (much denser)
    attendees table, so they can shrink to fit tablet/mobile widths instead of forcing horizontal scroll. */
 .item-table .attendees-table-wrap .table {
-  min-width: 0;
   table-layout: fixed;
+}
+
+/* A scrolling table (components/scroll-table.css) keeps the min-width its own list gives it: this reset has the same specificity as that rule and loads after it. */
+.item-table .attendees-table-wrap:not(.scroll-table) .table {
+  min-width: 0;
 }
 
 /* Shared first-column width so the name lines up with the next column the same way in every one of them. */
