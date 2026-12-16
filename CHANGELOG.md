@@ -138,6 +138,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the guest's own clock under the time of each request in the Requests list, when the event kept the guest's time zone ([#2000](https://github.com/solarssk/admitto/pull/2000))
 - Show what the guest wrote first in the request window: the company, the department and the answers, then the companion and the request's own details ([#2001](https://github.com/solarssk/admitto/pull/2001))
 - Show the Wallet push history in the standard boxed table, with the three counts under the scope below 1180 px and cards below 1024 px ([#2002](https://github.com/solarssk/admitto/pull/2002))
+- Show the registration Requests list as one table that scrolls sideways on a phone, instead of a separate list of cards ([#2110](https://github.com/solarssk/admitto/pull/2110))
 
 ### Fixed
 - Show the Live signal of Overview and Reports like the Live button of the logs: the same breathing antenna and colour ([#2092](https://github.com/solarssk/admitto/pull/2092))

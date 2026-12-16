@@ -9,19 +9,17 @@ import {
   requestMailTone,
 } from "./registrationRequests.js";
 import type { RequestSelection } from "./useRequestSelection.js";
-import { RequestSentTime } from "./RequestTime.js";
+import { RequestListTime } from "./RequestTime.js";
 import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./registration-requests.css";
 
 /** Rows a placeholder draws when it does not know how many the list will have. Cards are taller, so fewer of them fill a screen, and the note that says the wait is long, under them, stays in view on a phone. */
 const SKELETON_ROWS = 6;
-const SKELETON_CARDS = 3;
 /** The height of a request in the table (two lines: the name and the address) and in the cards (the guest, the company, the state and the last email; 122px when the guest has no company), measured in Chrome against the real ones. */
 const TABLE_ROW_HEIGHT = 66;
-const CARD_HEIGHT = 150;
 /** What a row and a card add around the bar that stands for their content: the padding and the rule under them. */
 const TABLE_ROW_CHROME = 25;
-const CARD_CHROME = 25;
 
 /** The last email a request was queued, as a badge and what it was; a request that was queued none says so. */
 function RequestMail({ mail }: Readonly<{ mail: RegistrationMailBriefDto | null }>) {
@@ -146,35 +144,9 @@ function RequestTableRow({ row, selected, onToggle, onOpen }: Readonly<RowProps>
         <RequestMail mail={row.last_mail} />
       </td>
       <td>
-        <RequestSentTime iso={row.created_at} timeZone={row.time_zone} />
+        <RequestListTime iso={row.created_at} timeZone={row.time_zone} />
       </td>
     </tr>
-  );
-}
-
-/** A request as a card, for a screen too narrow for the table. */
-function RequestCard({ row, selected, onToggle, onOpen }: Readonly<RowProps>) {
-  const affiliation = affiliationOf(row);
-  return (
-    <li className={selected ? "registration-requests__card registration-requests__card--selected" : "registration-requests__card"}>
-      <div className="registration-requests__card-top">
-        <span className="registration-requests__card-cb">
-          <Checkbox checked={selected} onChange={onToggle} aria-label={selectLabel(row)} />
-        </span>
-        <OpenRequestButton row={row} onOpen={onOpen} className="registration-requests__card-open" />
-      </div>
-      <div className="registration-requests__card-detail">
-        {affiliation ? <span className="registration-requests__affiliation">{affiliation}</span> : null}
-        <div className="registration-requests__card-facts">
-          <RequestStatus status={row.status} />
-          <RequestSentTime iso={row.created_at} timeZone={row.time_zone} />
-        </div>
-        <div className="registration-requests__card-mail">
-          <span className="registration-requests__card-label">Last email</span>
-          <RequestMail mail={row.last_mail} />
-        </div>
-      </div>
-    </li>
   );
 }
 
@@ -194,7 +166,7 @@ function ColumnHeads({ selectAll }: Readonly<{ selectAll?: ReactNode }>) {
         {selectAll}
       </th>
       {COLUMNS.map((column) => (
-        <th key={column} scope="col" className={FOLDED_CELL[column]}>
+        <th key={column} scope="col" className={[FOLDED_CELL[column]].filter(Boolean).join(" ") || undefined}>
           {column}
         </th>
       ))}
@@ -202,36 +174,21 @@ function ColumnHeads({ selectAll }: Readonly<{ selectAll?: ReactNode }>) {
   );
 }
 
-/** The requests of one page: a table on a wide screen, cards on a narrow one, each with a checkbox for the bulk bar and a button that opens it. */
+/** The requests of one page: one table at every width (it scrolls sideways on a narrow screen), each row with a checkbox for the bulk bar and a button that opens it. */
 export function RequestsRows({
   items,
-  isDesktop,
   selection,
   onOpen,
-}: Readonly<{ items: readonly RegistrationListItemDto[]; isDesktop: boolean; selection: RequestSelection; onOpen: OpenRequest }>) {
+}: Readonly<{ items: readonly RegistrationListItemDto[]; selection: RequestSelection; onOpen: OpenRequest }>) {
   const rowProps = (row: RegistrationListItemDto): RowProps => ({
     row,
     selected: selection.isSelected(row.id),
     onToggle: () => selection.toggle(row.id),
     onOpen,
   });
-  if (!isDesktop) {
-    return (
-      <div className="registration-requests__cards-wrap">
-        <div className="registration-requests__selectall">
-          <Checkbox label="Select all" checked={selection.allSelected} onChange={selection.toggleAll} />
-        </div>
-        <ul className="registration-requests__cards" aria-label="Requests">
-          {items.map((row) => (
-            <RequestCard key={row.id} {...rowProps(row)} />
-          ))}
-        </ul>
-      </div>
-    );
-  }
   return (
     <div className="item-table registration-requests__box">
-      <div className="attendees-table-wrap">
+      <div className="attendees-table-wrap scroll-table">
         <table className="table registration-requests__table" aria-label="Requests">
           <thead>
             <ColumnHeads
@@ -308,10 +265,9 @@ export function RequestsEmpty({
  * (`slow`) the region says it is taking longer than usual.
  */
 export function RequestsSkeleton({
-  isDesktop,
   held,
   slow,
-}: Readonly<{ isDesktop: boolean; held: boolean; slow: boolean }>) {
+}: Readonly<{ held: boolean; slow: boolean }>) {
   const status = (
     <output>
       <span className="sr-only">Loading requests</span>
@@ -320,39 +276,24 @@ export function RequestsSkeleton({
   );
   return (
     <div className={held ? "at-loading-hold" : "at-fade-in"} aria-busy="true">
-      {isDesktop ? (
-        <div className="item-table registration-requests__box">
-          <div className="attendees-table-wrap">
-            <table className="table registration-requests__table" aria-hidden="true">
-              <thead>
-                <ColumnHeads />
-              </thead>
-              <tbody>
-                {Array.from({ length: SKELETON_ROWS }, (_, row) => (
-                  <tr key={row}>
-                    <td colSpan={COLUMNS.length + 1}>
-                      <Skeleton variant="rect" height={TABLE_ROW_HEIGHT - TABLE_ROW_CHROME} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      <div className="item-table registration-requests__box">
+        <div className="attendees-table-wrap scroll-table">
+          <table className="table registration-requests__table" aria-hidden="true">
+            <thead>
+              <ColumnHeads />
+            </thead>
+            <tbody>
+              {Array.from({ length: SKELETON_ROWS }, (_, row) => (
+                <tr key={row}>
+                  <td colSpan={COLUMNS.length + 1}>
+                    <Skeleton variant="rect" height={TABLE_ROW_HEIGHT - TABLE_ROW_CHROME} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-      ) : (
-        <div className="registration-requests__cards-wrap" aria-hidden="true">
-          <div className="registration-requests__selectall">
-            <Skeleton variant="rect" width={88} height={16} />
-          </div>
-          <div className="registration-requests__cards">
-            {Array.from({ length: SKELETON_CARDS }, (_, row) => (
-              <div className="registration-requests__card" key={row}>
-                <Skeleton variant="rect" height={CARD_HEIGHT - CARD_CHROME} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      </div>
       {status}
     </div>
   );
