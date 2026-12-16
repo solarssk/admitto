@@ -33,9 +33,10 @@ Fix these faults:
   - A hyphenated word may break at its hyphen. That is ordinary typography.
   - A break that leaves one or two letters on the next line ("check-" / "in") means the column is too narrow.
 - **A table that squeezes its cells.** A table whose cells take four or five lines each is too wide for its columns. Example: the Active sessions table at 1280px, with the login time and the signer's local time, the address, 117px a row. Drop the column that matters least for what the table is for at that width. Never squeeze every cell.
-  - The sessions table has a ladder: cards up to 768px; from 769px to 1180px Device, IP address and Sign-in drop (`.sessions-col-tablet-hide`); from 1181px to 1499px only Sign-in drops (`.sessions-col-laptop-hide`); all eight columns from 1500px.
+  - The sessions table has a ladder: below 1024px it keeps every column and scrolls sideways; from 1024px to 1180px Device, IP address and Sign-in drop (`.sessions-col-tablet-hide`); from 1181px to 1499px only Sign-in drops (`.sessions-col-laptop-hide`); all eight columns from 1500px.
   - What an admin reviewing sessions acts on (who, from where, when, and the revoke) stays as long as there is room. The sign-in method goes first (the Account page's own table drops it first too).
   - Widening a column is not the fix. It pushed the Revoke icon out of the table.
+- **A list is one table at every width, never a second layout of cards.** Below 1024px it keeps its columns, has a `min-width` equal to their sum, and its wrapper has the class `scroll-table` (`components/scroll-table.css`), so the whole table scrolls sideways. Pin no column: a pinned guest covered what scrolled under it on a 440px phone. Check it in a phone emulation (`isMobile`): a table wider than its box can make the phone widen the page and cut off every dialog.
 
 The pages were checked with a script that walks the text of each state in real Chrome and measures the box of each word. It finds:
 
