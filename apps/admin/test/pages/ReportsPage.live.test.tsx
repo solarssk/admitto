@@ -687,7 +687,7 @@ describe("ReportsPage — live SSE updates (ADR 0014)", () => {
     expect(within(table!).getAllByText("-")).toHaveLength(1);
   });
 
-  it("uses the same empty-state markers in the mobile admission cards", async () => {
+  it("uses the same empty-state markers in the admission table on a narrow screen", async () => {
     mockMatchMedia(false);
     fetchEventReports.mockResolvedValue(
       reportFixture(1, {
@@ -712,7 +712,7 @@ describe("ReportsPage — live SSE updates (ADR 0014)", () => {
     renderPage();
 
     await screen.findByText("Mobile Guest");
-    const cards = document.querySelector(".reports-log-cards");
+    const cards = document.querySelector(".reports-log-box");
     expect(cards).not.toBeNull();
     // Same reasoning as the desktop table test above - operator always shows "(No operator)"
     // instead of "-", so only the empty Items marker remains.
@@ -736,7 +736,7 @@ describe("ReportsPage — live SSE updates (ADR 0014)", () => {
     );
     renderPage();
     expect(await screen.findByText("No admissions yet")).toBeTruthy();
-    expect(document.querySelector(".reports-log-cards")).not.toBeNull();
+    expect(document.querySelector(".reports-log-cards")).toBeNull();
   });
 
   it("shows No matches when ticket-type filters exclude every admission", async () => {

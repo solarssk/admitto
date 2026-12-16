@@ -109,12 +109,7 @@ afterEach(() => {
 });
 
 describe("the Admission log of the Reports page", () => {
-  it("draws the log in the shared box of a padded card, with its pager inside the card, and asks for 1024px for the table", async () => {
-    const queries: string[] = [];
-    vi.stubGlobal("matchMedia", (query: string) => {
-      queries.push(query);
-      return { matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined };
-    });
+  it("draws the log in the shared box of a padded card, with its pager inside the card", async () => {
     const { container } = renderPage();
 
     await waitFor(() => expect(container.querySelectorAll(".reports-log-box tbody tr")).toHaveLength(2));
@@ -126,20 +121,20 @@ describe("the Admission log of the Reports page", () => {
     expect(body?.querySelector(".audit-log-footer")).toBeTruthy();
     expect(container.querySelector(".reports-log-table-wrap")).toBeNull();
     expect(container.querySelector(".reports-log-footer")).toBeNull();
-    expect(queries).toContain("(min-width: 1024px)");
+    expect(table!.closest(".attendees-table-wrap.scroll-table")).toBeTruthy();
   });
 
-  it("draws cards, not a table, below 1024px", async () => {
+  it("draws the same table on a narrow screen, never cards", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(min-width: 768px)",
+      matches: false,
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     }));
     const { container } = renderPage();
 
-    await waitFor(() => expect(container.querySelectorAll(".reports-log-card")).toHaveLength(2));
-    expect(container.querySelector(".reports-log-box")).toBeNull();
+    await waitFor(() => expect(container.querySelectorAll(".reports-log-box tbody tr")).toHaveLength(2));
+    expect(container.querySelector(".reports-log-card")).toBeNull();
   });
 
   it("keeps the columns in the order their widths are written for, with Items the one that a narrower screen folds", async () => {
@@ -178,7 +173,7 @@ describe("the Admission log of the Reports page", () => {
     expect(note.nextElementSibling).toBe(container.querySelector(".reports-log-box"));
   });
 
-  it("has a placeholder with the same box and the same Items heading folded, and one with cards below 1024px", async () => {
+  it("has a placeholder with the same box and the same Items heading folded", async () => {
     fetchEventReports.mockReturnValue(new Promise(() => undefined));
     const first = renderPage();
 
@@ -188,16 +183,5 @@ describe("the Admission log of the Reports page", () => {
     expect(placeholder.querySelector(".reports-skeleton__footer")).toBeTruthy();
     expect(placeholder.querySelector(".reports-log-table-wrap")).toBeNull();
     first.unmount();
-
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(min-width: 768px)",
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    renderPage();
-    const narrow = await screen.findByRole("status", { name: "Loading the report" });
-    expect(narrow.querySelectorAll(".reports-log-cards .reports-log-card")).toHaveLength(3);
-    expect(narrow.querySelector(".reports-log-box")).toBeNull();
   });
 });

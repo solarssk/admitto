@@ -27,7 +27,6 @@ import { useDropdownMenu } from "../components/useDropdownMenu.js";
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
 import { ArchivedGuard, isEventArchived } from "../components/ArchivedGuard.js";
 import { useEventStream, type StreamCheckinEvent } from "../hooks/useEventStream.js";
-import { useIsDesktop } from "../hooks/useIsDesktop.js";
 import { panelView, usePanelLoad } from "../hooks/usePanelLoad.js";
 import { failReportLoad } from "../hooks/useReportFetch.js";
 import { ReportsEventDaySkeleton } from "../reports/ReportsEventDaySkeleton.js";
@@ -36,6 +35,7 @@ import { calendarDateInZone, formatEventDateTime, formatEventTime } from "../uti
 import { peopleOnSiteBreakdown } from "../utils/peopleOnSite.js";
 import { handleExportRequestError } from "./handleExportRequestError.js";
 import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./reports-page.css";
 import { LiveIndicator } from "../components/LiveToggleButton.js";
 import "./reports-log-table.css";
@@ -485,8 +485,6 @@ function AdmissionLog({
   const [operatorFilter, setOperatorFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(LOG_PAGE_SIZE_DEFAULT);
-  // The boxed table fits from 1024px: its columns, folded as far as they go, need more than the 400 to 650px that a screen of 768 to 1023px leaves its box.
-  const showTable = useIsDesktop(1024);
   // Own trigger+panel dropdown, same mechanism as the Export menu above and Attendees' own
   // "Filters" button (AttendeesTable.tsx's FilterToolbar) - splitting the selects out of the
   // card header into a floating panel keeps the header a single row at any viewport, instead of
@@ -534,12 +532,12 @@ function AdmissionLog({
       />
     );
 
-  const desktopAdmissionLog =
+  const admissionLog =
     paged.length === 0 ? (
       admissionLogEmptyState
     ) : (
       <div className="item-table reports-log-box">
-        <div className="attendees-table-wrap">
+        <div className="attendees-table-wrap scroll-table">
           <table className="table">
             <thead>
               <tr>
@@ -648,51 +646,7 @@ function AdmissionLog({
           (up to 10,000 rows).
         </p>
       )}
-      {showTable ? (
-        desktopAdmissionLog
-      ) : (
-        <div className="reports-log-cards">
-          {paged.length === 0 ? (
-            admissionLogEmptyState
-          ) : (
-            paged.map((row) => (
-              <Link
-                key={row.attendee_id}
-                to={`/admin/events/${eventId}/attendees/${row.attendee_id}`}
-                className="reports-log-card"
-              >
-                <div className="reports-log-card__top">
-                  <span className="reports-log-card__name">{row.name}</span>
-                  <span className="reports-log-card__time time-text">
-                    {formatAdmittedTime(row.admitted_at, timeZone, includeAdmissionDate)}
-                  </span>
-                </div>
-                <div className="reports-log-card__meta">
-                  {row.ticket_type === null ? (
-                    <Badge variant="neutral">(none)</Badge>
-                  ) : (
-                    <TicketTypeBadge ticketType={row.ticket_type} catalog={ticketTypes} />
-                  )}
-                  <span className="reports-log-card__meta-item">
-                    <i className="ti ti-user" aria-hidden="true" />
-                    {operatorDisplayLabel(row)}
-                  </span>
-                  {row.device_id && (
-                    <span className="reports-log-card__meta-item">
-                      <i className="ti ti-device-desktop" aria-hidden="true" />
-                      {row.device_id}
-                    </span>
-                  )}
-                  <span className="reports-log-card__meta-item">
-                    <i className="ti ti-package" aria-hidden="true" />
-                    {row.items.length > 0 ? row.items.join(", ") : "-"}
-                  </span>
-                </div>
-              </Link>
-            ))
-          )}
-        </div>
-      )}
+      {admissionLog}
       <PaginationFooter
         idPrefix="reports-admission-log"
         page={safePage}

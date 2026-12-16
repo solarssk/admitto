@@ -1140,7 +1140,7 @@ describe("ReportsPage admission log", () => {
     expect(screen.queryByText("Page 1 of 2")).toBeNull();
   });
 
-  it("renders the admission log as cards instead of a table below the desktop breakpoint", async () => {
+  it("keeps the admission log a table on a narrow screen", async () => {
     mockMatchMedia(false);
     vi.mocked(fetchEventReports).mockResolvedValue({
       ...emptyReport,
@@ -1169,8 +1169,8 @@ describe("ReportsPage admission log", () => {
     await waitFor(() => {
       expect(screen.getByText("Mobile Guest")).toBeTruthy();
     });
-    expect(container.querySelector(".reports-log-cards")).toBeTruthy();
-    expect(container.querySelector(".table")).toBeNull();
+    expect(container.querySelector(".reports-log-cards")).toBeNull();
+    expect(container.querySelector(".attendees-table-wrap.scroll-table .table")).toBeTruthy();
     const card = screen.getByText("Mobile Guest").closest("a");
     expect(card?.getAttribute("href")).toBe("/admin/events/evt-1/attendees/att-mobile");
   });
