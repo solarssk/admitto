@@ -614,7 +614,7 @@ describe("CommunicationPage delivery log - row menu", () => {
     }
   });
 
-  it("keeps Resend and Dismiss bounce off in the mobile card layout of an archived event too", async () => {
+  it("keeps Resend and Dismiss bounce off on a narrow screen of an archived event too", async () => {
     mockMatchMedia(false);
     fetchEventDeliveries.mockResolvedValue({ items: [{ ...acceptedRow, status: "bounced" }], total: 1 });
     outletContext.event.archived_at = "2026-01-01T00:00:00.000Z";
@@ -622,7 +622,7 @@ describe("CommunicationPage delivery log - row menu", () => {
       renderPage();
       await goToDeliveryLogTab();
       await screen.findByText("Guest One");
-      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByRole("table")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Actions for Guest One's message" }));
       for (const name of ["Resend", "Dismiss bounce"]) {
         expect((screen.getByRole("menuitem", { name }) as HTMLButtonElement).disabled).toBe(true);
@@ -1028,15 +1028,15 @@ describe("CommunicationPage delivery log - export log button", () => {
   });
 });
 
-describe("CommunicationPage delivery log - mobile card layout", () => {
-  it("renders delivery cards instead of a table, with a working row menu", async () => {
+describe("CommunicationPage delivery log - narrow screen", () => {
+  it("keeps the table on a narrow screen, with a working row menu", async () => {
     mockMatchMedia(false);
     fetchEventDeliveries.mockResolvedValue({ items: [acceptedRow], total: 1 });
 
     renderPage();
     await goToDeliveryLogTab();
     await screen.findByText("Guest One");
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("table")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Actions for Guest One's message" }));
     expect(screen.getByRole("menuitem", { name: "View delivery details" })).toBeTruthy();
@@ -1051,12 +1051,11 @@ describe("CommunicationPage delivery log - mobile card layout", () => {
     await goToDeliveryLogTab();
     await screen.findByText("Guest Two");
 
-    // failedRow carries client_timezone: "Europe/Warsaw" - the card's local-time secondary line.
+    // failedRow carries client_timezone: "Europe/Warsaw" - the row's local-time secondary line.
     expect(screen.getByText(/Europe\/Warsaw/)).toBeTruthy();
-    // noEmailRow has no recipient_email - the card falls back to a bare "-" instead of blank.
-    const noEmailCard = screen.getByText("Guest Three").closest(".communication-card");
-    const emailMeta = noEmailCard?.querySelector(".ti-mail")?.parentElement;
-    expect(emailMeta?.textContent).toContain("-");
+    // noEmailRow has no recipient_email - the row falls back to a bare "-" instead of blank.
+    const noEmailRow2 = screen.getByText("Guest Three").closest("tr");
+    expect(noEmailRow2?.textContent).toContain("-");
   });
 });
 
