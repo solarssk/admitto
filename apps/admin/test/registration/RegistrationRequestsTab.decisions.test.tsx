@@ -114,15 +114,15 @@ describe("the selection and the bulk bar", () => {
     expect(rows.map((row) => row.classList.contains("attendees-table-v2__row--selected"))).toEqual([false, true, false, false]);
   });
 
-  it("is made of cards on a narrow screen, with its Select all in a strip of its own, and keeps Reject in the menu, where it fits", async () => {
+  it("is the same table on a narrow screen, and keeps Reject in the menu, where it fits", async () => {
     mockMatchMedia(false);
     renderTab({ search: EVERY_STATE });
-    const list = await screen.findByRole("list", { name: "Requests" });
+    await loaded();
     expect(within(requestsPanel()).getByRole("checkbox", { name: "Select all" })).toBeTruthy();
 
     tick("Ann Kowalska");
 
-    expect(within(list).getAllByRole("listitem")[0]?.classList.contains("registration-requests__card--selected")).toBe(true);
+    expect(within(requestsPanel()).getAllByRole("row")[1]?.classList.contains("attendees-table-v2__row--selected")).toBe(true);
     expect(bulkBar()?.textContent).toContain("1 selected");
     expect(screen.queryByRole("button", { name: "Reject" })).toBeNull();
     openMenu();
@@ -134,7 +134,7 @@ describe("the selection and the bulk bar", () => {
   it("asks to confirm the rejection from the menu on a narrow screen, and closes the menu", async () => {
     mockMatchMedia(false);
     renderTab({ search: EVERY_STATE });
-    await screen.findByRole("list", { name: "Requests" });
+    await loaded();
 
     tick("Ann Kowalska");
     openMenu();
