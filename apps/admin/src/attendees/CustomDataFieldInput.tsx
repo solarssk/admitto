@@ -229,7 +229,9 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
   const canHide = revealed !== null && revealed !== "" && value === revealed;
   return (
     <>
-      {canHide ? (
+      {revealed === "" ? (
+        <span className="at-hint custom-data-field__reveal custom-data-field__reveal-empty">No answer is saved.</span>
+      ) : canHide ? (
         <Button type="button" variant="ghost" size="sm" className="custom-data-field__reveal" icon={<i className="ti ti-eye-off" aria-hidden="true" />} onClick={() => { setRevealed(null); onChange(""); }}>
           Hide
         </Button>
@@ -238,7 +240,6 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
           Show current answer
         </Button>
       )}
-      {revealed === "" ? <span className="at-hint custom-data-field__reveal custom-data-field__reveal-empty">No answer is saved.</span> : null}
       {error ? <span className="at-hint at-hint--error custom-data-field__reveal-note">{error}</span> : null}
     </>
   );

@@ -1071,8 +1071,6 @@ function PreviewBody({
          * were removed - sitting next to one real, clickable control, they read as more buttons
          * that just don't work, not as decoration. */}
         <div className="communication-mail-client__toggles">
-        <Tooltip content={phoneScreen ? "On a phone the preview is the width of your screen." : undefined}>
-          <span className="communication-mail-client__device-tip" tabIndex={phoneScreen ? 0 : undefined}>
         <fieldset
           className="communication-mail-client__scheme-toggle communication-mail-client__device-toggle"
           disabled={phoneScreen}
@@ -1099,8 +1097,6 @@ function PreviewBody({
             <i className="ti ti-device-mobile" aria-hidden="true" />
           </button>
         </fieldset>
-          </span>
-        </Tooltip>
         <fieldset className="communication-mail-client__scheme-toggle">
           <legend className="sr-only">Preview color scheme</legend>
           <button
@@ -1124,6 +1120,7 @@ function PreviewBody({
         </fieldset>
         </div>
       </div>
+      {phoneScreen ? <p className="at-hint communication-mail-client__device-note">The preview is the width of your screen here.</p> : null}
       <div className="communication-mail-client__subject">{previewSubject}</div>
       <div className="communication-mail-client__from">
         <span className="communication-mail-client__avatar" aria-hidden="true">

@@ -1304,9 +1304,10 @@
   }
 }
 
-/* The words of the tooltip stand on the wrapper: a disabled fieldset gets no mouse events of its own, and a keyboard reaches the tip through the wrapper. */
-.communication-mail-client__device-tip {
-  display: inline-flex;
+/* Said in words under the toolbar while the width cannot be chosen, since a greyed control explains itself to nobody on a touch screen. */
+.communication-mail-client__device-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
 }
 
 /* On a phone the frame is the width of the screen whatever the choice, so there is no width to ease, and the frame's colour crossing over

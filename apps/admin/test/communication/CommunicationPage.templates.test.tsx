@@ -429,7 +429,7 @@ describe("CommunicationPage templates", () => {
     expect(frame.className).not.toContain("communication-preview-frame--phone");
   });
 
-  it("tells in a tooltip, on a phone screen, why the width of the preview cannot be chosen", async () => {
+  it("says in words, on a phone screen, why the width of the preview cannot be chosen", async () => {
     // Every media query matches here, among them the one of a phone's width.
     setViewport(true);
     fetchEventTemplates.mockResolvedValue([ticketRow]);
@@ -438,11 +438,8 @@ describe("CommunicationPage templates", () => {
     renderPage();
 
     await screen.findByTitle<HTMLIFrameElement>("Email preview");
-    const group = screen.getByRole("group", { name: "Preview width" });
-    expect(group.hasAttribute("disabled")).toBe(true);
-    // The tooltip stands on a wrapper a keyboard reaches: a disabled fieldset takes no focus and no hover.
-    expect(group.parentElement?.getAttribute("tabindex")).toBe("0");
-    expect(screen.queryByText("The preview is the width of your screen here.")).toBeNull();
+    expect(screen.getByText("The preview is the width of your screen here.")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Preview width" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("narrows the placeholder of the preview to the width of a phone too while the preview is still loading", async () => {
