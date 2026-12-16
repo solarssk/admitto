@@ -38,12 +38,12 @@ import { formatAdmissionDisplayParts, formatEventDate, formatEventDayMonth } fro
 import { SLOW_NOTICE_MS, SLOW_NOTICE_TEXT } from "../utils/loading-timing.js";
 import { SectionLabel } from "./SectionLabel.js";
 import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./attendees.css";
 import "./attendees-list-table.css";
 
 /** Rows a skeleton draws when it does not know how many the list will have. */
 const DEFAULT_TABLE_SKELETON_ROWS = 6;
-const DEFAULT_CARDS_SKELETON_ROWS = 4;
 
 /** The status region of a first-load placeholder: it names what is loading for assistive tech, and after 8 seconds (`slow`)
  * says, in view and to the same region, that it is taking longer than usual. It has no height until then. */
@@ -79,7 +79,7 @@ function AttendeesTableSkeleton({
 }: Readonly<{ walletColumnVisible: boolean; rows: number; slow: boolean }>) {
   return (
     <div className="item-table attendees-list__box">
-      <div className="attendees-table-wrap attendees-list-table-wrap" aria-busy="true">
+      <div className="attendees-table-wrap scroll-table attendees-list-table-wrap" aria-busy="true">
         <table className="table attendees-table-v2 attendees-list__table" aria-hidden="true">
           <thead>
             <tr>
@@ -106,20 +106,6 @@ function AttendeesTableSkeleton({
         </table>
         <AttendeesSkeletonStatus slow={slow} />
       </div>
-    </div>
-  );
-}
-
-/** First-load placeholder for the mobile card list (< 768px — mirrors the table skeleton). */
-function AttendeesCardsSkeleton({ rows, slow }: Readonly<{ rows: number; slow: boolean }>) {
-  return (
-    <div className="attendees-cards" aria-busy="true">
-      {Array.from({ length: rows }, (_, i) => (
-        <div className="attendees-card" key={i}>
-          <Skeleton variant="rect" height={64} />
-        </div>
-      ))}
-      <AttendeesSkeletonStatus slow={slow} />
     </div>
   );
 }
@@ -343,101 +329,6 @@ export interface AttendeesTableProps {
   /** The event has a template and a working API key (EventDto.wallet_configured), whatever the
    * Wallet master switch says - all the read-only Refresh status action needs. */
   walletConfigured: boolean;
-}
-
-interface AttendeeCardProps {
-  row: AttendeeRowDto;
-  selected: boolean;
-  onToggle: () => void;
-  onView: () => void;
-  ticketTypes: TicketTypeDto[];
-  eventTimezone: string;
-  walletPlatforms: EnabledWalletPlatforms;
-}
-
-/** Icon standing in for a card badge-row's field name (Pass/Attendance/Mail) - a word label at
- * that width pushed the row's total content past the card's available width often enough that
- * the last field wrapped to its own line (PO review, 2026-09-01: "Mail" dropping below
- * "Attendance" on an iPhone-width card). An icon is ~19% narrower than the words it replaces
- * (measured: 356px text-label total vs 289px icon total for the same three fields) and, as a
- * bonus, never reads as a continuation of the colored badge text next to it (the "Pass Active"
- * this replaces) the way same-weight label text could.
- *
- * Decorative icon (aria-hidden) + a visually-hidden text label, NOT the shared Tooltip component
- * WalletColumnCell's own PlatformIcon uses for the same idea (bot review, 2026-09-01): Tooltip
- * makes its own wrapper a real Tab stop whenever its child has no focusable descendant of its
- * own, which a plain `<i>` glyph never has - three of these per card, at the default 25-row page
- * size, would have added 75 non-actionable Tab stops a keyboard/switch-device user has to cross
- * just to get through the list. The field name still reaches assistive tech (as .sr-only text
- * right next to the icon in reading order), it just doesn't cost a stop of its own to get there. */
-function FieldIcon({ iconClass, label }: Readonly<{ iconClass: string; label: string }>) {
-  return (
-    <>
-      <i className={`ti ${iconClass} attendees-card__field-icon`} aria-hidden="true" />
-      <span className="sr-only">{label}</span>
-    </>
-  );
-}
-
-/** One attendee as a card — the < 768px equivalent of a table row: same data, same actions. */
-function AttendeeCard({
-  row,
-  selected,
-  onToggle,
-  onView,
-  ticketTypes,
-  eventTimezone,
-  walletPlatforms,
-}: Readonly<AttendeeCardProps>) {
-  const identity = rowIdentity(row, eventTimezone);
-  return (
-    <div
-      className={`attendees-card${selected ? " attendees-card--selected" : ""}${
-        identity.erased ? " attendees-card--erased" : ""
-      }`}
-    >
-      <div className="attendees-card__top">
-        <span className="attendees-card__cb">
-          <Checkbox checked={selected} disabled={identity.erased} onChange={onToggle} aria-label={selectRowLabel(row)} />
-        </span>
-        <button type="button" className="attendees-row-btn attendees-card__identity" onClick={onView}>
-          <span className="attendees-card__name">{identity.name}</span>
-          <span className={`attendees-card__email${identity.erased ? " attendees-card__email--note" : ""}`}>
-            {identity.detail}
-          </span>
-        </button>
-        <TicketTypeBadge ticketType={row.ticket_type} catalog={ticketTypes} />
-      </div>
-      {(row.company || row.department) && (
-        <div className="attendees-card__meta">
-          {row.company}
-          {row.department ? ` · ${row.department}` : ""}
-        </div>
-      )}
-      <div className="attendees-card__badges">
-        <span className="attendees-card__badge-item">
-          <FieldIcon iconClass="ti-ticket" label="Pass" />
-          <PassStatusBadge status={row.status} />
-        </span>
-        <span className="attendees-card__badge-item">
-          <FieldIcon iconClass="ti-calendar-event" label="Attendance" />
-          <RsvpStatusBadge status={row.rsvp_status} />
-        </span>
-        <span className="attendees-card__badge-item">
-          <FieldIcon iconClass="ti-mail" label="Mail" />
-          <MailStatusBadge status={row.last_mail_status} />
-        </span>
-      </div>
-      <div className="attendees-card__foot">
-        {row.admitted_at ? (
-          <CheckInCell admittedAt={row.admitted_at} eventTimezone={eventTimezone} />
-        ) : (
-          <span className="attendee-readonly">Not checked in</span>
-        )}
-        <WalletColumnCell status={row.wallet_status} enabledPlatforms={walletPlatforms} grouped />
-      </div>
-    </div>
-  );
 }
 
 /** "N attendee"/"N attendees" - factored out of BulkMoreActionsMenu's many menu-item hints (each
@@ -1604,7 +1495,6 @@ type AttendeesListContentProps = Readonly<{
   loading: boolean;
   hasLoadedOnce: boolean;
   items: AttendeeRowDto[];
-  isDesktop: boolean;
   isUnfilteredEmpty: boolean;
   selectedIds: ReadonlySet<string>;
   onToggleRow: (id: string) => void;
@@ -1618,8 +1508,7 @@ type AttendeesListContentProps = Readonly<{
   walletPlatforms: EnabledWalletPlatforms;
 }>;
 
-/** Desktop table, mobile card list (with its own "Select all" row, since there's no header
- * checkbox to reuse), the empty state, or the loading skeleton — whichever applies.
+/** The table (it scrolls sideways on a narrow screen), the empty state, or the loading skeleton — whichever applies.
  *
  * Two waits, each behind `useLoadingGate` (indicator after 200ms, at least 400ms once shown):
  * - the very first load ever (never-loaded, items always [] at that point) shows the skeleton. Until
@@ -1629,7 +1518,7 @@ type AttendeesListContentProps = Readonly<{
  * - every later fetch keeps the rows on screen: clicks are blocked at once (stale rows must not be
  *   acted on), and after 200ms the rows are dimmed and a thin bar runs along the top of the list. */
 function AttendeesListContent(props: AttendeesListContentProps): ReactNode {
-  const { loading, hasLoadedOnce, isDesktop, walletPlatforms, rememberedRows } = props;
+  const { loading, hasLoadedOnce, walletPlatforms, rememberedRows } = props;
   const firstLoad = useLoadingGate(loading && !hasLoadedOnce);
   const firstLoadSlow = useDelayedLoading(loading && !hasLoadedOnce, SLOW_NOTICE_MS);
   const refetch = useLoadingGate(loading && hasLoadedOnce);
@@ -1637,15 +1526,11 @@ function AttendeesListContent(props: AttendeesListContentProps): ReactNode {
   if (!firstLoad.showContent) {
     return (
       <div key="skeleton" className={firstLoad.showIndicator ? "at-fade-in" : "at-loading-hold"}>
-        {isDesktop ? (
-          <AttendeesTableSkeleton
-            walletColumnVisible={hasWalletColumn(walletPlatforms)}
-            rows={Math.max(1, rememberedRows ?? DEFAULT_TABLE_SKELETON_ROWS)}
-            slow={firstLoadSlow}
-          />
-        ) : (
-          <AttendeesCardsSkeleton rows={Math.max(1, rememberedRows ?? DEFAULT_CARDS_SKELETON_ROWS)} slow={firstLoadSlow} />
-        )}
+        <AttendeesTableSkeleton
+          walletColumnVisible={hasWalletColumn(walletPlatforms)}
+          rows={Math.max(1, rememberedRows ?? DEFAULT_TABLE_SKELETON_ROWS)}
+          slow={firstLoadSlow}
+        />
       </div>
     );
   }
@@ -1662,7 +1547,6 @@ function AttendeesListRows({
   busy,
   dimmed,
   items,
-  isDesktop,
   isUnfilteredEmpty,
   selectedIds,
   onToggleRow,
@@ -1711,31 +1595,9 @@ function AttendeesListRows({
   const allSelected = selectable.length > 0 && selectable.every((row) => selectedIds.has(row.id));
   const nothingSelectable = selectable.length === 0;
 
-  if (!isDesktop) {
-    return (
-      <div className={`attendees-cards${loadingClass}`} aria-busy={busy}>
-        <div className="attendees-cards__selectall">
-          <Checkbox label="Select all" checked={allSelected} disabled={nothingSelectable} onChange={onToggleSelectAll} />
-        </div>
-        {items.map((row) => (
-          <AttendeeCard
-            key={row.id}
-            row={row}
-            selected={selectedIds.has(row.id)}
-            onToggle={() => onToggleRow(row.id)}
-            onView={() => onViewAttendee(row.id)}
-            ticketTypes={ticketTypes}
-            eventTimezone={eventTimezone}
-            walletPlatforms={walletPlatforms}
-          />
-        ))}
-      </div>
-    );
-  }
-
   return (
     <div className="item-table attendees-list__box">
-    <div className={`attendees-table-wrap attendees-list-table-wrap${loadingClass}`} aria-busy={busy}>
+    <div className={`attendees-table-wrap scroll-table attendees-list-table-wrap${loadingClass}`} aria-busy={busy}>
       <table className="table attendees-table-v2 attendees-list__table" aria-label="Attendees">
         <thead>
           <tr>
@@ -1916,7 +1778,6 @@ export function AttendeesTable({
   // single, continuous ~88px shortfall right at this 1024px floor (887px available vs the
   // table's 975px), closed with attendees.css's own compressed-table rules below this
   // breakpoint (tighter cell padding, truncated email) instead of needing a wider floor.
-  const isDesktop = useIsDesktop(1024);
   const showsEveryColumn = useIsDesktop(1180);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -2071,7 +1932,6 @@ export function AttendeesTable({
         loading={loading}
         hasLoadedOnce={hasLoadedOnce}
         items={items}
-        isDesktop={isDesktop}
         isUnfilteredEmpty={isUnfilteredEmpty}
         selectedIds={selectedIds}
         onToggleRow={onToggleRow}

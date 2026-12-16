@@ -196,15 +196,15 @@ describe("AttendeesPage: erased entries", () => {
     expect(await screen.findByText("Attendee page marker")).toBeTruthy();
   });
 
-  it("marks an erased entry on a phone too", async () => {
+  it("marks an erased entry on a phone too, in the same table", async () => {
     mockMatchMedia(false);
     fetchEventAttendees.mockResolvedValue(listOf([rowA, gone1], 1));
 
     renderListAndPage();
 
     await screen.findByText("Jane Doe");
-    const card = screen.getByText("Erased attendee").closest(".attendees-card");
-    expect(card?.classList.contains("attendees-card--erased")).toBe(true);
+    const card = screen.getByText("Erased attendee").closest("tr");
+    expect(card?.classList.contains("attendees-table-v2__row--erased")).toBe(true);
     // The name says it; the line under it has the date, and there is no second mark.
     expect(within(card as HTMLElement).getByText(/^Erased on .*2026/)).toBeTruthy();
     expect(within(card as HTMLElement).queryByText("Erased")).toBeNull();
