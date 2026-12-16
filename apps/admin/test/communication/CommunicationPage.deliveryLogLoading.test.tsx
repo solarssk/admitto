@@ -179,7 +179,7 @@ describe("CommunicationPage delivery log on the loading standard: the first read
     expect(document.activeElement).toBe(document.querySelector(".communication-delivery-header"));
   });
 
-  it("draws the stacked cards of the narrow layout, not a table, while the first read runs", async () => {
+  it("draws the same table on a narrow screen while the first read runs", async () => {
     mockMatchMedia(false);
     fetchEventDeliveries.mockImplementation(hangUntilAborted as never);
     renderLog();
@@ -187,8 +187,8 @@ describe("CommunicationPage delivery log on the loading standard: the first read
     await advanceTimers(200);
 
     const region = placeholder() as HTMLElement;
-    expect(region.querySelectorAll(".communication-card")).toHaveLength(3);
-    expect(region.querySelector("table")).toBeNull();
+    expect(region.querySelectorAll("tbody .at-skeleton")).toHaveLength(6);
+    expect(region.querySelector(".communication-card")).toBeNull();
   });
 
   it("comes back by itself while Live when the first read failed: the next tick's answer ends the error", async () => {

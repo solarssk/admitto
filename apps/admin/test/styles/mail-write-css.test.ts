@@ -162,7 +162,7 @@ describe("The Delivery log table on a tablet (delivery-log-table.css)", () => {
   const sheet = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../src/communication/delivery-log-table.css"), "utf8");
 
   it("slides sideways inside its box, which the shared box would otherwise clip", () => {
-    expect(sheet).toMatch(/\.item-table\.delivery-log-box \.attendees-table-wrap \{\s*overflow-x: auto;/);
-    expect(sheet).toMatch(/\.item-table\.delivery-log-box \.attendees-table-wrap \.table \{\s*min-width: 40rem;/);
+    // The shared scroll-table rules (components/scroll-table.css) slide the box; the table is as wide as its columns below 1024px.
+    expect(sheet).toMatch(/\.item-table\.delivery-log-box \.table \{\s*min-width: 54\.5rem;/);
   });
 });

@@ -12,7 +12,6 @@ import { RetryEmptyState } from "../components/RetryEmptyState.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { LocalTimeLine, TimeStack } from "../components/TimeStack.js";
 import { useCardLoad } from "../hooks/useCardLoad.js";
-import { useIsDesktop } from "../hooks/useIsDesktop.js";
 import { deliveryLocalTime, deliveryStatusBadgeKey, formatDateTime, purposeLabel, rowTimestamp, templateLabel } from "./delivery-format.js";
 import { DeliveryDetailsModal } from "./DeliveryDetailsModal.js";
 import { DeliveryLogSkeleton } from "./DeliveryLogSkeleton.js";
@@ -20,6 +19,7 @@ import { DeliveryRowMenu } from "./DeliveryRowMenu.js";
 import { SentMessagePreviewModal } from "./SentMessagePreviewModal.js";
 import { DELIVERY_PAGE_SIZE_OPTIONS, type DeliveryLog } from "./useDeliveryLog.js";
 import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./communication.css";
 import "./delivery-log-table.css";
 
@@ -167,7 +167,6 @@ interface DeliveryListContentProps {
   /** Whether the answer on screen was asked with a filter or a search: it says which empty state is true. */
   filtersActive: boolean;
   /** The boxed table (from 768px, sliding sideways where its box is narrower than its columns), or the stacked cards below it. */
-  showTable: boolean;
   onViewSentMessage: (row: DeliveryDto) => void;
   onViewDetails: (row: DeliveryDto) => void;
   onResend: (row: DeliveryDto) => void;
@@ -182,14 +181,12 @@ interface DeliveryListContentProps {
   archived: boolean;
 }
 
-/** Empty states + the responsive desktop-table / mobile-card split - same shape as
- * AttendeesTable's AttendeesListContent and Reports' AdmissionLog. Its loading and failed states are the tab's own
+/** Empty states and the table (one table at every width, scrolling sideways on a narrow screen). Its loading and failed states are the tab's own
  * (`DeliveryLogTab`), since they replace the list. */
 function DeliveryListContent({
   eventId,
   deliveries,
   filtersActive,
-  showTable,
   onViewSentMessage,
   onViewDetails,
   onResend,
@@ -214,55 +211,9 @@ function DeliveryListContent({
     );
   }
 
-  if (!showTable) {
-    return (
-      <div className="communication-cards">
-        {deliveries.map((row) => (
-          <div className="communication-card" key={row.id}>
-            <div className="communication-card__top">
-              <Link
-                className="communication-card__name"
-                to={`/admin/events/${eventId}/attendees/${row.attendee_id}`}
-              >
-                {row.attendee_name}
-              </Link>
-              <span className="communication-card__end">
-                <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
-                <DeliveryRowMenu
-                  row={row}
-                  onViewSentMessage={onViewSentMessage}
-                  onViewDetails={onViewDetails}
-                  onResend={onResend}
-                  onDismiss={onDismiss}
-                  bounceResolved={resolvedBounceRowIds.has(row.id)}
-                  bouncePending={pendingBounceRowIds.has(row.id)}
-                  archived={archived}
-                />
-              </span>
-            </div>
-            <div className="communication-card__meta">
-              <span className="communication-card__meta-item">
-                <i className="ti ti-mail" aria-hidden="true" />
-                {row.recipient_email ?? "-"}
-              </span>
-              <span className="communication-card__meta-item">
-                <i className="ti ti-clock" aria-hidden="true" />
-                <DeliveryTime row={row} />
-              </span>
-              <span className="communication-card__meta-item">
-                <i className="ti ti-file-text" aria-hidden="true" />
-                {templateAndPurpose(row)}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   return (
     <div className="item-table delivery-log-box">
-      <div className="attendees-table-wrap">
+      <div className="attendees-table-wrap scroll-table">
         <table className="table communication-table">
           <thead>
             <tr>
@@ -389,7 +340,6 @@ export function DeliveryLogTab({
     clearFilters,
   } = log;
   // A tablet (768px and up) keeps the table and slides it sideways when its box is narrower than the columns; only a phone gets cards.
-  const showTable = useIsDesktop(768);
   const [sentMessageRow, setSentMessageRow] = useState<DeliveryDto | null>(null);
   const [detailsRow, setDetailsRow] = useState<DeliveryDto | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -448,7 +398,7 @@ export function DeliveryLogTab({
 
   let body: ReactNode;
   if (!card.gate.showContent) {
-    body = <DeliveryLogSkeleton held={!card.gate.showIndicator} slow={card.slow} desktop={showTable} />;
+    body = <DeliveryLogSkeleton held={!card.gate.showIndicator} slow={card.slow} />;
   } else if (card.failure.error) {
     body = (
       <RetryEmptyState
@@ -465,7 +415,6 @@ export function DeliveryLogTab({
           eventId={eventId}
           deliveries={rows}
           filtersActive={Boolean(answer?.filtersActive)}
-          showTable={showTable}
           onViewSentMessage={setSentMessageRow}
           onViewDetails={setDetailsRow}
           onResend={(row) => void handleResend(row)}

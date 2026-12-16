@@ -65,12 +65,7 @@ async function openDeliveryLog() {
 }
 
 describe("the Delivery log table", () => {
-  it("draws the log in the shared box of a padded card, and asks for 768px for the table", async () => {
-    const queries: string[] = [];
-    vi.stubGlobal("matchMedia", (query: string) => {
-      queries.push(query);
-      return { matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined };
-    });
+  it("draws the log in the shared box of a padded card", async () => {
     const { container } = renderPage();
     await openDeliveryLog();
 
@@ -80,10 +75,9 @@ describe("the Delivery log table", () => {
     // A box inside the padded body of the card, not a table bled to its edges.
     expect(table!.closest(".at-card")?.querySelector(".at-card__body")?.contains(table)).toBe(true);
     expect(container.querySelector(".communication-table-wrap")).toBeNull();
-    expect(queries).toContain("(min-width: 768px)");
   });
 
-  it("draws cards, not a table, below 768px", async () => {
+  it("is the same table on a narrow screen, in a wrapper that scrolls sideways", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: false,
       media: query,
@@ -93,8 +87,9 @@ describe("the Delivery log table", () => {
     const { container } = renderPage();
     await openDeliveryLog();
 
-    await waitFor(() => expect(container.querySelectorAll(".communication-card")).toHaveLength(2));
-    expect(container.querySelector(".delivery-log-box")).toBeNull();
+    await waitFor(() => expect(container.querySelectorAll(".delivery-log-box tbody tr")).toHaveLength(2));
+    expect(container.querySelector(".delivery-log-box .attendees-table-wrap.scroll-table")).not.toBeNull();
+    expect(container.querySelector(".communication-card")).toBeNull();
   });
 
   it("keeps the columns in the order their widths are written for, with Template and Purpose the two that a narrower screen folds", async () => {
