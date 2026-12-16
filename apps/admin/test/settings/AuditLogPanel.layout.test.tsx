@@ -88,12 +88,7 @@ afterEach(() => {
 });
 
 describe("the tables of the Logs tab", () => {
-  it("draws Audit and Security in the shared box of a padded card, and asks for 1024px for the tables and 768px for the toolbar", async () => {
-    const queries: string[] = [];
-    vi.stubGlobal("matchMedia", (query: string) => {
-      queries.push(query);
-      return { matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined };
-    });
+  it("draws Audit and Security in the shared box of a padded card, which scrolls sideways", async () => {
     const { container } = renderPanel("?tab=logs&log=audit");
 
     await waitFor(() => expect(container.querySelectorAll(".audit-log-box")).toHaveLength(2));
@@ -102,55 +97,22 @@ describe("the tables of the Logs tab", () => {
       expect(table, variant).toBeTruthy();
       // A box inside the padded body of the card, not a table bled to its edges.
       expect(table!.closest(".at-card")?.querySelector(".at-card__body")?.contains(table)).toBe(true);
+      expect(table!.closest(".attendees-table-wrap.scroll-table"), variant).toBeTruthy();
     }
     expect(container.querySelector(".audit-log-table-wrap")).toBeNull();
-    expect(queries).toContain("(min-width: 1024px)");
-    expect(queries).toContain("(min-width: 768px)");
   });
 
-  it("draws cards, not tables, below 1024px", async () => {
+  it("draws the same tables on a narrow screen, never cards", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(min-width: 768px)",
+      matches: false,
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
     }));
     const { container } = renderPanel("?tab=logs&log=audit");
 
-    await waitFor(() => expect(container.querySelectorAll(".audit-log-card").length).toBeGreaterThan(0));
-    expect(container.querySelector("table")).toBeNull();
-  });
-
-  it("shows where an IP address is from in the foot of a card of either log, as the table does, and a dash when a row has none", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(min-width: 768px)",
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    vi.mocked(fetchAuditLog).mockResolvedValue({
-      entries: [auditEntry, { ...auditEntry, id: "a2", ip: null, country: { kind: "unknown" } }],
-      total: 2,
-      page: 1,
-      pageSize: 25,
-    });
-    vi.mocked(fetchSecurityAuditLog).mockResolvedValue({
-      entries: [{ ...securityEntry, country: { kind: "resolved", countryCode: "PL" } }],
-      total: 1,
-      page: 1,
-      pageSize: 25,
-    });
-    const { container } = renderPanel("?tab=logs&log=audit");
-    // Both views stay mounted: the two Audit cards come first, then the Security card.
-    await waitFor(() => expect(container.querySelectorAll(".audit-log-card")).toHaveLength(3));
-
-    const foot = (index: number) => container.querySelectorAll(".audit-log-card__foot > span:first-child")[index]!;
-    expect(foot(0).textContent).toContain("192.0.2.10");
-    expect(foot(0).querySelector(".geo-cell")?.textContent).toContain("Internal network");
-    expect(foot(1).textContent).toBe("-");
-    expect(foot(1).querySelector(".geo-cell")).toBeNull();
-    expect(foot(2).textContent).toContain("198.51.100.7");
-    expect(foot(2).querySelector(".geo-cell")?.textContent).toContain("Poland");
+    await waitFor(() => expect(container.querySelectorAll(".audit-log-box")).toHaveLength(2));
+    expect(container.querySelector(".audit-log-card")).toBeNull();
   });
 
   it("keeps the columns of Audit in the order their widths are written for, with Scope and the IP address the ones a narrower screen folds", async () => {
@@ -233,26 +195,6 @@ describe("the action of a row", () => {
     expect(screen.getByText("Login failed").className).toBe("audit-log-action audit-log-action--error");
     expect(screen.getByText("Login from new country").className).toBe("audit-log-action audit-log-action--warn");
     expect(screen.getByText("Logged out").className).toBe("audit-log-action audit-log-action--neutral");
-    expect(container.querySelector(".at-badge")).toBeNull();
-  });
-
-  it("is the same in the cards of both logs, with the whole name as the tooltip of the card's action", async () => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === "(min-width: 768px)",
-      media: query,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-    const { container } = renderPanel("?tab=logs&log=audit");
-    await waitFor(() => expect(container.querySelectorAll(".audit-log-card").length).toBeGreaterThan(0));
-
-    const audit = container.querySelector(".audit-log-card__action")!;
-    expect(audit.getAttribute("title")).toBe("Event created");
-    expect(audit.querySelector(".audit-log-action--neutral")?.textContent).toBe("Event created");
-
-    fireEvent.click(screen.getByRole("radio", { name: "Security" }));
-    await waitFor(() => expect(container.querySelector(".audit-log-card__action[title='Login succeeded']")).toBeTruthy());
-    expect(container.querySelector(".audit-log-card__action[title='Login succeeded'] .audit-log-action--ok")?.textContent).toBe("Login succeeded");
     expect(container.querySelector(".at-badge")).toBeNull();
   });
 

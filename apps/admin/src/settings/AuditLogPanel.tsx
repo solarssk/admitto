@@ -52,6 +52,7 @@ import {
   type SystemLogsPanelHandle,
 } from "./SystemLogsPanel.js";
 import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./audit-log-table.css";
 
 /** Human-readable labels for `AdminAuditLog.action_type` (current + planned IAM types). */
@@ -598,16 +599,6 @@ function IpFoldLine({ ip, country }: Readonly<{ ip: string | null; country: IpLo
   );
 }
 
-/** The IP address of a row in the foot of a card, with where it is from as the IP column of the table has it, or a dash when the row has none. */
-function IpFoot({ ip, country }: Readonly<{ ip: string | null; country: IpLocationDto }>): ReactNode {
-  if (!ip) return "-";
-  return (
-    <>
-      {ip} <GeoCell location={country} />
-    </>
-  );
-}
-
 interface LogTableProps<T> {
   /** Which of the two tables this is: their columns sit at the same x (audit-log-table.css). */
   variant: "audit" | "security";
@@ -634,12 +625,12 @@ function LogTable<T>({
 }: Readonly<LogTableProps<T>>) {
   return (
     <div className={`item-table audit-log-box audit-log-box--${variant}`}>
-      <div className="attendees-table-wrap">
+      <div className="attendees-table-wrap scroll-table">
         <table className="table audit-log-table">
           <thead>
             <tr>
               {columns.map((col) => (
-                <th key={col.key} scope="col" className={columnFoldClass(col)}>
+                <th key={col.key} scope="col" className={[columnFoldClass(col)].filter(Boolean).join(" ") || undefined}>
                   {col.header}
                 </th>
               ))}
@@ -670,52 +661,6 @@ function LogTable<T>({
   );
 }
 
-interface LogCardsProps<T> {
-  entries: T[];
-  rowKey: (entry: T) => string;
-  renderTop: (entry: T) => ReactNode;
-  renderMeta: (entry: T) => ReactNode;
-  renderFootLeft: (entry: T) => ReactNode;
-  metadataOf: (entry: T) => Record<string, unknown> | null;
-  metadataHiddenKeys: ReadonlySet<string>;
-  onCopyRow: (entry: T) => Promise<void>;
-}
-
-/** Mobile one-card-per-entry list - mirrors AttendeesTable's/ReportsPage's own desktop-table/
- * mobile-card split. Shares the wrapper/top/meta/foot scaffolding and the details-cell/copy
- * affordance with both views; each supplies its own top/meta content since the two rows' visual
- * grouping (which fields sit together) differs enough that forcing them through the same
- * column list as LogTable would read worse than just naming the two render slots. */
-function LogCards<T>({
-  entries,
-  rowKey,
-  renderTop,
-  renderMeta,
-  renderFootLeft,
-  metadataOf,
-  metadataHiddenKeys,
-  onCopyRow,
-}: Readonly<LogCardsProps<T>>) {
-  return (
-    <div className="audit-log-cards">
-      {entries.map((entry) => (
-        <div key={rowKey(entry)} className="audit-log-card">
-          <div className="audit-log-card__top">{renderTop(entry)}</div>
-          <div className="audit-log-card__meta">{renderMeta(entry)}</div>
-          <div className="audit-log-card__foot">
-            <span>{renderFootLeft(entry)}</span>
-            <LogDetailsAction
-              metadata={metadataOf(entry)}
-              hiddenKeys={metadataHiddenKeys}
-              onCopy={() => void onCopyRow(entry)}
-            />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 interface LogListContentProps {
   /** The placeholder of the first load, or null once the first load is over. */
   skeleton: ReactNode;
@@ -733,10 +678,7 @@ interface LogListContentProps {
   emptyIcon: ReactNode;
   emptyTitle: string;
   emptyDescription: string;
-  /** The boxed table (from 1024px), or the cards below it. */
-  showTable: boolean;
   renderTable: () => ReactNode;
-  renderCards: () => ReactNode;
 }
 
 /** The empty state that describes the answer on screen (never the query still on its way), or null when the answer has
@@ -768,9 +710,9 @@ function emptyLogState({
   return <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} />;
 }
 
-/** Picks the loading skeleton / error / empty-state / table-or-cards branch - shared by both
+/** Picks the loading skeleton / error / empty-state / table branch - shared by both
  * views; this whole if-chain used to live directly inside AuditLogPanel, then got duplicated
- * once for Security. Only the copy/icon and which table-or-cards to render differ per view.
+ * once for Security. Only the copy/icon and the table to render differ per view.
  * The empty states sit inside the `RefetchRegion` too, so a filter or page change that starts from an empty answer is
  * blocked, dimmed and announced like one that starts from rows, and they say what the answer on screen was asked with
  * (`hasActiveFilters` is the answer's, not the form's). */
@@ -788,17 +730,14 @@ function LogListContent({
   emptyIcon,
   emptyTitle,
   emptyDescription,
-  showTable,
   renderTable,
-  renderCards,
 }: Readonly<LogListContentProps>) {
   if (skeleton) return skeleton;
   if (error) return <LogError title={errorTitle} message={error} retrying={retrying} onRetry={onRetry} />;
   const empty = emptyLogState({ entriesCount, total, hasActiveFilters, emptyIcon, emptyTitle, emptyDescription });
-  // Below 1024px: one card per entry instead of a table whose columns would not fit its box (audit-log-table.css).
   return (
     <RefetchRegion refreshing={refreshing} label={refreshLabel}>
-      {empty ?? (showTable ? renderTable() : renderCards())}
+      {empty ?? renderTable()}
     </RefetchRegion>
   );
 }
@@ -866,42 +805,6 @@ function buildAuditColumns(eventTitleById: Map<string, string>): LogColumn<Audit
 ];
 }
 
-/** Audit's LogCards top/meta slots - mirrors Security's own render*Card* functions below, plus
- * the Scope meta item Security has no equivalent of. */
-function renderAuditCardTop(entry: AuditLogEntryDto): ReactNode {
-  const label = entryActionLabel(entry);
-  return (
-    <>
-      <div className="audit-log-card__action" title={label}>
-        <ActionLabel tone={actionTone(entry.action_type)}>{label}</ActionLabel>
-      </div>
-      <div className="audit-log-card__time">
-        <TimeStack primary={formatUtcPrimaryTime(entry.created_at)}>
-          <UserLocalTimeLine entry={entry} />
-        </TimeStack>
-      </div>
-    </>
-  );
-}
-
-function renderAuditCardMeta(entry: AuditLogEntryDto, eventTitleById: Map<string, string>): ReactNode {
-  return (
-    <>
-      <span className="audit-log-card__meta-item">
-        <i className="ti ti-calendar-event" aria-hidden="true" />
-        {scopeLabel(entry, eventTitleById)}
-      </span>
-      <span className="audit-log-card__meta-item" title={actorTitle(entry)}>
-        <i className="ti ti-user" aria-hidden="true" />
-        {actorDisplay(entry)}
-      </span>
-      {entry.actor_display_name && entry.actor_email && (
-        <div className="audit-log-secondary audit-log-card__email">{entry.actor_email}</div>
-      )}
-    </>
-  );
-}
-
 // ============================================================================================
 // Security view (SecurityAuditLog, issue #473) - folded into this same System/Audit toggle as a
 // third "Security" option (formerly a separate SecurityAuditLogPanel card stacked below this one;
@@ -909,8 +812,8 @@ function renderAuditCardMeta(entry: AuditLogEntryDto, eventTitleById: Map<string
 // things). The backend stays two separate tables/endpoints/retention policies - only the UI is
 // unified. The row shapes differ enough (no Scope column, a viewer- rather than actor-local
 // time) that each view keeps its own labels/helpers/column config below, but the actual
-// table/cards/list-content/toolbar/footer/data-fetching scaffolding is the shared LogTable/
-// LogCards/LogListContent/LogView/useLogQuery above and below.
+// table/list-content/toolbar/footer/data-fetching scaffolding is the shared LogTable/
+// LogListContent/LogView/useLogQuery above and below.
 
 /** Resolved display name for a row's subject - "Unknown" both when `user_id` is null
  * (enumeration-safe rows, e.g. failed logins) and when the user record itself has neither a
@@ -1023,36 +926,6 @@ const SECURITY_COLUMNS: LogColumn<SecurityAuditLogEntryDto>[] = [
     ),
   },
 ];
-
-/** Security's LogCards top/meta slots - mirrors Audit's own render*Card* functions below. */
-function renderSecurityCardTop(entry: SecurityAuditLogEntryDto): ReactNode {
-  return (
-    <>
-      <div className="audit-log-card__action" title={securityEventLabel(entry.event_type)}>
-        <ActionLabel tone={securityEventTone(entry.event_type)}>{securityEventLabel(entry.event_type)}</ActionLabel>
-      </div>
-      <div className="audit-log-card__time">
-        <TimeStack primary={formatUtcPrimaryTime(entry.created_at)}>
-          <ActorOrViewerLocalTimeLine iso={entry.created_at} actorTimezone={entry.actor_timezone} />
-        </TimeStack>
-      </div>
-    </>
-  );
-}
-
-function renderSecurityCardMeta(entry: SecurityAuditLogEntryDto): ReactNode {
-  return (
-    <>
-      <span className="audit-log-card__meta-item" title={securityUserTitle(entry)}>
-        <i className="ti ti-user" aria-hidden="true" />
-        {securityUserDisplay(entry)}
-      </span>
-      {securityUserEmail(entry) && (
-        <div className="audit-log-secondary audit-log-card__email">{securityUserEmail(entry)}</div>
-      )}
-    </>
-  );
-}
 
 type SecurityLogFilters = { eventType: string; search: string; start: string; end: string };
 
@@ -1833,7 +1706,6 @@ export function AuditLogPanel() {
   const systemLogsRef = useRef<SystemLogsPanelHandle>(null);
   const isDesktop = useIsDesktop();
   // The boxed tables fit from 1024px: their columns, folded as far as they go, need more than the 460 to 680px a screen of 768 to 1023px leaves their box.
-  const showTable = useIsDesktop(1024);
   const { addToast } = useToast();
 
   const {
@@ -2065,25 +1937,12 @@ export function AuditLogPanel() {
       emptyIcon={<i className="ti ti-history" aria-hidden="true" />}
       emptyTitle="No audit log entries yet"
       emptyDescription="Actions taken across Settings will appear here."
-      showTable={showTable}
       renderTable={() => (
         <LogTable
           variant="audit"
           entries={entries}
           columns={auditColumns}
           rowKey={(entry) => entry.id}
-          metadataOf={(entry) => entry.metadata}
-          metadataHiddenKeys={AUDIT_METADATA_KEYS_SHOWN_ELSEWHERE}
-          onCopyRow={handleCopyRow}
-        />
-      )}
-      renderCards={() => (
-        <LogCards
-          entries={entries}
-          rowKey={(entry) => entry.id}
-          renderTop={renderAuditCardTop}
-          renderMeta={(entry) => renderAuditCardMeta(entry, eventTitleById)}
-          renderFootLeft={(entry) => <IpFoot ip={entry.ip} country={entry.country} />}
           metadataOf={(entry) => entry.metadata}
           metadataHiddenKeys={AUDIT_METADATA_KEYS_SHOWN_ELSEWHERE}
           onCopyRow={handleCopyRow}
@@ -2126,25 +1985,12 @@ export function AuditLogPanel() {
       emptyIcon={<i className="ti ti-shield-lock" aria-hidden="true" />}
       emptyTitle="No security log entries yet"
       emptyDescription="Logins, 2FA checks, logouts, OIDC sign-ins and denied access will appear here."
-      showTable={showTable}
       renderTable={() => (
         <LogTable
           variant="security"
           entries={security.entries}
           columns={SECURITY_COLUMNS}
           rowKey={(entry) => entry.id}
-          metadataOf={(entry) => entry.metadata}
-          metadataHiddenKeys={SECURITY_METADATA_KEYS_SHOWN_ELSEWHERE}
-          onCopyRow={handleCopySecurityRow}
-        />
-      )}
-      renderCards={() => (
-        <LogCards
-          entries={security.entries}
-          rowKey={(entry) => entry.id}
-          renderTop={renderSecurityCardTop}
-          renderMeta={renderSecurityCardMeta}
-          renderFootLeft={(entry) => <IpFoot ip={entry.ip} country={entry.country} />}
           metadataOf={(entry) => entry.metadata}
           metadataHiddenKeys={SECURITY_METADATA_KEYS_SHOWN_ELSEWHERE}
           onCopyRow={handleCopySecurityRow}
