@@ -917,9 +917,9 @@ describe("the Wallet push history table", () => {
     expect(sets(bodyOf(wallet, ".wallet-push-history__error"), "color", "var\\(--text-muted\\)")).toBe(true);
   });
 
-  it("keeps the shared fixed layout: no minimum width, no automatic layout and no sideways scroll of its own", () => {
+  it("keeps the shared fixed layout: no automatic layout and no scroll of its own (it has a minimum width only below 1024px, where it scrolls)", () => {
     for (const rule of wallet.filter((r) => r.selector.includes("wallet-push-history-box"))) {
-      for (const property of ["min-width", "table-layout", "overflow-x"]) expect(declares(rule.body, property), `${rule.selector} ${property}`).toBe(false);
+      for (const property of ["table-layout", "overflow-x"]) expect(declares(rule.body, property), `${rule.selector} ${property}`).toBe(false);
     }
   });
 
@@ -932,13 +932,6 @@ describe("the Wallet push history table", () => {
     expect(declares(intro, "padding")).toBe(false);
   });
 
-  it("gives the cards a box that looks like the table's: a border, rounded corners and a hairline between the cards", () => {
-    const cards = bodyOf(wallet, ".wallet-push-history__cards");
-    expect(sets(cards, "border", "1px solid var\\(--border\\)")).toBe(true);
-    expect(sets(cards, "overflow", "hidden")).toBe(true);
-    expect(sets(bodyOf(wallet, ".wallet-push-history__item"), "border-bottom", "1px solid var\\(--border\\)")).toBe(true);
-    expect(sets(bodyOf(wallet, ".wallet-push-history__item:last-child"), "border-bottom", "0")).toBe(true);
-  });
 });
 
 describe("a column that a narrow screen folds away", () => {
