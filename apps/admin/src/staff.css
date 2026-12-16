@@ -6822,61 +6822,6 @@ output.mail-field-hint {
   z-index: 100;
 }
 
-/* Narrow screens (<1024px, the breakpoint EventArchivingPanel gives useIsDesktop) one-card-per-event list -
-   the table below this width has too many columns to shrink into without wrapping cell text
-   into unreadable fragments, so it's replaced outright rather than left to scroll horizontally. */
-.archiving-cards {
-  display: flex;
-  flex-direction: column;
-}
-
-.archiving-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.archiving-card:last-child {
-  border-bottom: 0;
-}
-
-/* .at-card__body already carries --pad-card on every side - without these, the first/last
-   card's own top/bottom padding stacks on top of it, leaving a bigger gap here than every
-   other Settings tab's first/last field has against the same shared card-body padding. */
-.archiving-cards > .archiving-card:first-child {
-  padding-top: 0;
-}
-
-.archiving-cards > .archiving-card:last-child {
-  padding-bottom: 0;
-}
-
-.archiving-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.archiving-card__row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-3);
-  font-size: var(--fs-sm);
-}
-
-.archiving-card__row > span:last-child {
-  text-align: right;
-}
-
-.archiving-card__label {
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
 .picker-status {
   margin: var(--space-3) 0;
   color: var(--text-secondary);

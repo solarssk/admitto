@@ -178,7 +178,7 @@ describe("RoleAssignmentsTab", () => {
     expect(dialog.textContent).not.toContain("Remove admin access");
   });
 
-  it("opens the revoke confirmation from the mobile card's own button, for an organization-scoped assignment", async () => {
+  it("opens the revoke confirmation for an organization-scoped assignment", async () => {
     useAuthMock.mockReturnValue({
       assignments: [{ role: "superadmin", scope_type: "instance" }],
       user: { id: "current-admin" },
@@ -206,9 +206,7 @@ describe("RoleAssignmentsTab", () => {
 
     await screen.findAllByText("staff@example.com");
     expect(screen.getAllByText("Acme Events").length).toBeGreaterThan(0);
-    // Desktop table row and mobile card both render (CSS-only hidden, not conditionally
-    // mounted) - [0] is exercised by the test above, so this one fires the card's own onClick.
-    fireEvent.click(screen.getAllByRole("button", { name: "Revoke Administrator for staff@example.com" })[1]!);
+    fireEvent.click(screen.getByRole("button", { name: "Revoke Administrator for staff@example.com" }));
 
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
@@ -263,36 +261,6 @@ describe("RoleAssignmentsTab", () => {
         expect.anything(),
       );
     });
-  });
-
-  it("gives the grant time, with its local time under it, both columns of a phone's card", async () => {
-    mockMatchMedia(false);
-    fetchRoleAssignments.mockResolvedValue({
-      assignments: [{
-        id: "role-1",
-        user_id: "user-1",
-        user_email: "staff@example.com",
-        user_display_name: null,
-        role: "operator",
-        scope_type: "event",
-        scope_id: "evt-1",
-        is_oidc: false,
-        granted_at: "2026-01-01T12:00:00.000Z",
-        event: { id: "evt-1", title: "Kickoff", slug: "kickoff", organization_id: "org-1" },
-        organization: null,
-      }],
-      total: 1,
-      page: 1,
-      pageSize: 25,
-    });
-
-    renderWithToast(<RoleAssignmentsTab />);
-
-    await screen.findAllByText("staff@example.com");
-    const card = document.querySelector(".users-page__card") as HTMLElement;
-    // The cell of the time and its local time is the wide one (users-page.css), which the card's other cells are not.
-    expect(within(card).getByText("Granted").closest("div")?.className).toBe("users-page__card-meta-wide");
-    expect(within(card).getByText("Scope").closest("div")?.className).toBe("");
   });
 
   it("shows the grant time in UTC with an explanatory tooltip on the column header", async () => {
@@ -360,7 +328,8 @@ describe("RoleAssignmentsTab", () => {
     const box = container.querySelector(".item-table.users-table--roles");
     expect(box?.querySelector(":scope > .attendees-table-wrap > table.table")).toBeTruthy();
     expect([...box!.querySelectorAll("th.users-table__wide-only")].map((th) => th.textContent?.trim())).toEqual(["Granted"]);
-    expect(container.querySelector(".users-page__cards--narrow")).toBeTruthy();
+    expect(box?.querySelector(".attendees-table-wrap.scroll-table")).toBeTruthy();
+    expect(container.querySelector(".users-page__cards")).toBeNull();
   });
 
   it("notifies the parent to refresh other tabs after a successful revoke", async () => {

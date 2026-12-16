@@ -23,6 +23,7 @@ import { isSuperadmin } from "../../auth/capabilities.js";
 import { roleBadgeVariant, roleLabel } from "../../auth/role-labels.js";
 import { formatUtcDateTime } from "../../utils/event-dates.js";
 import "../../components/item-table.css";
+import "../../components/scroll-table.css";
 
 // The placeholder of the list: four rows and three cards, each as tall as a real one.
 const SKELETON_ROWS = 4;
@@ -118,59 +119,6 @@ function AssignmentTableRow({ row, canRevoke, onRevoke }: Readonly<AssignmentRow
         )}
       </td>
     </tr>
-  );
-}
-
-function AssignmentCard({ row, canRevoke, onRevoke }: Readonly<AssignmentRowProps>) {
-  return (
-    <article className="users-page__card users-page__card--assignment">
-      <div className="users-page__card-head">
-        <div>
-          <div className="users-page__user-name">{row.user_display_name ?? row.user_email}</div>
-          {row.user_display_name && <div className="users-page__user-email">{row.user_email}</div>}
-        </div>
-        <div className="sessions-card-head-end">
-          <Badge variant={roleBadgeVariant(row.role)}>{roleLabel(row.role)}</Badge>
-          {canRevoke && (
-            <Tooltip content="Revoke assignment">
-              <IconButton
-                icon={<i className="ti ti-trash" aria-hidden="true" />}
-                label={`Revoke ${roleLabel(row.role)} for ${row.user_display_name ?? row.user_email}`}
-                size="sm"
-                className="users-page__icon-danger"
-                onClick={() => onRevoke(row)}
-              />
-            </Tooltip>
-          )}
-        </div>
-      </div>
-      <dl className="users-page__card-meta">
-        <div>
-          <dt>Scope</dt>
-          <dd>
-            <ScopeCell row={row} />
-          </dd>
-        </div>
-        <div className="users-page__card-meta-wide">
-          <dt>Granted</dt>
-          <dd>
-            <TimeStack primary={formatUtcDateTime(row.granted_at)}>
-              <ActorOrViewerLocalTimeLine iso={row.granted_at} actorTimezone={null} />
-            </TimeStack>
-          </dd>
-        </div>
-        {row.is_oidc && (
-          <div>
-            <dt>Source</dt>
-            <dd>
-              <span className="users-page__role-oidc" title="Managed by identity provider">
-                <i className="ti ti-cloud" aria-hidden="true" /> Identity provider
-              </span>
-            </dd>
-          </div>
-        )}
-      </dl>
-    </article>
   );
 }
 
@@ -355,8 +303,6 @@ export function RoleAssignmentsTab({ onAssignmentsChanged, onCountChange }: Read
           tableClass="users-table--roles"
           rows={SKELETON_ROWS}
           rowHeight={43}
-          cards={3}
-          cardHeight={200}
         />
       )}
 
@@ -396,8 +342,8 @@ export function RoleAssignmentsTab({ onAssignmentsChanged, onCountChange }: Read
 
           {rows.length > 0 && (
             <>
-              <div className="item-table users-table users-table--roles users-page__table-wrap--desktop">
-                <div className="attendees-table-wrap">
+              <div className="item-table users-table users-table--roles">
+                <div className="attendees-table-wrap scroll-table">
                   <table className="table">
                     <thead>
                       <tr>
@@ -420,17 +366,6 @@ export function RoleAssignmentsTab({ onAssignmentsChanged, onCountChange }: Read
                     </tbody>
                   </table>
                 </div>
-              </div>
-
-              <div className="users-page__cards users-page__cards--narrow">
-                {rows.map((row) => (
-                  <AssignmentCard
-                    key={row.id}
-                    row={row}
-                    canRevoke={canRevokeRow(row)}
-                    onRevoke={setConfirmTarget}
-                  />
-                ))}
               </div>
 
               <PaginationFooter

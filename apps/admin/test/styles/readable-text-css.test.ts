@@ -234,27 +234,6 @@ describe("the notification settings, on a phone and on a tablet", () => {
   });
 });
 
-describe("the Users cards", () => {
-  it("wrap their head when the name and the badge with its icons do not fit side by side, instead of squeezing the name to a few letters a line", () => {
-    expect(sets(bodyOf(users, ".users-page__card-head"), "flex-wrap", "wrap")).toBe(true);
-    const basis = /flex:\s*1 1 ([\d.]+)rem/.exec(bodyOf(users, ".users-page__card-head > :first-child"));
-    expect(Number(basis?.[1])).toBeGreaterThanOrEqual(13);
-    expect(sets(bodyOf(users, ".users-page__card-head > .sessions-card-head-end"), "margin-left", "auto")).toBe(true);
-  });
-
-  it("give a cell that holds a time with its local time under it both columns, where in one it ran to three lines of one or two words", () => {
-    expect(sets(bodyOf(users, ".users-page__card-meta > .users-page__card-meta-wide"), "grid-column", "1 / -1")).toBe(true);
-  });
-});
-
-describe("the Users cards, on a phone", () => {
-  it("name the user whole, wrapped, where a table cell truncates", () => {
-    const body = bodyOf(users, ".users-page__card .users-page__user-name, .users-page__card .users-page__user-email", "@media (max-width: 768px)");
-    expect(sets(body, "white-space", "normal")).toBe(true);
-    expect(sets(body, "overflow-wrap", "anywhere")).toBe(true);
-  });
-});
-
 describe("the sessions table (Users & roles), on a laptop", () => {
   it("drops its Sign-in column from 1181px to 1499px, right after the tablet range that drops three columns: Device and IP address stay", () => {
     expect(sets(bodyOf(staff, ".sessions-col-tablet-hide", "@media (min-width: 1024px) and (max-width: 1180px)"), "display", "none")).toBe(true);
@@ -596,12 +575,8 @@ describe("the tables of the Users page", () => {
     rem(bodyOf(usersPage, `.item-table.users-table--${table} .table :is(th, td):nth-child(${column})`, media), "width");
   const sum = (table: string, columns: number[]) => columns.reduce((total, column) => total + width(table, column), 0);
 
-  it("draws the boxed table from 1024px and the cards below it, and keeps what a column folded away out of sight above its ladder", () => {
-    // The complement of the query of `useIsDesktop(1024)` (`(min-width: 1024px)`, pinned in the test of the sessions tab): with `max-width: 1023px` a
-    // fractional width between 1023px and 1024px matches neither, and a list the code has switched to its cards shows nothing.
-    const narrow = "@media not all and (min-width: 1024px)";
-    expect(sets(bodyOf(usersPage, ".users-table", narrow), "display", "none")).toBe(true);
-    expect(sets(bodyOf(usersPage, ".users-page__cards--narrow", narrow), "display", "flex")).toBe(true);
+  it("draws the boxed table at every width, scrolling sideways below 1024px, and keeps what a column folded away out of sight above its ladder", () => {
+    expect(usersPage.some((r) => r.selector.includes("users-page__cards"))).toBe(false);
     expect(sets(bodyOf(usersPage, ".users-table__narrow-only"), "display", "none")).toBe(true);
   });
 

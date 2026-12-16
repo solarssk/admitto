@@ -1,6 +1,5 @@
-/* The table of Event archiving: the shared boxed table (components/item-table.css) from 1024px, with the widths of its own columns and a ladder of
-   its own; below 1024px the cards of EventArchivingPanel take over (the narrowest table, five columns, would not fit the 653px box of a 1024px
-   screen with a readable name). From 1440px all of its columns; below it the attendees and the creation of an event are one line under its name
+/* The table of Event archiving: the shared boxed table (components/item-table.css) at every width, with the widths of its own columns and a ladder of
+   its own from 1024px; below 1024px it keeps all its columns and scrolls sideways (components/scroll-table.css). From 1440px all of its columns; below it the attendees and the creation of an event are one line under its name
    (`archiving-table__narrow-only`), and the Archived column of the Archived view stays, as it is what that view is for. The first column takes
    what the others leave: 13rem for a date and its author, 10.5rem for the event date, 6.5rem for the button. */
 .archiving-table__narrow-only {
@@ -50,7 +49,22 @@
   text-align: right;
 }
 
-@media (max-width: 1439px) {
+/* The sum of the columns, for the widths below 1024px that scroll. */
+.item-table.archiving-table .table {
+  min-width: 50rem;
+}
+
+.item-table.archiving-table--archived .table {
+  min-width: 63rem;
+}
+
+@media (min-width: 1024px) {
+  .item-table.archiving-table .table {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
   .item-table.archiving-table .table :is(th, td).archiving-table__wide-only {
     width: 0;
     padding: 0;
