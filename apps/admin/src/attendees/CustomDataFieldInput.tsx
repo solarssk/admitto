@@ -227,18 +227,26 @@ function RevealCurrent({ value, disabled, load, onChange }: Readonly<{ value: st
     }
   }
   const canHide = revealed !== null && revealed !== "" && value === revealed;
+  // The note takes the place of the button, so the two never stand over each other.
+  let control: ReactNode;
+  if (revealed === "") {
+    control = <span className="at-hint custom-data-field__reveal custom-data-field__reveal-empty">No answer is saved.</span>;
+  } else if (canHide) {
+    control = (
+      <Button type="button" variant="ghost" size="sm" className="custom-data-field__reveal" icon={<i className="ti ti-eye-off" aria-hidden="true" />} onClick={() => { setRevealed(null); onChange(""); }}>
+        Hide
+      </Button>
+    );
+  } else {
+    control = (
+      <Button type="button" variant="ghost" size="sm" className="custom-data-field__reveal" icon={<i className="ti ti-eye" aria-hidden="true" />} title={REVEAL_RECORDED_TEXT} loading={busy} aria-disabled={disabled || undefined} onClick={() => void show()}>
+        Show current answer
+      </Button>
+    );
+  }
   return (
     <>
-      {canHide ? (
-        <Button type="button" variant="ghost" size="sm" className="custom-data-field__reveal" icon={<i className="ti ti-eye-off" aria-hidden="true" />} onClick={() => { setRevealed(null); onChange(""); }}>
-          Hide
-        </Button>
-      ) : (
-        <Button type="button" variant="ghost" size="sm" className="custom-data-field__reveal" icon={<i className="ti ti-eye" aria-hidden="true" />} title={REVEAL_RECORDED_TEXT} loading={busy} aria-disabled={disabled || undefined} onClick={() => void show()}>
-          Show current answer
-        </Button>
-      )}
-      {revealed === "" ? <span className="at-hint custom-data-field__reveal-note">No answer is saved.</span> : null}
+      {control}
       {error ? <span className="at-hint at-hint--error custom-data-field__reveal-note">{error}</span> : null}
     </>
   );

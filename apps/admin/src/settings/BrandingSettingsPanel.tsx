@@ -464,16 +464,19 @@ const SAME_AS_TICKET_FONT_ID = ":same-as-ticket";
 /** The font options of a surface that can follow another one: that "Same as ..." entry first, then
  * Admitto Sans as a distinct, reserved value (so the surface can be pinned to the default explicitly,
  * e.g. Admin panel = Manrope, Ticket page = Admitto Sans), the other built-ins and every saved custom family. */
+/** The mark before a font in a font select, as the dot is the mark before a colour. */
+const FONT_ICON = "typography";
+
 function inheritingFontOptions(
   sameAsId: string,
   sameAsLabel: string,
   customFamilies: readonly BrandingCustomFontFamilyDto[],
 ) {
   return [
-    { id: sameAsId, label: sameAsLabel },
-    { id: DEFAULT_BRANDING_FONT_FAMILY_NAME, label: DEFAULT_BRANDING_FONT_FAMILY_NAME },
-    ...FONT_OPTIONS.filter((f) => f.name !== undefined).map((f) => ({ id: f.name, label: f.label })),
-    ...customFamilies.map((f) => ({ id: f.name, label: f.name })),
+    { id: sameAsId, label: sameAsLabel, icon: FONT_ICON },
+    { id: DEFAULT_BRANDING_FONT_FAMILY_NAME, label: DEFAULT_BRANDING_FONT_FAMILY_NAME, icon: FONT_ICON },
+    ...FONT_OPTIONS.filter((f) => f.name !== undefined).map((f) => ({ id: f.name, label: f.label, icon: FONT_ICON })),
+    ...customFamilies.map((f) => ({ id: f.name, label: f.name, icon: FONT_ICON })),
   ];
 }
 
@@ -846,8 +849,8 @@ export function BrandingSettingsPanel() {
   // "explicitly Admitto Sans" (see the reserved entry of the other two surfaces), so it's reused
   // rather than inventing a second one.
   const adminFontOptions = [
-    ...FONT_OPTIONS.map((f) => ({ id: f.name ?? DEFAULT_BRANDING_FONT_FAMILY_NAME, label: f.label })),
-    ...customFamilies.map((f) => ({ id: f.name, label: f.name })),
+    ...FONT_OPTIONS.map((f) => ({ id: f.name ?? DEFAULT_BRANDING_FONT_FAMILY_NAME, label: f.label, icon: FONT_ICON })),
+    ...customFamilies.map((f) => ({ id: f.name, label: f.name, icon: FONT_ICON })),
   ];
   const ticketFontOptions = inheritingFontOptions(SAME_AS_ADMIN_FONT_ID, "Same as Admin panel", customFamilies);
   const registrationFontOptions = inheritingFontOptions(SAME_AS_TICKET_FONT_ID, "Same as Ticket page", customFamilies);

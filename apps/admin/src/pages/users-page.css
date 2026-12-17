@@ -503,16 +503,9 @@
 }
 
 @media (max-width: 640px) {
-  /* The country-code field's 10rem floor leaves too little room for the number field beside it
-     at this width - stack them full-width instead of squeezing both into one row. */
-  .users-modal__phone-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
+  /* The code and the number stay on one row: the code takes a narrower floor, and the number takes the rest. */
   .users-modal__phone-row .at-field:first-child {
-    flex: 1;
-    min-width: 0;
+    min-width: 7.5rem;
   }
 }
 

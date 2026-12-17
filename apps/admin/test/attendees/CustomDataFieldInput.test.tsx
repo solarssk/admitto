@@ -495,6 +495,8 @@ describe("CustomDataFieldInput: Show current answer in an edit", () => {
     const view = render(<Harness load={async () => ""} />);
     fireEvent.click(screen.getByRole("button", { name: /Show current answer/ }));
     await screen.findByText(/No answer is saved/);
+    // The note takes the place of the button, so the two never stand over each other.
+    expect(screen.queryByRole("button", { name: /Show current answer/ })).toBeNull();
     view.unmount();
 
     render(

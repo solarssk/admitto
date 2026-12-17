@@ -1309,3 +1309,12 @@
   margin: 0;
   padding: var(--space-1) var(--space-3);
 }
+
+/* On a phone the frame is the width of the screen whatever the choice, so there is no width to ease, and the frame's colour crossing over
+   shows as a half-drawn mail while it runs: it changes at once. */
+@media (max-width: 640px) {
+  .communication-preview-frame,
+  .communication-templates-preview .communication-mail-client > .communication-preview-frame {
+    transition: none;
+  }
+}
