@@ -14,7 +14,7 @@ This page is the operator-facing dictionary for deploy env vars. Copy values fro
 | Column | Meaning |
 |--------|---------|
 | Boot | `required` = production is broken without it; `recommended` = set on first deploy; `optional` = defaults exist |
-| Consumers | Which roles read it (`app`, `worker`, `migrate`, ...) |
+| Consumers | Which roles read it (`app`, `worker`, ...) |
 | UI | Whether the same setting can be managed in admin Settings |
 | Secret | Treat as a credential; never commit real values |
 
@@ -22,12 +22,12 @@ This page is the operator-facing dictionary for deploy env vars. Copy values fro
 
 | Variable | Boot | Consumers | UI | Secret | Summary |
 |----------|------|-----------|----|--------|---------|
-| `NODE_ENV` | required | app, worker, migrate | none | no | Use production for real deploys. Changes security defaults (HTTPS BASE_URL, private-mail lab flag ignored, etc.). |
+| `NODE_ENV` | required | app, worker | none | no | Use production for real deploys. Changes security defaults (HTTPS BASE_URL, private-mail lab flag ignored, etc.). |
 | `BASE_URL` | recommended | app, worker | Settings → General (Instance URL, read-only while set) | no | Public origin browsers use (https://tickets.example.com, no trailing slash). Recommended: without it the app falls back to the Instance URL saved in Settings → General, but the Setup checklist and Health check flag it, and ticket and mail links fail if neither is set. While set, the Instance URL field is read-only. |
-| `ENCRYPTION_KEY` | required | app, worker, migrate | none | yes | AES-256-GCM master key (openssl rand -base64 32). Required to decrypt mail/OIDC secrets at rest. Losing it loses encrypted config. |
-| `DATABASE_URL` | required | app, worker, migrate | none | yes | Postgres URL. Password must match POSTGRES_PASSWORD when using compose db service. |
-| `REDIS_URL` | required | app, worker, migrate | none | yes | Redis URL including password. Compose builds it from REDIS_PASSWORD for app, migrate and worker; the .env URL is reference / smoke only. |
-| `REDIS_PASSWORD` | required | redis, compose | none | yes | Redis requirepass. Generate with openssl rand -hex 32. Compose uses it to build REDIS_URL for app, migrate and worker. |
+| `ENCRYPTION_KEY` | required | app, worker | none | yes | AES-256-GCM master key (openssl rand -base64 32). Required to decrypt mail/OIDC secrets at rest. Losing it loses encrypted config. |
+| `DATABASE_URL` | required | app, worker | none | yes | Postgres URL. Password must match POSTGRES_PASSWORD when using compose db service. |
+| `REDIS_URL` | required | app, worker | none | yes | Redis URL including password. Compose builds it from REDIS_PASSWORD for app and worker; the .env URL is reference / smoke only. |
+| `REDIS_PASSWORD` | required | redis, compose | none | yes | Redis requirepass. Generate with openssl rand -hex 32. Compose uses it to build REDIS_URL for app and worker. |
 | `POSTGRES_USER` | required | db, compose | none | no | Postgres role created by the db container. |
 | `POSTGRES_PASSWORD` | required | db, compose | none | yes | Postgres password. Must match the password embedded in DATABASE_URL. |
 | `POSTGRES_DB` | required | db, compose | none | no | Postgres database name. |
@@ -60,7 +60,7 @@ This page is the operator-facing dictionary for deploy env vars. Copy values fro
 |----------|------|-----------|----|--------|---------|
 | `UPLOAD_DIR` | recommended | app, worker | none | no | Branding/upload root (compose: /app/uploads). Must be writable by uid 1000 (node). Health shows down when not writable. |
 | `STORAGE_PROVIDER` | optional | app, worker | none | no | local (default). Other providers are not production-ready yet. |
-| `EMERGENCY_EXPORT_DIR` | recommended | app, migrate, cli | none | no | Non-public bind mount for break-glass CSV exports. Never put this under UPLOAD_DIR (/uploads is unauthenticated). |
+| `EMERGENCY_EXPORT_DIR` | recommended | app, cli | none | no | Non-public bind mount for break-glass CSV exports. Never put this under UPLOAD_DIR (/uploads is unauthenticated). |
 
 ## Mail transport (often UI later)
 
@@ -123,7 +123,7 @@ This page is the operator-facing dictionary for deploy env vars. Copy values fro
 | `ILA_LICENSE_KEY` | optional | app | none | no | ip-location-api's own key setting, baked to redist (node-geolite2-redist mirror, no account needed) at image build time. Not set directly by deployers - see MAXMIND_LICENSE_KEY for the supported way to use your own MaxMind account. |
 | `MAXMIND_LICENSE_KEY` | optional | app | none | yes | A deployment's own MaxMind GeoLite2 license key. When set, docker-entrypoint.sh fetches a fresh City database directly from MaxMind at container startup into ./geoip-data instead of using the baked-in community-mirror dataset - no image rebuild needed. |
 | `MAXMIND_DATA_DIR` | optional | app | none | no | Override for where docker-entrypoint.sh stores the MAXMIND_LICENSE_KEY dataset (default /app/data/geoip-custom). Not set in any shipped compose/env file - exists so scripts/test-geoip-entrypoint.sh can point it at a throwaway directory instead of /app/data. |
-| `ILA_FIELDS` | optional | app | none | no | ip-location-api field selection, baked to country,city at image build time (the City edition). Not a runtime override: the image only has country,city data, so changing it in deploy/.env makes ip-location-api try a live download at every start, which can hang without outbound network. Change it only when rebuilding the image. |
+| `ILA_FIELDS` | optional | app | none | no | ip-location-api field selection, baked to country,region1_name,city at image build time (the City edition). Not a runtime override: the image only has country,region1_name,city data, so changing it in deploy/.env makes ip-location-api try a live download at every start, which can hang without outbound network. Change it only when rebuilding the image. |
 | `ILA_IP_LOCATION_DB` | optional | app | none | no | Build-time only: bakes the offline ip-location-db country-only dataset instead of MaxMind GeoLite2, and takes priority over ILA_LICENSE_KEY/ILA_FIELDS in the Dockerfile. Not a runtime override: on a built image it is a no-op, or with matching ILA_FIELDS it triggers a live fetch at every start. To use it, build your own image with ILA_IP_LOCATION_DB=user, not ILA_LICENSE_KEY=redist. No third-party lookup API. |
 | `ILA_DATA_DIR` | optional | app | none | no | Directory for the offline geoip dataset cache. |
 | `ILA_AUTO_UPDATE` | optional | app | none | no | Keep false so the process does not fetch dataset updates on its own. |

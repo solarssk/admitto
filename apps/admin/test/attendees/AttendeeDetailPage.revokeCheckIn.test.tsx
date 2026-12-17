@@ -91,7 +91,7 @@ afterEach(() => {
  * since each item also carries a hint line (e.g. "Revoke check-in Undo this attendee's
  * check-in"), same convention as the Attendees list's bulk menu tests. */
 function openMoreActionsMenu() {
-  fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+  fireEvent.click(screen.getByRole("button", { name: /^More( actions)?$/ }));
   return screen.getByRole("menu");
 }
 
@@ -208,7 +208,7 @@ describe("AttendeeDetailPage — Revoke check-in", () => {
 
     const item = within(openMoreActionsMenu()).getByRole("menuitem", { name: /Revoke items/ });
     expect((item as HTMLButtonElement).disabled).toBe(true);
-    expect(getTooltipText(item)).toBe("No items configured for this event. Add some in Requirements.");
+    expect(getTooltipText(item)).toBe("No items configured for this event. Add some in Event items.");
   });
 
   it.each(["cancelled", "revoked"] as const)(

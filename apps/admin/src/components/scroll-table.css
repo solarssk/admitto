@@ -1,0 +1,11 @@
+/* A list on a narrow screen is the same table as on a wide one: it keeps its columns and scrolls sideways as a whole, the guest with the rest, so every column
+   has the room of its own width and no column slides under another. Never a second layout of cards. Put `scroll-table` on the `attendees-table-wrap` that holds
+   the table and give the table a `min-width` that is the sum of its columns. */
+.item-table .attendees-table-wrap.scroll-table,
+.attendees-table-wrap.scroll-table {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  /* The box is the containing block of absolutely placed things inside the table (hidden labels, tooltips), so that a wide table's far end cannot widen the whole page on a phone. Not `contain: paint`: that would also clip the fixed panel of a row menu. */
+  position: relative;
+}

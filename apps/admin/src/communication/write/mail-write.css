@@ -1,0 +1,326 @@
+/* The Write view of a mail template: the toolbar row, the writing surface and the blocks in it. */
+
+.mail-write {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The small buttons (--control-h-sm, as the Insert variable button and the switch in the header of the card) with a rule between the
+   groups, and the Insert variable button at the right end. They fit one row from a card about 600px wide (a window of about 1470px; the
+   card is about 670px at most). A narrower card puts the Insert variable button at the right end of a row of its own. */
+.mail-write__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  /* As tall as the row of the MJML view, which has a button and a hint, so changing the view moves nothing. */
+  min-height: var(--control-h);
+}
+
+/* The gap of the bar is the room on both sides of a rule. */
+.mail-write__bar .rt-toolbar__rule {
+  margin-inline: 0;
+}
+
+/* On a phone the rules are gone (rich-text.css), and the groups are told apart by the gap alone. */
+@media (max-width: 640px) {
+  .mail-write__bar {
+    column-gap: var(--space-3);
+  }
+}
+
+/* A native fieldset names a group of buttons for assistive technology; it has no frame here. */
+.mail-write__group {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* At the right edge of the bar, on whichever row it lands, and never closer to the buttons than the gap between two groups. */
+.mail-write__end {
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-1);
+}
+
+/* The surface looks like the product's own input: the same border, radius and focus ring. It is as tall as the MJML editor it replaces, and grows with a longer template. */
+.mail-write__surface {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: clamp(30rem, calc(100vh - 440px), 56rem);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.mail-write__surface:hover {
+  border-color: var(--at-gray-400);
+}
+
+.mail-write__surface:focus-within {
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+.mail-write__surface .ProseMirror {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  outline: none;
+  font-size: var(--fs-body);
+  line-height: var(--lh-normal);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* The surface draws the focus ring (:focus-within above). The product's own ring on a focused element would draw a second one inside it. */
+.mail-write__surface .ProseMirror:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.mail-write__surface .ProseMirror[aria-readonly="true"] {
+  color: var(--text-secondary);
+}
+
+/* A link in the editor is words to edit, not something to click (the editor does not follow it). */
+.mail-write__surface .ProseMirror a {
+  color: var(--text-link);
+  text-underline-offset: 2px;
+  cursor: text;
+}
+
+/* Where a block is added: one dashed tile for each kind, as the other places that add something in the admin (an option, a note). */
+.mail-write__add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mail-write__add-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .mail-write__add-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mail-write__add-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  border: var(--border-width) dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+
+.mail-write__add-tile:hover,
+.mail-write__add-tile:focus-visible {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-tint);
+}
+
+/* ---- the blocks ---- */
+
+/* Its padding is the room for the name and the buttons that stand on its top edge, so they never cover the first line. */
+.mail-block {
+  position: relative;
+  padding: var(--space-3);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+}
+
+.mail-block:hover {
+  border-color: var(--border);
+}
+
+/* Where the person is working: the block with the caret or the one that is selected. It is only marked while the focus is in the writing
+   surface, on a toolbar button or in the link form, so a block stays plain when the person is in the Subject or in the Insert variable
+   menu (which is inside this element, but is not the editor: it would mark the block that happened to hold the caret). */
+.mail-write:has(.mail-write__surface:focus-within, .mail-write__group:focus-within, .rt-link-form:focus-within) .mail-block.is-selected {
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+/* While the settings of a block are open the block stays marked, also when the focus has gone to the Insert variable menu to fill a field of them. */
+.mail-block.has-settings {
+  border-color: var(--border-focus);
+  box-shadow: var(--ring);
+}
+
+/* ProseMirror outlines a selected field block itself; the border above says it already. */
+.mail-write__surface .ProseMirror-selectednode {
+  outline: none;
+}
+
+/* The block's name and the buttons that move it or take it out stand on its top edge, and only on the one being worked in. */
+.mail-block__head {
+  position: absolute;
+  inset: calc(-1 * var(--space-3)) var(--space-2) auto var(--space-3);
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mail-write:has(.mail-write__surface:focus-within, .mail-write__group:focus-within, .rt-link-form:focus-within) .mail-block.is-selected > .mail-block__head,
+.mail-block.has-settings > .mail-block__head {
+  visibility: visible;
+}
+
+.mail-block__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: var(--text-on-primary);
+  font-size: var(--fs-xs);
+  line-height: var(--lh-normal);
+  pointer-events: auto;
+}
+
+.mail-block__actions {
+  display: inline-flex;
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  pointer-events: auto;
+}
+
+/* The gear opens the settings of a block (its fields) in a window of its own: the block stays a picture of the mail, and selecting it moves nothing. */
+.mail-block__settings {
+  display: inline-flex;
+}
+
+.mail-block__panel {
+  /* position, top, left and the transform come from useDropdownMenu's `panelStyle`, which also caps the height to the room on the screen:
+     the panel itself scrolls and has no max-height of its own (see insert-variable-menu.css). */
+  z-index: var(--z-dropdown);
+  width: 20rem;
+  max-width: calc(100vw - 2 * var(--space-4));
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  /* It stands in the head, which is hidden while the editor has no focus: the window is not hidden with it. */
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.mail-block__form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.mail-text {
+  min-height: 1.5em;
+}
+
+.mail-text p {
+  margin: 0;
+}
+
+.mail-text ul {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.mail-text--title {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+}
+
+.mail-text--small {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.mail-text--centre {
+  text-align: center;
+}
+
+/* {{variable}}: one piece, moved and taken out as a whole. */
+.mail-variable {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  font-weight: 600;
+  line-height: var(--lh-normal);
+}
+
+.mail-button {
+  padding: var(--space-2) 0;
+  text-align: center;
+}
+
+.mail-button__face {
+  display: inline-block;
+  min-width: 6rem;
+  min-height: 1.5em;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--text-on-primary);
+  font-size: var(--fs-h3);
+}
+
+.mail-image {
+  text-align: center;
+}
+
+.mail-image__picture {
+  max-width: min(100%, 9rem);
+  height: auto;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-card);
+}
+
+.mail-image__empty {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-width) dashed var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.mail-divider {
+  margin: var(--space-2) 0;
+  border: 0;
+  border-top: var(--border-width) solid var(--border-strong);
+}

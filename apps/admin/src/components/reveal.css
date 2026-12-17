@@ -1,0 +1,5 @@
+/* A notice that a Reveal opens or closes gets its motion from the Reveal. Its own slide-in (packages/ui) on top of the Reveal's
+   height and fade looked like two movements at once. */
+[data-reveal] > .at-notice {
+  animation: none;
+}

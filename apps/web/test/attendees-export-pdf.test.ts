@@ -13,10 +13,11 @@ import {
   type PdfColumnMetrics,
 } from "@admitto/tickets";
 import type { SanitizedExportRow } from "@admitto/tickets/attendees-export";
+import { SYNTHETIC_COMPANIES, SYNTHETIC_DEPARTMENTS, SYNTHETIC_PEOPLE } from "@admitto/shared/synthetic-data";
 
 const LONG_EMAIL = "verylong.localpart@verylong-domain.example.com";
 /** Typical work email length that should fit in the Email column. */
-const TYPICAL_WORK_EMAIL = "jane.doe@acme-example.com";
+const TYPICAL_WORK_EMAIL = "jane.doe@acme.example.com";
 const ADMITTED_AT = "2026-07-07 09:44";
 
 const BASE_HEADERS = [
@@ -311,7 +312,7 @@ describe("buildExportPdfBuffer", () => {
     expect(plan.contentWidths[2]!).toBeGreaterThanOrEqual(metrics[2]!.maxWidth);
 
     const bytes = await buildExportPdfBuffer(rows, columns, {
-      title: "Cybersecurity Awareness Month",
+      title: "Valdrenn Safety Week",
       date: new Date("2026-09-24T00:00:00Z"),
     });
     expect(bytes.byteLength).toBeGreaterThan(500);
@@ -338,5 +339,37 @@ describe("buildExportPdfBuffer", () => {
     expect(match).not.toBeNull();
     // A3 landscape width ~1190.55, vs A4's ~841.89.
     expect(Number(match![1])).toBeGreaterThan(1000);
+  });
+});
+
+describe("attendees-export-pdf, whatever the shape of the names in it", () => {
+  const EVENT_META = { title: "Shape Probe", date: new Date("2026-09-24T00:00:00Z") };
+
+  const shapes = {
+    company: Object.entries(SYNTHETIC_COMPANIES).map(([shape, company]) => [shape, makeRow({ company })] as const),
+    department: Object.entries(SYNTHETIC_DEPARTMENTS).map(([shape, department]) => [shape, makeRow({ department })] as const),
+    name: Object.entries(SYNTHETIC_PEOPLE).map(([shape, person]) => [shape, makeRow({ name: person.name })] as const),
+  };
+
+  /** The page the export would pick and how it would share the width, worked out the way the builder does. */
+  function planFor(row: SanitizedExportRow) {
+    const metrics = measurePdfColumnMetrics(makeMeasuringDoc(), [...BASE_HEADERS], [row]);
+    const { printableWidth } = resolvePdfPageSize(metrics.map((m) => m.minWidth));
+    return { plan: distributePdfColumnWidths(metrics, printableWidth), printableWidth };
+  }
+
+  describe.each(Object.entries(shapes))("a %s of every shape", (_column, rows) => {
+    it.each(rows)("is laid out inside the page without an ellipsis (%s)", (_shape, row) => {
+      const { plan, printableWidth } = planFor(row);
+      expect(plan.mode).toBe("wrap");
+      expect(plan.slotWidths.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(printableWidth + 0.001);
+    });
+
+    // A font has no glyph for some scripts and prints an empty box there; the export must still finish.
+    it.each(rows)("renders a PDF (%s)", async (_shape, row) => {
+      const bytes = await buildExportPdfBuffer([row], [...BASE_HEADERS], EVENT_META);
+      expect(Buffer.from(bytes.subarray(0, 5)).toString("ascii")).toBe("%PDF-");
+      expect(bytes.byteLength).toBeGreaterThan(500);
+    });
   });
 });

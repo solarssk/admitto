@@ -1,0 +1,107 @@
+/* The inputs of the custom fields that take a longer answer or a date and a time (CustomDataFieldInput). */
+
+/* The date and time answer is a fieldset (a group of two inputs, named by its label): its browser border, margin, padding and
+   minimum width are taken off. */
+.custom-data-field__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+/* A date and a time of day side by side, the date a little wider, since its text is longer. At a phone's width they stack, so that
+   neither is squeezed. */
+.custom-data-field__datetime {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-2);
+  align-items: start;
+}
+
+@media (max-width: 480px) {
+  .custom-data-field__datetime {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The hint (what the field asks for) on the left and the count on the right of one line. With no hint, the count is still at the
+   right. When both do not fit, the hint wraps in its own column and the count keeps its width. */
+.custom-data-field__meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.custom-data-field__count {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The hints under a long answer's box, on the left of its count. */
+.custom-data-field__hints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* The note under the box of a sensitive question: the answer is write-only. */
+.custom-data-field__write-only {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+.custom-data-field__hints .custom-data-field__write-only {
+  margin-top: 0;
+}
+
+/* "Show current answer" on the row of the question, at the right (an edit, for whoever may Show). The label row is as high as the button
+   and the button stands in it, so it never touches the box under it and the box keeps its own layout. */
+.custom-data-field--revealable {
+  position: relative;
+}
+
+.custom-data-field--revealable .at-label {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h-sm);
+  padding-right: 11rem;
+}
+
+.custom-data-field__reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+/* "No answer is saved." takes the place of the button once the answer is read and there is none. */
+.custom-data-field__reveal-empty {
+  display: flex;
+  align-items: center;
+  height: var(--control-h-sm);
+}
+
+.custom-data-field__reveal-note {
+  display: block;
+  margin-top: var(--space-1);
+}
+
+@media (max-width: 480px) {
+  /* On a phone the button goes under the box instead of beside a question that has no room to wrap. */
+  .custom-data-field--revealable .at-label {
+    min-height: 0;
+    padding-right: 0;
+  }
+
+  .custom-data-field__reveal {
+    position: static;
+    margin: var(--space-1) 0 0 calc(-1 * var(--space-2));
+  }
+
+  .custom-data-field__reveal-empty {
+    height: auto;
+    margin-left: 0;
+  }
+}

@@ -33,23 +33,6 @@
   overflow: hidden;
 }
 
-.crop-image-modal__title {
-  margin: 0;
-  width: 100%;
-  font-size: var(--fs-h3);
-  font-weight: 600;
-}
-
-.crop-image-modal__hint {
-  margin: 0;
-  width: 100%;
-  max-width: none;
-  box-sizing: border-box;
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
-  line-height: 1.45;
-}
-
 /*
  * Viewport = fit size (content-box). Padding is outside that box for handles.
  * At 1× the image equals the viewport. When zoomed, overflow scrolls (no visible bars).
@@ -162,5 +145,9 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+  width: 100%;
+}
+
+.crop-image-modal__panel > .dialog-header {
   width: 100%;
 }

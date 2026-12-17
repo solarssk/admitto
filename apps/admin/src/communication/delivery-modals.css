@@ -34,7 +34,6 @@
    * matching every other modal in the app rather than pinning header/footer in place. */
   overflow: hidden;
   background: var(--surface-card);
-  border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
   display: flex;
@@ -55,39 +54,30 @@
   min-height: 0;
 }
 
-.delivery-modal__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.delivery-modal__title {
-  margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 600;
-}
-
-.delivery-modal__subtitle {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  line-height: var(--lh-normal);
-}
-
 .delivery-modal__body {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
 }
 
+/* The name of a group of facts: the blue label with a rule after it, as every labelled break of the admin (SectionLabel), so it is told from the grey labels of the facts under it. */
 .delivery-modal__section-title {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
+  letter-spacing: 0.03em;
+  color: var(--primary-active);
+}
+
+.delivery-modal__section-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
 }
 
 .delivery-modal__footer {
@@ -95,6 +85,21 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* On a phone the three actions share one line: short names (Export, Message, Attendee), the full ones are their accessible names. */
+@media (max-width: 480px) {
+  .delivery-modal__footer {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .delivery-modal__footer .at-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: var(--space-2);
+    justify-content: center;
+  }
 }
 
 /* "View sent message" preview - sandboxed iframe (the privacy notice above it is a shared
@@ -194,7 +199,3 @@
   font-size: var(--fs-xs);
 }
 
-/* Outcome line under Overview (green success or red failure). */
-.delivery-modal-status-notice {
-  margin-top: var(--space-3);
-}

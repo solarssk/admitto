@@ -237,7 +237,7 @@ describe("decodeXlsxToCsv zip guards", () => {
     const buf = await buildXlsxBuffer([
       ["rich text", "link", "error", "formula date", "boolean", "formula without result"],
       [
-        { richText: [{ text: "Ada" }, { text: " Lovelace" }] },
+        { richText: [{ text: "Ada" }, { text: " Halvorsen" }] },
         { text: "Admitto", hyperlink: "https://admitto.example.com" },
         { error: "#N/A" },
         { formula: "DATE(2026,9,17)", result: formulaDate },
@@ -247,7 +247,7 @@ describe("decodeXlsxToCsv zip guards", () => {
     ]);
 
     await expect(decodeXlsxToCsv(buf)).resolves.toBe(
-      "rich text,link,error,formula date,boolean,formula without result\nAda Lovelace,Admitto,#N/A,2026-09-17T12:00:00.000Z,true,",
+      "rich text,link,error,formula date,boolean,formula without result\nAda Halvorsen,Admitto,#N/A,2026-09-17T12:00:00.000Z,true,",
     );
   });
 });

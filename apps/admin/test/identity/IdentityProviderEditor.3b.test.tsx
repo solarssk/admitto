@@ -67,7 +67,7 @@ vi.mocked(fetchAdminEvents).mockResolvedValue([
 ]);
 vi.mocked(fetchAdminOrganizations).mockResolvedValue([
   { id: "org-2", name: "Acme Events" },
-  { id: "org-9", name: "Northwind Org" },
+  { id: "org-9", name: "Nethervane Org" },
 ]);
 
 function renderEditorAt(path: string) {
@@ -688,7 +688,7 @@ describe("IdentityProviderEditor — legacy invalid mapping scope_type (Codex P2
     // "admin" requires) on load, same as it would for any other role/scope mismatch.
     expect(screen.getByRole("button", { name: /^Scope, organization/ })).toBeTruthy();
     fireEvent.click(await screen.findByLabelText("Organization"));
-    fireEvent.click(await screen.findByRole("button", { name: "Northwind Org" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Nethervane Org" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 

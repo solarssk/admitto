@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Card, HintLabel, IconButton, Input, Notice, TICKET_TYPE_COLORS, TicketTypeBadge, useToast } from "@admitto/ui";
+import { Badge, Button, Card, HintLabel, IconButton, Input, Notice, TICKET_TYPE_COLORS, TicketTypeBadge, useToast } from "@admitto/ui";
 import type { TicketTypeColor, ToastVariant } from "@admitto/ui";
 import { ApiError, createTicketType, deleteTicketType, fetchTicketTypes, updateTicketType } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
@@ -214,7 +214,9 @@ function TicketTypeRow({
         </div>
       </div>
       <div className="tt-row__meta">
-        <TicketTypeBadge label={label.trim() || type.label} color={type.color} />
+        <span className="tt-row__preview">
+          <TicketTypeBadge label={label.trim() || type.label} color={type.color} />
+        </span>
         <span className="tt-row__count">
           {type.attendee_count} attendee{pluralSuffix(type.attendee_count)}
         </span>
@@ -476,21 +478,22 @@ function TicketTypesCardBody({ eventId, event, onDirtyChange, onSavingChange, on
         actions={
           <>
             {listReady && (
-              <span className="tt-count-badge">
+              <Badge variant="neutral">
                 {draft.length} type{pluralSuffix(draft.length)}
-              </span>
+              </Badge>
             )}
             <ArchivedGuard event={event} reasonId="add-ticket-type-reason" disabled={draftOpen || !listReady}>
               {(guard) => (
                 <Button
                   type="button"
-                  variant="primary"
-                  size="sm"
+                  variant="secondary"
                   icon={<i className="ti ti-plus" aria-hidden="true" />}
+                  aria-label="Add ticket type"
+                  title="Add ticket type"
                   {...guard}
                   onClick={() => setDraftOpen(true)}
                 >
-                  Add ticket type
+                  Add
                 </Button>
               )}
             </ArchivedGuard>

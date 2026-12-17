@@ -234,7 +234,7 @@ export function VenueAutocomplete({
   };
 
   return (
-    <div className="venue-autocomplete">
+    <div className="venue-autocomplete at-flow at-flow--top">
       <div className={showFindButton ? "venue-autocomplete__row" : undefined}>
         <div className="venue-autocomplete__field" ref={fieldRef}>
           <Input
@@ -301,14 +301,14 @@ export function VenueAutocomplete({
         </span>
       )}
       {noMatch && (
-        <Notice variant="error" role="status" className="venue-autocomplete__notice">
+        <Notice variant="error" role="status">
           No match found on OpenStreetMap. Try a street address with city or country. On the
           Location tab you can also double-click the map to drop a pin and type the venue display
           name manually.
         </Notice>
       )}
       {searchError && (
-        <Notice variant="error" role="alert" className="venue-autocomplete__notice">
+        <Notice variant="error" role="alert">
           {searchError}
         </Notice>
       )}

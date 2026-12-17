@@ -18,7 +18,7 @@ Consumers import from compiled `dist/` (`"@admitto/foo": "*"`), not from `src/`.
 | [`import`](import/README.md) | CSV/XLSX attendee import (parse, validate, commit) |
 | [`location`](location/README.md) | Event venue types, validation, map deep links |
 | [`mail-delivery`](mail-delivery/README.md) | Ticket send pipeline, delivery rows, bounce ingest |
-| [`mail-templates`](mail-templates/README.md) | MJML/HTML compile and render for mail |
+| [`mail-templates`](mail-templates/README.md) | MJML compile and render for mail |
 | [`mailer`](mailer/README.md) | Transports: Graph, SMTP, Power Automate |
 | [`mailer-config`](mailer-config/README.md) | Which transport applies for org/event (env > event > org) |
 | [`shared`](shared/README.md) | Tiny dependency-free helpers |

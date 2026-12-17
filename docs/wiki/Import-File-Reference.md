@@ -10,11 +10,11 @@ Download the current CSV template from **Import attendees**. Headers are trimmed
 | `first_name` | Yes | Attendee's first name. |
 | `last_name` | Yes | Attendee's last name. |
 | `ticket_type` | No | Must match a configured ticket type label or key. The value is normalised to the configured key. |
-| `company` | No | Attendee company. |
-| `department` | No | Attendee department or team. |
+| `company` | No | Attendee company, up to 200 characters. |
+| `department` | No | Attendee department or team, up to 200 characters. |
 | `external_uuid` | No | Existing identifier supplied by an external ticket source. |
 | `qr_payload` | No | Existing QR value supplied by an external ticket source. Leave empty for Admitto-generated tickets. |
-| Custom field key | Depends on field | Use the `source_field` key from **Requirements**. Required custom fields must have a valid value. |
+| Custom field key | Depends on field | Use the `source_field` key of the field (the **column name in an import file**, shown at the bottom of its editor on the **Fields** tab of the **Registration** page, and in the **Required CSV columns** list). Required custom fields must have a valid value. A field that is shown only for a certain answer to another field is required only for rows with that answer, and a value in it for any other row is not saved. The **Required CSV columns** list on the import page says how to write each field, for example a date as `YYYY-MM-DD`. |
 
 ## File format and row numbers
 

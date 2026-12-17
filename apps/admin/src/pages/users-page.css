@@ -23,117 +23,9 @@
   }
 }
 
-/* KPI tile row — sizing copied 1:1 from EventOverviewPage's .overview-kpi / ReportsPage's
- * .reports-stat (staff.css / reports-page.css), which were themselves already tuned to match
- * each other. Reusing the exact same recipe here (76px tile height, 44px icon square, 26px
- * value) instead of inventing a third variant keeps all KPI tiles across the admin app reading
- * as one consistent system. */
+/* The KPI tiles are the shared StatTile (components/stat-tile.css); only the space under the row is this page's. */
 .users-page__stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
   margin-bottom: var(--space-4);
-}
-
-@media (max-width: 1024px) {
-  .users-page__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* Grid's default align-items: stretch sizes each .at-card to the row's tallest sibling, but
- * .at-card__body only ever takes its own content's height — same fix as .overview-kpi-card, which also
- * centres the tile in the body, so a tile that is taller than its siblings keeps the others' text in the middle. */
-.users-page__stat-card > .at-card__body {
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-
-/* At least 76px, never a hard height (same as .overview-kpi): "Via identity provider" and "Two-factor
- * coverage" do not fit one line in a quarter of the page, and "1 of 2 local accounts enrolled" under them
- * was cut off at the bottom; they wrap now and the tile, and the row with it, is as tall as they need. */
-.users-page__stat {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 76px;
-  overflow: hidden;
-}
-
-.users-page__stat-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  font-size: 20px;
-}
-
-.users-page__stat-icon--neutral { background: var(--at-gray-100); color: var(--text-secondary); }
-.users-page__stat-icon--info    { background: var(--status-info-tint); color: var(--status-info-fg); }
-.users-page__stat-icon--ok      { background: var(--status-ok-tint); color: var(--status-ok-fg); }
-.users-page__stat-icon--warn    { background: var(--status-warn-tint); color: var(--status-warn-fg); }
-
-.users-page__stat-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.users-page__stat-value {
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.users-page__stat-label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-secondary);
-  /* Wraps instead of an ellipsis that hides the word; overflow hidden + ellipsis stay only for a single word that does not fit. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.users-page__stat-sub {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  margin-top: 1px;
-}
-
-@media (max-width: 640px) {
-  .users-page__stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* The same room for the text as .overview-kpi's phone rule: less padding at the sides, a smaller icon and gap. */
-  .users-page__stat-card > .at-card__body {
-    padding-inline: 10px;
-  }
-
-  .users-page__stat {
-    gap: 8px;
-  }
-
-  .users-page__stat-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    font-size: 14px;
-  }
-
-  .users-page__stat-value {
-    font-size: 20px;
-  }
 }
 
 .users-page__toolbar {
@@ -299,27 +191,7 @@
   margin: 0 calc(-1 * var(--pad-card));
 }
 
-.users-page__cards {
-  display: none;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.users-page__card {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-4);
-  background: var(--surface-card);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.users-page__card-skeleton {
-  border-radius: var(--radius);
-}
-
-/* The placeholder of a list is a status region (an <output>, inline by default) around a table and cards. */
+/* The placeholder of a list is a status region (an <output>, inline by default) around a table. */
 .users-page__skeleton {
   display: block;
 }
@@ -327,58 +199,6 @@
 /* A KPI tile's placeholder lines sit 4px apart, like the text lines they stand in for. */
 .users-page__stat-skeleton-line {
   margin-top: 4px;
-}
-
-.users-page__card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-}
-
-/* The name and the badge with its icons wrap onto two lines when they do not fit side by side, with the badge and the icons at the right:
- * beside them a session's name had 100px on a phone and was broken into "e2e.ad" / "min@e" / "xample." / "com". The name asks for
- * 13rem, room for an address on one line next to its avatar. */
-.users-page__card-head > :first-child {
-  flex: 1 1 13rem;
-  min-width: 0;
-}
-
-.users-page__card-head > .sessions-card-head-end {
-  margin-left: auto;
-}
-
-.users-page__card-meta {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-  margin: 0;
-}
-
-.users-page__card-meta > div {
-  min-width: 0;
-}
-
-/* A cell that holds a time with its local time under it ("09:51 (Europe/Warsaw, UTC+2)", 28 characters) takes both columns of the card:
- * in one of two it had 135px on a phone, and the local time ran to three lines of one or two words. */
-.users-page__card-meta > .users-page__card-meta-wide {
-  grid-column: 1 / -1;
-}
-
-.users-page__card-meta dt {
-  margin: 0 0 var(--space-1);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-muted);
-}
-
-.users-page__card-meta dd {
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--text-primary);
 }
 
 .users-page__user-cell {
@@ -480,36 +300,6 @@
   font-size: var(--fs-sm);
 }
 
-@media (max-width: 768px) {
-  /* No flex-direction: column here (unlike an earlier version of this rule) - the base rule
-   * above already wraps (flex-wrap: wrap), so Search and Filters share one row whenever the
-   * viewport has room for both, matching Audit/Security logs' own toolbar (.audit-log-toolbar,
-   * staff.css), and only drop to separate lines once genuinely too narrow. Forcing column
-   * unconditionally made Filters drop below Search even on wider phones with room to spare. */
-  .users-page__table-wrap--desktop {
-    display: none;
-  }
-
-  .users-page__cards--mobile {
-    display: flex;
-  }
-
-  /* A card names its user whole, wrapped (the e-mail where it must break), never "e2e.admin@ex…": a table cell can
-   * truncate (it is wider and has its title tooltip), a card is read on a phone, where there is no hover and the name
-   * and the address are what tells two people apart. */
-  .users-page__card .users-page__user-name,
-  .users-page__card .users-page__user-email {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-}
-
-@media (min-width: 769px) {
-  .users-page__cards--mobile {
-    display: none;
-  }
-}
-
 .users-modal {
   position: fixed;
   inset: 0;
@@ -534,7 +324,6 @@
 .users-modal__panel {
   position: relative;
   background: var(--surface-card);
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: var(--space-5);
   width: min(520px, 100%);
@@ -714,16 +503,9 @@
 }
 
 @media (max-width: 640px) {
-  /* The country-code field's 10rem floor leaves too little room for the number field beside it
-     at this width - stack them full-width instead of squeezing both into one row. */
-  .users-modal__phone-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
+  /* The code and the number stay on one row: the code takes a narrower floor, and the number takes the rest. */
   .users-modal__phone-row .at-field:first-child {
-    flex: 1;
-    min-width: 0;
+    min-width: 7.5rem;
   }
 }
 
@@ -1001,4 +783,222 @@
   font-size: var(--text-card-title-size);
   font-weight: var(--text-card-title-weight);
   color: var(--text-primary);
+}
+
+/* The three lists of the Users page (staff users, role assignments, active sessions) are the shared boxed table (components/item-table.css) at every width,
+   with the widths of their own columns and a ladder of their own from 1024px. Below 1024px nothing folds: the table keeps all its columns, has the
+   minimum width of their sum and scrolls sideways (components/scroll-table.css). */
+.users-table__narrow-only {
+  display: none;
+}
+
+/* A cell of a fixed layout cannot grow to fit a long word: an address or an identifier with no break in it wraps instead of painting across the next cell. */
+.item-table.users-table .table td {
+  overflow-wrap: anywhere;
+}
+
+.users-page__flag {
+  display: inline-flex;
+}
+
+/* The name of a staff user and, on a screen with no room for the three columns, their marks (sign-in, two-factor, sessions) on one line:
+   the name gives way with an ellipsis, the marks do not. */
+.users-page__user-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.users-page__user-line > .users-page__user-name {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.users-page__flags {
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+}
+
+/* What the Granted column of a wide screen says again under the role: one line of the same time, cut with an ellipsis, the whole in its tooltip. */
+.users-page__folded {
+  margin-top: var(--space-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+
+/* Below 1024px the table keeps all its columns and scrolls: its minimum is the sum of the columns. A name and an address wrap there, because
+   scrolling cannot bring back what an ellipsis cut off. From 1024px the columns fold and the table fits its box. */
+@media (max-width: 1023px) {
+  .item-table.users-table--staff .table {
+    /* The other seven columns are 44.5rem; the User keeps 14rem. */
+    min-width: 58.5rem;
+  }
+
+  .item-table.users-table--roles .table {
+    min-width: 52rem;
+  }
+
+  .item-table.users-table--sessions .table {
+    min-width: 66rem;
+  }
+
+  .item-table :is(.users-page__user-name, .users-page__user-email) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+}
+
+/* Staff users: User takes what the others leave. From 1280px all eight columns (44.5rem, so the name keeps 14rem in a box of 936px); below it
+   the sign-in, the two-factor state and the sessions are three marks after the name, and five columns remain (23.5rem, so the name keeps
+   17rem in the 653px box of a 1024px screen). Texts of a cell wrap on two lines, so a column is as wide as its longest word and its icon. */
+.item-table.users-table--staff .table :is(th, td):first-child {
+  width: auto;
+}
+
+.item-table.users-table--staff .table :is(th, td):nth-child(2) {
+  width: 8rem;
+}
+
+.item-table.users-table--staff .table :is(th, td):nth-child(3) {
+  width: 7.5rem;
+}
+
+.item-table.users-table--staff .table :is(th, td):nth-child(4) {
+  width: 8.5rem;
+}
+
+.item-table.users-table--staff .table :is(th, td):nth-child(5) {
+  width: 6.5rem;
+}
+
+.item-table.users-table--staff .table :is(th, td):nth-child(6) {
+  width: 5rem;
+}
+
+.item-table.users-table--staff .table :is(th, td):nth-child(7) {
+  width: 5.5rem;
+}
+
+.item-table.users-table--staff .table :is(th, td):nth-child(8) {
+  width: 3.5rem;
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .item-table.users-table--staff .table :is(th, td).users-table__wide-only {
+    width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .item-table.users-table--staff .table th.users-table__wide-only {
+    font-size: 0;
+  }
+
+  .item-table.users-table--staff .table :is(th, td).users-table__wide-only > * {
+    display: none;
+  }
+
+  .item-table.users-table--staff .users-table__narrow-only {
+    display: inline-flex;
+  }
+}
+
+/* Role assignments: the scope, the user, the role, when it was granted, the revoke action. From 1180px all five; below it the time of the grant
+   is one line under the role, which then has the room for it. */
+.item-table.users-table--roles .table :is(th, td):first-child {
+  width: 13rem;
+}
+
+.item-table.users-table--roles .table :is(th, td):nth-child(2) {
+  width: auto;
+}
+
+.item-table.users-table--roles .table :is(th, td):nth-child(3) {
+  width: 9rem;
+}
+
+.item-table.users-table--roles .table :is(th, td):nth-child(4) {
+  width: 14rem;
+}
+
+.item-table.users-table--roles .table :is(th, td):nth-child(5) {
+  width: 4rem;
+}
+
+@media (min-width: 1024px) and (max-width: 1179px) {
+  .item-table.users-table--roles .table :is(th, td):nth-child(3) {
+    width: 12rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1179px) {
+  .item-table.users-table--roles .table :is(th, td).users-table__wide-only {
+    width: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .item-table.users-table--roles .table th.users-table__wide-only {
+    font-size: 0;
+  }
+
+  .item-table.users-table--roles .table :is(th, td).users-table__wide-only > * {
+    display: none;
+  }
+
+  .item-table.users-table--roles .users-table__narrow-only {
+    display: block;
+  }
+}
+
+/* Active sessions: Device, IP address and Sign-in go below 1181px and Sign-in alone below 1500px (the ladder of the sessions table in staff.css,
+   which the Account page's own table shares). In this box Device goes below 1280px too: seven columns need 744px and the name still needs
+   room, and a fixed layout cuts what does not fit. The Logged in cell has a line of UTC and the signer's local time under it. */
+.item-table.users-table--sessions .table :is(th, td):first-child {
+  width: auto;
+}
+
+.item-table.users-table--sessions .table :is(th, td):nth-child(2) {
+  width: 6rem;
+}
+
+.item-table.users-table--sessions .table :is(th, td):nth-child(3) {
+  width: 7rem;
+}
+
+.item-table.users-table--sessions .table :is(th, td):nth-child(4) {
+  width: 8.5rem;
+}
+
+.item-table.users-table--sessions .table :is(th, td):nth-child(5) {
+  width: 12rem;
+}
+
+.item-table.users-table--sessions .table :is(th, td):nth-child(6) {
+  width: 7.25rem;
+}
+
+.item-table.users-table--sessions .table :is(th, td):nth-child(7) {
+  width: 7rem;
+}
+
+.item-table.users-table--sessions .table :is(th, td):nth-child(8) {
+  width: 6rem;
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .item-table.users-table--sessions .table :is(th, td):nth-child(3) {
+    display: none;
+  }
 }

@@ -11,6 +11,7 @@ import {
   UnknownPlaceholdersError,
 } from "../src/index.js";
 import { resetDb } from "./resetDb.js";
+import { mjmlBody } from "./mjmlBody.js";
 
 const prisma = createTestPrismaClient();
 
@@ -144,8 +145,7 @@ describe("event-scoped vs organization-scoped template save", () => {
         { scopeType: "event", scopeId: "evt-ia" },
         {
           subject: "Thanks for registering",
-          body: '<p>Sponsored by <img src="{{sponsor_logo}}" alt="Sponsor" /></p>',
-          format: "html",
+          body: mjmlBody('<p>Sponsored by <img src="{{sponsor_logo}}" alt="Sponsor" /></p>'),
         },
         prisma,
       ),
@@ -158,8 +158,7 @@ describe("event-scoped vs organization-scoped template save", () => {
         { scopeType: "organization", scopeId: "org-ia" },
         {
           subject: "Thanks for registering",
-          body: '<p>Sponsored by <img src="{{sponsor_logo}}" alt="Sponsor" /></p>',
-          format: "html",
+          body: mjmlBody('<p>Sponsored by <img src="{{sponsor_logo}}" alt="Sponsor" /></p>'),
         },
         prisma,
       ),
@@ -172,8 +171,7 @@ describe("event-scoped vs organization-scoped template save", () => {
         { scopeType: "event", scopeId: "evt-ia", name: "reminder" },
         {
           subject: "Reminder",
-          body: '<p><img src="{{sponsor_logo}}" alt="Sponsor" /></p>',
-          format: "html",
+          body: mjmlBody('<p><img src="{{sponsor_logo}}" alt="Sponsor" /></p>'),
         },
         prisma,
       ),
@@ -187,8 +185,7 @@ describe("previewTemplate merges custom asset vars", () => {
       { scopeType: "event", scopeId: "evt-ia" },
       {
         subject: "Your ticket",
-        body: '<p>Hi {{first_name}} - <img src="{{sponsor_logo}}" alt="Sponsor" /></p>',
-        format: "html",
+        body: mjmlBody('<p>Hi {{first_name}} - <img src="{{sponsor_logo}}" alt="Sponsor" /></p>'),
       },
       prisma,
     );

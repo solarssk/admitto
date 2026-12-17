@@ -14,6 +14,7 @@ import { roleLabel } from "../auth/role-labels.js";
 import { fetchAdminUsers, fetchUserStats } from "../api/client.js";
 import type { UserListItemDto, UserStatsDto } from "../api/types.js";
 import { FiltersMenu } from "../components/FiltersMenu.js";
+import { StatTile } from "../components/StatTile.js";
 import { paginationHandlers, PaginationFooter } from "../components/PaginationFooter.js";
 import { ScrollFadeTabs } from "../components/ScrollFadeTabs.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
@@ -32,8 +33,10 @@ import {
 } from "./users/list-changes.js";
 import { RoleAssignmentsTab } from "./users/RoleAssignmentsTab.js";
 import { ActiveSessionsTab } from "./users/ActiveSessionsTab.js";
-import { StaffUserCard, StaffUserTableRow } from "./users/StaffUserListItem.js";
+import { StaffUserTableRow } from "./users/StaffUserListItem.js";
 import { UsersListSkeleton, UsersStatsSkeleton, type SkeletonColumn } from "./users/UsersListSkeleton.js";
+import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./users-page.css";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -41,17 +44,17 @@ const SEARCH_DEBOUNCE_MS = 300;
 // value here would silently request more than the server delivers, understating totalPages and
 // leaving the tail of the list unreachable.
 const PAGE_SIZE_OPTIONS = [25, 50] as const;
-// The placeholder of the staff list: five rows and three cards, each as tall as a real one (measured in Chrome: 61px
+// The placeholder of the staff list: five rows and three cards, each as tall as a real one (measured in Chrome: 64px
 // and 238px).
 const SKELETON_ROWS = 5;
 const NO_USERS: UserListItemDto[] = [];
 const STAFF_COLUMNS: ReadonlyArray<SkeletonColumn> = [
   { id: "user", label: "User" },
   { id: "roles", label: "Roles" },
-  { id: "sign-in", label: "Sign-in" },
-  { id: "two-factor", label: "Two-factor" },
+  { id: "sign-in", label: "Sign-in", className: "users-table__wide-only" },
+  { id: "two-factor", label: "Two-factor", className: "users-table__wide-only" },
   { id: "last-login", label: "Last login" },
-  { id: "sessions", label: "Sessions" },
+  { id: "sessions", label: "Sessions", className: "users-table__wide-only" },
   { id: "status", label: "Status" },
   { id: "actions", label: <span className="sr-only">Actions</span> },
 ];
@@ -211,59 +214,17 @@ export function UsersPage() {
       {superadmin && !stats && !gate.showContent && <UsersStatsSkeleton held={!gate.showIndicator} />}
 
       {superadmin && stats && (
-        <div className="users-page__stats">
-          <Card className="users-page__stat-card">
-            <div className="users-page__stat">
-              <div className="users-page__stat-icon users-page__stat-icon--neutral">
-                <i className="ti ti-users" aria-hidden="true" />
-              </div>
-              <div className="users-page__stat-body">
-                <span className="users-page__stat-value">{stats.total}</span>
-                <span className="users-page__stat-label">Staff users</span>
-                <span className="users-page__stat-sub">{stats.active} active</span>
-              </div>
-            </div>
-          </Card>
-          <Card className="users-page__stat-card">
-            <div className="users-page__stat">
-              <div className="users-page__stat-icon users-page__stat-icon--info">
-                <i className="ti ti-cloud-lock" aria-hidden="true" />
-              </div>
-              <div className="users-page__stat-body">
-                <span className="users-page__stat-value">{stats.sso}</span>
-                <span className="users-page__stat-label">Via identity provider</span>
-                <span className="users-page__stat-sub">of {stats.total} total</span>
-              </div>
-            </div>
-          </Card>
-          <Card className="users-page__stat-card">
-            <div className="users-page__stat">
-              <div
-                className={`users-page__stat-icon users-page__stat-icon--${mfaPct === 100 ? "ok" : "warn"}`}
-              >
-                <i className="ti ti-shield-check" aria-hidden="true" />
-              </div>
-              <div className="users-page__stat-body">
-                <span className="users-page__stat-value">{mfaPct}%</span>
-                <span className="users-page__stat-label">Two-factor coverage</span>
-                <span className="users-page__stat-sub">
-                  {passwordUserTotal === 0 ? "No local password accounts" : `${stats.mfa} of ${passwordUserTotal} local accounts enrolled`}
-                </span>
-              </div>
-            </div>
-          </Card>
-          <Card className="users-page__stat-card">
-            <div className="users-page__stat">
-              <div className="users-page__stat-icon users-page__stat-icon--ok">
-                <i className="ti ti-plug-connected" aria-hidden="true" />
-              </div>
-              <div className="users-page__stat-body">
-                <span className="users-page__stat-value">{stats.active_sessions}</span>
-                <span className="users-page__stat-label">Active sessions</span>
-                <span className="users-page__stat-sub">across {stats.active_sessions_users} users</span>
-              </div>
-            </div>
-          </Card>
+        <div className="users-page__stats stat-tiles">
+          <StatTile tone="neutral" icon={<i className="ti ti-users" aria-hidden="true" />} value={stats.total} label="Staff users" sub={`${stats.active} active`} />
+          <StatTile tone="info" icon={<i className="ti ti-cloud-lock" aria-hidden="true" />} value={stats.sso} label="Via identity provider" sub={`of ${stats.total} total`} />
+          <StatTile
+            tone={mfaPct === 100 ? "ok" : "warn"}
+            icon={<i className="ti ti-shield-check" aria-hidden="true" />}
+            value={`${mfaPct}%`}
+            label="Two-factor coverage"
+            sub={passwordUserTotal === 0 ? "No local password accounts" : `${stats.mfa} of ${passwordUserTotal} local accounts enrolled`}
+          />
+          <StatTile tone="ok" icon={<i className="ti ti-plug-connected" aria-hidden="true" />} value={stats.active_sessions} label="Active sessions" sub={`across ${stats.active_sessions_users} users`} />
         </div>
       )}
 
@@ -360,10 +321,9 @@ export function UsersPage() {
               held={!gate.showIndicator}
               slow={slow}
               columns={STAFF_COLUMNS}
+              tableClass="users-table--staff"
               rows={SKELETON_ROWS}
               rowHeight={40}
-              cards={3}
-              cardHeight={238}
             />
           )}
 
@@ -409,32 +369,28 @@ export function UsersPage() {
 
               {users.length > 0 && (
                 <>
-                  <div className="users-page__table-wrap users-page__table-wrap--desktop">
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>User</th>
-                          <th>Roles</th>
-                          <th>Sign-in</th>
-                          <th>Two-factor</th>
-                          <th>Last login</th>
-                          <th>Sessions</th>
-                          <th>Status</th>
-                          <th><span className="sr-only">Actions</span></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {users.map((user) => (
-                          <StaffUserTableRow key={user.id} user={user} onEdit={setEditUser} />
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div className="users-page__cards users-page__cards--mobile">
-                    {users.map((user) => (
-                      <StaffUserCard key={user.id} user={user} onEdit={setEditUser} />
-                    ))}
+                  <div className="item-table users-table users-table--staff">
+                    <div className="attendees-table-wrap scroll-table">
+                      <table className="table">
+                        <thead>
+                          <tr>
+                            <th>User</th>
+                            <th>Roles</th>
+                            <th className="users-table__wide-only">Sign-in</th>
+                            <th className="users-table__wide-only">Two-factor</th>
+                            <th>Last login</th>
+                            <th className="users-table__wide-only">Sessions</th>
+                            <th>Status</th>
+                            <th><span className="sr-only">Actions</span></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {users.map((user) => (
+                            <StaffUserTableRow key={user.id} user={user} onEdit={setEditUser} />
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
 
                   <PaginationFooter

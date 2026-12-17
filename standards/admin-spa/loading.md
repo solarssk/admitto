@@ -1,6 +1,6 @@
 # Admin SPA loading and busy states: the standard
 
-Read before adding or changing any wait, spinner, placeholder, busy button, Retry or failed-load state in `apps/admin`. Per-screen recipes: [settings-and-pages](loading-settings-and-pages.md), [lists-and-reports](loading-lists-and-reports.md), [flows-and-dialogs](loading-flows-and-dialogs.md).
+Read before adding or changing any wait, spinner, placeholder, busy button, Retry or failed-load state in `apps/admin`. Per-screen recipes: [settings-and-pages](loading-settings-and-pages.md), [lists-and-reports](loading-lists-and-reports.md), [flows-and-dialogs](loading-flows-and-dialogs.md), [registration](loading-registration.md).
 
 ---
 

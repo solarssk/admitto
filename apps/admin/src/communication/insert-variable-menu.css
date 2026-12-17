@@ -1,0 +1,77 @@
+.insert-variable {
+  position: relative;
+  flex: none;
+}
+
+.insert-variable__panel {
+  /* position, top, left and the transform come from useDropdownMenu's own `panelStyle` (position: fixed, placed by
+     Floating UI against the trigger, align: "end") - not CSS. The hook also caps the height to the room on the screen,
+     and it decides whether a cap is needed from the panel's own `scrollHeight`. So the panel itself scrolls (block
+     layout, content longer than the box): a flex column with a scrolling list inside would show a `scrollHeight` equal
+     to its box, and the hook would take the cap off and put it back in a loop. The search box and the footer stay in
+     view with `position: sticky` instead. No max-height of its own: the hook's cap is the one that counts, and a
+     second one here would put the panel where the taller of the two would have been. */
+  z-index: var(--z-dropdown);
+  width: 440px;
+  overflow-y: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+}
+
+/* On a phone the list is a smaller sheet: no wider than the screen less a margin, and no taller than 60% of it, so what it was
+   opened from stays in sight. */
+@media (max-width: 720px) {
+  .insert-variable__panel {
+    width: min(340px, calc(100vw - 32px));
+    max-height: min(60vh, 420px);
+  }
+}
+
+/* The padding is on the sticky parts, not on the panel: a sticky box sticks to the edge of the scroll area, so
+   padding on the panel would scroll away above it and let the list show through. */
+.insert-variable__search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  background: var(--surface-card);
+}
+
+.insert-variable__list {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+/* Nothing matches the search: the shared EmptyState, drawn closer in than on a page so that the panel stays short. */
+.insert-variable__list .at-empty-state {
+  padding: var(--space-4) var(--space-3);
+}
+
+.insert-variable__list .at-empty-state__icon {
+  margin-bottom: var(--space-2);
+  font-size: 1.75rem;
+}
+
+.insert-variable__list .at-empty-state__desc {
+  margin-bottom: 0;
+}
+
+/* The rows of chips carry their own gap below them; the last one needs none when nothing stands under it. */
+.insert-variable__list > .communication-ph-row:last-child {
+  margin-bottom: 0;
+}
+
+.insert-variable__foot {
+  position: sticky;
+  bottom: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface-card);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}

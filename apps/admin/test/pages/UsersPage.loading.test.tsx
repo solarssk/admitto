@@ -219,7 +219,7 @@ describe("UsersPage first load", () => {
     await advanceTimers(0);
 
     const tiles = document.querySelector(".users-page__stats");
-    expect(tiles?.querySelectorAll(".users-page__stat-card")).toHaveLength(4);
+    expect(tiles?.querySelectorAll(".stat-tile-card")).toHaveLength(4);
     expect(tiles?.className).toContain(HOLD);
     expect(screen.queryByText("Via identity provider")).toBeNull();
     expect(screen.getByRole("tab", { name: /^Staff users/ }).textContent).toBe("Staff users");

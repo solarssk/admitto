@@ -1,6 +1,6 @@
 # CI, tests and tooling gotchas
 
-Read when a change touches CI workflows, SonarCloud, ESLint, Vitest, workspace packages or `process.env` reads.
+Read when a change touches CI workflows, SonarCloud, ESLint, Vitest, workspace packages, `process.env` reads or the names in test data.
 
 ---
 
@@ -10,6 +10,8 @@ Read when a change touches CI workflows, SonarCloud, ESLint, Vitest, workspace p
 - The comments in `sonar-project.properties` document its gotchas directly above each property: `sonar.tests`, `sonar.exclusions`, wildcards unsupported, source/test path overlap fails the whole scan, `*.config.ts`/backfill-script coverage exclusions. Read those before editing it, not this file.
 - Why Automatic Analysis could not stay, and the migration: [docs/dev/sonarcloud-ci-coverage-migration.md](../docs/dev/sonarcloud-ci-coverage-migration.md). It cannot ingest coverage at all. That is a removed product capability, not a config gap.
 
+
+**The migration scan compares a pull request with its own base branch** (`MIGRATION_DIFF_BASE` in the `migration-safety` job of `ci.yml`), so a PR into a release branch checks only the migrations it adds. The release's PR into `main` has base `main`, scans all of them, and needs the label `migration-destructive-approved` for a drop.
 **No production installs of unreleased feature work.** Admitto has no customer or staging deploy of WIP branches or unreleased milestone features until a tagged stable release ships.
 
 - Do **not** invent "legacy cleanup", migration backfills, or compatibility shims for code that only ever existed on a PR branch.
@@ -42,10 +44,21 @@ Read when a change touches CI workflows, SonarCloud, ESLint, Vitest, workspace p
 
 **Renaming a Vitest project (`test.name`):** grep `package.json` scripts and CI workflows for `--project <old-name>` first. The filter is an anchored exact match, so a stale reference fails at startup ("No projects matched the filter").
 
+**Names in tests, seeds and examples are invented.** A fixture that names a real company, venue, event or person can start a legal dispute, and a real attendee list is personal data.
+
+- Take names from `@admitto/shared/synthetic-data`: companies, departments, people, venues and events, each keyed by a shape (one letter, 100 and 200 characters, quotes, a leading `=`, other scripts). `it.each(Object.entries(...))` puts the shape in the test title. Add a shape to the catalog rather than a one-off name.
+- Microsoft's own fictional sample names (Contoso, Fabrikam, Northwind) are fine too.
+- Anything you invent yourself needs a web search first. A name that looks invented can be a real brand or event.
+- Email addresses and URLs use `example.com`, `example.org`, `example.net` or a subdomain of them. A service the code really calls (a sign-in provider, map tiles, a webhook) is listed with its reason in `SERVICE_HOSTS` of `packages/shared/test/fixtureAddresses.test.ts`, which fails on any other real-looking host in a test, end-to-end or seed file.
+- A street, a postcode and a phone number are invented too. A real address stays recognisable after the name beside it is replaced, so replace both.
+- Never copy a company, name or address from a real event, customer or acquaintance into a fixture, a comment, a screenshot or a pull request.
+
 **Integration tests sharing a package's `*_test` database run one file at a time.** Their configs set `fileParallelism: false`.
 
 - Cross-file failures there are leftover-state pollution, not concurrency races.
 - Fix them with cleanup in the polluting file, not with `sequence.concurrent`. That option only affects tests within one file.
+
+**After a `findBy*` that waits for a form to load, `await act(async () => {})` before typing into a date or time picker.** The picker mounts when a mocked fetch answers, outside `act()`, and on a busy runner the test resumes before its effects have run: the first `fireEvent.change` then runs them, and the picker's own effect writes its old text over what was typed. The field stays empty and the test fails ten seconds later for no bug. A picker mounted by `render` or by a click is flushed by `act` already. Proof: `openWith` in `apps/admin/test/attendees/AddAttendeeModal.test.tsx`.
 
 **`eslint-disable-next-line` only covers the literal next line.** When the reason needs 2-3 lines of prose, put the plain `//` explanation lines first and the `eslint-disable-next-line` comment last, directly above the code it suppresses.
 
@@ -76,8 +89,9 @@ Confirmed on two files sharing a near-identical 5-line explanation:
 
 Keep any such comment as short as possible. Re-check the SonarCloud PR analysis after pushing: a comment is not free because it is not executable code.
 
-**The dependency audit is `scripts/audit-gate.sh`, not a bare `npm audit`.** It fails on every high or critical advisory except the one id in `ACCEPTED_ADVISORY` in the `lint-and-typecheck` step of `ci.yml` (today GHSA-fc5q-39xc-vjpf, picomatch, dev tooling only, no patched release).
+**The dependency audit is `scripts/audit-gate.sh`, not a bare `npm audit`.** It fails on every high or critical advisory. Today there is no exception.
 
-- Accept an advisory only when it has no fix and does not reach `npm ls --omit=dev`. Put the reason and date in the comment above the variable.
-- Remove the variable when a fix exists. The script prints a `::notice::` once the advisory leaves the report.
-- Run it locally with `ACCEPTED_ADVISORY=<id> bash scripts/audit-gate.sh`. Its test is `scripts/audit-gate.test.mjs`.
+- Fix an advisory with a patched release or a root `overrides` entry.
+- Only when no fix exists and the package does not reach `npm ls --omit=dev` may a step set `ACCEPTED_ADVISORY=<id>` (the script supports one id). Put the reason and date in a comment above it.
+- Remove it as soon as a fix exists. The script prints a `::notice::` once the advisory leaves the report.
+- Run it locally with `bash scripts/audit-gate.sh`. Its test is `scripts/audit-gate.test.mjs`.

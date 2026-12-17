@@ -200,7 +200,6 @@ describe("listDeliveries", () => {
         label: "VIP invite (list)",
         subject_template: "Subject",
         body_template: "<p>Body</p>",
-        template_format: "html",
         compiled_html_template: "<p>Body</p>",
       },
     });

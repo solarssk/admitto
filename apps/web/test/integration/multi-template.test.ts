@@ -10,6 +10,7 @@ import { encryptTotpSecret, generateTotpSecret } from "@admitto/auth/testing";
 import { DEFAULT_BODY_MJML, DEFAULT_SUBJECT_TEMPLATE } from "@admitto/mail-templates";
 import type { ExportPayload } from "@admitto/mailer";
 import { setMailSettings } from "@admitto/mailer-config";
+import { mjmlBody } from "../helpers/mjml-body.js";
 import { createApp } from "../../src/app.js";
 import { createRateLimitStore, type InMemoryRateLimitStore } from "../../src/rate-limit/index.js";
 
@@ -34,7 +35,6 @@ const exported: ExportPayload[] = [];
 const validTemplate = {
   subject_template: DEFAULT_SUBJECT_TEMPLATE,
   body_template: DEFAULT_BODY_MJML,
-  template_format: "mjml" as const,
 };
 
 async function seed(client: PrismaClient) {
@@ -141,7 +141,7 @@ async function postNamedTemplate(
       "Content-Type": "application/json",
       ...sameOrigin,
     },
-    body: JSON.stringify({ label, template_format: "mjml" }),
+    body: JSON.stringify({ label }),
   });
   expect(res.status).toBe(201);
   return (await res.json()) as { id: string; name: string; label: string };
@@ -263,7 +263,7 @@ describe("multi-template API", () => {
         "Content-Type": "application/json",
         ...sameOrigin,
       },
-      body: JSON.stringify({ label: "Reminder", template_format: "mjml" }),
+      body: JSON.stringify({ label: "Reminder" }),
     });
     expect(res.status).toBe(201);
     const body = (await res.json()) as { id: string; name: string; label: string };
@@ -281,7 +281,7 @@ describe("multi-template API", () => {
         "Content-Type": "application/json",
         ...sameOrigin,
       },
-      body: JSON.stringify({ label: "Ticket", template_format: "mjml" }),
+      body: JSON.stringify({ label: "Ticket" }),
     });
     expect(res.status).toBe(201);
     const body = (await res.json()) as { name: string };
@@ -301,8 +301,7 @@ describe("multi-template API", () => {
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
       body: JSON.stringify({
         subject_template: "Hi {{first_name}}",
-        body_template: "<p>Hi {{first_name}}</p>",
-        template_format: "html",
+        body_template: mjmlBody("<p>Hi {{first_name}}</p>"),
       }),
     });
     expect(res.status).toBe(400);
@@ -322,9 +321,8 @@ describe("multi-template API", () => {
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
       body: JSON.stringify({
         label: "Wallet reminder",
-        template_format: "html",
         subject_template: "Add your ticket to Wallet",
-        body_template: "<p>Hi {{first_name}}, add your ticket to Wallet.</p>",
+        body_template: mjmlBody("<p>Hi {{first_name}}, add your ticket to Wallet.</p>"),
       }),
     });
     expect(res.status).toBe(201);
@@ -339,8 +337,7 @@ describe("multi-template API", () => {
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
       body: JSON.stringify({
         subject_template: "Add your ticket to Wallet",
-        body_template: "<p>Hi {{first_name}}, add your ticket to Wallet.</p>",
-        template_format: "html",
+        body_template: mjmlBody("<p>Hi {{first_name}}, add your ticket to Wallet.</p>"),
       }),
     });
     expect(res.status).toBe(200);
@@ -358,8 +355,7 @@ describe("multi-template API", () => {
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
       body: JSON.stringify({
         subject_template: "Hi {{first_name}}",
-        body_template: "<p>Hi {{first_name}}</p>",
-        template_format: "html",
+        body_template: mjmlBody("<p>Hi {{first_name}}</p>"),
       }),
     });
     expect(res.status).toBe(400);
@@ -379,8 +375,7 @@ describe("multi-template API", () => {
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
       body: JSON.stringify({
         subject_template: "Add your ticket to Wallet",
-        body_template: "<p>Hi {{first_name}}, add your ticket to Wallet.</p>",
-        template_format: "html",
+        body_template: mjmlBody("<p>Hi {{first_name}}, add your ticket to Wallet.</p>"),
       }),
     });
     expect(res.status).toBe(200);
@@ -401,8 +396,7 @@ describe("multi-template API", () => {
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
       body: JSON.stringify({
         subject_template: "Hi {{first_name}}",
-        body_template: "<p>Hi {{first_name}}</p>",
-        template_format: "html",
+        body_template: mjmlBody("<p>Hi {{first_name}}</p>"),
       }),
     });
     expect(res.status).toBe(400);
@@ -421,9 +415,8 @@ describe("multi-template API", () => {
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
       body: JSON.stringify({
         label: "Announcement",
-        template_format: "html",
         subject_template: "Update on {{event_name}}",
-        body_template: "<p>Hi {{first_name}}</p><!-- {{event_name}} -->",
+        body_template: mjmlBody("<p>Hi {{first_name}}</p><!-- {{event_name}} -->"),
       }),
     });
     expect(res.status).toBe(400);
@@ -438,9 +431,8 @@ describe("multi-template API", () => {
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
       body: JSON.stringify({
         label: "Announcement 2",
-        template_format: "html",
         subject_template: "Update on {{event_name}}",
-        body_template: "<p>Hi {{first_name}}</p><a href={{ticket_url}}>Ticket</a>",
+        body_template: mjmlBody("<p>Hi {{first_name}}</p><a href={{ticket_url}}>Ticket</a>"),
       }),
     });
     expect(res.status).toBe(400);
@@ -453,7 +445,7 @@ describe("multi-template API", () => {
     const res = await app.request(`/api/admin/events/${EVENT_A}/templates/no-such-template`, {
       method: "PUT",
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
-      body: JSON.stringify({ subject_template: "Hi", body_template: "<p>Hi</p>", template_format: "html" }),
+      body: JSON.stringify({ subject_template: "Hi", body_template: mjmlBody("<p>Hi</p>") }),
     });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "not_found" });
@@ -476,8 +468,7 @@ describe("multi-template API", () => {
       headers: { Cookie: adminCookie, "Content-Type": "application/json", ...sameOrigin },
       body: JSON.stringify({
         subject_template: "Wallet reminder",
-        body_template: "<p>Hi {{first_name}}</p>",
-        template_format: "html",
+        body_template: mjmlBody("<p>Hi {{first_name}}</p>"),
       }),
     });
     expect(firstSave.status).toBe(200);
@@ -492,7 +483,7 @@ describe("multi-template API", () => {
     const row = await prisma.mailTemplate.findUniqueOrThrow({ where: { id: reminder.id } });
     expect(row.label).toBe("Reminder (renamed)");
     expect(row.subject_template).toBe("Wallet reminder");
-    expect(row.body_template).toBe("<p>Hi {{first_name}}</p>");
+    expect(row.body_template).toBe(mjmlBody("<p>Hi {{first_name}}</p>"));
   });
 
   it("DELETE blocks ticket template", async () => {
@@ -534,7 +525,7 @@ describe("multi-template API", () => {
         "Content-Type": "application/json",
         ...sameOrigin,
       },
-      body: JSON.stringify({ label: "Reminder", template_format: "mjml" }),
+      body: JSON.stringify({ label: "Reminder" }),
     });
     expect(createRes.status).toBe(201);
     const reminder = (await createRes.json()) as { id: string };
@@ -586,7 +577,7 @@ describe("multi-template API", () => {
         "Content-Type": "application/json",
         ...sameOrigin,
       },
-      body: JSON.stringify({ label: "Promo blast", template_format: "mjml" }),
+      body: JSON.stringify({ label: "Promo blast" }),
     });
     expect(createRes.status).toBe(201);
     const custom = (await createRes.json()) as { id: string; name: string };
@@ -1397,8 +1388,9 @@ describe("multi-template API", () => {
   it("POST /templates/:id/test-send sends using the selected template", async () => {
     await putTicketTemplate(app);
     const TEST_SUBJECT = "BY-ID-CUSTOM-SUBJECT-7f3a";
-    const TEST_BODY =
-      '<p>BY-ID-CUSTOM-BODY-MARKER-7f3a</p><p><a href="{{ticket_url}}">View ticket</a></p><img src="{{qr_image_url}}" alt="QR" />';
+    const TEST_BODY = mjmlBody(
+      '<p>BY-ID-CUSTOM-BODY-MARKER-7f3a</p><p><a href="{{ticket_url}}">View ticket</a></p><img src="{{qr_image_url}}" alt="QR" />',
+    );
 
     const createRes = await app.request(`/api/admin/events/${EVENT_A}/templates`, {
       method: "POST",
@@ -1407,7 +1399,7 @@ describe("multi-template API", () => {
         "Content-Type": "application/json",
         ...sameOrigin,
       },
-      body: JSON.stringify({ label: "Test send by id", template_format: "html" }),
+      body: JSON.stringify({ label: "Test send by id" }),
     });
     expect(createRes.status).toBe(201);
     const { id: templateId, name: templateName } = (await createRes.json()) as {
@@ -1427,7 +1419,6 @@ describe("multi-template API", () => {
         body: JSON.stringify({
           subject_template: TEST_SUBJECT,
           body_template: TEST_BODY,
-          template_format: "html",
         }),
       },
     );
@@ -1778,7 +1769,6 @@ describe("multi-template API", () => {
       body: JSON.stringify({
         subject_template: "Updated {{event_name}}",
         body_template: DEFAULT_BODY_MJML,
-        template_format: "mjml",
       }),
     });
     expect(res.status).toBe(200);

@@ -14,7 +14,6 @@ describe("updateEventTemplateMetadata", () => {
       label: "Final reminder",
       icon: "bell",
       description: "Sent 1h before doors open.",
-      template_format: "mjml",
       updated_at: "2026-01-03T00:00:00.000Z",
     };
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => body });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SYNTHETIC_COMPANIES, SYNTHETIC_DEPARTMENTS, SYNTHETIC_PEOPLE } from "@admitto/shared/synthetic-data";
 import { csvRecords } from "../src/csv-records.js";
 import { parseAttendees } from "../src/parser.js";
 
@@ -30,7 +31,7 @@ describe("parseAttendees — basic valid rows", () => {
   });
 
   it("rejects a row missing last_name even when first_name is present", () => {
-    const result = parseAttendees(`${VALID_HEADER}\nCher,,cher@example.com`);
+    const result = parseAttendees(`${VALID_HEADER}\nRavindra,,ravindra@example.com`);
     expect(result.validRows).toHaveLength(0);
     expect(result.invalidRows[0]).toMatchObject({ reason: "Both first_name and last_name are required" });
   });
@@ -314,6 +315,107 @@ describe("parseAttendees — edge cases", () => {
   });
 });
 
+
+describe("parseAttendees, whatever the shape of the names in it", () => {
+  /** A cell the way a spreadsheet program writes one that may hold commas or quotes. */
+  const csvCell = (value: string): string => `"${value.replaceAll('"', '""')}"`;
+
+  /** Parses a one-row file; every value goes through the parser inside quotes, as exported files have them. */
+  function parseOneGuest(fields: { first: string; last: string; company?: string; department?: string }) {
+    const line = [fields.first, fields.last, "guest@example.com", fields.company ?? "", fields.department ?? ""];
+    return parseAttendees(["first_name,last_name,email,company,department", line.map(csvCell).join(",")].join("\n"));
+  }
+
+  const guestWithTwoNames = Object.entries(SYNTHETIC_PEOPLE).filter(([, person]) => person.last !== "");
+
+  it.each(Object.entries(SYNTHETIC_COMPANIES))("keeps a company of this shape whole (%s)", (_shape, company) => {
+    const result = parseOneGuest({ first: "Marta", last: "Halvorsen", company });
+    expect(result.invalidRows).toEqual([]);
+    expect(result.validRows[0]?.company).toBe(company);
+  });
+
+  it.each(Object.entries(SYNTHETIC_DEPARTMENTS))("keeps a department of this shape whole (%s)", (_shape, department) => {
+    const result = parseOneGuest({ first: "Marta", last: "Halvorsen", department });
+    expect(result.invalidRows).toEqual([]);
+    expect(result.validRows[0]?.department).toBe(department);
+  });
+
+  it.each(guestWithTwoNames)("keeps the first and the last name of a guest of this shape whole (%s)", (_shape, person) => {
+    const result = parseOneGuest({ first: person.first, last: person.last });
+    expect(result.invalidRows).toEqual([]);
+    expect(result.validRows[0]).toMatchObject({ first_name: person.first, last_name: person.last });
+  });
+
+  it("refuses a guest who has one name only, because both names are required", () => {
+    const result = parseOneGuest({ first: SYNTHETIC_PEOPLE.mononym.first, last: SYNTHETIC_PEOPLE.mononym.last });
+    expect(result.validRows).toEqual([]);
+    expect(result.invalidRows[0]?.reason).toBe("Both first_name and last_name are required");
+  });
+
+  // The admin API takes at most 200 characters for a company and for a department; a value the import stored
+  // above that could not be edited again. The catalog has a company of exactly 200 characters, one more is derived.
+  describe("a company or a department over the 200 characters the admin API takes", () => {
+    const atTheLimit = SYNTHETIC_COMPANIES.max200;
+    const overTheLimit = `${SYNTHETIC_COMPANIES.max200}x`;
+    const { first, last } = SYNTHETIC_PEOPLE.typical;
+
+    it("keeps a company and a department of exactly 200 characters", () => {
+      const result = parseOneGuest({ first, last, company: atTheLimit, department: atTheLimit });
+      expect(result.invalidRows).toEqual([]);
+      expect(result.validRows[0]).toMatchObject({ company: atTheLimit, department: atTheLimit });
+    });
+
+    it("refuses a company of 201 characters and says why without repeating it", () => {
+      const result = parseOneGuest({ first, last, company: overTheLimit });
+      expect(result.validRows).toEqual([]);
+      expect(result.invalidRows).toEqual([
+        expect.objectContaining({ rowIndex: 1, reason: "Company is longer than 200 characters" }),
+      ]);
+    });
+
+    it("refuses a department of 201 characters", () => {
+      const result = parseOneGuest({ first, last, department: overTheLimit });
+      expect(result.validRows).toEqual([]);
+      expect(result.invalidRows).toEqual([
+        expect.objectContaining({ rowIndex: 1, reason: "Department is longer than 200 characters" }),
+      ]);
+    });
+
+    it("names the company when the company and the department are both too long", () => {
+      const result = parseOneGuest({ first, last, company: overTheLimit, department: overTheLimit });
+      expect(result.invalidRows).toHaveLength(1);
+      expect(result.invalidRows[0]?.reason).toBe("Company is longer than 200 characters");
+    });
+
+    it("does not count the spaces around a value", () => {
+      const result = parseOneGuest({ first, last, company: ` ${atTheLimit} `, department: `  ${atTheLimit}  ` });
+      expect(result.invalidRows).toEqual([]);
+      expect(result.validRows[0]).toMatchObject({ company: atTheLimit, department: atTheLimit });
+    });
+
+    it("counts a character the way the admin API does, so an emoji is one character and not two", () => {
+      const rocket = "\u{1F680}";
+      expect(parseOneGuest({ first, last, company: rocket.repeat(200) }).invalidRows).toEqual([]);
+      expect(parseOneGuest({ first, last, company: rocket.repeat(201) }).invalidRows[0]?.reason).toBe(
+        "Company is longer than 200 characters",
+      );
+    });
+
+    it("refuses only the row that is too long and keeps the rows around it", () => {
+      const row = (email: string, company: string) =>
+        [first, last, email, company, ""].map(csvCell).join(",");
+      const csv = [
+        "first_name,last_name,email,company,department",
+        row("one@example.com", SYNTHETIC_COMPANIES.twoWords),
+        row("two@example.com", overTheLimit),
+        row("three@example.com", SYNTHETIC_COMPANIES.oneWord),
+      ].join("\n");
+      const result = parseAttendees(csv);
+      expect(result.validRows.map((guest) => guest.email)).toEqual(["one@example.com", "three@example.com"]);
+      expect(result.invalidRows.map((invalid) => invalid.rowIndex)).toEqual([2]);
+    });
+  });
+});
 
 describe("logical multiline CSV records", () => {
   it.each(["\n", "\r\n"])("preserves quoted %j with commas and escaped quotes", (newline) => {

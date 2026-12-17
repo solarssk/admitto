@@ -13,7 +13,7 @@ describe("sse-channel", () => {
     publish("evt-1", {
       type: "checkin",
       attendeeId: "att-1",
-      attendeeName: "Ada Lovelace",
+      attendeeName: "Ada Halvorsen",
       ticketType: "VIP",
       admittedAt: "2026-07-01T12:00:00.000Z",
       operatorId: "user-1",

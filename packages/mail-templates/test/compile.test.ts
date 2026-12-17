@@ -16,21 +16,25 @@ describe("compileTemplate", () => {
   it("compiles valid MJML to HTML containing placeholders", async () => {
     const html = await compileTemplate(
       `<mjml><mj-body><mj-section><mj-column><mj-text>Hi {{first_name}}</mj-text></mj-column></mj-section></mj-body></mjml>`,
-      "mjml",
     );
     expect(html).toContain("{{first_name}}");
     expect(html.toLowerCase()).toContain("<table");
   });
 
   it("throws MjmlCompileError on invalid MJML", async () => {
-    await expect(compileTemplate("<mjml><mj-invalid /></mjml>", "mjml")).rejects.toThrow(
-      MjmlCompileError,
-    );
+    await expect(compileTemplate("<mjml><mj-invalid /></mjml>")).rejects.toThrow(MjmlCompileError);
   });
 
-  it("passes HTML through unchanged", async () => {
-    const html = '<p>Hello {{first_name}}</p>';
-    expect(await compileTemplate(html, "html")).toBe(html);
+  it("compiles an old HTML body wrapped in mj-raw, the way the format migration leaves it", async () => {
+    const body = '<!DOCTYPE html><html><body><p>Hi {{first_name}} <a href="{{ticket_url}}">ticket</a></p></body></html>';
+    const html = await compileTemplate(
+      `<mjml><mj-body><mj-section><mj-column><mj-raw>${body}</mj-raw></mj-column></mj-section></mj-body></mjml>`,
+    );
+    expect(html).toContain(body);
+  });
+
+  it("refuses a body that is plain HTML, not MJML", async () => {
+    await expect(compileTemplate("<p>Hello {{first_name}}</p>")).rejects.toThrow(MjmlCompileError);
   });
 
   it("keeps mj-button href placeholders outside HTML comments after MJML compile", async () => {
@@ -38,7 +42,6 @@ describe("compileTemplate", () => {
       `<mjml><mj-body><mj-section><mj-column>
         <mj-button href="{{ticket_url}}">View your ticket</mj-button>
       </mj-column></mj-section></mj-body></mjml>`,
-      "mjml",
     );
     expect(html).toContain('href="{{ticket_url}}"');
     expect(findPlaceholdersInHtmlComments(html)).toEqual([]);
@@ -60,7 +63,7 @@ describe("compileTemplate", () => {
 });
 
 describe("validateTemplate", () => {
-  it("returns unknown placeholders for mjml and html alike", () => {
+  it("returns the unknown placeholders of the subject and the body", () => {
     const unknown = validateTemplate({
       subject: "{{bad_one}}",
       body: "<mj-text>{{bad_two}}</mj-text>",

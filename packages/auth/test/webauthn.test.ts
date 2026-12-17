@@ -268,7 +268,7 @@ describe("WebAuthn registration", () => {
         id: userId,
         email: "wa-display-name@example.com",
         password_hash: await hashPassword(PASSWORD),
-        display_name: "Ada Lovelace",
+        display_name: "Ada Halvorsen",
       },
     });
     await prisma.roleAssignment.create({
@@ -276,7 +276,7 @@ describe("WebAuthn registration", () => {
     });
 
     const begin = await beginWebauthnRegistration(prisma, userId, "platform", RP);
-    expect(begin?.options.user.displayName).toBe("Ada Lovelace");
+    expect(begin?.options.user.displayName).toBe("Ada Halvorsen");
   });
 
   it("returns null starting a registration for an unknown user", async () => {

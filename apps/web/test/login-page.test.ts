@@ -4,26 +4,26 @@ import { renderLoginForm, renderOperatorLanding } from "../src/login-page.js";
 describe("login page rendering", () => {
   it("omits the SSO next query when there is no target path", () => {
     const html = renderLoginForm("test-nonce", undefined, undefined, [
-      { id: "contoso", button_label: "Contoso SSO" },
+      { id: "cavelmoor", button_label: "Cavelmoor SSO" },
     ]);
 
-    expect(html).toContain('href="/api/auth/oidc/contoso/start"');
+    expect(html).toContain('href="/api/auth/oidc/cavelmoor/start"');
     expect(html).not.toContain("/start?next=");
   });
 
   it("renders an SSO target with an encoded next path", () => {
     const html = renderLoginForm("test-nonce", undefined, "/operator?tab=checkin", [
-      { id: "contoso", button_label: "Contoso SSO" },
+      { id: "cavelmoor", button_label: "Cavelmoor SSO" },
     ]);
 
     expect(html).toContain(
-      'href="/api/auth/oidc/contoso/start?next=%2Foperator%3Ftab%3Dcheckin"',
+      'href="/api/auth/oidc/cavelmoor/start?next=%2Foperator%3Ftab%3Dcheckin"',
     );
   });
 
   it("includes a hidden timezone field and capture script for local login and SSO", () => {
     const html = renderLoginForm("test-nonce", undefined, undefined, [
-      { id: "contoso", button_label: "Contoso SSO" },
+      { id: "cavelmoor", button_label: "Cavelmoor SSO" },
     ]);
 
     expect(html).toContain('name="timezone"');
@@ -39,7 +39,7 @@ describe("login page rendering", () => {
 
   it("renders a hidden passkey sign-in button, alongside SSO in the same list, when enabled", () => {
     const html = renderLoginForm("test-nonce", undefined, undefined, [
-      { id: "contoso", button_label: "Contoso SSO" },
+      { id: "cavelmoor", button_label: "Cavelmoor SSO" },
     ], true);
 
     expect(html).toContain('id="passkey-login-btn" hidden');

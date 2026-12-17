@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { undo } from "@codemirror/commands";
+import { openSearchPanel } from "@codemirror/search";
+import { act } from "@testing-library/react";
 import { CommunicationPage } from "../../src/pages/CommunicationPage.js";
 import { renderWithToast } from "../test-utils.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
 import { bodyValue, focusBodyAtEnd, getBodyView, setBodyCursor } from "./codeMirrorTestUtils.js";
+import { openVariableMenu, queryVariableChip, variableChip } from "./insertVariableMenu.js";
 
 const { fetchEventTemplates, fetchEventTemplate, fetchEventOverview } = communicationApiMocks;
 
@@ -39,7 +42,6 @@ const legacyTemplate = {
   image_placeholders: ["logo_url"],
   subject_template: "Hello",
   body_template: "<p>Hi</p>",
-  template_format: "mjml" as const,
   logo_url: "",
   header_image_url: "",
 };
@@ -84,12 +86,12 @@ function focusAtEnd(el: HTMLInputElement) {
 /** Renders the page and returns the body editor's `EditorView` once it's mounted - the "arrange"
  * every chip-insertion test below starts from, before diverging into its own cursor
  * position/click scenario. */
-async function renderAndGetBodyField(labelText: "MJML body" | "HTML body" = "MJML body") {
+async function renderAndGetBodyField() {
   renderPage();
   await waitFor(() => {
-    expect(screen.getByLabelText(labelText)).toBeTruthy();
+    expect(screen.getByLabelText("MJML body")).toBeTruthy();
   });
-  return getBodyView(labelText);
+  return getBodyView();
 }
 
 /** Renders with `templateOverrides` applied on top of `legacyTemplate`, focuses the end of the
@@ -100,7 +102,7 @@ async function insertPlaceholderChip(templateOverrides: Record<string, unknown>,
   fetchEventTemplate.mockResolvedValue({ ...legacyTemplate, ...templateOverrides });
   const view = await renderAndGetBodyField();
   focusBodyAtEnd(view);
-  fireEvent.click(screen.getByRole("button", { name: chipName }));
+  fireEvent.click(variableChip(chipName));
   return view;
 }
 
@@ -134,12 +136,10 @@ describe("CommunicationPage placeholder chip insertion", () => {
     const view = await renderAndGetBodyField();
     focusBodyAtEnd(view);
 
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
-    // Fire 3 clicks back-to-back, with no `await`/act flush in between — the fastest possible
-    // repeated click a test can express, standing in for "faster than a browser can repaint".
-    fireEvent.click(chip);
-    fireEvent.click(chip);
-    fireEvent.click(chip);
+    // Fire 3 insertions back-to-back, with no `await`/act flush in between — the fastest possible
+    // repeated use a test can express, standing in for "faster than a browser can repaint". The
+    // menu closes after each insertion, so every click opens it again first.
+    for (let i = 0; i < 3; i += 1) fireEvent.click(variableChip("{{logo_url}}"));
 
     const oneImage = '<mj-image src="{{logo_url}}" alt="Logo" width="200px" />';
     expect(bodyValue(view)).toBe(`<p>Hi</p>${oneImage}${oneImage}${oneImage}`);
@@ -149,11 +149,23 @@ describe("CommunicationPage placeholder chip insertion", () => {
     const view = await renderAndGetBodyField();
     focusBodyAtEnd(view);
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
-    fireEvent.click(chip);
-    fireEvent.click(chip);
+    for (let i = 0; i < 2; i += 1) fireEvent.click(variableChip("{{first_name}}"));
 
     expect(bodyValue(view)).toBe("<p>Hi</p>{{first_name}}{{first_name}}");
+  });
+
+  it("keeps the search panel (Ctrl+F) of the MJML body open when the page renders again", async () => {
+    const view = await renderAndGetBodyField();
+    act(() => void openSearchPanel(view));
+    expect(document.querySelector(".cm-search")).not.toBeNull();
+
+    // The page renders again with the same template (a preview that finished, a change of the subject): the editor must keep its search.
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Hello again" } });
+    await waitFor(() => {
+      expect((screen.getByLabelText("Subject") as HTMLInputElement).value).toBe("Hello again");
+    });
+
+    expect(document.querySelector(".cm-search")).not.toBeNull();
   });
 
   it("always inserts a bare token in Subject, even for an image placeholder", async () => {
@@ -165,7 +177,7 @@ describe("CommunicationPage placeholder chip insertion", () => {
     const subjectInput = screen.getByLabelText("Subject") as HTMLInputElement;
     focusAtEnd(subjectInput);
 
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+    const chip = variableChip("{{logo_url}}");
     fireEvent.click(chip);
 
     expect(subjectInput.value).toBe("Hello{{logo_url}}");
@@ -189,7 +201,6 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     subject_template: "Hello",
     body_template:
       '<mjml><mj-body><mj-section><mj-column><mj-text>{{event_name}}</mj-text></mj-column></mj-section></mj-body></mjml>',
-    template_format: "mjml" as const,
   };
 
   it("redirects an image chip click to inside <mj-column> when the body was never focused (cursor defaults to 0, before <mjml>)", async () => {
@@ -200,7 +211,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     // bug: the user's first action on the page is clicking a placeholder chip, so CodeMirror's
     // default initial selection of 0 (a fresh document always starts there) would otherwise
     // place new markup before <mjml>, same as an unfocused textarea's default selectionStart/End.
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+    const chip = variableChip("{{logo_url}}");
     fireEvent.click(chip);
 
     expect(bodyValue(view)).toBe(
@@ -213,7 +224,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     fetchEventTemplate.mockResolvedValue(mjmlTemplate);
     const view = await renderAndGetBodyField();
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     expect(bodyValue(view)).toBe(
@@ -231,7 +242,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const insideRootPos = bodyValue(view).indexOf("{{event_name}}") + "{{event_name}}".length;
     setBodyCursor(view, insideRootPos);
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     // Cursor was already inside the root, so the token lands right there, exactly where the user
@@ -253,7 +264,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const insideTextPos = bodyValue(view).indexOf("{{event_name}}") + "{{event_name}}".length;
     setBodyCursor(view, insideTextPos);
 
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+    const chip = variableChip("{{logo_url}}");
     fireEvent.click(chip);
 
     // Must land after </mj-text>, inside <mj-column> but not nested inside the <mj-text> — not
@@ -262,6 +273,65 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
       '<mjml><mj-body><mj-section><mj-column><mj-text>{{event_name}}</mj-text>' +
         '<mj-image src="{{logo_url}}" alt="Logo" width="200px" /></mj-column></mj-section></mj-body></mjml>',
     );
+  });
+
+  // Regression (bot review): the migration of an old HTML template keeps its body inside
+  // <mj-raw>, and MJML passes raw content through uncompiled. An image or wallet chip clicked
+  // from inside that block used to splice in an <mj-image> that reached the email as literal
+  // text, so it has to land outside the block, as it does for <mj-text>.
+  describe("inside the <mj-raw> block of a migrated HTML template", () => {
+    const wrap = (inner: string, after = "") =>
+      `<mjml><mj-body><mj-section><mj-column>${inner}</mj-column></mj-section>${after}</mj-body></mjml>`;
+    const raw = "<mj-raw><p>Hello </p></mj-raw>";
+    const logo = '<mj-image src="{{logo_url}}" alt="Logo" width="200px" />';
+    const appleBadge =
+      '<mj-image href="{{apple_wallet_url}}" src="/assets/apple-wallet-badge.png" alt="Add to Apple Wallet" width="200px" />';
+    const footer = "<mj-section><mj-column><mj-text>Footer</mj-text></mj-column></mj-section>";
+
+    function renderMigrated(after = "") {
+      fetchEventTemplate.mockResolvedValue({
+        ...mjmlTemplate,
+        allowed_placeholders: ["first_name", "logo_url", "apple_wallet_url"],
+        body_template: wrap(raw, after),
+      });
+      return renderAndGetBodyField();
+    }
+
+    it("moves an image chip click out of the block", async () => {
+      const view = await renderMigrated();
+      setBodyCursor(view, bodyValue(view).indexOf("</p>"));
+
+      fireEvent.click(variableChip("{{logo_url}}"));
+
+      expect(bodyValue(view)).toBe(wrap(raw + logo));
+    });
+
+    it("moves a wallet chip click out of the block", async () => {
+      const view = await renderMigrated();
+      setBodyCursor(view, bodyValue(view).indexOf("</p>"));
+
+      fireEvent.click(variableChip("{{apple_wallet_url}}"));
+
+      expect(bodyValue(view)).toBe(wrap(raw + appleBadge));
+    });
+
+    it("leaves a plain-text chip where the cursor is", async () => {
+      const view = await renderMigrated();
+      setBodyCursor(view, bodyValue(view).indexOf("</p>"));
+
+      fireEvent.click(variableChip("{{first_name}}"));
+
+      expect(bodyValue(view)).toBe(wrap("<mj-raw><p>Hello {{first_name}}</p></mj-raw>"));
+    });
+
+    it("does not move an image chip clicked just after the block, in an earlier column", async () => {
+      const view = await renderMigrated(footer);
+      setBodyCursor(view, bodyValue(view).indexOf("</mj-raw>") + "</mj-raw>".length);
+
+      fireEvent.click(variableChip("{{logo_url}}"));
+
+      expect(bodyValue(view)).toBe(wrap(raw + logo, footer));
+    });
   });
 
   // Regression (bot review): filling in an existing image element's src (a common edit — the
@@ -277,7 +347,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const insideSrcPos = bodyValue(view).indexOf('src="') + 'src="'.length;
     setBodyCursor(view, insideSrcPos);
 
-    const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+    const chip = variableChip("{{logo_url}}");
     fireEvent.click(chip);
 
     // Bare {{logo_url}} filled into the existing src="" — not a second <mj-image> spliced inside
@@ -292,7 +362,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const view = await renderAndGetBodyField();
     focusBodyAtEnd(view);
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     expect(bodyValue(view)).toBe(
@@ -313,7 +383,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     const afterSectionPos = bodyValue(view).indexOf("</mj-section>") + "</mj-section>".length;
     setBodyCursor(view, afterSectionPos);
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     // Must redirect into the last <mj-column>, wrapped in its own <mj-text> — same as the
@@ -331,7 +401,7 @@ describe("CommunicationPage placeholder chip insertion outside the <mjml> root",
     });
     const view = await renderAndGetBodyField();
 
-    const chip = screen.getByRole("button", { name: "{{first_name}}" });
+    const chip = variableChip("{{first_name}}");
     fireEvent.click(chip);
 
     // No </mj-column> exists anywhere, so there's no safe place to redirect to — falls back to
@@ -355,8 +425,8 @@ describe("CommunicationPage placeholder chip list", () => {
     });
     await renderAndGetBodyField();
 
-    expect(screen.getByRole("button", { name: "{{logo_url}}" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "{{header_image_url}}" })).toBeNull();
+    expect(variableChip("{{logo_url}}")).toBeTruthy();
+    expect(queryVariableChip("{{header_image_url}}")).toBeNull();
   });
 
   it("inserts event_map_url with Event location map alt text", async () => {
@@ -398,32 +468,14 @@ describe("CommunicationPage placeholder chip list", () => {
     );
   });
 
-  it("inserts HTML wallet badge markup when the template format is HTML", async () => {
-    fetchEventTemplate.mockResolvedValue({
-      ...legacyTemplate,
-      template_format: "html",
-      body_template: "<p>Hi</p>",
-      allowed_placeholders: ["first_name", "apple_wallet_url", "google_wallet_url"],
-    });
-    const view = await renderAndGetBodyField("HTML body");
-    focusBodyAtEnd(view);
-    fireEvent.click(screen.getByRole("button", { name: "{{apple_wallet_url}}" }));
-    expect(bodyValue(view)).toContain(
-      '<a href="{{apple_wallet_url}}"><img src="/assets/apple-wallet-badge.png" alt="Add to Apple Wallet" width="200" style="max-width:100%;" /></a>',
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "{{google_wallet_url}}" }));
-    expect(bodyValue(view)).toContain(
-      '<a href="{{google_wallet_url}}"><img src="/assets/google-wallet-badge.png" alt="Add to Google Wallet" width="200" style="max-width:100%;" /></a>',
-    );
-  });
-
   it("warns that wallet badge links are not generated yet", async () => {
     fetchEventTemplate.mockResolvedValue({
       ...legacyTemplate,
       allowed_placeholders: ["first_name", "apple_wallet_url"],
     });
     renderPage();
+    await screen.findByRole("button", { name: "Insert variable" });
+    openVariableMenu();
     expect(
       await screen.findByText(/Wallet chips insert an Add to Wallet badge button/i),
     ).toBeTruthy();
@@ -443,7 +495,7 @@ describe("CommunicationPage placeholder chip list", () => {
 
     renderPageWithEventSwitch();
     await waitFor(() => {
-      const chip = screen.getByRole("button", { name: "{{logo_url}}" });
+      const chip = variableChip("{{logo_url}}");
       expect(chip.querySelector("img.communication-chip-thumb")?.getAttribute("src")).toBe(
         "https://cdn.example.com/logo-a.png",
       );
@@ -451,7 +503,7 @@ describe("CommunicationPage placeholder chip list", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "Switch event" }));
     await waitFor(() => {
-      const nextChip = screen.getByRole("button", { name: "{{logo_url}}" });
+      const nextChip = variableChip("{{logo_url}}");
       expect(nextChip.querySelector("img.communication-chip-thumb")?.getAttribute("src")).toBe(
         "https://cdn.example.com/logo-b.png",
       );
@@ -509,13 +561,216 @@ describe("CommunicationPage placeholder chip list", () => {
     view.contentDOM.dispatchEvent(shiftTab);
     expect(shiftTab.defaultPrevented).toBe(false);
   });
+});
 
-  it("focuses the body editor when its label is clicked, same as native label-click-to-focus would for a real form control", async () => {
-    const view = await renderAndGetBodyField();
-    expect(view.hasFocus).toBe(false);
+// The variable chips are in a menu of their own (opened with "Insert variable") so that the list
+// does not push the editor down the page; the menu narrows them to what its search box holds.
+describe("CommunicationPage Insert variable menu", () => {
+  const richTemplate = {
+    allowed_placeholders: ["first_name", "event_name", "ticket_url", "apple_wallet_url", "sponsor_banner"],
+    required_url_placeholders: ["ticket_url"],
+    image_placeholders: ["sponsor_banner"],
+  };
 
-    fireEvent.click(screen.getByText("MJML body"));
+  async function renderRichPage() {
+    fetchEventTemplate.mockResolvedValue({ ...legacyTemplate, ...richTemplate });
+    return renderAndGetBodyField();
+  }
 
+  const search = (text: string) =>
+    fireEvent.change(screen.getByRole("textbox", { name: "Search variables" }), { target: { value: text } });
+
+  it("keeps the chips out of the page until the menu is opened, and names what the template requires under them", async () => {
+    await renderRichPage();
+    expect(screen.queryByRole("button", { name: "{{first_name}}" })).toBeNull();
+
+    const menu = openVariableMenu();
+
+    expect(within(menu).getByRole("button", { name: "{{first_name}}" })).toBeTruthy();
+    expect(within(menu).getByText(/Required in this template/)).toBeTruthy();
+    expect(within(menu).getByText("ticket_url")).toBeTruthy();
+  });
+
+  it("narrows the chips to the names that contain what is typed, whatever its case, and drops a heading with nothing left", async () => {
+    await renderRichPage();
+    const menu = openVariableMenu();
+    for (const heading of ["Attendee", "Event", "Ticket & QR", "Wallet", "Images"]) {
+      expect(within(menu).getByText(heading), heading).toBeTruthy();
+    }
+    expect(within(menu).getByText(/Wallet chips insert an Add to Wallet badge button/)).toBeTruthy();
+    // Its own distance below would come on top of the padding of the list, and leave more room under it than above it.
+    expect(within(menu).getByText(/Wallet chips insert an Add to Wallet badge button/).closest(".at-flow")).toBeNull();
+
+    search(" NAME ");
+
+    expect(within(menu).getByRole("button", { name: "{{first_name}}" })).toBeTruthy();
+    expect(within(menu).getByRole("button", { name: "{{event_name}}" })).toBeTruthy();
+    for (const name of ["ticket_url", "apple_wallet_url", "sponsor_banner"]) {
+      expect(within(menu).queryByRole("button", { name: `{{${name}}}` }), name).toBeNull();
+    }
+    expect(within(menu).getByText("Attendee")).toBeTruthy();
+    expect(within(menu).getByText("Event")).toBeTruthy();
+    for (const heading of ["Ticket & QR", "Wallet", "Images"]) {
+      expect(within(menu).queryByText(heading), heading).toBeNull();
+    }
+    // The advice is about the wallet chips, so it goes with them.
+    expect(within(menu).queryByText(/Wallet chips insert/)).toBeNull();
+  });
+
+  it("says so when no variable matches, and lists them all again once the search is cleared", async () => {
+    await renderRichPage();
+    const menu = openVariableMenu();
+
+    search("zzz");
+    // The shared EmptyState (an <output>, a status that is announced politely), not a bare paragraph.
+    expect(within(menu).getByText("No matching variables").closest("output")).not.toBeNull();
+    expect(within(menu).getByText("Try a different search.")).toBeTruthy();
+    // The search box stays, so that the search can be changed or cleared.
+    expect(within(menu).getByRole("textbox", { name: "Search variables" })).toBeTruthy();
+    expect(within(menu).queryByRole("button", { name: "{{first_name}}" })).toBeNull();
+
+    search("");
+    expect(within(menu).queryByText("No matching variables")).toBeNull();
+    expect(within(menu).getByRole("button", { name: "{{first_name}}" })).toBeTruthy();
+  });
+
+  describe("the larger picture of an image chip", () => {
+    const LOGO = "https://cdn.example.com/logo.png";
+    const preview = () => document.querySelector<HTMLElement>(".communication-chip-preview");
+
+    async function renderLogoPage() {
+      fetchEventTemplate.mockResolvedValue({ ...legacyTemplate, logo_url: LOGO });
+      await renderAndGetBodyField();
+      const menu = openVariableMenu();
+      return { menu, chip: within(menu).getByRole("button", { name: "{{logo_url}}" }) };
+    }
+
+    // The panel scrolls, so a picture inside it is clipped at its top edge: the chip in the first row, right under the search
+    // box, had no room above it for the picture. jsdom does no layout, so this checks where the picture is drawn.
+    it("is drawn in the page body, outside the scrolling panel, while the chip is hovered", async () => {
+      const { menu, chip } = await renderLogoPage();
+      expect(preview()).toBeNull();
+
+      fireEvent.mouseEnter(chip);
+
+      const shown = preview();
+      expect(shown).not.toBeNull();
+      expect(menu.contains(shown)).toBe(false);
+      expect(shown!.parentElement).toBe(document.body);
+      expect(shown!.querySelector("img")?.getAttribute("src")).toBe(LOGO);
+      // Hidden until Floating UI has placed it, then fixed against the screen.
+      expect(shown!.style.opacity).toBe("0");
+      await waitFor(() => expect(shown!.style.opacity).toBe(""));
+      expect(shown!.style.position).toBe("fixed");
+
+      fireEvent.mouseLeave(chip);
+      expect(preview()).toBeNull();
+    });
+
+    it("opens on keyboard focus too, and closes when the chip is left", async () => {
+      const { chip } = await renderLogoPage();
+
+      fireEvent.focus(chip);
+      const shown = preview();
+      expect(shown).not.toBeNull();
+      await waitFor(() => expect(shown!.style.opacity).toBe(""));
+
+      fireEvent.blur(chip);
+      expect(preview()).toBeNull();
+    });
+
+    // jsdom does no layout: the chip's own position is what the test moves.
+    const chipRect = (top: number) => ({ top, left: 40, bottom: top + 22, right: 190, width: 150, height: 22, x: 40, y: top, toJSON: () => ({}) }) as DOMRect;
+
+    it("closes when the list scrolls and moves the chip out from under it", async () => {
+      const { menu, chip } = await renderLogoPage();
+      const position = vi.spyOn(chip, "getBoundingClientRect").mockReturnValue(chipRect(300));
+      fireEvent.mouseEnter(chip);
+      const shown = preview();
+      await waitFor(() => expect(shown!.style.opacity).toBe(""));
+
+      position.mockReturnValue(chipRect(180));
+      fireEvent.scroll(menu);
+
+      expect(preview()).toBeNull();
+    });
+
+    // Focusing a chip scrolls it into view before its picture opens, and the scroll event for that arrives after.
+    it("stays open through a scroll that does not move the chip", async () => {
+      const { menu, chip } = await renderLogoPage();
+      vi.spyOn(chip, "getBoundingClientRect").mockReturnValue(chipRect(300));
+      fireEvent.focus(chip);
+      const shown = preview();
+      await waitFor(() => expect(shown!.style.opacity).toBe(""));
+
+      fireEvent.scroll(menu);
+
+      expect(preview()).toBe(shown);
+    });
+
+    it("leaves nothing behind when the chip is left before the picture has been placed", async () => {
+      const { chip } = await renderLogoPage();
+
+      fireEvent.mouseEnter(chip);
+      fireEvent.mouseLeave(chip);
+      // Let the placement that was already under way finish: it must not draw the picture again.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(preview()).toBeNull();
+    });
+
+    it("is not drawn for a chip that has no picture", async () => {
+      await renderLogoPage();
+      const chip = within(openVariableMenu()).getByRole("button", { name: "{{first_name}}" });
+
+      fireEvent.mouseEnter(chip);
+      fireEvent.focus(chip);
+
+      expect(preview()).toBeNull();
+    });
+  });
+
+  it("closes once a variable is inserted and leaves the cursor in the body", async () => {
+    const view = await renderRichPage();
+    focusBodyAtEnd(view);
+
+    fireEvent.click(variableChip("{{first_name}}"));
+
+    expect(bodyValue(view)).toBe("<p>Hi</p>{{first_name}}");
+    expect(screen.queryByRole("group", { name: "Insert variable" })).toBeNull();
     expect(view.hasFocus).toBe(true);
+  });
+});
+
+// The Insert variable button is not a control of one field (it fills the Subject as well as the body), so it stands at the right end of
+// the row above the body editor, where the editor's own hint or toolbar is. It is a small button: a default-size one is out of scale
+// with that hint and that toolbar. The body is a block like the Subject, the two one step from each other
+// (standards/admin-spa/ui-gotchas.md, "A block of a form").
+describe("CommunicationPage template card layout", () => {
+  it("puts the small Insert variable button at the right end of the row above the editor", async () => {
+    const view = await renderAndGetBodyField();
+
+    const trigger = screen.getByRole("button", { name: "Insert variable" });
+    const bar = trigger.closest(".communication-code-bar") as HTMLElement;
+    expect(bar.lastElementChild?.contains(trigger)).toBe(true);
+    expect(bar.nextElementSibling?.contains(view.dom)).toBe(true);
+    expect(trigger.closest(".at-card__header")).toBeNull();
+    expect(trigger.className).toMatch(/at-btn--sm/);
+  });
+
+  it("sets the body as a row (what it is, and Insert variable) above the editor, one stack with the Subject", async () => {
+    const view = await renderAndGetBodyField();
+
+    const body = view.dom.closest(".communication-code-field") as HTMLElement;
+    const bar = (body.closest(".communication-editor-swap") as HTMLElement).previousElementSibling as HTMLElement;
+    expect(bar.className).toBe("communication-code-bar");
+    expect(bar.querySelector(".at-label")?.textContent).toBe("MJML source");
+    expect(bar.querySelector(".at-hint")?.textContent).toBe("Type {{ for variables, or use Insert variable.");
+    expect(body.contains(view.dom)).toBe(true);
+    expect(body.children).toHaveLength(1);
+    // The stack spaces the two blocks (settings-card-stack: a column with a --space-3 gap), so neither writes a margin of its own.
+    const stack = screen.getByLabelText("Subject").closest(".settings-card-stack") as HTMLElement;
+    expect(stack).not.toBeNull();
+    expect(stack.contains(body)).toBe(true);
   });
 });

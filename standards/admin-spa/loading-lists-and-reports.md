@@ -45,6 +45,7 @@ Its refresh is `list.poll()` from an interval. The poll:
 - Has no 30 second limit of its own. A server that is slow but does answer is waited for: the limit is for what an operator waits for.
 - Is abandoned when **Live** is switched off (`poll(until)`, with one `AbortController` for each stretch of Live). The tick on its way has its request cancelled and its answer dropped, so a log that says Paused is never changed by it.
 - Is abandoned when a read somebody waits for starts. A Retry goes ahead of a tick that has not answered, so one that hangs never holds the next ones back.
+- Is abandoned by an action that has just changed what the list reads (`poll(undefined, { supersede: true })`, which the Registration requests call after a decision). The tick on its way started before the change and would bring back what it changed, so its request is cancelled and its answer dropped, and a fresh one starts.
 - Ignores its own failure. It does not even tell the connection state: `onError` is for the reads that are waited for. The fetcher is told that a request is a tick (`ListFetcher`'s `{ poll: true }`), so that a 401 on a missed tick does not hand the browser to the login page. The next read somebody waits for does.
 - Replaces the answer on screen with its own, also the error of a read that failed, so a log that could not be read comes back by itself.
 

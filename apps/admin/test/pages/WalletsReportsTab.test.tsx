@@ -553,7 +553,7 @@ describe("WalletsReportsTab", () => {
     // No truncation notice for this (default) fixture.
     expect(document.querySelector(".wallets-truncated-notice")).toBeNull();
     // No pending-removal notice either - fixture's pending_removal defaults to 0.
-    expect(document.querySelector(".wallets-pending-removal-notice")).toBeNull();
+    expect(within(providerCard).queryByText(/not eligible to remove yet/)).toBeNull();
   });
 
   it.each([
@@ -575,7 +575,7 @@ describe("WalletsReportsTab", () => {
 
     const providerCard = cardByTitle("Provider state");
     const notice = within(providerCard).getByText(expectedText);
-    expect(notice.closest(".wallets-pending-removal-notice")).not.toBeNull();
+    expect(notice.closest(".at-notice")).not.toBeNull();
   });
 
   it("renders a nonzero Failed (unexpected) count in Pass validity instead of hiding it or folding it into another status", async () => {

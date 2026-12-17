@@ -29,29 +29,16 @@
   color: var(--text-muted);
 }
 
-/* Below ~640px the description column gets squeezed to make room for the
-   button on the same line (as little as ~90px wide with real copy) - stack
-   the button under the text instead, full width for the text so it wraps
-   normally, button at its natural size like everywhere else in the app. */
+/* The button stays at the right of its row on a phone too: its label is a short word, the title beside it says what it acts on. */
 @media (max-width: 640px) {
   .danger-zone__item {
-    flex-direction: column;
-    align-items: flex-end;
-    justify-content: flex-start;
     gap: var(--space-3);
   }
 
-  .danger-zone__info {
-    width: 100%;
-  }
-
-  /* Full labels ("Export personal data", "Revoke all items issued", …) stay - shortening them
-     risked losing meaning for a destructive action - but a slightly smaller control still reads
-     clearly and keeps the row from looking oversized once it's no longer sharing the line with
-     the description. */
   .danger-zone__item .at-btn {
     height: var(--control-h-sm);
     font-size: var(--fs-sm);
+    flex-shrink: 0;
   }
 }
 
@@ -68,19 +55,13 @@
 .event-settings-page .mail-test-send__hint {
   margin: 0;
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 /* Hints inside a field group already get gap from .settings-field-group — don't also apply
    .field-hint's margin-top (specificity was beating `.settings-field-group > p`). */
 .event-settings-page .settings-field-group > .field-hint {
   margin: 0;
-}
-
-.slug-field input:disabled {
-  background: var(--surface-sunken);
-  color: var(--text-disabled);
-  cursor: not-allowed;
 }
 
 .event-settings--archived .at-input,
@@ -132,25 +113,10 @@
   margin-top: 0;
 }
 
-/* Wallet push history: unpadded Card so the table bleeds edge-to-edge on desktop (same framing
-   as Communication's Delivery log, communication.css's .communication-table-wrap), instead of
-   the padded-Card + negative-margin-bleed trick (.audit-log-table-wrap) this card used before -
-   the intro text and pagination footer need their own compensating padding since the Card body
-   itself no longer provides any. */
-.wallet-push-history-card__intro {
-  padding: var(--space-4) var(--space-4) var(--space-3);
-}
-
-.wallet-push-history-card__body-note {
-  padding: 0 var(--space-4) var(--space-4);
-}
-
-.wallet-push-history-table-wrap {
-  overflow-x: auto;
-}
-
-.wallet-push-history-card__footer {
-  padding: 0 var(--space-4) var(--space-4);
+/* Wallet push history: a padded Card whose table sits in the shared box (settings/wallet-push-history-table.css), so the intro only needs its own space
+   above the box. */
+.event-settings-page .wallet-push-history-card__intro {
+  margin-bottom: var(--space-4);
 }
 
 /* Tab bar + panels ------------------------------------------------------ */
@@ -235,6 +201,12 @@
 @media (max-width: 640px) {
   .settings-field-row {
     grid-template-columns: 1fr;
+  }
+
+  /* Two times belong on one line, as on a desktop (event hours start and end, the venue's opening times): a time field is short. */
+  .settings-field-row--times {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
   }
 }
 
@@ -335,7 +307,7 @@
    :first-of-type elsewhere in this file: both check tag/DOM position, not class). The adjacent
    sibling combinator instead matches the one row that actually sits right after that wrapper. */
 .wallet-field-mapping__header-and-notice + .wallet-field-mapping__row {
-  margin-top: var(--space-1);
+  margin-top: var(--space-3);
 }
 
 .wallet-field-mapping__row-detail {

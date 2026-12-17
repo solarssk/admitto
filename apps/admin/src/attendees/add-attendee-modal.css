@@ -30,7 +30,6 @@
   max-height: calc(100vh - 32px);
   max-height: calc(100dvh - 32px);
   background: var(--surface-card);
-  border: 1px solid var(--border);
   border-radius: 12px;
   /* Scrolling lives on .add-attendee-modal__scroll below, not here - same reasoning and same
    * split as .identity-modal__panel/__scroll (staff.css): overflow: auto directly on this
@@ -57,7 +56,7 @@
    * the component for the element's own bounce past its edge, which this property alone
    * doesn't suppress in every browser. */
   overscroll-behavior: contain;
-  padding: 20px;
+  padding: var(--space-5);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -92,6 +91,10 @@
   width: min(94vw, 640px);
 }
 
+.add-attendee-modal__panel--w720 {
+  width: min(94vw, 720px);
+}
+
 /* Vertical field stack for a Card body's own form fields (distinct from .users-modal__roles,
  * which is a list of role rows) - users-page.css, imported by the same modal. */
 .users-modal__profile-fields {
@@ -100,36 +103,14 @@
   gap: var(--space-3);
 }
 
-.add-attendee-modal__title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 12px;
-  font-size: var(--fs-h3);
-}
-
-.add-attendee-modal__title i {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--primary-tint);
-  color: var(--primary);
-  font-size: 1rem;
-}
-
-.add-attendee-modal__subtitle {
-  margin: 0 0 20px;
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  line-height: 1.4;
-}
-
+/* The layout of the fields of an attendee form is attendee-fields-grid.css. Every other dialog that uses this class
+   (New event, Invite user, Edit user, Edit template, Fix maps link) has no grid, so its fields are a column with the
+   standard gap. */
 .add-attendee-modal__fields {
   position: relative;
+}
+
+.add-attendee-modal__fields:not(.attendee-fields-grid) {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -142,10 +123,12 @@
   position: absolute;
   inset: 0;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
   visibility: visible;
+}
+
+/* The first field of the form, the email, takes the whole row, so its placeholder does too. */
+.add-attendee-modal__fields-skeleton > :first-child {
+  grid-column: 1 / -1;
 }
 
 /* The placeholder's status region (the label for assistive tech, and the 8 second note under the fields): in the page's flow, so it
@@ -183,18 +166,15 @@
   }
 }
 
-/* .at-notice carries no margin of its own (packages/ui) - it normally relies on a flex/grid
- * parent's `gap`, but here it sits directly in the scroll wrapper between the title and the
- * fields block below, neither of which is a gap container, so it would otherwise touch the
- * fields with zero breathing room. */
-.add-attendee-modal__scroll > .at-notice {
-  margin-bottom: var(--space-4);
-}
-
 .add-attendee-modal__error {
   margin: 0 0 12px;
   color: var(--status-error);
   font-size: 0.875rem;
+}
+
+/* This shell has no gap between its children: the header is followed by the standard 16px. */
+.add-attendee-modal__scroll > .dialog-header {
+  margin-bottom: var(--space-4);
 }
 
 .add-attendee-modal__hint {
@@ -208,7 +188,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: var(--space-4);
 }
 
 .add-attendee-modal__required-hint {

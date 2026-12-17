@@ -28,7 +28,8 @@
     padding: 0 var(--space-2);
   }
 
-  .reports-pageheader .at-pageheader__actions .at-btn .at-btn__icon {
+  /* The icon before the label goes; the chevron after it stays, it is what says the button opens a menu (Export). */
+  .reports-pageheader .at-pageheader__actions .at-btn > .at-btn__icon:first-child:not(:last-child) {
     display: none;
   }
 }
@@ -136,81 +137,6 @@
   width: 100%;
 }
 
-.reports-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-/* The card's body centres the tile in the height the grid gives it, as .overview-kpi-card does (staff.css), so a tile
- * that is taller than its siblings makes the row taller and the others keep their text in the middle. */
-.reports-stats-grid > .at-card > .at-card__body {
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-
-.reports-stat {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  min-width: 0;
-  /* At least 76px, matching .overview-kpi's own (staff.css) - this tile's 3-line stack (value+label+sub) is
-   * the taller of the two pages' tiles, so 76px is sized around it. Never a hard height: a label that wraps
-   * makes the tile taller instead of being cut off. overflow hidden stays as a backstop for a single word
-   * that is wider than the tile. */
-  flex: 1 1 auto;
-  min-height: 76px;
-  overflow: hidden;
-}
-
-.reports-stat__icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-}
-
-.reports-stat__icon--neutral { background: var(--at-gray-100); color: var(--text-secondary); }
-.reports-stat__icon--ok { background: var(--status-ok-tint); color: var(--status-ok); }
-.reports-stat__icon--warn { background: var(--status-warn-tint); color: var(--status-warn); }
-.reports-stat__icon--info { background: var(--primary-tint); color: var(--primary); }
-
-.reports-stat__body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.reports-stat__value {
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.reports-stat__label {
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-secondary);
-  /* Wraps instead of an ellipsis that hides the word; overflow hidden + ellipsis stay only for a single word that does not fit. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.reports-stat__sub {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  margin-top: 1px;
-}
-
 /* The Event day report below the tabs, and each of the other tabs (the report, its placeholder and its error), is one column
  * with the same rhythm as .screen, so what a stack of sections looked like as direct children of the screen is kept; a report
  * (or the empty state of Event day) sits in a wrapper that fades in and keeps that rhythm. */
@@ -273,11 +199,15 @@
   min-height: 41px;
 }
 
+/* The shape of the real footer of the log (PaginationFooter, .audit-log-footer, measured in Chrome): 16px below the rows, a rule, 12px and a row of 28px controls. */
 .reports-skeleton__footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 57px;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  min-height: 41px;
 }
 
 .reports-panels {
@@ -437,6 +367,13 @@
   transition: width 0.4s ease;
 }
 
+/* One sentence under the figures of Event day, once a companion has been let in. */
+.reports-people-on-site {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
 .reports-section-title {
   font-size: var(--fs-h3);
   font-weight: 700;
@@ -481,27 +418,13 @@
   font-size: var(--fs-sm);
 }
 
-.reports-log-footer {
-  padding: 0 var(--space-4) var(--space-4);
-}
-
-/* This Card is padded={false} (Admission log's filter toolbar sits in the header actions, not
-   inline). .reports-log-truncated/.reports-log-footer below are plain text/control rows with no
-   padding of their own, so they do need this wrapper's var(--space-4) - but the table itself
-   doesn't: .table th/td already carry their own cell padding (shell.css), exactly like the
-   Attendees list's standard table wrap (.attendees-table-wrap: overflow-x:auto, nothing else),
-   which sits in an equally padded={false} Card. Adding var(--space-4) here on top of that cell
-   padding double-inset the table so it read as narrower than the card, unlike every other table
-   in the app (PO report). */
-.reports-log-table-wrap {
-  overflow-x: auto;
-}
-
+/* The note above the log when it was cut to its latest rows: a block of its own in the padded card, above the boxed table. */
 .reports-log-truncated {
-  margin: 0;
+  margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-4);
   background: var(--surface-sunken);
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   color: var(--text-muted);
   font-size: 0.875rem;
 }
@@ -554,74 +477,6 @@
   gap: 8px;
 }
 
-/* Mobile card list (< 768px, same breakpoint/split-via-useIsDesktop convention as the
-   Attendees list) - same data as the table, one admission per card instead of a
-   horizontally-scrolling row. */
-.reports-log-cards {
-  display: flex;
-  flex-direction: column;
-}
-
-.reports-log-card {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.reports-log-card:last-child {
-  border-bottom: 0;
-}
-
-.reports-log-card:hover,
-.reports-log-card:focus-visible {
-  background: var(--surface-hover);
-  text-decoration: none;
-}
-
-.reports-log-card__top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.reports-log-card__name {
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.reports-log-card__time {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-  flex: none;
-}
-
-.reports-log-card__meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: 4px;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
-/* Device and issued items were two bare strings back to back (e.g. "scanner-01 Badge, Gift
-   bag") with nothing marking where one ends and the other begins - an icon per field disambiguates
-   without needing a text label that would wrap awkwardly on narrow cards. */
-.reports-log-card__meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.reports-log-card__meta-item i {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
 .reports-muted {
   color: var(--text-muted);
 }
@@ -643,37 +498,6 @@
 }
 
 @media (max-width: 640px) {
-  .reports-stats-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  /* Taller (not the desktop tiles' 76px, matching .overview-kpi's own 640px rule in staff.css) - at
-   * 2-up mobile width there's less per-tile horizontal room, so value/label are allowed to wrap onto
-   * a 2nd line instead of truncating with an ellipsis (PO review: truncated "Total atten…" read
-   * worse than just wrapping). Sized for this tile's extra sub line, which .overview-kpi doesn't
-   * have, and it grows past that rather than cutting a line. */
-  .reports-stat {
-    gap: 8px;
-    min-height: 108px;
-  }
-
-  /* The same room for the text as .overview-kpi's phone rule: less padding at the sides, a smaller icon and gap. */
-  .reports-stats-grid > .at-card > .at-card__body {
-    padding-inline: 10px;
-  }
-
-  .reports-stat__icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    font-size: 14px;
-  }
-
-  .reports-stat__value {
-    font-size: 20px;
-    white-space: normal;
-  }
-
   /* Below tablet width there usually isn't room for every hour column at a readable size -
      .reports-chart__bar-wrap's flex:1 stretch (desktop) would otherwise keep squeezing columns
      narrower as the viewport shrinks, down to illegible slivers. Switching to a fixed width and
@@ -682,12 +506,6 @@
      choice already used for the admission log table. */
   .reports-chart__bar-wrap {
     flex: 0 0 36px;
-  }
-}
-
-@media (max-width: 380px) {
-  .reports-stats-grid {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -827,12 +645,13 @@
 /* Card description line - matches .settings-card-intro (event-settings-page.css), the app's
    actual established convention for a card-body intro line under a title ("Set the event
    details used across admin and tickets.", the Wallet push history card's intro, etc.):
-   fs-sm/text-muted, not fs-body/text-secondary (that's the page-level PageHeader subtitle, a
-   different, larger context) and not the even fainter .reports-muted. */
+   fs-sm/text-secondary (the one colour of explanatory text, standards/admin-spa/readability.md),
+   not fs-body (that's the page-level PageHeader subtitle, a different, larger context) and not
+   the even fainter .reports-muted. */
 .wallets-description {
   margin: 0 0 var(--space-4);
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   max-width: 68ch;
 }
 
@@ -840,15 +659,6 @@
   margin-bottom: 0;
 }
 
-/* .at-card__body is plain block flow (packages/ui's Card, padding only, no flex/grid gap), so a
-   Notice placed between .wallets-description and .wallets-adoption needs its own bottom margin to
-   get the same standard step everything else on this page uses - .at-notice itself is margin: 0
-   by design (its layout contract expects a flex/grid gap parent to supply spacing, which this
-   plain block body doesn't). Same value as .wallets-description's own margin-bottom above, so the
-   notice reads as just another paragraph in the flow, not a specially-spaced insert. */
-.wallets-pending-removal-notice {
-  margin: 0 0 var(--space-4);
-}
 
 .wallets-adoption {
   display: flex;

@@ -1,16 +1,8 @@
 import { tmpdir } from "node:os";
 import mjml2html from "mjml";
-import type { TemplateFormat } from "./types.js";
 import { MjmlCompileError, type MjmlRawError } from "./errors.js";
 
-export async function compileTemplate(
-  body: string,
-  format: TemplateFormat,
-): Promise<string> {
-  if (format === "html") {
-    return body;
-  }
-
+export async function compileTemplate(body: string): Promise<string> {
   try {
     // Without an explicit filePath, mjml resolves against process.cwd(), leaking the server's
     // real application directory into any validation error's formattedMessage (e.g. "Line 5 of

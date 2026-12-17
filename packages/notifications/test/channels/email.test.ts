@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@admitto/db";
 import { EMAIL_ASSET_VERSION } from "@admitto/mail-templates";
+import { SYNTHETIC_COMPANIES } from "@admitto/shared/synthetic-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildNotificationEmailDetails,
@@ -32,6 +33,24 @@ const EVENT: DispatchedNotification = {
   metadata: { country: "Poland" },
 };
 
+const ROLE_GRANT: DispatchedNotification = {
+  ...EVENT,
+  type: "auth.role.elevated",
+  title: "Admin role granted",
+  body: "Alex Admin granted Jordan User the administrator role.",
+  metadata: {
+    actor_user_id: "cuzf65b3c9h6za97zm1zamqx0",
+    target_user_id: "cp1itnzv3jvrmg0ne42v4dtqi",
+    role: "admin",
+    scope_type: "organization",
+    scope_id: "org_default",
+  },
+};
+
+/** What an organization name looks like inside HTML text and inside a quoted attribute. */
+const inHtmlText = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const inHtmlAttribute = (text: string) => inHtmlText(text).replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+
 describe("EmailChannel", () => {
   beforeEach(() => {
     resolveMailConfigForOrg.mockReset().mockResolvedValue({ provider: "smtp" });
@@ -42,7 +61,7 @@ describe("EmailChannel", () => {
 
   it("uses designed labels for every notification type with email details", () => {
     const withMetadata = (type: string, metadata: Record<string, unknown>) =>
-      buildNotificationEmailDetails({ ...EVENT, type, metadata }, "Lindt & Sprüngli");
+      buildNotificationEmailDetails({ ...EVENT, type, metadata }, SYNTHETIC_COMPANIES.ampersand);
 
     expect(withMetadata("auth.login.repeated_failures", { streak: 5 })).toEqual([
       "Failed sign-in attempts: 5",
@@ -81,7 +100,7 @@ describe("EmailChannel", () => {
   it("does not expose arbitrary metadata from an unrecognised notification type", () => {
     const details = buildNotificationEmailDetails(
       { ...EVENT, type: "future.notification", metadata: { target_user_id: "opaque-id" } },
-      "Puma",
+      SYNTHETIC_COMPANIES.oneWord,
     );
 
     expect(details).toEqual([]);
@@ -125,30 +144,15 @@ describe("EmailChannel", () => {
   it("renders role-grant details as readable role and scope, never opaque account or scope IDs", async () => {
     const db = createStubDb();
     db.user.findMany.mockResolvedValue([{ email: "a@example.com" }]);
-    db.organization.findUnique.mockResolvedValue({ name: "Decathlon", logo_url: null });
+    db.organization.findUnique.mockResolvedValue({ name: SYNTHETIC_COMPANIES.twoWords, logo_url: null });
     const channel = new EmailChannel(db as unknown as PrismaClient);
 
-    await channel.send(
-      {
-        ...EVENT,
-        type: "auth.role.elevated",
-        title: "Admin role granted",
-        body: "Alex Admin granted Jordan User the administrator role.",
-        metadata: {
-          actor_user_id: "cuzf65b3c9h6za97zm1zamqx0",
-          target_user_id: "cp1itnzv3jvrmg0ne42v4dtqi",
-          role: "admin",
-          scope_type: "organization",
-          scope_id: "org_default",
-        },
-      },
-      ["u-1"],
-    );
+    await channel.send(ROLE_GRANT, ["u-1"]);
 
     const html = send.mock.calls[0]![0].html;
     expect(html).toContain("Alex Admin granted Jordan User the administrator role.");
     expect(html).toContain("Role: Administrator");
-    expect(html).toContain("Scope: Decathlon");
+    expect(html).toContain(`Scope: ${SYNTHETIC_COMPANIES.twoWords}`);
     expect(html).not.toContain("actor_user_id");
     expect(html).not.toContain("target_user_id");
     expect(html).not.toContain("scope_id");
@@ -459,6 +463,23 @@ describe("EmailChannel", () => {
 
     expect(send.mock.calls[0]![0].subject).toBe(`[Acme] ${EVENT.title}`);
   });
+
+  it.each(Object.entries(SYNTHETIC_COMPANIES))(
+    "shows an organization name of this shape in the Subject, the logo text and the scope line, escaped where it must be (%s)",
+    async (_shape, name) => {
+      const db = createStubDb();
+      db.user.findMany.mockResolvedValue([{ email: "a@example.com" }]);
+      db.organization.findUnique.mockResolvedValue({ name, logo_url: "https://cdn.example.com/logo.png" });
+      const channel = new EmailChannel(db as unknown as PrismaClient);
+
+      await channel.send(ROLE_GRANT, ["u-1"]);
+
+      const message = send.mock.calls[0]![0];
+      expect(message.subject).toBe(`[${name}] ${ROLE_GRANT.title}`);
+      expect(message.html).toContain(`alt="${inHtmlAttribute(name)}"`);
+      expect(message.html).toContain(`Scope: ${inHtmlText(name)}`);
+    },
+  );
 
   it("falls back to the bundled Admitto PNG logo when the org has no logo - the SVG wordmark can't render as an <img> in classic Outlook", async () => {
     const db = createStubDb();

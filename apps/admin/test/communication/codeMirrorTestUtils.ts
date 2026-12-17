@@ -1,4 +1,4 @@
-// Shared helpers for driving/asserting on the MJML/HTML body field's CodeMirror editor from
+// Shared helpers for driving/asserting on the MJML body field's CodeMirror editor from
 // tests, since it's no longer a plain `<textarea>` (no `.value`/`.setSelectionRange` DOM API) -
 // see `insertTokenIntoBody` and `bodyExtensions` in CommunicationPage.tsx for the real component
 // side of this.
@@ -10,11 +10,11 @@ import { EditorView } from "@codemirror/view";
  * so `getByLabelText` already resolves to it without the "non-labellable element" escape hatch a
  * plain `<div>` would need - `.closest(".cm-editor")` then finds the root `EditorView.findFromDOM`
  * expects. */
-export function getBodyView(labelText: "MJML body" | "HTML body" = "MJML body"): EditorView {
-  const contentEl = screen.getByLabelText(labelText);
+export function getBodyView(): EditorView {
+  const contentEl = screen.getByLabelText("MJML body");
   const editorRoot = contentEl.closest(".cm-editor");
   const view = editorRoot && EditorView.findFromDOM(editorRoot as HTMLElement);
-  if (!view) throw new Error(`CodeMirror view not found for label "${labelText}"`);
+  if (!view) throw new Error("CodeMirror view not found for the MJML body");
   return view;
 }
 

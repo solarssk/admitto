@@ -13,6 +13,7 @@ import {
   type RenderTemplateInput,
 } from "../src/render.js";
 import type { RenderedTemplate, TemplateVars } from "../src/types.js";
+import { mjmlBody } from "./mjmlBody.js";
 import {
   assertRenderableCompiledHtml,
   assertValidTemplate,
@@ -147,12 +148,11 @@ describe("quoted attribute context and rendering", () => {
 
 
 describe("compiled and deferred attribute boundaries", () => {
-  it.each(["html", "mjml"] as const)("preserves attribute context after %s compilation", async (format) => {
+  it("preserves attribute context after MJML compilation", async () => {
     const input = customTemplate(QUOTES[0], ATTRIBUTES[2]);
-    const source = format === "html" ? input.compiledHtml :
-      `<mjml><mj-body><mj-section><mj-column><mj-text>${input.compiledHtml}</mj-text></mj-column></mj-section></mj-body></mjml>`;
+    const source = mjmlBody(input.compiledHtml);
     expect(() => assertValidTemplate({ subject: input.subject, body: source })).not.toThrow();
-    const compiledHtml = await compileTemplate(source, format);
+    const compiledHtml = await compileTemplate(source);
     expect(() => assertRenderableCompiledHtml(compiledHtml)).not.toThrow();
     const rendered = renderTemplate({ subject: input.subject, compiledHtml }, {
       first_name: QUOTES[0].rawName, ticket_url: "https://tickets.example.com/t/synthetic", qr_image_url: "https://tickets.example.com/q/synthetic.png",

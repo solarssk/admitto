@@ -109,7 +109,7 @@ describe("validateOrgMailSettingsUpdate", () => {
         host: "smtp.example.com",
         port: 587,
         user: "u@example.com",
-        fromAddress: "u@other.com",
+        fromAddress: "u@other.example.net",
         allowedFromDomain: "example.com",
         smtpPassword: "secret",
       },
@@ -135,7 +135,7 @@ describe("validateOrgMailSettingsUpdate", () => {
       current,
       {
         provider: "export_only",
-        fromAddress: "dev@other.com",
+        fromAddress: "dev@other.example.net",
         allowedFromDomain: "",
       },
       {},
@@ -167,7 +167,7 @@ describe("validateEventMailSettingsUpdate", () => {
     const result = validateEventMailSettingsUpdate(
       null,
       orgWithDomain,
-      { fromAddress: "cobranded@other.com" },
+      { fromAddress: "cobranded@other.example.net" },
       {},
     );
     expect(result.ok).toBe(false);
@@ -281,8 +281,8 @@ describe("validateEventMailSettingsUpdate", () => {
         host: "smtp.event.example.com",
         port: 587,
         user: "event-user",
-        fromAddress: "event@other.com",
-        allowedFromDomain: "other.com",
+        fromAddress: "event@other.example.net",
+        allowedFromDomain: "other.example.net",
         smtpPassword: "event-secret",
       },
       {},

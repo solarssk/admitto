@@ -15,6 +15,7 @@ import {
 } from "react";
 import { getTimeZones, normalizeTimeZone } from "@admitto/shared/timezones";
 import { useClickOutside, type OutsideInteraction } from "./useClickOutside.js";
+import { loadCities, searchCities, type CityPlace } from "./timezoneCities.js";
 import { useFloatingPlacement } from "./useFloatingPlacement.js";
 
 const PANEL_GAP_PX = 6;
@@ -30,6 +31,8 @@ interface TzEntry {
   offsetLabel: string;
   offsetHours: number;
   searchText: string;
+  /** Set on a row that came from the city search: "Las Vegas · Nevada, United States of America". */
+  place?: string;
 }
 
 type TimezoneListItem =
@@ -136,6 +139,18 @@ function searchTz(index: TzEntry[], query: string): TzEntry[] {
   );
 }
 
+/** A city found by name, shown as the timezone it is in. */
+function cityToEntry(index: TzEntry[], place: CityPlace): TzEntry | undefined {
+  const zone = findTzEntry(index, place.iana);
+  if (!zone) return undefined;
+  return {
+    ...zone,
+    city: place.name,
+    place: place.region,
+    countryName: place.region,
+  };
+}
+
 function findTzEntry(index: TzEntry[], iana: string): TzEntry | undefined {
   const preferred = normalizeTimeZone(iana) ?? iana;
   return index.find((entry) => entry.iana === preferred);
@@ -145,11 +160,9 @@ function ensureSelectedInOptions(
   options: TzEntry[],
   value: string,
   index: TzEntry[],
-  searching: boolean,
 ): TzEntry[] {
   const preferred = normalizeTimeZone(value) ?? value;
   if (!value || options.some((entry) => entry.iana === preferred)) return options;
-  if (searching) return options;
   const entry = findTzEntry(index, preferred);
   if (entry) return sortByOffset([entry, ...options]);
   return sortByOffset([
@@ -166,11 +179,15 @@ function ensureSelectedInOptions(
   ]);
 }
 
+function optionKey(entry: TzEntry): string {
+  return entry.place ? `${entry.iana}|${entry.city}|${entry.place}` : entry.iana;
+}
+
 function buildListItems(entries: TzEntry[], grouped: boolean): TimezoneListItem[] {
   if (!grouped) {
     return entries.map((entry, optionIndex) => ({
       kind: "option" as const,
-      id: entry.iana,
+      id: optionKey(entry),
       entry,
       optionIndex,
     }));
@@ -188,7 +205,7 @@ function buildListItems(entries: TzEntry[], grouped: boolean): TimezoneListItem[
         label: entry.offsetLabel,
       });
     }
-    items.push({ kind: "option", id: entry.iana, entry, optionIndex });
+    items.push({ kind: "option", id: optionKey(entry), entry, optionIndex });
     optionIndex += 1;
   }
   return items;
@@ -237,10 +254,32 @@ export function TimezoneSelect({
   const searching = Boolean(deferred.trim());
   const selectedIana = normalizeTimeZone(value) ?? value;
 
+  const [cities, setCities] = useState<CityPlace[] | null>(null);
+  useEffect(() => {
+    if (!open || cities) return;
+    let cancelled = false;
+    // A failed load leaves the zone search as it was.
+    loadCities().then(
+      (loaded) => {
+        if (!cancelled) setCities(loaded);
+      },
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [open, cities]);
+
   const options = useMemo(() => {
-    const base = searching ? searchTz(index, deferred) : index;
-    return ensureSelectedInOptions(base, value, index, searching);
-  }, [deferred, index, searching, value]);
+    if (!searching) return ensureSelectedInOptions(index, value, index);
+    const zones = searchTz(index, deferred);
+    const places = cities
+      ? searchCities(cities, deferred)
+          .map((place) => cityToEntry(index, place))
+          .filter((entry): entry is TzEntry => entry !== undefined)
+      : [];
+    return [...zones, ...places];
+  }, [cities, deferred, index, searching, value]);
 
   const listItems = useMemo(
     () => buildListItems(options, !searching),
@@ -248,8 +287,11 @@ export function TimezoneSelect({
   );
 
   const optionCount = options.length;
+
   const activeDescendantId =
     optionCount > 0 ? `${listboxId}-option-${highlightIndex}` : undefined;
+
+  const isSelectedZone = (entry: TzEntry) => !entry.place && entry.iana === selectedIana;
 
   const selectedEntry = value ? findTzEntry(index, value) : undefined;
 
@@ -274,7 +316,7 @@ export function TimezoneSelect({
 
   useEffect(() => {
     if (!open) return;
-    const selectedIdx = options.findIndex((entry) => entry.iana === selectedIana);
+    const selectedIdx = options.findIndex((entry) => !entry.place && entry.iana === selectedIana);
     setHighlightIndex(Math.max(selectedIdx, 0));
     const t = window.setTimeout(() => searchRef.current?.focus(), 0);
     return () => window.clearTimeout(t);
@@ -412,7 +454,7 @@ export function TimezoneSelect({
             type="search"
             name="timezone-search"
             className="at-input timezone-select__search"
-            placeholder="Search city, country or offset (e.g. Moscow, India, +5:30)…"
+            placeholder="Search city, country or offset (e.g. Las Vegas, India, +5:30)…"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -469,10 +511,10 @@ export function TimezoneSelect({
                       role="option"
                       tabIndex={-1}
                       data-option-index={item.optionIndex}
-                      aria-selected={item.entry.iana === selectedIana}
+                      aria-selected={isSelectedZone(item.entry)}
                       className={[
                         "timezone-select__option",
-                        item.entry.iana === selectedIana && "timezone-select__option--selected",
+                        isSelectedZone(item.entry) && "timezone-select__option--selected",
                         item.optionIndex === highlightIndex && "timezone-select__option--highlighted",
                       ]
                         .filter(Boolean)
@@ -486,7 +528,9 @@ export function TimezoneSelect({
                     >
                       <span className="timezone-select__option-row">
                         <span className="timezone-select__option-city">{item.entry.city}</span>
-                        <span className="timezone-select__option-iana">{item.entry.iana}</span>
+                        <span className="timezone-select__option-iana">
+                          {item.entry.place ? `${item.entry.iana} · ${item.entry.place}` : item.entry.iana}
+                        </span>
                         {searching && item.entry.offsetLabel ? (
                           <span className="timezone-select__option-offset">{item.entry.offsetLabel}</span>
                         ) : null}

@@ -4,7 +4,7 @@ import { EVENT_SETTINGS_TABS, SUPERADMIN_ONLY_TABS, type EventSettingsTab } from
 
 const EVENT_SETTINGS_SUBTITLE = "Manage event details, images, and access.";
 
-/** The tabs a viewer sees: the superadmin-only ones (Mailing, Wallet, Integrations) only for a superadmin. */
+/** The tabs a viewer sees: the superadmin-only ones (Mailing, Wallet) only for a superadmin. */
 export function visibleEventSettingsTabs(isSuperadmin: boolean) {
   return EVENT_SETTINGS_TABS.filter((t) => isSuperadmin || !SUPERADMIN_ONLY_TABS.has(t.id));
 }

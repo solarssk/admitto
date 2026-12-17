@@ -516,7 +516,7 @@ function LocationSettingsPanelBody({
         title={<HintLabel hint={ADDRESS_CARD_HINT}>Address</HintLabel>}
         actions={
           !isArchived && hasCoordinates ? (
-            <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={handleClearLocation}>
+            <Button type="button" variant="secondary" disabled={saving} onClick={handleClearLocation}>
               Remove pin
             </Button>
           ) : undefined
@@ -528,7 +528,6 @@ function LocationSettingsPanelBody({
             <Notice
               variant="warning"
               role="alert"
-              className="location-contact-notice"
               action={
                 isSa && (
                   <Button
@@ -630,28 +629,31 @@ function LocationSettingsPanelBody({
                 type="button"
                 className="location-map-footer__link location-map-footer__link--copy"
                 disabled={!hasCoordinates || isArchived}
+                aria-label="Copy Google Maps link"
                 onClick={() => void copyMapLink("google")}
               >
                 <i className="ti ti-copy" aria-hidden="true" />
-                <span>Copy Google Maps link</span>
+                <span><span className="phone-hide">Copy </span>Google Maps <span className="phone-hide">link</span></span>
               </button>
               <button
                 type="button"
                 className="location-map-footer__link location-map-footer__link--copy"
                 disabled={!hasCoordinates || isArchived}
+                aria-label="Copy Apple Maps link"
                 onClick={() => void copyMapLink("apple")}
               >
                 <i className="ti ti-copy" aria-hidden="true" />
-                <span>Copy Apple Maps link</span>
+                <span><span className="phone-hide">Copy </span>Apple Maps <span className="phone-hide">link</span></span>
               </button>
               <button
                 type="button"
                 className="location-map-footer__link location-map-footer__link--fix"
                 disabled={!hasCoordinates || isArchived || saving}
+                aria-label="Pin wrong? Fix link"
                 onClick={() => setFixLinksOpen(true)}
               >
                 <i className="ti ti-link-off" aria-hidden="true" />
-                <span>Pin wrong? Fix link</span>
+                <span><span className="phone-hide">Pin wrong? </span>Fix link</span>
               </button>
             </div>
           </div>
@@ -805,7 +807,7 @@ function LocationSettingsPanelBody({
               value={draft.venue_phone_number}
               disabled={disabled}
               maxLength={LOCATION_LIMITS.SHORT_TEXT_MAX_LENGTH}
-              placeholder="e.g. +91 80 4252 1000"
+              placeholder="e.g. +44 20 7946 0958"
               hint="The venue's own public number, not yours."
               onChange={(e) => setDraft((prev) => ({ ...prev, venue_phone_number: e.target.value }))}
             />
@@ -835,7 +837,7 @@ function LocationSettingsPanelBody({
             <div className="disclosure__body">
               <div className="settings-field-stack">
                 <p className="settings-card-intro">{OPENING_HOURS_INTRO}</p>
-                <div className="settings-field-row settings-field-row--3">
+                <div className="settings-field-row settings-field-row--3 settings-field-row--times">
                   <TimeInput
                     label="Venue opens"
                     value={draft.venue_open_time}
@@ -858,7 +860,7 @@ function LocationSettingsPanelBody({
                     onChange={(value) => setDraft((prev) => ({ ...prev, doors_open_time: value }))}
                   />
                 </div>
-                <div className="settings-field-row settings-field-row--3">
+                <div className="settings-field-row settings-field-row--3 settings-field-row--times">
                   <TimeInput
                     label="Gates open"
                     value={draft.gates_open_time}
@@ -881,7 +883,7 @@ function LocationSettingsPanelBody({
                     onChange={(value) => setDraft((prev) => ({ ...prev, parking_lots_open_time: value }))}
                   />
                 </div>
-                <div className="settings-field-row settings-field-row--3">
+                <div className="settings-field-row settings-field-row--3 settings-field-row--times">
                   <TimeInput
                     label="Fan zone opens"
                     value={draft.fan_zone_open_time}

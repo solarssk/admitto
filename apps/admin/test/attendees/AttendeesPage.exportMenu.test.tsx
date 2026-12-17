@@ -15,11 +15,11 @@ describe("AttendeesPage export menu (#354)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     expect(screen.getByRole("menu")).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^XLSX/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^CSV/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Excel/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Spreadsheet/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /^PDF/ })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("menuitem", { name: /^CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Spreadsheet/ }));
 
     await waitFor(() => {
       expect(exportAttendees).toHaveBeenCalledTimes(1);
@@ -62,8 +62,8 @@ describe("AttendeesPage export menu (#354)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     const items = screen.getAllByRole("menuitem");
     expect(items.map((i) => i.textContent)).toEqual([
-      expect.stringContaining("XLSX"),
-      expect.stringContaining("CSV"),
+      expect.stringContaining("Excel"),
+      expect.stringContaining("Spreadsheet"),
       expect.stringContaining("PDF"),
     ]);
     expect(document.activeElement).toBe(items[0]);

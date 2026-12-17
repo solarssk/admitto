@@ -128,7 +128,6 @@ export const WizardStep5Ready = forwardRef<WizardStep5ReadyHandle, WizardStep5Re
         <Notice
           variant="error"
           role="alert"
-          className="setup-wizard__check-error-banner"
           action={
             <Button type="button" variant="secondary" size="sm" onClick={onGoToChecks}>
               Review system checks

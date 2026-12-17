@@ -412,9 +412,11 @@ describe("AttendeesPage header actions on mobile (PO review — header must neve
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.getByRole("menuitem", { name: /^Import/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /^Send tickets/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^Export XLSX/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^Export CSV/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^Export PDF/ })).toBeTruthy();
+    // The formats are items under one "Export" group name, each named for the file it makes.
+    expect(screen.getByText("Export")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Excel/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Spreadsheet/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^PDF/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("menuitem", { name: /^Import/ }));
     expect(screen.getByText("import page")).toBeTruthy();
@@ -422,14 +424,15 @@ describe("AttendeesPage header actions on mobile (PO review — header must neve
 
   it("exports from the mobile More menu and closes it before starting the download", async () => {
     mockMatchMedia(false);
-    fetchEventAttendees.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 25 });
+    // An empty list has nothing to export (its items are disabled), so the list has a row.
+    fetchEventAttendees.mockResolvedValue({ items: [makeRow("a1", "Ada")], total: 1, page: 1, pageSize: 25 });
     exportAttendees.mockResolvedValue(undefined);
 
     renderPage();
-    await screen.findByText(/No attendees yet/i);
+    await screen.findByText("Ada");
 
     fireEvent.click(screen.getByRole("button", { name: "More" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^Export CSV/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Spreadsheet/ }));
 
     await waitFor(() => expect(exportAttendees).toHaveBeenCalledTimes(1));
     expect(exportAttendees.mock.calls[0]![2]).toBe("csv");

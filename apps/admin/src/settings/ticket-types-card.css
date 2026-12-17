@@ -5,17 +5,6 @@
   color: var(--text-muted);
 }
 
-.tt-count-badge {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--text-muted);
-  background: var(--surface-sunken);
-  border-radius: var(--radius);
-  padding: 4px 10px;
-}
-
 /* Title + count badge + "Add ticket type" button rarely fit on one line under ~400px - wrap
    rather than clip a button off-screen, same tradeoff as the audit log header (staff.css). */
 @media (max-width: 400px) {
@@ -70,10 +59,14 @@
   margin: 0;
 }
 
-.tt-row__label-input .at-input {
-  box-sizing: border-box;
-  height: var(--control-h);
-  min-height: var(--control-h);
+/* Only for a mouse: on a touch screen the input is the 16px-font box that @admitto/ui scales down inside its own fixed-height wrapper, and a height set
+   here broke that (the input came out shorter than the swatch, at the top of its row). */
+@media (pointer: fine) {
+  .tt-row__label-input .at-input {
+    box-sizing: border-box;
+    height: var(--control-h);
+    min-height: var(--control-h);
+  }
 }
 
 /* Preview badge + attendee count + delete: grouped and pinned to the trailing edge. Identity is
@@ -101,37 +94,45 @@
   background: var(--status-error-tint);
 }
 
-/* Below this width the identity and meta groups no longer fit side by side without crushing the
-   name field - stack them as two full-width lines instead of letting individual controls (swatch,
-   input, badge, count, delete) wrap apart from their group. */
+/* On a phone a row stays one line: the swatch and the name take the width, the count (short) and the delete button sit at the end. The preview badge
+   repeats the name that is in the field beside it, so it is left out here. */
 @media (max-width: 480px) {
   .tt-row {
-    flex-wrap: wrap;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
   }
 
   .tt-row__identity {
-    flex: 1 1 100%;
-    max-width: 100%;
+    flex: 1 1 auto;
+    max-width: none;
+    gap: var(--space-2);
   }
 
   .tt-row__meta {
-    flex: 1 1 100%;
-    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .tt-row__preview {
+    display: none;
   }
 
   .tt-row__count {
-    text-align: left;
+    min-width: 0;
+    text-align: right;
   }
 }
 
 .tt-color-wrap {
   position: relative;
+  display: flex;
+  align-self: center;
   flex: none;
 }
 
 /* Same footprint as .at-input (--control-h + --radius + border box) so the swatch sits flush
  * with the name field. */
 .tt-color-btn {
+  display: block;
   box-sizing: border-box;
   width: var(--control-h);
   height: var(--control-h);

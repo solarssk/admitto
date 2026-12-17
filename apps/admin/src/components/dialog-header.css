@@ -1,0 +1,47 @@
+/* The one header every admin dialog uses (DialogHeader.tsx): icon, title, optional description,
+   optional close button. Spacing is the dialog standard: 4px between title and description; the
+   panel's own padding (24px) and the 16px gap to the content are set by each dialog shell. */
+.dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.dialog-header__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.dialog-header__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--fs-h3);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dialog-header__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-size: 1rem;
+}
+
+.dialog-header__description {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  overflow-wrap: anywhere;
+}
