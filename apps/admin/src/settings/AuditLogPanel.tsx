@@ -57,11 +57,15 @@ import "./audit-log-table.css";
 
 /** Human-readable labels for `AdminAuditLog.action_type` (current + planned IAM types). */
 const ACTION_LABELS: Record<string, string> = {
+  account_mfa_backup_codes_regenerated: "Own backup codes renewed",
   account_mfa_enrolled: "Own 2FA enrolled",
   account_mfa_reset: "Own 2FA reset",
+  account_mfa_totp_removed: "Own authenticator app removed",
+  account_mfa_webauthn_removed: "Own security key removed",
   account_password_changed: "Own password changed",
   account_session_revoked: "Own session revoked",
   account_sso_unlinked: "Own SSO unlinked",
+  account_trusted_devices_revoked: "Own trusted devices revoked",
   attendee_companion_removed: "Companion removed",
   attendee_companion_updated: "Companion updated",
   attendee_created_manual: "Attendee created manually",
@@ -85,12 +89,12 @@ const ACTION_LABELS: Record<string, string> = {
   event_deleted: "Event deleted",
   event_items_bulk_revoked: "Event items bulk revoked",
   event_location_updated: "Event location updated",
-  event_mail_bounce_probed: "Event bounce check probed",
+  event_mail_bounce_probed: "Event bounce check tested",
   event_mail_settings_cleared: "Event mail settings cleared",
   event_mail_settings_updated: "Event mail settings updated",
-  event_mail_smtp_probed: "Event SMTP connection probed",
+  event_mail_smtp_probed: "Event SMTP connection tested",
   event_mail_transport_tested: "Event mail transport tested",
-  event_pii_exported: "Event PII exported",
+  event_pii_exported: "Event guest data exported",
   event_pinned_note_cleared: "Event pinned note cleared",
   event_pinned_note_set: "Event pinned note set",
   event_resource_created: "Event resource added",
@@ -109,7 +113,7 @@ const ACTION_LABELS: Record<string, string> = {
   legal_document_saved: "Legal text saved",
   legal_document_unpublished: "Legal text unpublished",
   mail_settings_updated: "Mail settings updated",
-  mail_smtp_probed: "SMTP connection probed",
+  mail_smtp_probed: "SMTP connection tested",
   mail_transport_tested: "Mail transport tested",
   maps_settings_updated: "Maps settings updated",
   notification_settings_tested: "Notification settings tested",
@@ -146,12 +150,17 @@ const ACTION_LABELS: Record<string, string> = {
   user_profile_updated: "User profile updated",
   user_reactivated: "User reactivated",
   user_sessions_revoked: "User sessions revoked",
+  user_sso_unlinked: "User SSO unlinked",
+  wallet_pass_voided: "Wallet pass voided",
   weather_settings_updated: "Weather settings updated",
 };
 
-/** Map a raw action_type to a display label, falling back to the raw value. */
+/** Map a raw action_type to a display label. A type with no label yet reads as words ("Check in"), never as a code. */
 function actionLabel(type: string): string {
-  return ACTION_LABELS[type] ?? type;
+  const known = ACTION_LABELS[type];
+  if (known) return known;
+  const words = type.replaceAll("_", " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** The label of one entry. An erasure (a privacy request) and a removal (a mistake) are written under the same

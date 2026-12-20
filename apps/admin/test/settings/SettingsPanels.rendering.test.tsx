@@ -779,7 +779,7 @@ describe("AuditLogPanel rendering", () => {
     vi.useRealTimers();
   }, 10000);
 
-  it("falls back to the raw action_type string for an action outside the known label map", async () => {
+  it("reads an action outside the known label map as words, never as a code", async () => {
     vi.mocked(fetchAuditLog).mockResolvedValue({
       entries: [makeAuditEntry({ action_type: "some_future_action" })],
       total: 1,
@@ -790,7 +790,30 @@ describe("AuditLogPanel rendering", () => {
     renderAuditPanel();
 
     const table = await screen.findByRole("table");
-    expect(within(table).getByText("some_future_action")).toBeTruthy();
+    expect(within(table).getByText("Some future action")).toBeTruthy();
+    expect(within(table).queryByText("some_future_action")).toBeNull();
+  });
+
+  it("has a short label for the own-account security actions, the SSO unlink and the voided wallet pass", async () => {
+    const labels: Record<string, string> = {
+      account_mfa_backup_codes_regenerated: "Own backup codes renewed",
+      account_mfa_totp_removed: "Own authenticator app removed",
+      account_mfa_webauthn_removed: "Own security key removed",
+      account_trusted_devices_revoked: "Own trusted devices revoked",
+      user_sso_unlinked: "User SSO unlinked",
+      wallet_pass_voided: "Wallet pass voided",
+    };
+    vi.mocked(fetchAuditLog).mockResolvedValue({
+      entries: Object.keys(labels).map((action_type) => makeAuditEntry({ id: action_type, action_type })),
+      total: 6,
+      page: 1,
+      pageSize: 25,
+    });
+
+    renderAuditPanel();
+
+    const table = await screen.findByRole("table");
+    for (const label of Object.values(labels)) expect(within(table).getByText(label)).toBeTruthy();
   });
 
   it("shows friendly labels for bounce detection audit actions", async () => {
