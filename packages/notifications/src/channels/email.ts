@@ -363,7 +363,7 @@ export class EmailChannel implements NotificationChannel {
     addresses: Array<{ email: string; unmaskInLogs: boolean }>,
   ): Promise<NotificationSendResult> {
     const [mailConfig, org] = await Promise.all([
-      resolveMailConfigForOrg(event.organizationId, this.db as PrismaClient, this.options.env),
+      resolveMailConfigForOrg(event.organizationId, this.db, this.options.env),
       this.db.organization.findUnique({
         where: { id: event.organizationId },
         select: { name: true, logo_url: true },
