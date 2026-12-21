@@ -67,7 +67,7 @@
     "@admitto/notifications": "*",
     "@admitto/shared": "*",
     "@admitto/tickets": "*",
-    "@simplewebauthn/server": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "argon2": "^0.45.1",
     "jose": "^6.2.19",
     "otplib": "^13.6.0",
