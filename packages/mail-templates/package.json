@@ -34,7 +34,7 @@
     "@admitto/location": "*",
     "@admitto/shared": "*",
     "mjml": "^5.4.1",
-    "parse5": "8.0.1"
+    "parse5": "8.1.1"
   },
   "devDependencies": {
     "@prisma/client": "^7.10.1",
