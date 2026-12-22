@@ -127,6 +127,15 @@ export class SmtpAdapter implements MailerAdapter {
       subject: message.subject,
       html: message.html,
     };
+    if (message.inlineImages && message.inlineImages.length > 0) {
+      mail.attachments = message.inlineImages.map((image) => ({
+        filename: `${image.contentId}.png`,
+        content: image.content,
+        contentType: image.contentType,
+        cid: image.contentId,
+        contentDisposition: "inline" as const,
+      }));
+    }
     if (this.config.envelopeFrom) {
       const recipients = [...parseAddressList(message.to)];
       if (message.cc) recipients.push(...parseAddressList(message.cc));

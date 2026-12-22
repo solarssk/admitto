@@ -12,6 +12,8 @@ export type DeliveryResultSemantics = "accepted_only" | "sent_items" | "delivery
 /** Per-provider feature flags — UI and callers must not assume Graph-like behaviour. */
 export interface EmailProviderCapabilities {
   supportsAttachments: boolean;
+  /** Can carry an image that the HTML shows as `cid:<contentId>` inside the message (see {@link InlineImage}). */
+  supportsInlineImages: boolean;
   supportsCustomHeaders: boolean;
   supportsSentItems: boolean;
   supportsDeliveryEvents: boolean;
@@ -19,6 +21,18 @@ export interface EmailProviderCapabilities {
   supportsEnvelopeFrom: boolean;
   supportsTestConnection: boolean;
   deliveryResultSemantics: DeliveryResultSemantics;
+}
+
+/**
+ * An image that travels inside the message, and that the HTML shows as `<img src="cid:<contentId>">`. It needs no request to a server, so it
+ * shows when the server is down and in a mail client that blocks remote pictures by default (Outlook does). Only a transport with
+ * `capabilities.supportsInlineImages` carries it; the caller keeps the link of the picture for the others.
+ */
+export interface InlineImage {
+  /** The name the HTML uses for it: lower-case letters, digits and hyphens, up to 40 characters. */
+  contentId: string;
+  contentType: "image/png";
+  content: Buffer;
 }
 
 /** Sender identity — distinct from per-message overrides in MailMessage. */
@@ -40,6 +54,8 @@ export interface MailMessage {
   subject: string;
   /** Final, Outlook-safe HTML. */
   html: string;
+  /** Pictures the HTML names as `cid:<contentId>` (see {@link InlineImage}). Left out for a transport that cannot carry them. */
+  inlineImages?: readonly InlineImage[];
   /** Optional CC (comma-separated address list). */
   cc?: string;
   /** Optional Reply-To (overrides config replyTo when set). */

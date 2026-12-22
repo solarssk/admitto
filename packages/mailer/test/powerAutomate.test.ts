@@ -46,6 +46,25 @@ const config: PowerAutomateConfig = {
 };
 
 describe("PowerAutomateAdapter", () => {
+  it("refuses a message with a picture inside it, as the flow cannot carry one, before any request", async () => {
+    const fetchFn = vi.fn();
+    const adapter = new PowerAutomateAdapter(config, fetchFn as unknown as typeof fetch);
+    const res = await adapter.send({
+      to: "x@example.com",
+      subject: "S",
+      html: '<img src="cid:ticket-qr">',
+      inlineImages: [
+        {
+          contentId: "ticket-qr",
+          contentType: "image/png",
+          content: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("test image bytes")]),
+        },
+      ],
+    });
+    expect(res).toMatchObject({ status: "rejected", retryable: false, error: "this transport cannot carry inline images" });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it("POSTs JSON with sender fields and x-admitto-key; maps 2xx => accepted", async () => {
     let captured: any;
     const fetchFn = vi.fn(async (_url: string, init: any) => {

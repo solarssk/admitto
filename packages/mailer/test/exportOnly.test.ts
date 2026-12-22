@@ -29,6 +29,19 @@ describe("ExportOnlyAdapter", () => {
     });
   });
 
+  it("refuses a message with a picture inside it, as it cannot carry one, and exports nothing", async () => {
+    const sink = vi.fn();
+    const adapter = new ExportOnlyAdapter({ provider: "export_only", fromAddress: "events@example.com" }, sink);
+    const res = await adapter.send({
+      to: "jan@example.com",
+      subject: "Hi",
+      html: '<img src="cid:ticket-qr">',
+      inlineImages: [{ contentId: "ticket-qr", contentType: "image/png", content: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("test image bytes")]) }],
+    });
+    expect(res).toMatchObject({ status: "rejected", retryable: false, error: "this transport cannot carry inline images" });
+    expect(sink).not.toHaveBeenCalled();
+  });
+
   it("returns failed when exportSink throws (sync)", async () => {
     const adapter = new ExportOnlyAdapter(
       { provider: "export_only", fromAddress: "events@example.com" },

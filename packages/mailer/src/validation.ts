@@ -73,6 +73,43 @@ function validateReplyToAddress(message: MailMessage): string | undefined {
   return undefined;
 }
 
+/** How many pictures a message may carry inside it, and how large each may be (a ticket QR code is about 1 to 2 KB). */
+export const MAX_INLINE_IMAGES = 4;
+export const MAX_INLINE_IMAGE_BYTES = 256 * 1024;
+const INLINE_IMAGE_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Validate the pictures that travel inside the message: a few, each with a plain id, a PNG that is what it says it is, and small. */
+function validateInlineImages(message: MailMessage): string | undefined {
+  const images = message.inlineImages;
+  if (!images || images.length === 0) {
+    return undefined;
+  }
+  if (images.length > MAX_INLINE_IMAGES) {
+    return `inlineImages must not hold more than ${MAX_INLINE_IMAGES} images`;
+  }
+  const seen = new Set<string>();
+  for (const image of images) {
+    if (!INLINE_IMAGE_ID_RE.test(image.contentId)) {
+      return "inlineImages contentId must be lower-case letters, digits and hyphens, up to 40 characters";
+    }
+    if (seen.has(image.contentId)) {
+      return "inlineImages contentId must be unique";
+    }
+    seen.add(image.contentId);
+    if (image.contentType !== "image/png") {
+      return "inlineImages contentType must be image/png";
+    }
+    if (image.content.length === 0 || image.content.length > MAX_INLINE_IMAGE_BYTES) {
+      return `inlineImages content must be between 1 and ${MAX_INLINE_IMAGE_BYTES} bytes`;
+    }
+    if (!image.content.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
+      return "inlineImages content must be a PNG image";
+    }
+  }
+  return undefined;
+}
+
 /**
  * Validate outbound message fields before handing to a transport.
  * Returns a human-readable error or undefined when valid.
@@ -82,6 +119,7 @@ export function validateMailMessage(message: MailMessage): string | undefined {
     validateNoControlChars(message) ??
     validateToAddress(message) ??
     validateCcAddresses(message) ??
-    validateReplyToAddress(message)
+    validateReplyToAddress(message) ??
+    validateInlineImages(message)
   );
 }

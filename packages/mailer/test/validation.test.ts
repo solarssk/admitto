@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validateMailMessage } from "../src/validation.js";
+import { MAX_INLINE_IMAGES, MAX_INLINE_IMAGE_BYTES, validateMailMessage } from "../src/validation.js";
 
 describe("validateMailMessage", () => {
   const valid = { to: "jan@example.com", subject: "Hi", html: "<p>x</p>" };
@@ -56,5 +56,30 @@ describe("validateMailMessage", () => {
     expect(validateMailMessage({ ...valid, replyTo: "not-an-email" })).toMatch(
       /replyTo must be a valid email address/,
     );
+  });
+
+  describe("inline images", () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("test image bytes")]);
+    const image = { contentId: "ticket-qr", contentType: "image/png" as const, content: png };
+
+    it("accepts a few small PNG images with plain ids, and a message with none", () => {
+      expect(validateMailMessage({ ...valid, inlineImages: [image] })).toBeUndefined();
+      expect(validateMailMessage({ ...valid, inlineImages: [] })).toBeUndefined();
+      expect(validateMailMessage({ ...valid, inlineImages: [image, { ...image, contentId: "logo-2" }] })).toBeUndefined();
+    });
+
+    it.each(["Ticket-QR", "ticket_qr", "-qr", "qr code", "qr@x", "", "a".repeat(41), "qr\r\nBcc: x"])("rejects the id %j", (contentId) => {
+      expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, contentId }] })).toMatch(/contentId must be lower-case/);
+    });
+
+    it("rejects a repeated id, too many images, another type, an empty or a large image, and bytes that are not a PNG", () => {
+      expect(validateMailMessage({ ...valid, inlineImages: [image, image] })).toMatch(/unique/);
+      const many = Array.from({ length: MAX_INLINE_IMAGES + 1 }, (_, index) => ({ ...image, contentId: `qr-${index}` }));
+      expect(validateMailMessage({ ...valid, inlineImages: many })).toMatch(/not hold more than/);
+      expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, contentType: "image/jpeg" as "image/png" }] })).toMatch(/image\/png/);
+      expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, content: Buffer.alloc(0) }] })).toMatch(/between 1 and/);
+      expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, content: Buffer.concat([png, Buffer.alloc(MAX_INLINE_IMAGE_BYTES)]) }] })).toMatch(/between 1 and/);
+      expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, content: Buffer.from("<svg onload=alert(1)>") }] })).toMatch(/must be a PNG/);
+    });
   });
 });

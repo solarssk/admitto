@@ -1,6 +1,6 @@
 import type { ExportOnlyConfig } from "../config.js";
 import { EXPORT_ONLY_CAPABILITIES } from "../capabilities.js";
-import { logMailSent, rejectedSendResult } from "../adapterUtils.js";
+import { logMailSent, rejectUnsupportedInlineImages, rejectedSendResult } from "../adapterUtils.js";
 import { toMailSender } from "../senderUtils.js";
 import { validateMailMessage } from "../validation.js";
 import type { ExportPayload, MailMessage, MailerAdapter, SendResult } from "../types.js";
@@ -31,6 +31,8 @@ export class ExportOnlyAdapter implements MailerAdapter {
     if (validationError) {
       return rejectedSendResult(this.provider, validationError, message.idempotencyKey);
     }
+    const unsupported = rejectUnsupportedInlineImages(this.provider, message);
+    if (unsupported) return unsupported;
 
     const base: SendResult = {
       status: "failed",
