@@ -89,9 +89,8 @@ Confirmed on two files sharing a near-identical 5-line explanation:
 
 Keep any such comment as short as possible. Re-check the SonarCloud PR analysis after pushing: a comment is not free because it is not executable code.
 
-**The dependency audit is `scripts/audit-gate.sh`, not a bare `npm audit`.** It fails on every high or critical advisory. Today there is no exception.
+**The dependency audit is `scripts/audit-gate.sh`, not a bare `npm audit`.** It fails on every high or critical advisory that has no unexpired entry in `scripts/audit-exceptions.json`. It runs daily (`dependency-audit.yml`, which opens an issue), on `release:` PRs and on pushes to `main`. Ordinary PRs are checked only for what they add (`dependency-review`).
 
-- Fix an advisory with a patched release or a root `overrides` entry.
-- Only when no fix exists and the package does not reach `npm ls --omit=dev` may a step set `ACCEPTED_ADVISORY=<id>` (the script supports one id). Put the reason and date in a comment above it.
-- Remove it as soon as a fix exists. The script prints a `::notice::` once the advisory leaves the report.
+- Accept an advisory only when no fix fits the dependency tree. Give the reason, including what input reaches the code if it ships in the image, and an expiry date at most one month ahead.
+- Remove the entry when a fix exists. The script prints a `::notice::` once the advisory leaves the report.
 - Run it locally with `bash scripts/audit-gate.sh`. Its test is `scripts/audit-gate.test.mjs`.
