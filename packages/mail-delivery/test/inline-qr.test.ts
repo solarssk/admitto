@@ -1,6 +1,6 @@
 import { generateQrPng } from "@admitto/tickets";
 import { describe, expect, it, vi } from "vitest";
-import { materializeForTransport } from "../src/inline-qr.js";
+import { materializeForTransport, withInlineQr } from "../src/inline-qr.js";
 
 // The real drawing is the tickets package's; a test replaces it only to make it fail.
 vi.mock("@admitto/tickets", async (importOriginal) => {
@@ -59,6 +59,12 @@ describe("materializeForTransport", () => {
     const refused = { subject: "S", html: "<a href={{ticket_url}}>Open</a>" };
     expect(await materializeForTransport(refused, LINKS, CAN)).toBeNull();
     expect(await materializeForTransport(refused, LINKS, CANNOT)).toBeNull();
+  });
+
+  it("hands back the very message it was given when the transport cannot carry the picture, or does not say", async () => {
+    const plain = { subject: "Your ticket", html: '<img src="https://tickets.example.com/q/tok-123.png" alt="QR">' };
+    expect(await withInlineQr(plain, FROZEN, LINKS, CANNOT)).toBe(plain);
+    expect(await withInlineQr(plain, FROZEN, LINKS, undefined)).toBe(plain);
   });
 
   it("falls back to the link when the picture cannot be drawn: no mail goes out with a broken code for that reason", async () => {

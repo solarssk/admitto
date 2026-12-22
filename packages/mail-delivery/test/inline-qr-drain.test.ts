@@ -2,7 +2,7 @@ import { MockAdapter } from "@admitto/mailer";
 import { createTestPrismaClient } from "@admitto/db/testing";
 import { generateToken } from "@admitto/tickets";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { drainPendingDeliveries, sendTicketEmails } from "../src/index.js";
+import { drainPendingDeliveries, retryDelivery, sendTicketEmails } from "../src/index.js";
 import { resetDb } from "./resetDb.js";
 import { seedOrgAndEvent } from "./seedOrgAndEvent.js";
 
@@ -48,5 +48,29 @@ describe("the drain of a ticket mail, through a transport that can carry a pictu
     expect(row.rendered_html).toContain("{{qr_image_url}}");
     expect(row.rendered_html).not.toContain("cid:ticket-qr");
     expect(row.status).toBe("accepted");
+  });
+
+  it("sends the QR code inside the mail of a retried delivery, too", async () => {
+    const { MockAdapter } = await import("@admitto/mailer");
+    await prisma.attendee.create({ data: { id: "att-inline-retry", event_id: EVENT_ID, email: "inline-retry@example.com", name: "Inline Retry", public_ref: generateToken() } });
+    await sendTicketEmails(EVENT_ID, { attendeeIds: ["att-inline-retry"] }, prisma, ENV, { exportSink: () => undefined });
+    // The first attempt failed in a way that can be tried again.
+    await prisma.emailDelivery.updateMany({
+      where: { attendee_id: "att-inline-retry" },
+      data: { status: "failed", retryable: true, attempts: 1, error_code: "smtp_connect", attempted_at: new Date(0) },
+    });
+    const failed = await prisma.emailDelivery.findFirstOrThrow({ where: { attendee_id: "att-inline-retry" } });
+
+    mailer.current = new MockAdapter({ provider: "smtp" });
+    const result = await retryDelivery(failed.id, prisma, ENV, { exportSink: () => undefined }, { baseUrl: ENV.BASE_URL });
+
+    expect(result).toEqual({ ok: true });
+    const message = mailer.current.sent[0]!;
+    expect(message.html).toContain("cid:ticket-qr");
+    expect(message.inlineImages).toHaveLength(1);
+    expect(message.idempotencyKey).toContain(":retry:");
+    const row = await prisma.emailDelivery.findUniqueOrThrow({ where: { id: failed.id } });
+    expect(row.status).toBe("accepted");
+    expect(row.rendered_html).toContain("{{qr_image_url}}");
   });
 });
