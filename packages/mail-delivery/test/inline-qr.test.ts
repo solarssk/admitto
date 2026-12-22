@@ -20,6 +20,12 @@ const CAN = { supportsInlineImages: true };
 const CANNOT = { supportsInlineImages: false };
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
+/** The message keeps the link of the picture, as it is for a transport that cannot carry one, and carries no picture. */
+function expectLinkKept(message: Awaited<ReturnType<typeof materializeForTransport>>): void {
+  expect(message?.html).toContain('<img src="https://tickets.example.com/q/tok-123.png" alt="QR">');
+  expect(message?.inlineImages).toBeUndefined();
+}
+
 describe("materializeForTransport", () => {
   it("sends the QR code inside the message to a transport that can carry it: the content id in the HTML, the picture of the same payload beside it", async () => {
     const message = await materializeForTransport(FROZEN, LINKS, CAN);
@@ -37,9 +43,7 @@ describe("materializeForTransport", () => {
 
   it("keeps the link for a transport that cannot carry it, and when nobody says what the transport can do", async () => {
     for (const capabilities of [CANNOT, undefined]) {
-      const message = await materializeForTransport(FROZEN, LINKS, capabilities);
-      expect(message?.html).toContain('<img src="https://tickets.example.com/q/tok-123.png" alt="QR">');
-      expect(message?.inlineImages).toBeUndefined();
+      expectLinkKept(await materializeForTransport(FROZEN, LINKS, capabilities));
     }
   });
 
@@ -59,8 +63,6 @@ describe("materializeForTransport", () => {
 
   it("falls back to the link when the picture cannot be drawn: no mail goes out with a broken code for that reason", async () => {
     vi.mocked(generateQrPng).mockRejectedValueOnce(new Error("no canvas"));
-    const message = await materializeForTransport(FROZEN, LINKS, CAN);
-    expect(message?.html).toContain('<img src="https://tickets.example.com/q/tok-123.png" alt="QR">');
-    expect(message?.inlineImages).toBeUndefined();
+    expectLinkKept(await materializeForTransport(FROZEN, LINKS, CAN));
   });
 });

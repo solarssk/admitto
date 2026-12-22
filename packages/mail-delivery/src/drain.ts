@@ -277,9 +277,7 @@ async function sendOwnedSnapshot(
   const exhausted = isMailDrainAttemptsExhausted(nextAttempts);
   const message = {
     to: delivery.recipient_email,
-    subject: materialized.subject,
-    html: materialized.html,
-    ...(materialized.inlineImages ? { inlineImages: materialized.inlineImages } : {}),
+    ...materialized,
     idempotencyKey: isRetry
       ? `${delivery.attendee_id}:${delivery.purpose}:retry:${delivery.id}`
       : `${delivery.attendee_id}:${delivery.purpose}:${delivery.id}`,

@@ -136,13 +136,7 @@ async function materializePendingMessage(item: PendingSend, mailer: MailerAdapte
     mailer.capabilities,
   );
   if (!rendered) return null;
-  return {
-    to: item.to,
-    subject: rendered.subject,
-    html: rendered.html,
-    ...(rendered.inlineImages ? { inlineImages: rendered.inlineImages } : {}),
-    idempotencyKey: item.idempotencyKey,
-  };
+  return { to: item.to, ...rendered, idempotencyKey: item.idempotencyKey };
 }
 
 /** Attendee fields needed to process a single ticket-email send. */

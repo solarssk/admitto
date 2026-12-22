@@ -95,9 +95,7 @@ async function retryOwnedDelivery(
     (await materializeForTransport({ subject: delivery.rendered_subject, html: delivery.rendered_html }, links, mailer.capabilities)) ?? materialized;
   const message = {
     to: delivery.recipient_email,
-    subject: forTransport.subject,
-    html: forTransport.html,
-    ...(forTransport.inlineImages ? { inlineImages: forTransport.inlineImages } : {}),
+    ...forTransport,
     idempotencyKey: `${delivery.attendee_id}:${delivery.purpose}:retry:${delivery.id}`,
   };
 
