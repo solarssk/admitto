@@ -44,6 +44,7 @@ describe("a confirmation page follows the status screens of the mockup, in the c
     expect(doc.querySelector(".reg-badge")?.className).toBe(badge === "" ? "reg-badge" : `reg-badge reg-badge--${badge}`);
     expect(doc.querySelector(".reg-badge use")?.getAttribute("href")).toBe(icon);
     expect(textOf(doc.querySelector(".reg-foot-line"))).toBe("Questions? Contact Anna Kowalska at events@nethervane.example");
+    expect(doc.querySelector(".reg-foot-line a").getAttribute("href")).toBe("mailto:events@nethervane.example");
     expect(textOf(doc.querySelector(".ticket__foot > div"))).toBe("Powered by Admitto");
     // Nothing runs on the page, and nothing can be sent but the form of the button.
     expect(doc.querySelectorAll("script")).toHaveLength(0);

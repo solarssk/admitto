@@ -150,13 +150,20 @@ function renderInbox(model: RegistrationFormModel): string {
     </section>`;
 }
 
+/** An address that is safe in a `mailto:` link: letters, digits and `. _ + -` before the `@`, a name with a dot and a top-level name after it
+ * (letters, or the `xn--` form of a name that is not in ASCII). */
+const LINKABLE_ADDRESS = /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})$/;
+
 /** The footer of the card: who to write to, when the event has a contact, and the product line. `gate`: the attributes of
  * what waits behind the password screen, which the mockup shows without the contact line. */
 export function renderFoot(contact: FormContact | null, gate = ""): string {
   let line = "";
   if (contact) {
-    const who = contact.name ? `<b>${esc(contact.name)}</b> at ` : "";
-    line = `<p class="reg-foot-line"${gate}>${icon("mail")}Questions? Contact ${who}${esc(contact.email)}</p>`;
+    const who = contact.name ? `<b>${esc(contact.name)}</b> at ${esc(contact.email)}` : esc(contact.email);
+    // The contact is a link a guest can press. An address with a character that a mail client reads as more than the address (a `?` that
+    // adds a field, a `%`, a `,`) stays text: the link is for the plain addresses, which are nearly all of them.
+    const text = LINKABLE_ADDRESS.test(contact.email) ? `<a href="mailto:${esc(contact.email)}">${who}</a>` : who;
+    line = `<p class="reg-foot-line"${gate}>${icon("mail")}Questions? Contact ${text}</p>`;
   }
   return `<div class="ticket__foot">${line}<div>Powered by Admitto</div></div>`;
 }

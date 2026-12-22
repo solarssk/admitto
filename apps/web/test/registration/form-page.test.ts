@@ -441,7 +441,7 @@ describe("the terms, the consents and the links to the legal texts", () => {
   });
 
   it("links the privacy notice below the button, with no checkbox of its own", () => {
-    const fine = doc.querySelector(".reg-fine");
+    const fine = doc.querySelector(".reg-send-note .reg-fine:not(.reg-send-hint)");
     expect(fine.querySelector("a").getAttribute("href")).toBe("/legal/nethervane-summit/privacy-notice");
     expect(doc.querySelectorAll("input[type=checkbox]:not([data-control]):not([data-consent])")).toHaveLength(0);
   });
@@ -596,7 +596,7 @@ describe("accessibility", () => {
   });
 
   it("describes each field by its message slot, which exists and holds the error", () => {
-    const described = [...doc.querySelectorAll("[aria-describedby]")] as Dom[];
+    const described = [...doc.querySelectorAll("[aria-describedby]:not(#reg-submit)")] as Dom[];
     expect(described.length).toBeGreaterThan(8);
     for (const control of described) {
       const slot = doc.getElementById(control.getAttribute("aria-describedby"));
@@ -654,6 +654,30 @@ describe("the brand and the footer", () => {
     const doc = documentOf(render({ contact: { name: "", email: "events@nethervane.example" } }));
     expect(textOf(doc.querySelector(".reg-foot-line"))).toBe("Questions? Contact events@nethervane.example");
   });
+
+  it("makes the contact a mail link, the name and the address both in it", () => {
+    const doc = documentOf(render());
+    const link = doc.querySelector(".reg-foot-line a");
+    expect(link.getAttribute("href")).toBe("mailto:events@nethervane.example");
+    expect(textOf(link)).toBe("Anna Kowalska at events@nethervane.example");
+    expect(doc.querySelectorAll(".reg-foot-line a")).toHaveLength(1);
+    const bare = documentOf(render({ contact: { name: "", email: "events@nethervane.example" } }));
+    expect(textOf(bare.querySelector(".reg-foot-line a"))).toBe("events@nethervane.example");
+  });
+
+  it("links an address whose top-level name is in the xn-- form of a name that is not in ASCII", () => {
+    const doc = documentOf(render({ contact: { name: "", email: "events@nethervane.xn--p1ai" } }));
+    expect(doc.querySelector(".reg-foot-line a").getAttribute("href")).toBe("mailto:events@nethervane.xn--p1ai");
+  });
+
+  it.each(["a@b.example?bcc=x@y.example", "a%0Ab@b.example", "a,b@b.example", "a b@b.example", "a@b", "<a@b.example>", "a@b.example#x", "aé@b.example", "a@b.12"])(
+    "leaves an address a mail client could read as more than an address as text, no link: %s",
+    (email) => {
+      const doc = documentOf(render({ contact: { name: "Anna Kowalska", email } }));
+      expect(doc.querySelector(".reg-foot-line a")).toBeNull();
+      expect(textOf(doc.querySelector(".reg-foot-line"))).toContain(email.replace(/[<>]/g, ""));
+    },
+  );
 });
 
 describe("the page after a send", () => {

@@ -55,6 +55,7 @@
 import { esc } from "../ticket-page.js";
 import type { StyledNeeds } from "./form-controls.js";
 import { registrationStyledControlsScript } from "./form-controls-script.js";
+import { FLOAT_PANEL_SCRIPT } from "./form-float-script.js";
 
 /** The script, without its `<script>` tag. */
 export const REGISTRATION_FORM_SCRIPT = String.raw`
@@ -92,6 +93,8 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
     if (key !== null) (inCompanion(box) ? askedCompanion : asked)[key] = box;
   });
   var challenge = form.querySelector('[data-kind="challenge"]');
+  var terms = form.querySelector('[data-kind="terms"] [data-control]');
+  var sendHint = document.getElementById("reg-send-hint");
   var captcha = form.querySelector(".cf-turnstile");
   var gate = document.getElementById("reg-password");
   var gateBox = gate ? gate.querySelector("[data-password-field]") : null;
@@ -340,6 +343,41 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
     label.textContent = on ? TEXT.sending : sendLabel;
   }
 
+  // The button is off until the event terms are ticked, and the line under it says why. It is off with aria-disabled and not with
+  // disabled: it keeps the focus, the line is read with it, and a press on it takes the guest to the box that is missing.
+  function syncSend() {
+    var ready = !terms || terms.checked;
+    if (ready) {
+      submit.removeAttribute("aria-disabled");
+      submit.removeAttribute("aria-describedby");
+    } else {
+      submit.setAttribute("aria-disabled", "true");
+      if (sendHint) submit.setAttribute("aria-describedby", "reg-send-hint");
+    }
+    if (sendHint) sendHint.hidden = ready;
+  }
+
+  // A change of screen is animated only for a guest who has not asked for less motion, and only where the browser can tell.
+  var LEAVE_MS = 140;
+  function noMotion() {
+    return !window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  // What goes fades out, then what comes eases in (the rules are in the stylesheet). With less motion asked for it is one step.
+  function swapScreens(leaving, arriving, after) {
+    function arrive() {
+      leaving.forEach(function (part) { part.hidden = true; part.classList.remove("reg-leave"); });
+      arriving.forEach(function (part) { part.hidden = false; part.classList.add("reg-enter"); });
+      if (after) after();
+    }
+    if (noMotion()) {
+      arrive();
+      return;
+    }
+    leaving.forEach(function (part) { part.classList.add("reg-leave"); });
+    setTimeout(arrive, LEAVE_MS);
+  }
+
   function resetChallenge() {
     token = "";
     if (captcha && window.turnstile && window.turnstile.reset) {
@@ -348,13 +386,11 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
   }
 
   // The address shown is the one that was sent, not what the field holds now: the guest can edit it while the request is out.
+  // The form stays busy until it is hidden: a key pressed while it fades out (Enter in a field, on the button) must not send it again.
   function succeed(email) {
     resetChallenge();
-    setBusy(false);
     doneEmail.textContent = email;
-    regions.forEach(function (region) { region.hidden = true; });
-    done.hidden = false;
-    doneTitle.focus();
+    swapScreens(regions, [done], function () { setBusy(false); doneTitle.focus(); });
   }
 
   // Shows the password screen and hides what is behind it, or the other way round.
@@ -428,6 +464,11 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
   form.addEventListener("submit", function (event) {
     event.preventDefault();
     if (busy) return;
+    // The terms are not ticked: the button says so, and a press goes to the box. No red mark and no notice for what the guest has not done yet.
+    if (terms && !terms.checked) {
+      terms.focus();
+      return;
+    }
     clearAll();
     var problems = validate();
     if (problems.length > 0) showProblems(problems);
@@ -438,16 +479,17 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
     var box = event.target && event.target.closest ? event.target.closest("[data-field]") : null;
     if (box) clearError(box);
     sync();
+    syncSend();
   }
   form.addEventListener("input", onEdit);
   form.addEventListener("change", onEdit);
 
   again.addEventListener("click", function () {
-    done.hidden = true;
-    regions.forEach(function (region) { region.hidden = false; });
     resetChallenge();
-    var first = form.querySelector("[data-control]");
-    if (first && first.focus) first.focus();
+    swapScreens([done], regions, function () {
+      var first = form.querySelector("[data-control]");
+      if (first && first.focus) first.focus();
+    });
   });
 
   function challengeProblem() {
@@ -463,6 +505,7 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
     setTimeout(function () { if (!window.turnstile && !token) challengeProblem(); }, WIDGET_WAIT_MS);
   }
 
+${FLOAT_PANEL_SCRIPT}
   // A text box with suggestions: an ARIA combobox whose popup is a listbox of rows the server wrote. Each row holds its
   // suggestion in data-value; the box keeps any text, and a pick only writes the suggestion's text into it.
   function setUpCombo(wrap) {
@@ -591,6 +634,8 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
     var list = panel.querySelector("ul");
     var rows = Array.prototype.slice.call(panel.querySelectorAll(".searchable-select__option"));
     var wasOpen = false;
+    // The panel floats under the button (see FLOAT_PANEL_SCRIPT): it opens upward when there is no room below, and is never taller than the room it has.
+    var float = floatPanel(function () { return trigger; }, panel, true);
 
     function nameOf(row) {
       return row.querySelector(".searchable-select__name").textContent;
@@ -632,9 +677,9 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
       panel.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
       trigger.classList.add("searchable-select__trigger--open");
+      float.start();
       var chosen = rows.filter(function (row) { return row.getAttribute("data-value") === select.value; })[0];
       (search || chosen || rows[0]).focus();
-      if (panel.scrollIntoView) panel.scrollIntoView({ block: "nearest" });
       // A phone puts its keyboard over the lower half of the page while the search box has the focus: the button goes
       // to the top, once the keyboard is up, so that the rows stay in view above it.
       if (search && window.matchMedia && window.matchMedia("(pointer: coarse)").matches && trigger.scrollIntoView) {
@@ -645,6 +690,7 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
     function close(back) {
       if (panel.hidden) return;
       panel.hidden = true;
+      float.stop();
       trigger.setAttribute("aria-expanded", "false");
       trigger.classList.remove("searchable-select__trigger--open");
       if (back) trigger.focus();
@@ -708,6 +754,7 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
   function restore() {
     pickers.forEach(function (item) { item.refresh(); });
     sync();
+    syncSend();
   }
   restore();
   window.addEventListener("pageshow", restore);

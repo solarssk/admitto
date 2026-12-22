@@ -64,6 +64,7 @@ export const GUEST_PAGE_COMPONENT_CLASSES: readonly string[] = [
   "searchable-select__chevron",
   "searchable-select__search",
   "searchable-select__panel",
+  "searchable-select__panel--up",
   "searchable-select__list",
   "searchable-select__option",
   "searchable-select__name",
@@ -96,6 +97,8 @@ const COMPONENT_FILES = [
   { path: "../../../../apps/admin/src/components/searchable-select.css", label: "apps/admin/src/components/searchable-select.css" },
   // The popup of the time box.
   { path: "../../../../apps/admin/src/components/time-input-picker.css", label: "apps/admin/src/components/time-input-picker.css" },
+  // The motion of the same lists: the fade of an open panel (it rises when it opens upward) and the colour change of a row.
+  { path: "../../../../apps/admin/src/components/searchable-select-motion.css", label: "apps/admin/src/components/searchable-select-motion.css" },
 ] as const;
 
 /** Where the committed copy is written, relative to this file. */
