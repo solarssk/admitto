@@ -61,11 +61,13 @@ describe("materializeForTransport", () => {
     expect(await materializeForTransport(refused, LINKS, CANNOT)).toBeNull();
   });
 
-  it("keeps the link for an agency attendee, whose identifier does not go inside a mail, even through a transport that can carry the picture", async () => {
-    const agency = { ...LINKS, qr_payload: null };
-    expectLinkKept(await materializeForTransport(FROZEN, agency, CAN));
-    const plain = { subject: "Your ticket", html: '<img src="https://tickets.example.com/q/tok-123.png" alt="QR">' };
-    expect(await withInlineQr(plain, FROZEN, agency, CAN)).toBe(plain);
+  it("puts the picture of an agency attendee inside the mail too: the same rule for every attendee, drawn from the agency's own payload", async () => {
+    const agency = { ...LINKS, qr_payload: "AGENCY-QR-001", qr_image_url: "https://tickets.example.com/q/summer/a/ref-1.png" };
+    const message = await materializeForTransport(FROZEN, agency, CAN);
+    expect(message?.html).toContain('<img src="cid:ticket-qr" alt="QR">');
+    expect(message?.inlineImages).toHaveLength(1);
+    const actual = await vi.importActual<typeof import("@admitto/tickets")>("@admitto/tickets");
+    expect(message!.inlineImages![0]!.content.equals(await actual.generateQrPng("AGENCY-QR-001"))).toBe(true);
   });
 
   it("hands back the very message it was given when the transport cannot carry the picture, or does not say", async () => {

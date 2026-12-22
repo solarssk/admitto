@@ -31,8 +31,8 @@ export async function materializeForTransport(
  * The QR code of a ticket mail is a link to our server by default. A transport that can carry a picture inside a message (`supportsInlineImages`: SMTP
  * and Graph) gets the code drawn here instead and named in the HTML by its content id, so it shows when the server is down and when the reader's mail client
  * blocks remote pictures. `plain` is what it falls back to, and what the other transports get as it is: for a template that does not show the code as an
- * image, when the picture cannot be drawn, and for an agency attendee (`qr_payload` is null: the agency's identifier does not go inside a mail, see
- * `AttendeeMailLinks`). A guest never gets a mail with a broken code for that reason, and this cannot refuse a message that `plain` is.
+ * image, and when the picture cannot be drawn. The same rule holds for every attendee, the ticket token and an agency's payload alike. A guest never gets
+ * a mail with a broken code for that reason, and this cannot refuse a message that `plain` is.
  */
 export async function withInlineQr(
   plain: TransportMessage,
@@ -40,12 +40,11 @@ export async function withInlineQr(
   links: AttendeeMailLinks,
   capabilities: Pick<EmailProviderCapabilities, "supportsInlineImages"> | undefined,
 ): Promise<TransportMessage> {
-  const payload = links.qr_payload;
-  if (capabilities?.supportsInlineImages !== true || payload === null) return plain;
+  if (capabilities?.supportsInlineImages !== true) return plain;
   const inline = tryMaterializeStoredMessage(frozen, links, { inlineQr: true });
   if (!inline?.html.includes(TICKET_QR_CID_URL)) return plain;
   try {
-    const content = await generateQrPng(payload);
+    const content = await generateQrPng(links.qr_payload);
     return { ...inline, inlineImages: [{ contentId: TICKET_QR_CID, contentType: "image/png", content }] };
   } catch {
     return plain;

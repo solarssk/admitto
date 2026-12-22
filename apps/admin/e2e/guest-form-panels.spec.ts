@@ -37,6 +37,16 @@ async function boxOf(locator: Locator): Promise<Box> {
   return box;
 }
 
+/**
+ * The layer once it has opened and its short open motion has run. The product's motion (a fade and a rise of a few pixels, the staff app's own) moves
+ * the layer while it plays, so a box read at that time is a few pixels off the place the layer ends in, and the test would compare a moving layer with a still box.
+ */
+async function openedAtRest(panel: Locator): Promise<Box> {
+  await expect(panel).toBeVisible();
+  await expect.poll(() => panel.evaluate((element) => element.getAnimations().filter((animation) => animation.playState !== "finished").length)).toBe(0);
+  return boxOf(panel);
+}
+
 /** The place of every label and control of the form on the page itself (not on the screen), so a scroll does not count as a move. The layers are left out: they are what is being opened. */
 async function layoutOfForm(page: Page): Promise<number[]> {
   return page.evaluate(() =>
@@ -72,8 +82,7 @@ for (const viewport of VIEWPORTS) {
         const before = await layoutOfForm(page);
 
         await trigger.click();
-        await expect(panel).toBeVisible();
-        const opened = await boxOf(panel);
+        const opened = await openedAtRest(panel);
         const field = await boxOf(trigger);
         expect(opened.x).toBeGreaterThanOrEqual(-1);
         expect(opened.y).toBeGreaterThanOrEqual(-1);
@@ -103,8 +112,7 @@ for (const viewport of VIEWPORTS) {
         expect(field.y).toBeGreaterThan(250);
 
         await trigger.click();
-        await expect(panel).toBeVisible();
-        const opened = await boxOf(panel);
+        const opened = await openedAtRest(panel);
         expect(opened.y + opened.height).toBeLessThanOrEqual(field.y + 1);
         expect(opened.y).toBeGreaterThanOrEqual(-1);
       });
