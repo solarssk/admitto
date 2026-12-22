@@ -307,6 +307,7 @@ describe("reading the settings", () => {
       consent_keys: body.consent_keys,
       bot_protection_enabled: body.bot_protection_enabled,
       keep_origin: body.keep_origin,
+      ticket_with_acceptance: body.ticket_with_acceptance,
       sso_claim_name: body.sso_claim_name,
       sso_claim_values: body.sso_claim_values,
       sso_provider_id: body.sso_provider_id,
@@ -347,6 +348,7 @@ describe("reading the settings", () => {
       consent_keys: ["photos"],
       bot_protection_enabled: true,
       keep_origin: true,
+      ticket_with_acceptance: true,
       sso_claim_name: null,
       sso_claim_values: [],
       sso_provider_id: null,
@@ -397,6 +399,7 @@ describe("reading the settings", () => {
     "sso_provider",
     "sso_provider_id",
     "sso_providers",
+      "ticket_with_acceptance",
       "verify_email",
       "waitlist_enabled",
     ]);
@@ -1901,5 +1904,46 @@ describe("keeping where a request came from (keep_origin)", () => {
 
     expect((await put(event.id, { keep_origin: "no" })).status).toBe(400);
     expect((await settingsRow(event.id))?.keep_origin).toBe(true);
+  });
+});
+
+describe("sending the ticket with the acceptance (ticket_with_acceptance)", () => {
+  it("is on for an event that exists, and for one with no settings row, so no event changes by itself", async () => {
+    const event = await addEvent("twa-default");
+    const bare = await addEvent("twa-bare", { settings: null });
+
+    expect((await dto(await get(event.id))).ticket_with_acceptance).toBe(true);
+    expect((await dto(await get(bare.id))).ticket_with_acceptance).toBe(true);
+    expect((await settingsRow(event.id))?.ticket_with_acceptance).toBe(true);
+  });
+
+  it("is turned off by the administrator of the event, says so in the answer, and is audited by name and value only", async () => {
+    const event = await addEvent("twa-off");
+
+    const res = await put(event.id, { ticket_with_acceptance: false }, cookies.admin);
+
+    expect(res.status).toBe(200);
+    expect((await dto(res)).ticket_with_acceptance).toBe(false);
+    expect((await settingsRow(event.id))?.ticket_with_acceptance).toBe(false);
+    expect((await dto(await get(event.id))).ticket_with_acceptance).toBe(false);
+    const audit = await auditOf(event.id);
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.metadata).toMatchObject({ fields_changed: ["ticket_with_acceptance"], ticket_with_acceptance: false });
+  });
+
+  it("is turned on again, and a value sent as it is changes nothing and audits nothing", async () => {
+    const event = await addEvent("twa-on", { settings: { ticket_with_acceptance: false } });
+
+    expect((await dto(await put(event.id, { ticket_with_acceptance: false }))).ticket_with_acceptance).toBe(false);
+    expect(await auditOf(event.id)).toHaveLength(0);
+    expect((await dto(await put(event.id, { ticket_with_acceptance: true }))).ticket_with_acceptance).toBe(true);
+    expect((await settingsRow(event.id))?.ticket_with_acceptance).toBe(true);
+  });
+
+  it("refuses a value that is not a switch", async () => {
+    const event = await addEvent("twa-bad");
+
+    expect((await put(event.id, { ticket_with_acceptance: "no" })).status).toBe(400);
+    expect((await settingsRow(event.id))?.ticket_with_acceptance).toBe(true);
   });
 });

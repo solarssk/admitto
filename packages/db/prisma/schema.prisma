@@ -909,6 +909,9 @@ model EventRegistrationSettings {
   // Whether a new request keeps where it came from: the guest's time zone, the approximate place of the IP address (country and region) and the
   // IP address itself, saved on the Registration so staff can see them. On by default; it changes only requests that come after it. Not personal data.
   keep_origin                Boolean           @default(true)
+  // Whether an accepted guest gets their ticket in the mail that accepts them (on, as it always was), or an acceptance mail now and the
+  // ticket later, when staff send it (off, issue 2141). Read when the acceptance happens; it changes only guests accepted after it.
+  ticket_with_acceptance     Boolean           @default(true)
   // Company sign-in only (method "sso", D-C4): ONE trusted claim of the provider's verified ID token (for example `tid`) and
   // the values of it that may register. Both are set or both are empty (EventRegistrationSettings_sso_claim_pair_check).
   // Never the end of an address. The guest's value is not stored beyond the 30 minutes of the sign-in cookie.

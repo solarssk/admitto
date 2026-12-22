@@ -60,6 +60,8 @@ export type SettingsValues = {
   bot_protection_enabled: boolean;
   /** A new request keeps where it came from: the guest's time zone, the approximate place of the IP address and the address itself. Only requests that come after the change. */
   keep_origin: boolean;
+  /** An accepted guest gets the ticket in the mail that accepts them (on), or an acceptance mail now and the ticket later, when staff send it (off). Only guests accepted after the change. */
+  ticket_with_acceptance: boolean;
   /** The company sign-in only (D-C4): the one claim of the provider's token that a guest must hold, and the values that let
    * them register. Both are empty (`null` and `[]`) for no restriction; they move together. */
   sso_claim_name: string | null;
@@ -83,6 +85,7 @@ export function defaultSettings(): SettingsValues {
     consent_keys: [],
     bot_protection_enabled: true,
     keep_origin: true,
+    ticket_with_acceptance: true,
     sso_claim_name: null,
     sso_claim_values: [],
     sso_provider_id: null,
@@ -185,6 +188,7 @@ const SETTINGS_SELECT = {
   consent_keys: true,
   bot_protection_enabled: true,
   keep_origin: true,
+  ticket_with_acceptance: true,
   sso_claim_name: true,
   sso_claim_values: true,
   sso_provider_id: true,
@@ -211,6 +215,7 @@ function valuesOf(row: StoredRow): SettingsValues {
     consent_keys: [...row.consent_keys],
     bot_protection_enabled: row.bot_protection_enabled,
     keep_origin: row.keep_origin,
+    ticket_with_acceptance: row.ticket_with_acceptance,
     // Both or none, as the table checks; a row that holds one without the other reads as no restriction.
     sso_claim_name: row.sso_claim_values.length > 0 ? row.sso_claim_name : null,
     sso_claim_values: row.sso_claim_name === null ? [] : [...row.sso_claim_values],
@@ -296,6 +301,7 @@ function mergeSettings(current: SettingsValues, patch: RegistrationSettingsPatch
     consent_keys: patch.consent_keys === undefined ? current.consent_keys : [...new Set(patch.consent_keys)],
     bot_protection_enabled: patch.bot_protection_enabled ?? current.bot_protection_enabled,
     keep_origin: patch.keep_origin ?? current.keep_origin,
+    ticket_with_acceptance: patch.ticket_with_acceptance ?? current.ticket_with_acceptance,
     ...claimAfter(current, patch, accessMethods.includes("sso")),
     sso_provider_id: providerAfter(current, patch, accessMethods.includes("sso")),
   };

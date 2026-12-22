@@ -17,6 +17,7 @@ export const SYSTEM_TEMPLATE_NAMES = [
   "registration-waitlist",
   "registration-rejected",
   "registration-known",
+  "registration-accepted",
 ] as const;
 
 export type SystemTemplateName = (typeof SYSTEM_TEMPLATE_NAMES)[number];
@@ -43,6 +44,8 @@ export function systemTemplateLabel(name: SystemTemplateName): string {
       return "Registration: declined";
     case "registration-known":
       return "Registration: already registered";
+    case "registration-accepted":
+      return "Registration: accepted";
   }
 }
 

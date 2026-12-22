@@ -40,7 +40,7 @@ export function activeSystemName(
   return row && isSystemTemplateName(row.name) ? row.name : null;
 }
 
-/** A Tabler icon for each mail, so the five read apart in the picker. A saved row has no icon of its own to show (its
+/** A Tabler icon for each mail, so the six read apart in the picker. A saved row has no icon of its own to show (its
  * icon is locked, like its name). */
 export function systemTemplateIcon(name: SystemTemplateName): string {
   switch (name) {
@@ -54,10 +54,12 @@ export function systemTemplateIcon(name: SystemTemplateName): string {
       return "user-x";
     case "registration-known":
       return "user-check";
+    case "registration-accepted":
+      return "mail-forward";
   }
 }
 
-/** What each mail is for, in the words of the organizer (D-D2): one short line, about the same length for all five, shown
+/** What each mail is for, in the words of the organizer (D-D2): one short line, about the same length for all six, shown
  * under its name in the picker. */
 export function systemTemplateDescription(name: SystemTemplateName): string {
   switch (name) {
@@ -71,6 +73,8 @@ export function systemTemplateDescription(name: SystemTemplateName): string {
       return "Tells a guest their registration was declined, when you choose to let them know.";
     case "registration-known":
       return "Tells the owner of an address that it is registered, when someone sends the form again.";
+    case "registration-accepted":
+      return "Tells a guest they are accepted when you send the ticket later.";
   }
 }
 
@@ -81,7 +85,7 @@ export interface SystemPickerOption {
   description: string;
 }
 
-/** The five registration mails as template picker entries, in the order a guest meets them: the saved row of each, else
+/** The six registration mails as template picker entries, in the order a guest meets them: the saved row of each, else
  * the virtual entry for its built-in default. The name and the icon are the product's, never the stored ones. */
 export function systemPickerOptions(templates: readonly MailTemplateListItem[]): SystemPickerOption[] {
   return SYSTEM_TEMPLATE_NAMES.map((name) => ({

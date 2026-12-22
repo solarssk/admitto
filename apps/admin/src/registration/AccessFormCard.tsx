@@ -1,10 +1,11 @@
 import { Link } from "react-router";
-import { Card, Switch } from "@admitto/ui";
+import { Card, Notice, Switch } from "@admitto/ui";
+import { Reveal } from "../components/Reveal.js";
 import type { AccessDraft } from "./accessSettings.js";
 import { registrationTabPath } from "./registrationTabs.js";
 import "./registration-access.css";
 
-type ToggleKey = "waitlist_enabled" | "verify_email" | "ask_company" | "ask_department" | "companion" | "keep_origin";
+type ToggleKey = "waitlist_enabled" | "verify_email" | "ask_company" | "ask_department" | "companion" | "keep_origin" | "ticket_with_acceptance";
 
 const TOGGLES: Readonly<Record<ToggleKey, { title: string; text: string }>> = {
   waitlist_enabled: { title: "Waiting list", text: "When the event is full, new requests wait for a free place." },
@@ -12,6 +13,7 @@ const TOGGLES: Readonly<Record<ToggleKey, { title: string; text: string }>> = {
   ask_company: { title: "Ask for the company", text: "Adds a company question to the form." },
   ask_department: { title: "Ask for the department", text: "Adds a department question to the form." },
   companion: { title: "Guests can bring one person", text: "That person takes a place too." },
+  ticket_with_acceptance: { title: "Send the ticket with the acceptance", text: "Guests get their ticket in the email that accepts them." },
   keep_origin: {
     title: "Keep where a request came from",
     text: "Saves the guest's time zone, approximate location and IP address with the request, so staff can see them. Mention it in your privacy notice. Erased with the request.",
@@ -26,6 +28,10 @@ function providerDecides(key: ToggleKey, draft: AccessDraft): boolean {
   return key === "verify_email" && draft.method === "sso";
 }
 
+/** What the switch says while it is off, and the line under the card: an accepted guest has an acceptance email now and no ticket until staff send it. */
+const TICKET_LATER_TEXT = "Off: guests get an acceptance email now. You send the tickets later from Communication.";
+const TICKET_LATER_NOTICE = "Accepted guests have no ticket until you send it. The Attendees list shows them as “Not sent”.";
+
 const APPROVAL_TITLE = "Approve requests by hand";
 const APPROVAL_TEXT = "You accept or reject each request on the Requests tab.";
 const APPROVAL_OFF_TEXT = "You can choose this once registration is on.";
@@ -39,7 +45,7 @@ function ToggleRow({ name, draft, disabled, onChange }: Readonly<{ name: ToggleK
     <div className="settings-row settings-row--switch">
       <div className="settings-row__text">
         <strong>{title}</strong>
-        <p>{byProvider ? VERIFY_EMAIL_PROVIDER_TEXT : text}</p>
+        <p>{byProvider ? VERIFY_EMAIL_PROVIDER_TEXT : name === "ticket_with_acceptance" && !draft[name] ? TICKET_LATER_TEXT : text}</p>
       </div>
       <Switch checked={draft[name]} disabled={disabled || byProvider} aria-label={title} onChange={(event) => onChange({ [name]: event.target.checked })} />
     </div>
@@ -111,9 +117,11 @@ export function AccessAfterFormCard({ draft, disabled, onChange }: CardProps) {
         <div className="access-form-group__rows">
           <ToggleRow name="verify_email" draft={draft} disabled={disabled} onChange={onChange} />
           <ApprovalRow draft={draft} disabled={disabled} onChange={onChange} />
+          <ToggleRow name="ticket_with_acceptance" draft={draft} disabled={disabled} onChange={onChange} />
           <ToggleRow name="waitlist_enabled" draft={draft} disabled={disabled} onChange={onChange} />
           <ToggleRow name="keep_origin" draft={draft} disabled={disabled} onChange={onChange} />
         </div>
+        <Reveal open={!draft.ticket_with_acceptance}>{!draft.ticket_with_acceptance && <Notice variant="info">{TICKET_LATER_NOTICE}</Notice>}</Reveal>
       </div>
     </Card>
   );

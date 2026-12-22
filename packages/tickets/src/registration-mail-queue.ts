@@ -11,8 +11,12 @@ export type RegistrationMailMoment =
   /** `afterConfirmation`: the guest confirmed the address through our mail, which already took the place of "received". */
   | { to: "pending"; afterConfirmation: boolean }
   | { to: "waitlist" }
-  /** An attendee was created: automatically, or by an organiser. The ticket is also the confirmation of the sign-up. */
-  | { to: "accepted" }
+  /**
+   * An attendee was created: automatically, or by an organiser. With the event's switch "Send the ticket with the acceptance" on
+   * (`ticketNow`) the ticket is also the confirmation of the sign-up; with it off, a mail that says so goes now and the ticket
+   * later, when staff send it.
+   */
+  | { to: "accepted"; ticketNow: boolean }
   /** An organiser turned the guest down; the mail goes only when they asked to inform the guest (D-B8). */
   | { to: "rejected"; notify: boolean }
   /**
@@ -26,7 +30,8 @@ export type RegistrationMailMoment =
  * - link or password with confirmation: the confirmation first, then, after the click, the ticket, the waiting
  *   list mail or nothing at all for an event with approval ("received" is replaced by the confirmation);
  * - single sign-on, or confirmation switched off: "received" for approval, the waiting list mail, the ticket;
- * - an organiser's decision: the ticket, or the rejection when they asked to inform the guest;
+ * - an organiser's decision: the ticket (or, when the event sends it later, the acceptance mail), or the rejection when they asked
+ *   to inform the guest;
  * - the form sent again for an address that is registered already: the notice, once per registration, put back in the
  *   queue by each later send of the form (`requeueMailForMoment`).
  * The `ticket` row is no mail of its own: the worker turns it into the usual ticket send (an EmailDelivery).
@@ -40,7 +45,7 @@ export function registrationMailFor(moment: RegistrationMailMoment): Registratio
     case "waitlist":
       return "registration-waitlist";
     case "accepted":
-      return "ticket";
+      return moment.ticketNow ? "ticket" : "registration-accepted";
     case "rejected":
       return moment.notify ? "registration-rejected" : null;
     case "known":
@@ -56,6 +61,7 @@ const STATUSES_FOR_MAIL: Record<RegistrationMailTemplateName, readonly Registrat
   "registration-waitlist": ["waitlist"],
   "registration-rejected": ["rejected"],
   "registration-known": ["pending", "waitlist", "accepted"],
+  "registration-accepted": ["accepted"],
   ticket: ["accepted"],
 };
 const STATUSES_BY_TEMPLATE: ReadonlyMap<string, readonly string[]> = new Map(Object.entries(STATUSES_FOR_MAIL));
@@ -65,9 +71,9 @@ export type RegistrationMailMisfit = "registration_changed" | "confirmation_expi
 
 /**
  * Whether a queued mail still fits its registration, or why not: a mail goes out only while the registration has the
- * status the mail is for, and a confirmation link only until it expires. The notice to a known address also needs the guest's
- * place to be held when the registration is accepted: the attendee is there and is not revoked or cancelled, so a guest whose
- * ticket was taken back is told nothing about a place they no longer have. A change of state that queues no newer mail
+ * status the mail is for, and a confirmation link only until it expires. The notice to a known address and the acceptance mail
+ * also need the guest's place to be held: the attendee is there and is not revoked or cancelled, so a guest whose ticket was
+ * taken back is told nothing about a place they no longer have. A change of state that queues no newer mail
  * (a rejection with no notice) leaves the old mail behind, and the worker cancels it at its last check
  * (`@admitto/mail-delivery`, registration-mail-check.ts). That check and the staff's retry (canRetryRegistrationMail)
  * both ask this, so a retry is never offered, or recorded, for a mail the worker would cancel.
@@ -78,9 +84,8 @@ export function registrationMailMisfit(
   nowMs: number,
 ): RegistrationMailMisfit | null {
   if (!STATUSES_BY_TEMPLATE.get(template)?.includes(registration.status)) return "registration_changed";
-  if (template === "registration-known" && registration.status === "accepted" && !holdsItsPlace(registration.attendee)) {
-    return "registration_changed";
-  }
+  const tellsOfAPlace = template === "registration-known" || template === "registration-accepted";
+  if (tellsOfAPlace && registration.status === "accepted" && !holdsItsPlace(registration.attendee)) return "registration_changed";
   const expiry = registration.confirm_expires_at;
   if (template === "registration-confirm" && expiry !== null && expiry.getTime() <= nowMs) return "confirmation_expired";
   return null;

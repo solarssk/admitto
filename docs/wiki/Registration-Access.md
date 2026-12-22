@@ -53,6 +53,10 @@ On the **Checklist** tab, when every step is done, the green message has the but
 
 When the event is full, a new request goes on the waiting list. You accept people from the list by hand, in either mode. Without the **Waiting list** switch, a full event says that no places are left and saves nothing.
 
+**Send the ticket with the acceptance**
+
+The switch is on when an event is made, so a guest who is accepted gets the ticket in the email that accepts them. Any administrator of the event can turn it off, in the **Handling requests** card. While it is off, a guest who is accepted gets the short email *Registration: accepted* at once, which says so and that the ticket comes closer to the event. You send the tickets later from **Communication**, and the **Attendees** list shows these guests as "Not sent" until you do. The switch changes only guests who are accepted after it, and the change is recorded in the audit log.
+
 **Keep where a request came from**
 
 The switch is on when an event is made, and any administrator of the event can change it, on the **Registration** tab of **Event settings**, in the **Handling requests** card. While it is on, each new request keeps three things next to the guest's answers, so staff can see them in the request: the time zone of the guest's browser, the approximate location of the guest's IP address (the country, and the region when the instance's location data has one, never a city), and the IP address itself. Without a location database on the instance, the location stays empty and nothing fails. Turn the switch off, and a new request keeps none of the three. A request that was saved earlier keeps what it has until it is deleted. The language the guest's browser asks for is kept in either case.

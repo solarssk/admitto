@@ -62,10 +62,12 @@ describe("placeRegistration: where a guest goes, and the one mail that goes with
     { name: "password behaves as the link: waits for the address", event: { mode: "approval" }, method: "password", status: "awaiting_email", mails: ["registration-confirm"] },
     { name: "confirmation on, event full: still waits for the address (the seat is decided at the click)", event: { capacity: 1 }, method: "link", before: (id) => make.attendees(id, 1), status: "awaiting_email", mails: ["registration-confirm"] },
     { name: "link, confirmation off, automatic, a seat: accepted, with the ticket", event: { verify: false }, method: "link", status: "accepted", mails: ["ticket"] },
+    { name: "link, confirmation off, automatic, a seat, the ticket later: accepted, with the acceptance mail", event: { verify: false, ticketWithAcceptance: false }, method: "link", status: "accepted", mails: ["registration-accepted"] },
     { name: "link, confirmation off, approval, a seat: pending, with 'received'", event: { verify: false, mode: "approval" }, method: "link", status: "pending", mails: ["registration-received"] },
     { name: "automatic, full: the waiting list", event: { verify: false, capacity: 1 }, method: "link", before: (id) => make.attendees(id, 1), status: "waitlist", mails: ["registration-waitlist"] },
     { name: "approval, full: the waiting list", event: { verify: false, capacity: 1, mode: "approval" }, method: "link", before: (id) => make.attendees(id, 1), status: "waitlist", mails: ["registration-waitlist"] },
     { name: "single sign-on, automatic: accepted, whatever the confirmation setting", event: { verify: true }, method: "sso", status: "accepted", mails: ["ticket"] },
+    { name: "single sign-on, automatic, the ticket later: accepted, with the acceptance mail", event: { verify: true, ticketWithAcceptance: false }, method: "sso", status: "accepted", mails: ["registration-accepted"] },
     { name: "single sign-on, approval: pending, with 'received'", event: { verify: true, mode: "approval" }, method: "sso", status: "pending", mails: ["registration-received"] },
     {
       name: "D-B16: guests wait and a seat is free: the new guest queues behind them",
@@ -841,6 +843,15 @@ describe("confirmRegistrationAddress (D-C5, D-D2)", () => {
     expect(after.attendee_id).not.toBeNull();
     expect(await make.templatesOf(row.id)).toEqual(["registration-confirm", "ticket"]);
     expect(await db.attendeeActionLog.count({ where: { event_id: eventId, action_type: "registration_accepted" } })).toBe(1);
+  });
+
+  it("mails the acceptance, and not the ticket, when the event sends the ticket later", async () => {
+    const { eventId, row } = await awaiting({ ticketWithAcceptance: false });
+
+    expect(await confirm(eventId, row.id)).toEqual({ outcome: "placed", status: "accepted" });
+
+    expect(await make.templatesOf(row.id)).toEqual(["registration-accepted", "registration-confirm"]);
+    expect((await db.registration.findUniqueOrThrow({ where: { id: row.id } })).attendee_id).not.toBeNull();
   });
 
   it("puts the guest of an event with approval on 'pending' and queues nothing: the confirmation took the place of 'received'", async () => {

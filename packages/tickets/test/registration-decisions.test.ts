@@ -118,6 +118,22 @@ describe("admitRegistrations: the attendee, the registration and the mail", () =
     expect(JSON.stringify(central[0])).not.toContain(registration.name);
   });
 
+  it("queues the acceptance mail, not the ticket, when the event sends the ticket later, and the ticket when it does not", async () => {
+    const later = await make.event({ mode: "approval", ticketWithAcceptance: false });
+    const now = await make.event({ mode: "approval" });
+    const a = await make.registration(later, { status: "pending", email: make.address("later") });
+    const b = await make.registration(now, { status: "pending", email: make.address("now") });
+
+    await admit(later, [a.id]);
+    await admit(now, [b.id]);
+
+    expect(await make.templatesOf(a.id)).toEqual(["registration-accepted"]);
+    expect(await make.templatesOf(b.id)).toEqual(["ticket"]);
+    // Either way the attendee is made and the registration is accepted: only the mail differs.
+    expect((await db.registration.findUniqueOrThrow({ where: { id: a.id } })).status).toBe("accepted");
+    expect(await db.attendee.count({ where: { event_id: later } })).toBe(1);
+  });
+
   it("admits from the waiting list and from rejected (D-B8), in one request", async () => {
     const { eventId, rows } = await queue({}, ["pending", "waitlist", "rejected"]);
 

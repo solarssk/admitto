@@ -657,7 +657,7 @@ function resolveSendTemplateId(
  * the edit modal), falling back to the same default shown there when unset, so the two read as
  * visually distinct kinds of thing by default without needing a text label to say so.
  *
- * The five registration mails come last, each as its saved row or, while it has none, as an entry
+ * The six registration mails come last, each as its saved row or, while it has none, as an entry
  * for its built-in default (`systemPickerOptions`). The Send tab never offers them: a guest's
  * mail answers one registration and is not a mass mailing (the server refuses it, 422). */
 function templatePickerOptions(
@@ -2185,7 +2185,7 @@ function CommunicationPageBody({
   // The operator's own templates: every saved one, plus the virtual "Ticket email" entry when
   // there's no explicit "ticket" override yet - that virtual entry is a real, selectable,
   // sendable template from the operator's point of view even though it has no
-  // MailTemplateListItem row of its own. The five registration mails are the product's, always
+  // MailTemplateListItem row of its own. The six registration mails are the product's, always
   // there whether they have a row or not, so they are not counted: the number would otherwise
   // change the moment one of them is saved.
   const ownTemplates = templates.filter((t) => !isSystemTemplateName(t.name));

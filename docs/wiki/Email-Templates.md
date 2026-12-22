@@ -52,7 +52,7 @@ Saving or reverting a registration email changes every one of its emails that is
 
 ## Registration emails
 
-A guest who registers through the event's form gets up to five emails of their own, besides the ticket. They are at the end of the template picker, under your own templates. Each one runs on the built-in English text until you save your own.
+A guest who registers through the event's form gets up to six emails of their own, besides the ticket. They are at the end of the template picker, under your own templates. Each one runs on the built-in English text until you save your own.
 
 A guest gets these emails only when registration is turned on for the event. See [Registration Access](Registration-Access).
 
@@ -62,6 +62,7 @@ A guest gets these emails only when registration is turned on for the event. See
 | Registration: received | The registration waits for your decision, and the guest did not have to confirm the address first |
 | Registration: waiting list | The event is full and the registration goes on the waiting list |
 | Registration: declined | You decline a registration and choose to let the guest know |
+| Registration: accepted | The guest is accepted and the event sends the ticket later (the switch **Send the ticket with the acceptance** is off). The ticket email follows when you send it |
 | Registration: already registered | Someone sends the form again with an address that is registered already, and the registration waits for your decision, is on the waiting list or was accepted |
 
 **What the guest does with the confirmation link**

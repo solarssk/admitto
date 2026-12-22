@@ -180,6 +180,22 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
       }),
     },
   ],
+  [
+    // For an event that accepts a guest with this mail and sends the ticket later (the switch "Send the ticket with the acceptance" is off). It
+    // can reach an address nobody has confirmed (an event without the confirmation link), so it ends with the line for whoever did not register.
+    "registration-accepted" satisfies SystemTemplateName,
+    {
+      label: systemTemplateLabel("registration-accepted"),
+      subject: "You are in for {{event_name}}",
+      body: registrationMjml({
+        paragraphs: [
+          "Good news: the organizers accepted your registration for {{event_name}}.",
+          "We will email your ticket closer to the event.",
+          IGNORE_IF_NOT_YOU,
+        ],
+      }),
+    },
+  ],
 ]);
 
 /** Thrown for a template name with no built-in default. */
