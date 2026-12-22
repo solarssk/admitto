@@ -58,6 +58,7 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  * under a date and time changed on purpose: it names the place of the event on one line, see `eventTimeNote`. The script changed on purpose
  * once more: it sends the zone of the browser for a form that carries `data-keep-origin`, which the fixtures leave off, so no page
  * changed but through the script it holds.)
+ * (And once more, for the list of times: it is the staff app's own popup now, so the product's stylesheet gained its rules and the form's own `.reg-time*` rules are gone.)
  */
 const NATIVE_HASH = {
   script: "a37fc56c2f7a5cad-27383",
@@ -131,7 +132,7 @@ const STYLED_PHONE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFor
 const STYLED_HASH = {
   script: "d6556eff1c516614-18667",
   css: "9036c763940f6130-1469",
-  styleSheet: "4fe6aebfbc3dc0ef-59757",
+  styleSheet: "ee76c9f1fd77f5fa-62102",
   phoneKit: "d72fe234ef011226-13580",
   phone: "efae598ecc1de127-74233",
   phoneRequired: "ed03b93a97d52444-74305",
@@ -376,8 +377,8 @@ describe("the kits of the date and the time", () => {
     expect(calendar.querySelector("use").getAttribute("href")).toBe("#i-calendar");
     const clock = doc.getElementById("reg-time-kit").content.firstElementChild;
     expect(clock.querySelector("[data-time-panel]").hasAttribute("hidden")).toBe(true);
-    expect(clock.querySelectorAll("ul[role=listbox]")).toHaveLength(3);
-    for (const list of clock.querySelectorAll("ul[role=listbox]") as Iterable<Dom>) {
+    expect(clock.querySelectorAll("[role=listbox]")).toHaveLength(3);
+    for (const list of clock.querySelectorAll("[role=listbox]") as Iterable<Dom>) {
       expect(list.getAttribute("aria-label")).toBeTruthy();
       expect(list.getAttribute("tabindex")).toBe("-1");
     }
@@ -687,9 +688,14 @@ describe("the styles of the date and the time boxes", () => {
     expect(everything).toContain(".at-inputgroup:has(.at-inputgroup__icon--action) {");
   });
 
-  it("give the lists of times a width of their own, which the screen caps", () => {
-    expect(css).toContain(".reg-time { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); width: 13rem;");
-    expect(css).toContain(".reg-time--twelve { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 17rem; }");
+  it("draw the lists of times with the staff app's own popup: no rule of the form's, and the width that popup has, which the screen caps", () => {
+    expect(css).not.toMatch(/\.reg-time(?![\w-]*panel)/);
+    expect(css).toContain(".reg-time-panel { left: 0; top: 0; z-index: var(--z-dropdown); animation: reg-dt-in 0.15s ease-out; }");
+    expect(everything).toContain("/* apps/admin/src/components/time-input-picker.css: the rules of the classes the guest pages use */");
+    expect(everything).toContain(".time-input__picker {");
+    expect(everything).toContain("max-width: min(13rem, calc(100vw - 32px));");
+    expect(everything).toContain(".time-input__picker--twelve-hour {");
+    expect(everything).toContain("max-width: min(17rem, calc(100vw - 32px));");
   });
 
   it("keep a date and time side by side on every screen, the date a little wider, while the form's own rows break on a phone", () => {
@@ -701,11 +707,11 @@ describe("the styles of the date and the time boxes", () => {
   it("make the cells of the month, the options of the lists and the arrows 36 px on every screen, as compact as the staff app", () => {
     expect(css).toContain(".reg-date__day { height: 2.25rem;");
     expect(css).toContain(".reg-date__nav { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 2.25rem; height: 2.25rem;");
-    expect(css).toContain(".reg-time__opt { display: flex; align-items: center; justify-content: center; min-height: 2.25rem;");
+    expect(everything).toMatch(/\.time-input__picker-option \{[^}]*min-height: 2rem;/);
     expect(css).toContain(".reg-date__action { min-height: 2.25rem;");
     expect(css).not.toContain("pointer: fine");
     expect(css).toContain(".reg-dt__panel { animation: reg-dt-in 0.15s ease-out; }");
-    expect(css).toContain(".reg-dt__panel { animation: none; }");
+    expect(css).toContain(".reg-dt__panel, .reg-time-panel { animation: none; }");
     expect(css).not.toContain("reg-dt__button");
   });
 
@@ -719,14 +725,15 @@ describe("the styles of the date and the time boxes", () => {
   });
 
   it("stop their transitions and the fade of the panel for a guest who asks for less motion", () => {
-    expect(css).toContain("@media (prefers-reduced-motion: reduce) {\n  .reg-date__nav, .reg-date__day, .reg-time__opt { transition: none; }\n  .reg-dt__panel { animation: none; }\n}");
+    expect(css).toContain("@media (prefers-reduced-motion: reduce) {\n  .reg-date__nav, .reg-date__day { transition: none; }\n  .reg-dt__panel, .reg-time-panel { animation: none; }\n}");
     expect(css.match(/transition:/g)?.length).toBeGreaterThan(0);
-    expect(css.match(/animation:/g)).toHaveLength(2);
+    expect(css.match(/animation:/g)).toHaveLength(3);
   });
 
   it("show the picked day and the chosen option with the primary colour, and the text on it in the colour the page keeps readable", () => {
     expect(css).toContain('.reg-date__day[aria-selected="true"] { background: var(--primary); color: var(--text-on-primary);');
-    expect(css).toContain('.reg-time__opt[aria-selected="true"] { background: var(--primary); color: var(--text-on-primary);');
+    // The chosen time is marked as the staff app marks it (its own blue), the same in the form and in the panel.
+    expect(everything).toMatch(/\.time-input__picker-option--selected \{[^}]*background: var\(--at-blue-100/);
     const light = buildRegistrationPageStyles({ primary: "#f5c400" }, WITH_DATE_AND_TIME);
     expect(light).toContain("--text-on-primary: #1d273b");
     expect(light.indexOf(".reg-dt {")).toBeGreaterThan(light.indexOf("--text-on-primary: #1d273b"));

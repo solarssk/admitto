@@ -123,8 +123,9 @@ export const TIME_BOX_SCRIPT = String.raw`
         if (twelveHour) parts.push({ column: columns[2], values: [0, 1], text: function (value) { return value === 0 ? "AM" : "PM"; } });
         parts.forEach(function (part) {
           part.values.forEach(function (value) {
-            var item = document.createElement("li");
-            item.className = "reg-time__opt";
+            var item = document.createElement("button");
+            item.type = "button";
+            item.className = "time-input__picker-option";
             item.setAttribute("role", "option");
             item.setAttribute("aria-selected", "false");
             item.setAttribute("tabindex", "-1");
@@ -135,7 +136,7 @@ export const TIME_BOX_SCRIPT = String.raw`
           });
         });
         pop.querySelector("[data-time-meridiem-col]").hidden = !twelveHour;
-        panel.classList.toggle("reg-time--twelve", twelveHour);
+        panel.classList.toggle("time-input__picker--twelve-hour", twelveHour);
       }
 
       // The option that is chosen has aria-selected and is the one in the order of the Tab key of its column; with no time yet, the
@@ -156,6 +157,7 @@ export const TIME_BOX_SCRIPT = String.raw`
         column.items.forEach(function (item) {
           var value = Number(item.getAttribute("data-value"));
           item.setAttribute("aria-selected", value === chosen ? "true" : "false");
+          item.classList.toggle("time-input__picker-option--selected", value === chosen);
           item.setAttribute("tabindex", value === stop ? "0" : "-1");
         });
       }

@@ -16,6 +16,7 @@ import { usePopoverEscape } from "./useDropdownMenu.js";
 import { useFloatingPlacement } from "./useFloatingPlacement.js";
 import { getPreferredTimeFormat } from "../utils/locale-store.js";
 import "../staff.css";
+import "./time-input-picker.css";
 
 type TimeParts = { hours: number; minutes: number };
 
