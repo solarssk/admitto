@@ -2,7 +2,7 @@ import type { LookupAddress } from "node:dns";
 import type { PowerAutomateConfig } from "../config.js";
 import { POWER_AUTOMATE_CAPABILITIES } from "../capabilities.js";
 import { mapHttpStatus, mapNetworkError, sanitizeProviderErrorForLog } from "../errorMapping.js";
-import { logMailSent, rejectUnsupportedInlineImages, rejectedSendResult } from "../adapterUtils.js";
+import { logMailSent, rejectedSendResult } from "../adapterUtils.js";
 import { withPinnedFetch } from "../pinnedFetch.js";
 import { resolveReplyTo } from "../senderUtils.js";
 import { validateMailMessage } from "../validation.js";
@@ -31,12 +31,10 @@ export class PowerAutomateAdapter implements MailerAdapter {
   }
 
   async send(message: MailMessage): Promise<SendResult> {
-    const validationError = validateMailMessage(message);
+    const validationError = validateMailMessage(message, this.capabilities);
     if (validationError) {
       return rejectedSendResult(this.provider, validationError, message.idempotencyKey);
     }
-    const unsupported = rejectUnsupportedInlineImages(this.provider, message);
-    if (unsupported) return unsupported;
 
     const base: SendResult = {
       status: "failed",

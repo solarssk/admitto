@@ -6,6 +6,7 @@ import type { PowerAutomateConfig } from "../src/config.js";
 import * as ssrfGuard from "../src/ssrfGuard.js";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
 import { resetMailSentThrottleForTest } from "../src/adapterUtils.js";
+import { TICKET_QR_HTML, TICKET_QR_IMAGE } from "./inlineImageFixture.js";
 
 vi.mock("node:dns/promises", () => ({
   lookup: vi.fn(),
@@ -52,14 +53,8 @@ describe("PowerAutomateAdapter", () => {
     const res = await adapter.send({
       to: "x@example.com",
       subject: "S",
-      html: '<img src="cid:ticket-qr">',
-      inlineImages: [
-        {
-          contentId: "ticket-qr",
-          contentType: "image/png",
-          content: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("test image bytes")]),
-        },
-      ],
+      html: TICKET_QR_HTML,
+      inlineImages: [TICKET_QR_IMAGE],
     });
     expect(res).toMatchObject({ status: "rejected", retryable: false, error: "this transport cannot carry inline images" });
     expect(fetchFn).not.toHaveBeenCalled();

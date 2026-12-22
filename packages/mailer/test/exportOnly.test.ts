@@ -3,6 +3,7 @@ import { ExportOnlyAdapter } from "../src/adapters/exportOnly.js";
 import { createMailer } from "../src/index.js";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
 import { resetMailSentThrottleForTest } from "../src/adapterUtils.js";
+import { TICKET_QR_HTML, TICKET_QR_IMAGE } from "./inlineImageFixture.js";
 
 beforeEach(() => {
   resetSystemLogBufferForTest();
@@ -35,8 +36,8 @@ describe("ExportOnlyAdapter", () => {
     const res = await adapter.send({
       to: "jan@example.com",
       subject: "Hi",
-      html: '<img src="cid:ticket-qr">',
-      inlineImages: [{ contentId: "ticket-qr", contentType: "image/png", content: Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("test image bytes")]) }],
+      html: TICKET_QR_HTML,
+      inlineImages: [TICKET_QR_IMAGE],
     });
     expect(res).toMatchObject({ status: "rejected", retryable: false, error: "this transport cannot carry inline images" });
     expect(sink).not.toHaveBeenCalled();
