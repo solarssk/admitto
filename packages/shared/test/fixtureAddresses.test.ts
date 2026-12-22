@@ -27,6 +27,7 @@ const ALLOWED: Readonly<Record<string, string>> = {
 /** Single addresses that are the case under test, wherever they stand. Each one says why; one that no file holds any more fails the second test. */
 const ALLOWED_ADDRESSES: ReadonlyMap<string, string> = new Map([
   ["sender@example.co", "the mail form must accept a two-character top level, and no reserved name has one"],
+  ["events@nethervane.xn--p1ai", "the contact link of the guest form must accept a top level in the xn-- form, and no reserved name has one"],
 ]);
 
 /**
