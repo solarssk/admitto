@@ -110,7 +110,7 @@ export class GraphAdapter implements MailerAdapter {
   }
 
   async send(message: MailMessage): Promise<SendResult> {
-    const validationError = validateMailMessage(message);
+    const validationError = validateMailMessage(message, this.capabilities);
     if (validationError) {
       return rejectedSendResult(this.provider, validationError, message.idempotencyKey);
     }
@@ -236,6 +236,18 @@ export class GraphAdapter implements MailerAdapter {
       toRecipients: graphRecipients(message.to),
     };
     if (message.cc) graphMessage["ccRecipients"] = graphRecipients(message.cc);
+
+    // A picture that the HTML names as cid:<id> goes in as an inline file attachment of the message.
+    if (message.inlineImages && message.inlineImages.length > 0) {
+      graphMessage["attachments"] = message.inlineImages.map((image) => ({
+        "@odata.type": "#microsoft.graph.fileAttachment",
+        name: `${image.contentId}.png`,
+        contentType: image.contentType,
+        contentBytes: image.content.toString("base64"),
+        isInline: true,
+        contentId: image.contentId,
+      }));
+    }
 
     const replyTo = resolveReplyTo(this.config.replyTo, message);
     if (replyTo) graphMessage["replyTo"] = graphRecipients(replyTo);

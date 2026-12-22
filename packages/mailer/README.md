@@ -58,6 +58,7 @@ await closeMailer(mailer); // releases the SMTP pool
 - Each adapter exposes `capabilities`, so callers never assume Graph-like Sent Items behaviour.
 - `to` / `cc` / `replyTo` may use RFC5322 address lists (quoted display names, angle addresses). The mailer normalizes them to bare email addresses for the SMTP envelope and the Graph API.
 - `validateMailMessage()` runs in every adapter before send.
+- `inlineImages` puts a picture inside the message, named in the HTML as `cid:<contentId>`, so it shows when the server is down and when a mail client blocks remote pictures. SMTP and Graph carry it (`capabilities.supportsInlineImages`); Power Automate and export-only refuse a message that has one, so the caller keeps the picture's link for those. At most 4 PNG images of 256 KB each, with ids of lower-case letters, digits and hyphens.
 - Sender `fromName` must not contain control characters, and it is quoted in SMTP From headers.
 - Power Automate URLs must use HTTPS.
 

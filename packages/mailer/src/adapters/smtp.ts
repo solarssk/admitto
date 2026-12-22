@@ -14,6 +14,20 @@ import type { MailMessage, MailerAdapter, SendResult } from "../types.js";
 import { emitSystemLog } from "@admitto/shared/system-log";
 import { redactEmail } from "@admitto/shared";
 
+/** The nodemailer option that carries a message's inline pictures (each one named in the HTML by its content id), or nothing when it has none. */
+function inlineAttachmentOptions(images: MailMessage["inlineImages"]): Pick<SendMailOptions, "attachments"> {
+  if (!images?.length) return {};
+  return {
+    attachments: images.map((image) => ({
+      filename: `${image.contentId}.png`,
+      content: image.content,
+      contentType: image.contentType,
+      cid: image.contentId,
+      contentDisposition: "inline" as const,
+    })),
+  };
+}
+
 /**
  * SMTP via nodemailer. Works with any standards-compliant mail server.
  *
@@ -91,7 +105,7 @@ export class SmtpAdapter implements MailerAdapter {
    * Returns a rejected result on soft failures; rethrows {@link MailDestinationError}
    * so ticket send/resend can map destination SSRF/DNS failures to 422. */
   async send(message: MailMessage): Promise<SendResult> {
-    const validationError = validateMailMessage(message);
+    const validationError = validateMailMessage(message, this.capabilities);
     if (validationError) {
       return rejectedSendResult(this.provider, validationError, message.idempotencyKey);
     }
@@ -126,6 +140,7 @@ export class SmtpAdapter implements MailerAdapter {
       replyTo,
       subject: message.subject,
       html: message.html,
+      ...inlineAttachmentOptions(message.inlineImages),
     };
     if (this.config.envelopeFrom) {
       const recipients = [...parseAddressList(message.to)];
