@@ -384,12 +384,12 @@ describe("axe-core finds nothing to report on the date, the time and the date an
   it("with the calendar open on the month of today, and with a day picked and the calendar open again", async () => {
     const window = running(page());
     byId(window, "f-q0-cal").click();
-    expect(window.document.querySelectorAll("#f-q0-calpanel td[role=gridcell]")).toHaveLength(42);
+    expect(window.document.querySelectorAll("#f-q0-calpanel [role=gridcell]")).toHaveLength(42);
     expect(await violations(window)).toEqual([]);
-    window.document.querySelector("#f-q0-calpanel td[data-iso]")?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+    window.document.querySelector("#f-q0-calpanel [role=gridcell][data-iso]")?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
     expect(byId(window, "f-q0").value).not.toBe("");
     byId(window, "f-q0-cal").click();
-    expect(window.document.querySelector("#f-q0-calpanel td[aria-selected=true]")).not.toBeNull();
+    expect(window.document.querySelector("#f-q0-calpanel [role=gridcell][aria-selected=true]")).not.toBeNull();
     expect(await violations(window)).toEqual([]);
   });
 

@@ -88,13 +88,14 @@ describe("the date question of a form", { timeout: 30_000 }, () => {
     expect(days(page).filter((cell) => cell.hasAttribute("data-iso"))).toHaveLength(30);
   });
 
-  it("has a grid of days whose names are the columns: the week from Monday for a British browser, from Sunday for an American one", () => {
-    const heads = (page: ScriptPage): string[] => [...calendar(page).querySelectorAll("thead th")].map((th: Dom) => th.textContent);
+  it("has a grid of days under the names of the weekdays: the week from Monday for a British browser, from Sunday for an American one", () => {
+    const heads = (page: ScriptPage): string[] => [...calendar(page).querySelectorAll(".date-picker__weekday")].map((el: Dom) => el.textContent);
     const gb = boot();
     open(gb);
     expect(heads(gb)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
-    expect(calendar(gb).querySelector("thead th").getAttribute("abbr")).toBe("Monday");
-    expect(calendar(gb).querySelector("thead th").getAttribute("scope")).toBe("col");
+    // The names are for the eye only, as in the staff app: each cell is named by its whole date, which holds the day of the week.
+    expect(calendar(gb).querySelector("[data-date-weekdays]").getAttribute("aria-hidden")).toBe("true");
+    expect(dayOf(gb, "2026-11-01").getAttribute("aria-label")).toBe(named("2026-11-01"));
     // 1 November 2026 is a Sunday: the last column of a week that starts on Monday.
     expect(days(gb).indexOf(dayOf(gb, "2026-11-01"))).toBe(6);
     const us = boot({ languages: ["en-US"] });
@@ -102,9 +103,56 @@ describe("the date question of a form", { timeout: 30_000 }, () => {
     expect(heads(us)).toEqual(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
     expect(days(us).indexOf(dayOf(us, "2026-11-01"))).toBe(0);
     expect(calendar(us).getAttribute("role")).toBe("dialog");
-    expect(calendar(us).querySelector("table").getAttribute("role")).toBe("grid");
-    expect(calendar(us).querySelector("table").getAttribute("aria-labelledby")).toBe(calendar(us).querySelector("[data-date-month]").id);
+    const grid = calendar(us).querySelector("[data-date-grid]");
+    expect(grid.getAttribute("role")).toBe("grid");
+    expect(grid.getAttribute("aria-labelledby")).toBe(calendar(us).querySelector("[data-date-month]").id);
+    const rows = [...grid.children];
+    expect(rows).toHaveLength(6);
+    for (const row of rows) {
+      expect(row.getAttribute("role")).toBe("row");
+      expect(row.children).toHaveLength(7);
+    }
     expect(days(us)[0]!.getAttribute("role")).toBe("gridcell");
+  });
+
+  it("draws the days with the classes of the staff app's calendar: a picked day, today, and the day with the cursor", () => {
+    const page = boot();
+    open(page);
+    const picked = (): string[] => days(page).filter((cell) => cell.classList.contains("date-picker__day--selected")).map((cell) => cell.getAttribute("data-iso"));
+    expect(days(page).every((cell) => cell.classList.contains("date-picker__day"))).toBe(true);
+    expect(days(page).filter((cell) => cell.classList.contains("date-picker__day--empty"))).toHaveLength(12);
+    expect(picked()).toEqual([]);
+    const todayCell = days(page).filter((cell) => cell.classList.contains("date-picker__day--today"));
+    expect(todayCell.map((cell) => cell.getAttribute("data-iso"))).toEqual(["2026-11-04"]);
+    // The ring of the staff calendar is on the cell with the cursor, which has the focus.
+    const lit = (): Dom[] => days(page).filter((cell) => cell.classList.contains("date-picker__day--highlighted"));
+    expect(lit()).toEqual([focused(page)]);
+    press(page, "ArrowRight");
+    expect(lit()).toEqual([focused(page)]);
+    expect(focused(page).getAttribute("data-iso")).toBe("2026-11-05");
+    // The pointer moves the ring alone, and the ring comes back to the cursor when the pointer leaves the days.
+    const other = dayOf(page, "2026-11-20");
+    other.dispatchEvent(new page.win.MouseEvent("mouseover", { bubbles: true }));
+    expect(lit()).toEqual([other]);
+    expect(focused(page).getAttribute("data-iso")).toBe("2026-11-05");
+    calendar(page).querySelector("[data-date-grid]").dispatchEvent(new page.win.MouseEvent("mouseleave"));
+    expect(lit()).toEqual([dayOf(page, "2026-11-05")]);
+    click(page, other);
+    expect(picked()).toEqual([]);
+    open(page);
+    expect(picked()).toEqual(["2026-11-20"]);
+  });
+
+  it("hides a row of blanks from a screen reader, as the sixth row of a month that fits in four weeks and a day", () => {
+    const page = boot();
+    // February 2027 starts on a Monday and has 28 days: four rows of days, and two of blanks.
+    typeInto(page, "f-q0", "10/02/2027");
+    open(page);
+    const rows = [...calendar(page).querySelector("[data-date-grid]").children];
+    expect(rows.map((row) => row.getAttribute("aria-hidden"))).toEqual([null, null, null, null, "true", "true"]);
+    click(page, calendar(page).querySelector("[data-date-next]"));
+    expect(title(page)).toBe("March 2027");
+    expect([...calendar(page).querySelector("[data-date-grid]").children].map((row) => row.getAttribute("aria-hidden"))).toEqual([null, null, null, null, null, "true"]);
   });
 
   it("announces the change of the month: the title is a live region", () => {
@@ -740,7 +788,7 @@ describe("the words and the habits of the box", { timeout: 30_000 }, () => {
     expect(field(page).value).toBe("04.11.2026");
     open(page);
     expect(title(page)).toBe("November 2026");
-    expect(calendar(page).querySelector("thead th").textContent).toBe("Mon");
+    expect(calendar(page).querySelector(".date-picker__weekday").textContent).toBe("Mon");
   });
 
   it("writes the year first for a Japanese browser, and the month first for an American one", () => {

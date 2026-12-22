@@ -192,8 +192,8 @@ export const REGISTRATION_STYLED_CONTROLS_CSS = `
  * box moves. The wrapper of a panel does not take part in the layout (`display: contents`), so the icon button is a part of the box.
  * Every colour is a token.
  *
- * The cells of the month and the options of a list are 44 px high; the month is as wide as the row on a phone, which makes its cells
- * 44 px wide on a screen of 390 px, and a compact month and list on a wide screen with a pointer.
+ * The month is the staff app's own calendar and the list of times its own popup: their look is the staff app's rules, copied by the generator,
+ * and only their place is the form's.
  */
 export const REGISTRATION_DATE_CONTROLS_CSS = `
 .reg-dt { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); align-items: start; }
@@ -204,34 +204,21 @@ export const REGISTRATION_DATE_CONTROLS_CSS = `
 .reg-dt .at-inputgroup__icon--action { color: var(--text-muted); font-size: 1.05rem; padding: 0; }
 .reg-dt .at-inputgroup__icon--action:disabled { cursor: not-allowed; opacity: 0.6; }
 .reg-dt .at-inputgroup:has(.at-input--invalid) { border-color: var(--status-error); }
-.reg-dt__panel { position: fixed; left: 0; top: 0; z-index: var(--z-dropdown); margin: 0; box-sizing: border-box; width: 19rem; max-width: calc(100vw - 16px); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-card); box-shadow: var(--shadow-md); }
+/* The month is the staff app's calendar (date-picker-calendar.css, copied by the generator): the panel, the arrows, the days and the foot are drawn
+   by its rules, and these add only what the form needs of its own. The place and the width are the form's: the staff app narrows the panel on a
+   phone because its field can sit in a narrow box, this one is a fixed layer. */
+.reg-dt__panel { position: fixed; left: 0; top: 0; z-index: var(--z-dropdown); margin: 0; box-sizing: border-box; width: 18.5rem; max-width: calc(100vw - 16px); }
 @keyframes reg-dt-in { from { opacity: 0; } to { opacity: 1; } }
 .reg-dt__panel { animation: reg-dt-in 0.15s ease-out; }
-.reg-date { padding: var(--space-2) var(--space-1); }
-.reg-date__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-1) var(--space-2); }
-.reg-date__month { flex: 1; min-width: 0; text-align: center; font-weight: var(--fw-semibold); color: var(--text-primary); }
-.reg-date__nav { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 2.25rem; height: 2.25rem; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-card); color: var(--text-secondary); font-size: 1.1rem; cursor: pointer; transition: border-color 0.12s, color 0.12s; }
-.reg-date__nav:hover { border-color: var(--at-gray-400); color: var(--text-primary); }
-.reg-date__nav:focus-visible { outline: none; border-color: var(--border-focus); box-shadow: var(--ring); }
-.reg-date__grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.reg-date__wd { padding: var(--space-1) 0; text-align: center; font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--text-muted); }
-.reg-date__day { height: 2.25rem; padding: 0; text-align: center; vertical-align: middle; font-size: var(--fs-body); font-variant-numeric: tabular-nums; color: var(--text-primary); border-radius: var(--radius); cursor: pointer; transition: background-color 0.12s; }
-.reg-date__day--blank { cursor: default; }
-.reg-date__day[aria-selected="false"]:hover { background: var(--surface-hover); }
-.reg-date__day[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--primary); }
-.reg-date__day[aria-selected="true"] { background: var(--primary); color: var(--text-on-primary); font-weight: var(--fw-semibold); }
-.reg-date__day:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
-.reg-date__foot { display: flex; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-1) var(--space-1) 0; border-top: 1px solid var(--border); }
-.reg-date__action { min-height: 2.25rem; padding: 0 var(--space-3); border: 0; border-radius: var(--radius); background: transparent; font: inherit; font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--text-link); cursor: pointer; }
-.reg-date__action:last-child { margin-left: auto; }
-.reg-date__action:hover { text-decoration: underline; }
-.reg-date__action:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+/* A row of days is a layer of the grid for the screen reader (role="row") and takes no room of its own, so the days sit in the grid of the month. */
+.reg-date__row { display: contents; }
+/* A question that must be answered has no Clear button, and Today stays at the right of the foot. */
+.reg-dt__panel .date-picker__footer-btn--primary { margin-left: auto; }
 .reg-dt--pair { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 /* The list of times is the staff app's own popup (time-input-picker.css, copied by the generator): the look is its, and only the place is the form's. A fixed
    layer at the corner of the screen that the script moves (a transform), as the calendar is, and the same short fade. */
 .reg-time-panel { left: 0; top: 0; z-index: var(--z-dropdown); animation: reg-dt-in 0.15s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .reg-date__nav, .reg-date__day { transition: none; }
   .reg-dt__panel, .reg-time-panel { animation: none; }
 }
 `;
