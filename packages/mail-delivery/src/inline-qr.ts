@@ -26,7 +26,7 @@ export async function materializeForTransport(
 ): Promise<TransportMessage | null> {
   if (capabilities?.supportsInlineImages !== true) return tryMaterializeStoredMessage(frozen, links);
   const inline = tryMaterializeStoredMessage(frozen, links, { inlineQr: true });
-  if (!inline || !inline.html.includes(TICKET_QR_CID_URL)) return inline;
+  if (!inline?.html.includes(TICKET_QR_CID_URL)) return inline;
   try {
     const content = await generateQrPng(links.qr_payload);
     return { ...inline, inlineImages: [{ contentId: TICKET_QR_CID, contentType: "image/png", content }] };
