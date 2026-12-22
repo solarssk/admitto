@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { question, type Dom } from "../helpers/registration-form-fixtures.js";
 import { bootPage, type ScriptPage } from "../helpers/registration-script-page.js";
 import { bootDates, DATETIME, calendar, calendarButton, click, clockButton, clockPanel } from "../helpers/registration-date-page.js";
@@ -267,5 +267,103 @@ describe("the placement of the calendar and the list of times", { timeout: 30_00
     size(page, clockPanel(page), 240, 200);
     click(page, clockButton(page));
     expect(moved(clockPanel(page))).toBe("translate(152px, 244px)");
+  });
+});
+
+describe("the placement of the list of a choice", { timeout: 30_000 }, () => {
+  const choice = () => bootPage([question({ key: "size", label: "Your size", type: "select", options: ["S", "M", "L", "XL"] })]);
+  const button = (page: ScriptPage): Dom => page.doc.getElementById("f-q0-trigger");
+  const panelOf = (page: ScriptPage): Dom => page.doc.getElementById("f-q0-panel");
+  const openChoice = (page: ScriptPage): void => click(page, button(page));
+  const ready = (page: ScriptPage, top: number, panelHeight: number): void => {
+    screen(page);
+    anchorAt(button(page), 20, top, 300, 40);
+    size(page, panelOf(page), 300, panelHeight);
+  };
+
+  it("puts the list under the button, as wide as the button, four pixels below it", () => {
+    const page = choice();
+    ready(page, 100, 200);
+    openChoice(page);
+    expect(moved(panelOf(page))).toBe("translate(20px, 144px)");
+    expect(panelOf(page).style.width).toBe("300px");
+    expect(panelOf(page).style.maxHeight).toBe("");
+    expect(panelOf(page).classList.contains("searchable-select__panel--up")).toBe(false);
+  });
+
+  it("opens the list upward when the room below is smaller and the room above is larger, and says so, so that it rises and does not drop", () => {
+    const page = choice();
+    ready(page, 400, 200);
+    openChoice(page);
+    // below: 600 - 440 - 12 = 148, above: 400 - 12 = 388: up, from y = 400 - 4 - 200
+    expect(moved(panelOf(page))).toBe("translate(20px, 196px)");
+    expect(panelOf(page).classList.contains("searchable-select__panel--up")).toBe(true);
+    click(page, button(page));
+    expect(panelOf(page).hidden).toBe(true);
+    anchorAt(button(page), 20, 100, 300, 40);
+    openChoice(page);
+    expect(panelOf(page).classList.contains("searchable-select__panel--up")).toBe(false);
+  });
+
+  it("is no taller than the room it has, and never goes past the screen", () => {
+    const page = choice();
+    ready(page, 250, 500);
+    openChoice(page);
+    // below: 600 - 290 - 12 = 298, above: 238: stays below, and is no taller than that
+    expect(moved(panelOf(page))).toBe("translate(20px, 294px)");
+    expect(panelOf(page).style.maxHeight).toBe("298px");
+    expect(panelOf(page).style.overflowY).toBe("auto");
+  });
+
+  it("does not scroll the page to the list: the list is placed inside the screen instead", () => {
+    const page = choice();
+    ready(page, 400, 200);
+    const scrolled = vi.fn();
+    panelOf(page).scrollIntoView = scrolled;
+    openChoice(page);
+    expect(scrolled).not.toHaveBeenCalled();
+  });
+
+  it("follows the button when the page scrolls or the window is resized, and stops when the list closes", () => {
+    const page = choice();
+    ready(page, 100, 200);
+    openChoice(page);
+    anchorAt(button(page), 20, 60, 300, 40);
+    page.doc.dispatchEvent(new page.win.Event("scroll"));
+    expect(moved(panelOf(page))).toBe("translate(20px, 104px)");
+    anchorAt(button(page), 20, 80, 300, 40);
+    page.win.dispatchEvent(new page.win.Event("resize"));
+    expect(moved(panelOf(page))).toBe("translate(20px, 124px)");
+    page.doc.getElementById("f-q0-trigger").dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(panelOf(page).hidden).toBe(true);
+    anchorAt(button(page), 20, 10, 300, 40);
+    page.doc.dispatchEvent(new page.win.Event("scroll"));
+    expect(moved(panelOf(page))).toBe("translate(20px, 124px)");
+  });
+
+  it("places the list again when its own size changes, where the browser reports that", () => {
+    const page = choice();
+    let report: (() => void) | undefined;
+    Object.defineProperty(page.win, "ResizeObserver", {
+      configurable: true,
+      value: class {
+        constructor(callback: () => void) {
+          report = callback;
+        }
+        observe() {}
+        disconnect() {
+          report = undefined;
+        }
+      },
+    });
+    ready(page, 400, 200);
+    openChoice(page);
+    expect(moved(panelOf(page))).toBe("translate(20px, 196px)");
+    size(page, panelOf(page), 300, 160);
+    report!();
+    // 400 - 4 - 160: still upward, as 148 is all the room below
+    expect(moved(panelOf(page))).toBe("translate(20px, 236px)");
+    click(page, button(page));
+    expect(report).toBeUndefined();
   });
 });

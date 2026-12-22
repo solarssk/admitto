@@ -96,29 +96,30 @@ describe("starting", () => {
 describe("checking the form in the browser", () => {
   it("sends nothing from an empty form, marks every field that needs an answer, and focuses the first", () => {
     const page = boot();
+    tick(page, "f-terms");
     send(page);
     expect(page.fetchMock).not.toHaveBeenCalled();
-    expect(invalidFields(page)).toEqual(["first_name", "last_name", "email", "custom_data.day", "custom_data.badge", "terms", "challenge"]);
+    expect(invalidFields(page)).toEqual(["first_name", "last_name", "email", "custom_data.day", "custom_data.badge", "challenge"]);
     expect(page.doc.activeElement.id).toBe("f-first_name");
     expect(slotText(page, "first_name")).toBe("Enter your first name.");
     expect(slotText(page, "email")).toBe("Enter a full address, like name@company.com.");
     expect(slotText(page, "custom_data.day")).toBe("Choose one option.");
     expect(slotText(page, "custom_data.badge")).toBe("Choose Yes or No.");
-    expect(slotText(page, "terms")).toBe("Accept the event terms to continue.");
     expect(slotText(page, "challenge")).toBe("Complete the security check.");
   });
 
   it("says how many fields need attention, in an alert, and marks the controls", () => {
     const page = boot();
+    tick(page, "f-terms");
     send(page);
     const summary = page.doc.getElementById("reg-error");
     expect(summary.hidden).toBe(false);
     expect(summary.getAttribute("role")).toBe("alert");
-    expect(page.doc.getElementById("reg-error-text").textContent).toBe("7 fields need your attention. They are marked in red.");
+    expect(page.doc.getElementById("reg-error-text").textContent).toBe("6 fields need your attention. They are marked in red.");
     expect(page.doc.getElementById("f-first_name").getAttribute("aria-invalid")).toBe("true");
     expect(page.doc.getElementById("f-first_name").classList.contains("at-input--invalid")).toBe(true);
     expect(page.doc.getElementById("f-q0").classList.contains("at-select--invalid")).toBe(true);
-    expect(page.doc.getElementById("f-terms").getAttribute("aria-invalid")).toBe("true");
+    expect(page.doc.getElementById("f-terms").hasAttribute("aria-invalid")).toBe(false);
   });
 
   it("uses the singular for one field", () => {
@@ -130,14 +131,17 @@ describe("checking the form in the browser", () => {
     expect(page.doc.activeElement.id).toBe("f-last_name");
   });
 
-  it("does not send a form whose terms are not accepted, however well the rest is filled in", () => {
+  it("does not send a form whose terms are not accepted, however well the rest is filled in, and marks nothing: the button is off and the line under it says why", () => {
     const page = boot();
     fillValid(page);
     tick(page, "f-terms", false);
     tick(page, "f-consent-0", true);
+    expect(page.doc.getElementById("reg-submit").getAttribute("aria-disabled")).toBe("true");
+    expect(page.doc.getElementById("reg-send-hint").hidden).toBe(false);
     send(page);
     expect(page.fetchMock).not.toHaveBeenCalled();
-    expect(invalidFields(page)).toEqual(["terms"]);
+    expect(invalidFields(page)).toEqual([]);
+    expect(page.doc.getElementById("reg-error").hidden).toBe(true);
     expect(page.doc.activeElement.id).toBe("f-terms");
   });
 
@@ -521,6 +525,7 @@ describe("a long text, a date, a date and time and a phone number", () => {
     it("says the same of a required one, not that it is missing", () => {
       const page = boot({ model: { questions: requiredNewKinds() } });
       unfinished(page, "f-q1");
+      tick(page, "f-terms");
       send(page);
       expect(slotText(page, "custom_data.checkin")).toBe("Enter a valid date.");
     });
@@ -793,11 +798,12 @@ describe("a form whose bot protection is not used", () => {
 
   it("still marks what is missing, and does not mark a check that is not there", () => {
     const page = boot({ model: withoutCheck });
+    tick(page, "f-terms");
 
     send(page);
 
     expect(page.fetchMock).not.toHaveBeenCalled();
-    expect(invalidFields(page)).toEqual(["first_name", "last_name", "email", "terms"]);
+    expect(invalidFields(page)).toEqual(["first_name", "last_name", "email"]);
   });
 
   it("does not warn that the security check did not load", async () => {

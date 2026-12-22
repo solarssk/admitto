@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { question, type Dom } from "../helpers/registration-form-fixtures.js";
-import { bootPage, fillFixedFields, sendForm, sentBody, typeInto, until, type ScriptPage } from "../helpers/registration-script-page.js";
+import { bootPage, fillFixedFields, sendForm, sentBody, tickBox, typeInto, until, type ScriptPage } from "../helpers/registration-script-page.js";
 
 const DIET = ["No pork", "Vegetarian", "Vegan", "Pescatarian", "Gluten free", "Nut allergy"];
 
@@ -169,6 +169,7 @@ describe("picking", () => {
 
   it("clears the error of the box, as any edit does", () => {
     const page = bootPage([question({ key: "diet", label: "Diet", type: "text", required: true, suggestions: DIET })]);
+    tickBox(page, "f-terms");
     sendForm(page);
     expect(input(page).getAttribute("aria-invalid")).toBe("true");
     focusIt(page);

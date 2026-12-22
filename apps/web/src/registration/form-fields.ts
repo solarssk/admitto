@@ -815,7 +815,10 @@ export function renderAgreement(model: RegistrationFormModel): string {
   // The company sign-in has no bot check (the form stands behind a sign-in of the provider), and neither has a form whose bot
   // protection the superadmin set to "not used".
   const challenge = model.needsChallenge ? renderChallenge(model) : "";
-  const button = `<button class="at-btn at-btn--primary at-btn--block at-btn--lg" type="submit" id="reg-submit" disabled>${icon("send", "ic reg-btn-icon")}<span id="reg-submit-label">${esc(submitLabel(model.mode))}</span></button>`;
+  const button = `<button class="at-btn at-btn--primary at-btn--block at-btn--lg" type="submit" id="reg-submit" aria-describedby="reg-send-hint" disabled>${icon("send", "ic reg-btn-icon")}<span id="reg-submit-label">${esc(submitLabel(model.mode))}</span></button>`;
+  // The button is off until the event terms are ticked (the script of the page turns it on), and this line says why. It is there from the
+  // start, as the terms start unticked, and the script hides it once they are.
+  const hint = `<p class="reg-fine reg-send-hint" id="reg-send-hint">Tick the event terms to send your registration.</p>`;
   const fine = `<p class="reg-fine">How we use your details is in the ${legalLink(model.privacyPath, "privacy notice")}.</p>`;
-  return `<div class="reg-section"><p class="reg-section__label">Before you send</p><div class="reg-checks">${checks}</div>${challenge}${button}${fine}</div>`;
+  return `<div class="reg-section"><p class="reg-section__label">Before you send</p><div class="reg-checks">${checks}</div>${challenge}${button}<div class="reg-send-note">${hint}${fine}</div></div>`;
 }

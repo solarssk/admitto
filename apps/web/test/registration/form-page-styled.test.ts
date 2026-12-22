@@ -58,13 +58,16 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  * under a date and time changed on purpose: it names the place of the event on one line, see `eventTimeNote`. The script changed on purpose
  * once more: it sends the zone of the browser for a form that carries `data-keep-origin`, which the fixtures leave off, so no page
  * changed but through the script it holds.)
+ * (And once more, for the lists and the screens of the page: both scripts place a floating list with one shared text (./form-float-script.ts), the list of
+ * a choice floats and opens upward when there is no room below, the Send button waits for the event terms, a screen changes with a short fade, and the
+ * contact in the footer is a link; the stylesheet gained the motion of the lists, and the rules of that fade.)
  */
 const NATIVE_HASH = {
-  script: "a37fc56c2f7a5cad-27383",
-  default: "cc3915446744cc86-49485",
-  panels: "6818871fae5e2d5d-50719",
-  gate: "71674b33355126be-54276",
-  required: "fffd127767b28ddc-44260",
+  script: "4c56052f8285cbda-31993",
+  default: "b92a58e29d91de24-54312",
+  panels: "de49002ee1430ddd-55546",
+  gate: "88188befb593a29a-59103",
+  required: "1b5516c97f4eaf66-49087",
 } as const;
 
 describe("the page of a form with no question that an own box takes over", () => {
@@ -129,13 +132,13 @@ const STYLED_PHONE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFor
  * lost its monospace default, which the form had overridden anyway.)
  */
 const STYLED_HASH = {
-  script: "d6556eff1c516614-18667",
+  script: "986ac263a9189cf9-18907",
   css: "9036c763940f6130-1469",
-  styleSheet: "4fe6aebfbc3dc0ef-59757",
+  styleSheet: "ec51a3ac927e8950-61750",
   phoneKit: "d72fe234ef011226-13580",
-  phone: "efae598ecc1de127-74233",
-  phoneRequired: "ed03b93a97d52444-74305",
-  companionPhone: "62538186f92cb007-76023",
+  phone: "0686e353425e2c1c-79300",
+  phoneRequired: "9b49bb44d6cbd8f1-79372",
+  companionPhone: "2191161f8d60f13c-81090",
 } as const;
 
 describe("the page of a form with a phone and no date or time", () => {
@@ -490,7 +493,7 @@ describe("the second script is a fixed text", () => {
     // The weight of the addition: a form without a date or a time does not carry any of it.
     expect(withDate.length).toBeGreaterThan(phoneOnly.length);
     expect(withTime.length).toBeGreaterThan(withDate.length);
-    expect([phoneOnly.length, withDate.length, withTime.length]).toEqual([18667, expect.any(Number), expect.any(Number)]);
+    expect([phoneOnly.length, withDate.length, withTime.length]).toEqual([18907, expect.any(Number), expect.any(Number)]);
   });
 
   it("is the same text every time it is made", () => {

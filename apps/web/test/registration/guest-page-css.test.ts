@@ -113,11 +113,17 @@ describe("every class of the product the pages use has its rules in the styleshe
       "at-select--invalid",
       "at-textarea--invalid",
       "has-error",
+      "reg-enter",
+      "reg-leave",
+      "searchable-select__panel--up",
       "searchable-select__trigger--invalid",
       "searchable-select__trigger--open",
     ]);
     for (const name of [...added].filter((n) => n.startsWith("at-") || n.startsWith("searchable-select"))) expect(GUEST_PAGE_COMPONENT_CLASSES, name).toContain(name);
     expect(REGISTRATION_PAGE_CSS).toContain(".has-error .reg-slot__err { visibility: visible; }");
+    // The two classes of the change of screen are the page's own, so the page's own rules hold them.
+    expect(REGISTRATION_PAGE_CSS).toContain(".reg-leave { opacity: 0;");
+    expect(REGISTRATION_PAGE_CSS).toContain(".reg-center, .reg-enter { animation: reg-enter");
   });
 
   it("has a rule in the stylesheet for every other class the pages use, so a misspelt class name is caught", () => {
@@ -163,10 +169,18 @@ describe("a choice and the list of suggestions are drawn with the product's own 
     }
   });
 
-  it("leaves out what the form has no use for: the other panel modes and the multi select", () => {
-    for (const unwanted of ["searchable-select__panel--up", "searchable-select__panel--inline", "multi-select"]) {
+  it("leaves out what the form has no use for: the inline panel mode and the multi select", () => {
+    for (const unwanted of ["searchable-select__panel--inline", "multi-select"]) {
       expect(GUEST_PAGE_PRODUCT_CSS, unwanted).not.toContain(unwanted);
     }
+  });
+
+  it("has the motion of the lists of the staff app: a short fade, a rise for a list that opens upward, and none for a guest who asked for less", () => {
+    expect(GUEST_PAGE_PRODUCT_CSS).toContain("/* apps/admin/src/components/searchable-select-motion.css: the rules of the classes the guest pages use */");
+    expect(GUEST_PAGE_PRODUCT_CSS).toContain("@media (prefers-reduced-motion: no-preference) {");
+    expect(GUEST_PAGE_PRODUCT_CSS).toContain(".searchable-select__panel { animation: searchable-select-in var(--dur-fast) var(--ease-out); }");
+    expect(GUEST_PAGE_PRODUCT_CSS).toContain(".searchable-select__panel--up { animation-name: searchable-select-in-up; }");
+    expect(GUEST_PAGE_PRODUCT_CSS).toContain("@keyframes searchable-select-in-up {");
   });
 
   it("comes after the rules of components.css, and before the form's own rules, so that the form can refine them", () => {
@@ -254,7 +268,8 @@ describe("buildGuestPageProductCss, on a stylesheet written for the test", () =>
     expect(lines).toContain("/* apps/admin/src/components/searchable-select.css: the rules of the classes the guest pages use */");
     expect(lines).toContain(".searchable-select__option { a: 1; }");
     expect(lines).toContain(".searchable-select__name { d: 4; }");
-    expect(lines.join("\n")).not.toContain("panel--up");
+    // The list that opens upward is one of the classes the pages use (the script sets it), so its rule is copied.
+    expect(lines).toContain(".searchable-select__panel--up { b: 2; }");
     expect(lines.join("\n")).not.toContain("multi-select");
     expect(lines.join("\n")).not.toContain("panel--inline");
   });
