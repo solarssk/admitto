@@ -65,8 +65,9 @@ describe("axe-core finds nothing to report", { timeout: 30_000 }, () => {
 
   it("on the form with the page script running and every field marked as an error", async () => {
     const window = running(html);
+    window.document.getElementById("f-terms").checked = true;
     window.document.getElementById("reg-submit").click();
-    expect(window.document.querySelectorAll(".has-error").length).toBeGreaterThan(5);
+    expect(window.document.querySelectorAll(".has-error").length).toBeGreaterThan(4);
     expect(window.document.getElementById("reg-error").hidden).toBe(false);
     expect(await violations(window)).toEqual([]);
   });
@@ -85,7 +86,10 @@ describe("axe-core finds nothing to report", { timeout: 30_000 }, () => {
       question({ key: "city", label: "City", type: "select", options: ["Amsterdam", "Berlin", "Copenhagen", "Dublin", "Edinburgh", "Frankfurt", "Geneva"] }),
     ];
     const window = running(renderRegistrationFormPage(formModel({ questions: choices }), { nonce: NONCE }));
+    // The terms are ticked first: Send stops at an unticked box before it checks the form, and then no choice is marked at all.
+    window.document.getElementById("f-terms").checked = true;
     window.document.getElementById("reg-submit").click();
+    expect(window.document.getElementById("f-q0-trigger").classList.contains("searchable-select__trigger--invalid")).toBe(true);
     // Opening a choice moves the focus into its panel, which shuts the one that was open: one panel is open at a time.
     window.document.getElementById("f-q0-trigger").click();
     expect(await violations(window)).toEqual([]);
@@ -96,6 +100,7 @@ describe("axe-core finds nothing to report", { timeout: 30_000 }, () => {
 
   it("on a form whose long text, date, time and phone questions are required, with every one of them left empty, in the browser's own boxes", async () => {
     const window = running(renderRegistrationFormPage(formModel({ questions: requiredNewKinds() }), { nonce: NONCE }), undefined, true);
+    window.document.getElementById("f-terms").checked = true;
     window.document.getElementById("reg-submit").click();
     for (const id of ["f-q0", "f-q1", "f-q2", "f-q3"]) expect(window.document.getElementById(id).getAttribute("aria-invalid"), id).toBe("true");
     expect(await violations(window)).toEqual([]);
@@ -236,6 +241,7 @@ describe("axe-core finds nothing to report on the form with icons, panels and su
     });
     const window = running(renderRegistrationFormPage(model, { nonce: NONCE }));
     change(window, "f-q0", (el) => (el.checked = true));
+    window.document.getElementById("f-terms").checked = true;
     window.document.getElementById("reg-submit").click();
     expect(window.document.querySelectorAll(".reg-reveal .has-error")).toHaveLength(2);
     expect(await violations(window)).toEqual([]);
@@ -331,6 +337,7 @@ describe("axe-core finds nothing to report on the own phone box", { timeout: 30_
     const window = running(styled());
     listOf(window, "f-q0-country").click();
     listOf(window, "f-q0-opt-PL").click();
+    window.document.getElementById("f-terms").checked = true;
     window.document.getElementById("reg-submit").click();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(listOf(window, "f-q0").getAttribute("aria-invalid")).toBe("true");

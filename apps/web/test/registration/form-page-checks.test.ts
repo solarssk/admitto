@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { REGISTRATION_PAGE_CSS } from "../../src/registration/form-style.js";
 import { question, type Dom } from "../helpers/registration-form-fixtures.js";
-import { bootPage, fillFixedFields, sendForm, tickBox, typeInto, type ScriptPage } from "../helpers/registration-script-page.js";
+import { bootPage, fillFixedFields, sendForm, tickBox, typeInto, until, type ScriptPage } from "../helpers/registration-script-page.js";
 
 // "Before you send": the terms, the optional consents, the security check and the button stand as the mockup has them, one
 // line apart, with no room kept for an error that is not there. The error of the terms opens under its row when there is
@@ -65,17 +65,21 @@ describe("the ticks of Before you send, while there is no error", () => {
 });
 
 describe("the error of the terms", () => {
-  /** A form that is right except that the terms are not ticked. */
-  function withoutTerms(): ScriptPage {
+  /**
+   * The guest cannot send a form whose terms are not ticked (the button is off), so this error is the server's: it judges the terms
+   * too, and when it refuses them the page opens the same slot under the tick, with the server's words, as it does for any field.
+   */
+  async function refusedForTerms(): Promise<ScriptPage> {
     const p = page();
     fillFixedFields(p);
-    tickBox(p, "f-terms", false);
+    p.fetchMock.mockResolvedValueOnce({ status: 422, json: async () => ({ errors: { terms: "Accept the event terms to continue." } }) });
     sendForm(p);
+    await until(() => expect(p.doc.getElementById("m-f-terms").querySelector("[data-msg-text]").textContent).not.toBe(""));
     return p;
   }
 
-  it("opens under the tick, where the guest looks: shown, in the colour of an error, with its words", () => {
-    const p = withoutTerms();
+  it("opens under the tick, where the guest looks: shown, in the colour of an error, with its words", async () => {
+    const p = await refusedForTerms();
     const slot = p.doc.getElementById("m-f-terms");
     expect(display(p, slot)).toBe("grid");
     expect(visibility(p, slot.querySelector(".reg-slot__err"))).toBe("visible");
@@ -87,8 +91,8 @@ describe("the error of the terms", () => {
     expect(box.classList.contains("has-error")).toBe(true);
   });
 
-  it("is told to a screen reader: the tick is invalid and described by it, the notice that counts the problems is an alert, and the tick has the focus", () => {
-    const p = withoutTerms();
+  it("is told to a screen reader: the tick is invalid and described by it, the notice that counts the problems is an alert, and the tick has the focus", async () => {
+    const p = await refusedForTerms();
     const tick = p.doc.getElementById("f-terms");
     expect(tick.getAttribute("aria-invalid")).toBe("true");
     expect(tick.getAttribute("aria-describedby")).toBe("m-f-terms");
@@ -98,19 +102,19 @@ describe("the error of the terms", () => {
     expect(notice.hidden).toBe(false);
     expect(p.doc.getElementById("reg-error-text").textContent).toBe("1 field needs your attention. It is marked in red.");
     expect(p.doc.activeElement).toBe(tick);
-    expect(p.fetchMock).not.toHaveBeenCalled();
   });
 
-  it("is also there for a guest who has more to fix, in the order of the form", () => {
+  it("is not there for a guest who has more to fix: the terms are ticked before the form can be sent, and the security check is the last slot shown", () => {
     const p = page();
+    tickBox(p, "f-terms");
     sendForm(p);
     const shown = [...p.doc.querySelectorAll("[data-slot]")].filter((el: Dom) => display(p, el) !== "none" && el.closest(".has-error"));
-    expect(shown.map((el: Dom) => el.id).slice(-2)).toEqual(["m-f-terms", "m-challenge"]);
-    expect(display(p, p.doc.getElementById("m-challenge"))).toBe("grid");
+    expect(shown.map((el: Dom) => el.id).slice(-1)).toEqual(["m-challenge"]);
+    expect(display(p, p.doc.getElementById("m-f-terms"))).toBe("none");
   });
 
-  it("goes when the guest ticks the box, and the slot takes no room again", () => {
-    const p = withoutTerms();
+  it("goes when the guest ticks the box, and the slot takes no room again", async () => {
+    const p = await refusedForTerms();
     tickBox(p, "f-terms", true);
     const slot = p.doc.getElementById("m-f-terms");
     expect(slot.querySelector("[data-msg-text]").textContent).toBe("");
@@ -118,11 +122,9 @@ describe("the error of the terms", () => {
     expect(display(p, slot)).toBe("none");
   });
 
-  it("goes when the guest edits another field and comes back only when the form is sent again", () => {
-    const p = withoutTerms();
+  it("stays when the guest edits another field", async () => {
+    const p = await refusedForTerms();
     typeInto(p, "f-first_name", "Anne");
-    expect(display(p, p.doc.getElementById("m-f-terms"))).toBe("grid");
-    sendForm(p);
     expect(display(p, p.doc.getElementById("m-f-terms"))).toBe("grid");
   });
 });
@@ -130,6 +132,7 @@ describe("the error of the terms", () => {
 describe("the error of a text box without a note", () => {
   it("opens under the box, where the guest looks, and goes when the guest types in it", () => {
     const p = page();
+    tickBox(p, "f-terms");
     sendForm(p);
     const slot = p.doc.getElementById("m-f-first_name");
     expect(display(p, slot)).toBe("grid");

@@ -94,9 +94,9 @@ export const REGISTRATION_PAGE_CSS = `
 .combo .searchable-select__name strong { font-weight: var(--fw-semibold); color: var(--primary); }
 .combo__custom { border-top: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); margin-top: 2px; }
 .combo .searchable-select__empty { padding: var(--space-1) var(--space-2) 0; }
-/* A choice is the product's searchable select: a button and a panel of rows. The panel opens under the button, over what follows, as the list of suggestions does. The real select is hidden (reg-sr) and holds the answer. A phone keeps the 16 px of the search box, which stops the zoom on focus. */
+/* A choice is the product's searchable select: a button and a panel of rows. The panel is a floating layer, fixed (the card of the page clips what sticks out of it) and placed by the script as the staff app places its lists: under the button, or above it when there is no room below, and as wide as the button. The real select is hidden (reg-sr) and holds the answer. A phone keeps the 16 px of the search box, which stops the zoom on focus. */
 .picker { position: relative; }
-.picker__panel { position: absolute; left: 0; right: 0; top: calc(100% + 4px); margin: 0; }
+.picker__panel { position: fixed; left: 0; top: 0; z-index: var(--z-dropdown); margin: 0; max-width: calc(100vw - 16px); }
 @media (pointer: coarse) {
   .picker .searchable-select__search { font-size: 16px; }
 }
@@ -110,6 +110,9 @@ export const REGISTRATION_PAGE_CSS = `
 .reg-captcha { min-height: 65px; max-width: 100%; overflow-x: auto; }
 .reg-fine { margin: 0; font-size: var(--fs-xs); color: var(--text-muted); text-align: center; line-height: 1.5; }
 .reg-fine a, .reg-link { font-weight: var(--fw-semibold); }
+/* The line under Send: why the button is off, and the note on the details. Together, so the button keeps its distance. */
+.reg-send-note { display: grid; gap: 4px; margin-top: calc(var(--space-2) - var(--space-4)); }
+.reg-send-hint { color: var(--text-secondary); }
 .reg-btn-icon { font-size: 18px; }
 .reg-linkbtn { appearance: none; background: none; border: 0; padding: 0; font: inherit; font-weight: var(--fw-semibold); color: var(--text-link); cursor: pointer; }
 .reg-linkbtn:hover { text-decoration: underline; }
@@ -132,8 +135,22 @@ export const REGISTRATION_PAGE_CSS = `
 .reg-facts .ic { color: var(--text-muted); font-size: 15px; }
 .reg-foot-line { margin: 0 0 3px; font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
 .reg-foot-line b { color: var(--text-secondary); font-weight: var(--fw-semibold); }
+/* The contact is a link: the colour of a link, and the name in it keeps that colour. */
+.reg-foot-line a { color: var(--text-link); text-decoration: none; }
+.reg-foot-line a:hover, .reg-foot-line a:focus-visible { text-decoration: underline; }
+.reg-foot-line a b { color: inherit; }
 /* The icon is part of the line of text, as on the ticket page's venue line, so it stays beside the first words however the text wraps. */
 .reg-foot-line .ic { display: inline-block; margin-right: 6px; font-size: 14px; vertical-align: -0.15em; }
+/* A screen comes in with a short fade and a small rise, the badge with a small pop, and the form goes out with a fade. A guest who asked for less motion sees none of it.
+   The screen's entrance keeps nothing once it has run (no forwards fill): a kept transform, even a resting one, makes the form the frame of the lists that float over it
+   (position: fixed), and they would be placed from its corner and not from the screen's. */
+@keyframes reg-enter { from { opacity: 0; transform: translateY(8px); } }
+@keyframes reg-pop { from { opacity: 0; transform: scale(0.85); } }
+@media (prefers-reduced-motion: no-preference) {
+  .reg-center, .reg-enter { animation: reg-enter 0.3s var(--ease-out) backwards; }
+  .reg-center .reg-badge { animation: reg-pop 0.4s var(--ease-out) 0.08s both; }
+  .reg-leave { opacity: 0; pointer-events: none; transition: opacity 0.14s ease-in; }
+}
 @media (max-width: 480px) {
   .reg-row { grid-template-columns: 1fr; }
   .reg-hero, .reg-form, .reg-center, .reg-notices { padding-left: 18px; padding-right: 18px; }

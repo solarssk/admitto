@@ -59,13 +59,17 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  * once more: it sends the zone of the browser for a form that carries `data-keep-origin`, which the fixtures leave off, so no page
  * changed but through the script it holds.)
  * (And once more, for the list of times: it is the staff app's own popup now, so the product's stylesheet gained its rules and the form's own `.reg-time*` rules are gone.)
+ * (And once more, for the lists and the screens of the page: both scripts place a floating list with one shared text (./form-float-script.ts), the list of
+ * a choice floats and opens upward when there is no room below, the Send button waits for the event terms, a screen changes with a short fade, and the
+ * contact in the footer is a link; the stylesheet gained the motion of the lists, and the rules of that fade. After the review of that PR the form
+ * stays busy until it has faded out, so a key pressed in the fade sends nothing a second time.)
  */
 const NATIVE_HASH = {
-  script: "a37fc56c2f7a5cad-27383",
-  default: "cc3915446744cc86-49485",
-  panels: "6818871fae5e2d5d-50719",
-  gate: "71674b33355126be-54276",
-  required: "fffd127767b28ddc-44260",
+  script: "a505488c22f06da2-32125",
+  default: "ac1dc49dbdc8623c-54444",
+  panels: "4b3a3c8420adbee1-55678",
+  gate: "4aeb2115d9a47b82-59235",
+  required: "188006ca84b2522e-49219",
 } as const;
 
 describe("the page of a form with no question that an own box takes over", () => {
@@ -127,16 +131,17 @@ const STYLED_PHONE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFor
  * date and the time to the page of a form that asks them and to no other, so these do not change. If one of these
  * changes on purpose, the PR that does it records the new value, and the reviewer sees the page it changed. (The stylesheet changed on
  * purpose twice: the box of a field with an icon wraps, so a control that a browser extension adds beside the input goes below it; and a text area
- * lost its monospace default, which the form had overridden anyway.)
+ * lost its monospace default, which the form had overridden anyway. A third time: the entrance of a screen keeps no fill once it has run, so a form that
+ * came back is not the frame of the lists above it. The script of the page changed with the form staying busy until it has faded out.)
  */
 const STYLED_HASH = {
-  script: "d6556eff1c516614-18667",
+  script: "986ac263a9189cf9-18907",
   css: "9036c763940f6130-1469",
-  styleSheet: "ee76c9f1fd77f5fa-62102",
+  styleSheet: "35492f5f9874af6f-64360",
   phoneKit: "d72fe234ef011226-13580",
-  phone: "efae598ecc1de127-74233",
-  phoneRequired: "ed03b93a97d52444-74305",
-  companionPhone: "62538186f92cb007-76023",
+  phone: "97e9259b74419528-79432",
+  phoneRequired: "49957848d231a2a9-79504",
+  companionPhone: "ec209d96a5e665c8-81222",
 } as const;
 
 describe("the page of a form with a phone and no date or time", () => {
@@ -491,7 +496,7 @@ describe("the second script is a fixed text", () => {
     // The weight of the addition: a form without a date or a time does not carry any of it.
     expect(withDate.length).toBeGreaterThan(phoneOnly.length);
     expect(withTime.length).toBeGreaterThan(withDate.length);
-    expect([phoneOnly.length, withDate.length, withTime.length]).toEqual([18667, expect.any(Number), expect.any(Number)]);
+    expect([phoneOnly.length, withDate.length, withTime.length]).toEqual([18907, expect.any(Number), expect.any(Number)]);
   });
 
   it("is the same text every time it is made", () => {

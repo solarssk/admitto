@@ -241,6 +241,7 @@ describe("checking a form with a companion in the browser", () => {
     for (const bringIt of [false, true]) {
       const page = boot();
       bring(page, bringIt);
+      tickBox(page, "f-terms");
       sendForm(page);
       expect(box(page, "custom_data.size")).not.toBeNull();
       expect(box(page, "first_name").classList.contains("has-error")).toBe(true);
