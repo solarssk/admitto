@@ -5,7 +5,12 @@ import {
   BRANDING_ASSET_FIELDS,
   resolveBrandingAssetUrlForRender,
 } from "./escape.js";
-import { createHtmlAttributeContextReader, type HtmlAttributeContext } from "./htmlContext.js";
+import {
+  createDetailedHtmlContextReader,
+  createHtmlAttributeContextReader,
+  type DetailedHtmlContext,
+  type HtmlAttributeContext,
+} from "./htmlContext.js";
 import {
   REQUIRED_URL_PLACEHOLDERS,
   URL_PLACEHOLDERS,
@@ -48,13 +53,19 @@ export const TICKET_QR_CID = "ticket-qr";
 export const TICKET_QR_CID_URL = `cid:${TICKET_QR_CID}`;
 
 /**
- * Whether the placeholder of `length` characters at `offset` is the whole value of an `src` attribute: `<img src="{{qr_image_url}}">`, the quote that
- * opens the value right before it and the same quote right after it. With anything else in the value (`{{qr_image_url}}?v=1`) the address is a composed
- * one, and a content id cannot be composed, so that picture keeps its address.
+ * Whether the placeholder of `length` characters at `offset` is the whole value of the `src` of an `img`: `<img src="{{qr_image_url}}">`, with the quote that
+ * holds the value right before it and right after it. `context` is what the scan of the template says about the offset (the tag, the attribute and its quote),
+ * so the same text in the value of another attribute (`title=' src="{{qr_image_url}}"'`) does not count. With anything else in the value
+ * (`{{qr_image_url}}?v=1`) the address is a composed one, and a content id cannot be composed, so that picture keeps its address.
  */
-function isWholeImageSource(text: string, offset: number, length: number): boolean {
-  const opening = /\ssrc\s*=\s*(["'])$/i.exec(text.slice(Math.max(0, offset - 24), offset));
-  return opening !== null && text[offset + length] === opening[1];
+function isWholeImageSource(text: string, offset: number, length: number, context: DetailedHtmlContext): boolean {
+  return (
+    context.tagName?.toLowerCase() === "img" &&
+    context.quotedAttributeName?.toLowerCase() === "src" &&
+    context.quote !== null &&
+    text.charAt(offset - 1) === context.quote &&
+    text.charAt(offset + length) === context.quote
+  );
 }
 
 export interface RenderOptions {
@@ -226,17 +237,23 @@ function applyDeferredLinkPlaceholders(
   baseUrl?: string,
   inlineQr = false,
 ): string {
-  const contextAt = createHtmlAttributeContextReader(text);
+  const contextAt = createDetailedHtmlContextReader(text);
   return text.replace(VALID_PLACEHOLDER_RE, (match, name: string, offset: number) => {
     if (!STORAGE_DEFERRED_LINK_PLACEHOLDERS.has(name)) return match;
     const value = links[name as keyof DeferredLinkVars] ?? "";
     if (mode === "subject") {
       return formatSubjectPlaceholderValue(name, value, baseUrl);
     }
-    const inAttribute = quotedAttributeForPlaceholder(contextAt(offset), name);
-    // The QR code is a picture that travels inside the message: the HTML names it by its content id, and only where it is the source of an image
-    // (a link to the picture, in an `href`, keeps its address). The value is a constant, never a string from the data.
-    if (inlineQr && name === "qr_image_url" && inAttribute && isWholeImageSource(text, offset, match.length)) return escapeHtmlAttribute(TICKET_QR_CID_URL);
+    const context = contextAt(offset);
+    const inAttribute = quotedAttributeForPlaceholder(context, name);
+    // The QR code is a picture that travels inside the message: the HTML names it by its content id, and only where it is the whole source of an image
+    // (a link to the picture, in an `href`, keeps its address). The content id is a constant, never a string from the data, and the address it replaces
+    // is still checked as the address it is, so a value that is not one is refused whether the picture goes inside or not.
+    if (inlineQr && name === "qr_image_url" && isWholeImageSource(text, offset, match.length, context)) {
+      assertRequiredUrlValue(name, value);
+      validateUrlPlaceholder(name, value, baseUrl);
+      return escapeHtmlAttribute(TICKET_QR_CID_URL);
+    }
     return formatPlaceholderValue(name, value, inAttribute, baseUrl);
   });
 }

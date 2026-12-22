@@ -52,6 +52,8 @@ describe("the drain of a ticket mail, through a transport that can carry a pictu
 
   it("sends the QR code inside the mail of a retried delivery, too", async () => {
     const { MockAdapter } = await import("@admitto/mailer");
+    // The mailer is made before anything is queued: the test does not lean on the one a test before it left behind.
+    mailer.current = new MockAdapter({ provider: "smtp" });
     await prisma.attendee.create({ data: { id: "att-inline-retry", event_id: EVENT_ID, email: "inline-retry@example.com", name: "Inline Retry", public_ref: generateToken() } });
     await sendTicketEmails(EVENT_ID, { attendeeIds: ["att-inline-retry"] }, prisma, ENV, { exportSink: () => undefined });
     // The first attempt failed in a way that can be tried again.
@@ -61,7 +63,6 @@ describe("the drain of a ticket mail, through a transport that can carry a pictu
     });
     const failed = await prisma.emailDelivery.findFirstOrThrow({ where: { attendee_id: "att-inline-retry" } });
 
-    mailer.current = new MockAdapter({ provider: "smtp" });
     const result = await retryDelivery(failed.id, prisma, ENV, { exportSink: () => undefined }, { baseUrl: ENV.BASE_URL });
 
     expect(result).toEqual({ ok: true });

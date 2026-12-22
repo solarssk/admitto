@@ -61,6 +61,13 @@ describe("materializeForTransport", () => {
     expect(await materializeForTransport(refused, LINKS, CANNOT)).toBeNull();
   });
 
+  it("keeps the link for an agency attendee, whose identifier does not go inside a mail, even through a transport that can carry the picture", async () => {
+    const agency = { ...LINKS, qr_payload: null };
+    expectLinkKept(await materializeForTransport(FROZEN, agency, CAN));
+    const plain = { subject: "Your ticket", html: '<img src="https://tickets.example.com/q/tok-123.png" alt="QR">' };
+    expect(await withInlineQr(plain, FROZEN, agency, CAN)).toBe(plain);
+  });
+
   it("hands back the very message it was given when the transport cannot carry the picture, or does not say", async () => {
     const plain = { subject: "Your ticket", html: '<img src="https://tickets.example.com/q/tok-123.png" alt="QR">' };
     expect(await withInlineQr(plain, FROZEN, LINKS, CANNOT)).toBe(plain);

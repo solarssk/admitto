@@ -465,6 +465,31 @@ describe("renderTemplateTrustedForStorage", () => {
     expect(TICKET_QR_CID_URL).toBe("cid:ticket-qr");
   });
 
+  it("names the QR code by its content id only in the src of an image: the same text in another attribute or tag is not the picture", () => {
+    const links = { ticket_url: "https://example.com/t/x", qr_image_url: "https://example.com/q/x.png" };
+    const inlineOf = (compiledHtml: string) =>
+      materializeStoredDeliveryMessage(renderTemplateTrustedForStorage({ subject: "Hi", compiledHtml }, {}), links, { inlineQr: true }).html;
+    expect(inlineOf('<IMG SRC = "{{qr_image_url}}">')).toBe('<IMG SRC = "cid:ticket-qr">');
+    for (const html of [
+      "<img title=' src=\"{{qr_image_url}}\"'>",
+      "<img src='a\"{{qr_image_url}}\"b'>",
+      '<img data-src="{{qr_image_url}}">',
+      '<a href="{{qr_image_url}}"><img alt="{{qr_image_url}}"></a>',
+      '<td background="{{qr_image_url}}">',
+    ]) {
+      expect(inlineOf(html), html).not.toContain("cid:");
+    }
+  });
+
+  it("still checks the address the content id replaces: what is no address is refused with the picture inside or not", () => {
+    const frozen = renderTemplateTrustedForStorage({ subject: "Hi", compiledHtml: '<img src="{{qr_image_url}}">' }, {});
+    for (const qr_image_url of ["cid:evil", "javascript:alert(1)", ""]) {
+      const links = { ticket_url: "https://example.com/t", qr_image_url };
+      expect(() => materializeStoredDeliveryMessage(frozen, links, { inlineQr: true }), qr_image_url).toThrow();
+      expect(() => materializeStoredDeliveryMessage(frozen, links), qr_image_url).toThrow();
+    }
+  });
+
   it("keeps the address of the QR code where it is only a part of the value of an image source: a content id cannot be composed", () => {
     const links = { ticket_url: "https://example.com/t/x", qr_image_url: "https://example.com/q/x.png" };
     for (const compiledHtml of ['<img src="{{qr_image_url}}?v=1">', "<img src='{{qr_image_url}}&v=1'>", '<img src="{{qr_image_url}}{{ticket_url}}">']) {

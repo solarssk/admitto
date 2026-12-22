@@ -22,7 +22,7 @@ export async function materializeForTransport(
   capabilities: Pick<EmailProviderCapabilities, "supportsInlineImages"> | undefined,
 ): Promise<TransportMessage | null> {
   const plain = tryMaterializeStoredMessage(frozen, links);
-  return plain && withInlineQr(plain, frozen, links, capabilities);
+  return plain && (await withInlineQr(plain, frozen, links, capabilities));
 }
 
 /**
@@ -31,7 +31,8 @@ export async function materializeForTransport(
  * The QR code of a ticket mail is a link to our server by default. A transport that can carry a picture inside a message (`supportsInlineImages`: SMTP
  * and Graph) gets the code drawn here instead and named in the HTML by its content id, so it shows when the server is down and when the reader's mail client
  * blocks remote pictures. `plain` is what it falls back to, and what the other transports get as it is: for a template that does not show the code as an
- * image, and when the picture cannot be drawn. A guest never gets a mail with a broken code for that reason, and this cannot refuse a message that `plain` is.
+ * image, when the picture cannot be drawn, and for an agency attendee (`qr_payload` is null: the agency's identifier does not go inside a mail, see
+ * `AttendeeMailLinks`). A guest never gets a mail with a broken code for that reason, and this cannot refuse a message that `plain` is.
  */
 export async function withInlineQr(
   plain: TransportMessage,
@@ -39,11 +40,12 @@ export async function withInlineQr(
   links: AttendeeMailLinks,
   capabilities: Pick<EmailProviderCapabilities, "supportsInlineImages"> | undefined,
 ): Promise<TransportMessage> {
-  if (capabilities?.supportsInlineImages !== true) return plain;
+  const payload = links.qr_payload;
+  if (capabilities?.supportsInlineImages !== true || payload === null) return plain;
   const inline = tryMaterializeStoredMessage(frozen, links, { inlineQr: true });
   if (!inline?.html.includes(TICKET_QR_CID_URL)) return plain;
   try {
-    const content = await generateQrPng(links.qr_payload);
+    const content = await generateQrPng(payload);
     return { ...inline, inlineImages: [{ contentId: TICKET_QR_CID, contentType: "image/png", content }] };
   } catch {
     return plain;

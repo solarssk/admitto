@@ -108,17 +108,18 @@ describe("buildAttendeeMailLinks", () => {
     expect(links.ticket_url).toBe(`${BASE}/t/summer-gala/a/${PUBLIC_REF}`);
     expect(links.qr_image_url).toBe(`${BASE}/q/summer-gala/a/${PUBLIC_REF}.png`);
     expect(links.ticket_url).not.toContain("att-b2");
-    // An agency attendee's code carries the agency's own payload, as the /q/:slug/a/ route draws it.
-    expect(links.qr_payload).toBe("AGENCY-QR-001");
+    // The agency's own payload is an identifier the agency owns and may give to someone else after an erasure: no copy of it goes inside a mail.
+    expect(links.qr_payload).toBeNull();
   });
 
-  it("Mode B — the payload is the agency's external id when it has no payload of its own", () => {
+  it("Mode B — the agency's external id is no payload for a picture inside a mail either", () => {
     const links = buildAttendeeMailLinks(
       { id: "att-b3", public_ref: PUBLIC_REF, qr_payload: null, external_uuid: "11111111-2222-3333-4444-555555555555" },
       EVENT,
       BASE,
     );
-    expect(links.qr_payload).toBe("11111111-2222-3333-4444-555555555555");
+    expect(links.qr_payload).toBeNull();
+    expect(links.qr_image_url).toBe(`${BASE}/q/summer-gala/a/${PUBLIC_REF}.png`);
   });
 
   it("Mode B — throws when public_ref missing", () => {
