@@ -21,14 +21,18 @@ function report(vulnerabilities) {
   return { auditReportVersion: 2, vulnerabilities }
 }
 
-function runGate(content, accepted = ACCEPTED) {
+const exception = (id, expires = '2030-01-01') => ({ id, expires, reason: 'no fix' })
+
+function runGate(content, exceptions = [exception(ACCEPTED)], today = '2029-01-01') {
   const dir = mkdtempSync(join(tmpdir(), 'admitto-audit-gate-'))
   try {
     const file = join(dir, 'report.json')
     writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content))
+    const list = join(dir, 'exceptions.json')
+    writeFileSync(list, JSON.stringify(exceptions))
     return spawnSync('bash', [script], {
       encoding: 'utf8',
-      env: { ...process.env, AUDIT_REPORT: file, ACCEPTED_ADVISORY: accepted },
+      env: { ...process.env, AUDIT_REPORT: file, AUDIT_EXCEPTIONS: list, AUDIT_TODAY: today },
     })
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -76,4 +80,29 @@ test('an accepted advisory that disappeared passes with a removal notice', () =>
   const result = runGate(report({}))
   assert.equal(result.status, 0)
   assert.match(result.stdout, /::notice::GHSA-aaaa-bbbb-cccc is gone/)
+})
+
+test('an exception works on its expiry day and stops the day after', () => {
+  const list = [exception(ACCEPTED, '2029-01-01')]
+  assert.equal(runGate(report(acceptedOnly), list, '2029-01-01').status, 0)
+  const expired = runGate(report(acceptedOnly), list, '2029-01-02')
+  assert.equal(expired.status, 1)
+  assert.match(expired.stdout, /exception expired on 2029-01-01/)
+})
+
+test('an exception without an expiry date or a reason fails the gate', () => {
+  assert.equal(runGate(report({}), [{ id: ACCEPTED, reason: 'no fix' }]).status, 1)
+  assert.equal(runGate(report({}), [{ id: ACCEPTED, expires: '2030-01-01' }]).status, 1)
+})
+
+test('the committed exception list is valid', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'admitto-audit-gate-'))
+  try {
+    const file = join(dir, 'report.json')
+    writeFileSync(file, JSON.stringify(report({})))
+    const result = spawnSync('bash', [script], { encoding: 'utf8', env: { ...process.env, AUDIT_REPORT: file } })
+    assert.equal(result.status, 0, result.stdout + result.stderr)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
