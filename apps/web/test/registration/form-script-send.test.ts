@@ -128,10 +128,25 @@ describe("the change from the form to the Check your inbox screen", () => {
   });
 });
 
+/** The text of the block that opens with `head` (which ends with its opening brace), up to the brace that closes it, or "" when there is none. */
+function blockOf(css: string, head: string): string {
+  const start = css.indexOf(head);
+  if (start === -1) return "";
+  let depth = 0;
+  for (let at = start + head.length - 1; at < css.length; at += 1) {
+    if (css[at] === "{") depth += 1;
+    else if (css[at] === "}") {
+      depth -= 1;
+      if (depth === 0) return css.slice(start, at + 1);
+    }
+  }
+  return "";
+}
+
 describe("the stylesheet of the change of screen", () => {
   it("moves nothing for a guest who asked for less motion: the entrance and the fade are in the block for the others", async () => {
     const { REGISTRATION_PAGE_CSS } = await import("../../src/registration/form-style.js");
-    const block = /@media \(prefers-reduced-motion: no-preference\) \{([^}]*\{[^}]*\}\s*)+\}/.exec(REGISTRATION_PAGE_CSS)?.[0] ?? "";
+    const block = blockOf(REGISTRATION_PAGE_CSS, "@media (prefers-reduced-motion: no-preference) {");
     expect(block).toContain(".reg-center, .reg-enter { animation: reg-enter 0.3s var(--ease-out) both; }");
     expect(block).toContain(".reg-center .reg-badge { animation: reg-pop");
     expect(block).toContain(".reg-leave { opacity: 0; pointer-events: none; transition: opacity 0.14s ease-in; }");
