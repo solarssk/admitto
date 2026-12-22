@@ -113,6 +113,27 @@ describe("the change from the form to the Check your inbox screen", () => {
     expect(p.doc.activeElement).toBe(p.doc.getElementById("reg-done-title"));
   });
 
+  it("keeps the form from being sent again while it fades out: Enter in a field or on the button sends nothing", async () => {
+    const p = page();
+    withMatchMedia(p, false);
+    fillFixedFields(p);
+    sendForm(p);
+    // The answer is in and the form is still on the screen, for the length of the fade.
+    await until(() => {
+      expect(form(p).classList.contains("reg-leave")).toBe(true);
+      expect(done(p).hidden).toBe(true);
+    });
+    expect(button(p).disabled).toBe(true);
+    expect(button(p).getAttribute("aria-busy")).toBe("true");
+    form(p).dispatchEvent(new p.win.Event("submit", { bubbles: true, cancelable: true }));
+    sendForm(p);
+    await until(() => expect(done(p).hidden).toBe(false));
+    expect(p.fetchMock).toHaveBeenCalledTimes(1);
+    // Once the form is hidden the button is free again, for the guest who starts again.
+    expect(button(p).disabled).toBe(false);
+    expect(button(p).hasAttribute("aria-busy")).toBe(false);
+  });
+
   it("goes back the same way when the guest starts again, and the form comes in", async () => {
     const p = page();
     withMatchMedia(p, false);
@@ -147,7 +168,10 @@ describe("the stylesheet of the change of screen", () => {
   it("moves nothing for a guest who asked for less motion: the entrance and the fade are in the block for the others", async () => {
     const { REGISTRATION_PAGE_CSS } = await import("../../src/registration/form-style.js");
     const block = blockOf(REGISTRATION_PAGE_CSS, "@media (prefers-reduced-motion: no-preference) {");
-    expect(block).toContain(".reg-center, .reg-enter { animation: reg-enter 0.3s var(--ease-out) both; }");
+    expect(block).toContain(".reg-center, .reg-enter { animation: reg-enter 0.3s var(--ease-out) backwards; }");
+    // A screen keeps nothing of its entrance: a transform that stays on the form, even the resting one, makes it the frame of the
+    // fixed lists above it. (A real browser check: after Start again the list of a choice sits under its button.)
+    expect(blockOf(block, ".reg-center, .reg-enter {")).not.toMatch(/\b(?:forwards|both)\b/);
     expect(block).toContain(".reg-center .reg-badge { animation: reg-pop");
     expect(block).toContain(".reg-leave { opacity: 0; pointer-events: none; transition: opacity 0.14s ease-in; }");
     // No other rule of the page's own starts an animation, so none runs outside that block.

@@ -141,11 +141,13 @@ export const REGISTRATION_PAGE_CSS = `
 .reg-foot-line a b { color: inherit; }
 /* The icon is part of the line of text, as on the ticket page's venue line, so it stays beside the first words however the text wraps. */
 .reg-foot-line .ic { display: inline-block; margin-right: 6px; font-size: 14px; vertical-align: -0.15em; }
-/* A screen comes in with a short fade and a small rise, the badge with a small pop, and the form goes out with a fade. A guest who asked for less motion sees none of it. */
+/* A screen comes in with a short fade and a small rise, the badge with a small pop, and the form goes out with a fade. A guest who asked for less motion sees none of it.
+   The screen's entrance keeps nothing once it has run (no forwards fill): a kept transform, even a resting one, makes the form the frame of the lists that float over it
+   (position: fixed), and they would be placed from its corner and not from the screen's. */
 @keyframes reg-enter { from { opacity: 0; transform: translateY(8px); } }
 @keyframes reg-pop { from { opacity: 0; transform: scale(0.85); } }
 @media (prefers-reduced-motion: no-preference) {
-  .reg-center, .reg-enter { animation: reg-enter 0.3s var(--ease-out) both; }
+  .reg-center, .reg-enter { animation: reg-enter 0.3s var(--ease-out) backwards; }
   .reg-center .reg-badge { animation: reg-pop 0.4s var(--ease-out) 0.08s both; }
   .reg-leave { opacity: 0; pointer-events: none; transition: opacity 0.14s ease-in; }
 }

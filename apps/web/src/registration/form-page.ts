@@ -150,8 +150,9 @@ function renderInbox(model: RegistrationFormModel): string {
     </section>`;
 }
 
-/** An address that is safe in a `mailto:` link: letters, digits and `. _ + -` before the `@`, a name with a dot and a top-level name after it. */
-const LINKABLE_ADDRESS = /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+/** An address that is safe in a `mailto:` link: letters, digits and `. _ + -` before the `@`, a name with a dot and a top-level name after it
+ * (letters, or the `xn--` form of a name that is not in ASCII). */
+const LINKABLE_ADDRESS = /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})$/;
 
 /** The footer of the card: who to write to, when the event has a contact, and the product line. `gate`: the attributes of
  * what waits behind the password screen, which the mockup shows without the contact line. */

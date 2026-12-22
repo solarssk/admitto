@@ -10,7 +10,7 @@
  * inside the visible screen, and no taller than the room it has. Nothing below the box moves, as the panel is out of the flow.
  * A panel that opens upward carries `searchable-select__panel--up`, so the product's motion makes it rise and not drop.
  */
-export const FLOAT_PANEL_SCRIPT = String.raw`
+export const FLOAT_PANEL_SCRIPT = `
   // A panel that floats under its box and follows it while it is open: a scroll of the page moves the box from under the panel,
   // a scroll inside the panel (its lists) does not, and a keyboard that covers the lower part of a phone changes the visual
   // viewport and not the layout one. boxOf gives the box. fit: the panel is as wide as its box.

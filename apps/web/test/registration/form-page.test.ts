@@ -665,7 +665,15 @@ describe("the brand and the footer", () => {
     expect(textOf(bare.querySelector(".reg-foot-line a"))).toBe("events@nethervane.example");
   });
 
-  it.each(["a@b.example?bcc=x@y.example", "a%0Ab@b.example", "a,b@b.example", "a b@b.example", "a@b", "<a@b.example>", "a@b.example#x", "aé@b.example"])(
+  it.each(["events@nethervane.xn--p1ai", "events@xn--mnchen-3ya.xn--vermgensberatung-pwb"])(
+    "links an address whose top-level name is in the xn-- form of a name that is not in ASCII: %s",
+    (email) => {
+      const doc = documentOf(render({ contact: { name: "", email } }));
+      expect(doc.querySelector(".reg-foot-line a").getAttribute("href")).toBe(`mailto:${email}`);
+    },
+  );
+
+  it.each(["a@b.example?bcc=x@y.example", "a%0Ab@b.example", "a,b@b.example", "a b@b.example", "a@b", "<a@b.example>", "a@b.example#x", "aé@b.example", "a@b.x1", "a@b.xn--", "a@b.xn--p1ai?x=y"])(
     "leaves an address a mail client could read as more than an address as text, no link: %s",
     (email) => {
       const doc = documentOf(render({ contact: { name: "Anna Kowalska", email } }));

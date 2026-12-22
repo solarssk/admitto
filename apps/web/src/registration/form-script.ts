@@ -386,11 +386,11 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
   }
 
   // The address shown is the one that was sent, not what the field holds now: the guest can edit it while the request is out.
+  // The form stays busy until it is hidden: a key pressed while it fades out (Enter in a field, on the button) must not send it again.
   function succeed(email) {
     resetChallenge();
-    setBusy(false);
     doneEmail.textContent = email;
-    swapScreens(regions, [done], function () { doneTitle.focus(); });
+    swapScreens(regions, [done], function () { setBusy(false); doneTitle.focus(); });
   }
 
   // Shows the password screen and hides what is behind it, or the other way round.

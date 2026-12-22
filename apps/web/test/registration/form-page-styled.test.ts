@@ -60,14 +60,15 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  * changed but through the script it holds.)
  * (And once more, for the lists and the screens of the page: both scripts place a floating list with one shared text (./form-float-script.ts), the list of
  * a choice floats and opens upward when there is no room below, the Send button waits for the event terms, a screen changes with a short fade, and the
- * contact in the footer is a link; the stylesheet gained the motion of the lists, and the rules of that fade.)
+ * contact in the footer is a link; the stylesheet gained the motion of the lists, and the rules of that fade. After the review of that PR the form
+ * stays busy until it has faded out, so a key pressed in the fade sends nothing a second time.)
  */
 const NATIVE_HASH = {
-  script: "4c56052f8285cbda-31993",
-  default: "b92a58e29d91de24-54312",
-  panels: "de49002ee1430ddd-55546",
-  gate: "88188befb593a29a-59103",
-  required: "1b5516c97f4eaf66-49087",
+  script: "a505488c22f06da2-32125",
+  default: "ac1dc49dbdc8623c-54444",
+  panels: "4b3a3c8420adbee1-55678",
+  gate: "4aeb2115d9a47b82-59235",
+  required: "188006ca84b2522e-49219",
 } as const;
 
 describe("the page of a form with no question that an own box takes over", () => {
@@ -129,16 +130,17 @@ const STYLED_PHONE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFor
  * date and the time to the page of a form that asks them and to no other, so these do not change. If one of these
  * changes on purpose, the PR that does it records the new value, and the reviewer sees the page it changed. (The stylesheet changed on
  * purpose twice: the box of a field with an icon wraps, so a control that a browser extension adds beside the input goes below it; and a text area
- * lost its monospace default, which the form had overridden anyway.)
+ * lost its monospace default, which the form had overridden anyway. A third time: the entrance of a screen keeps no fill once it has run, so a form that
+ * came back is not the frame of the lists above it. The script of the page changed with the form staying busy until it has faded out.)
  */
 const STYLED_HASH = {
   script: "986ac263a9189cf9-18907",
   css: "9036c763940f6130-1469",
-  styleSheet: "ec51a3ac927e8950-61750",
+  styleSheet: "4870871d23438b7c-62015",
   phoneKit: "d72fe234ef011226-13580",
-  phone: "0686e353425e2c1c-79300",
-  phoneRequired: "9b49bb44d6cbd8f1-79372",
-  companionPhone: "2191161f8d60f13c-81090",
+  phone: "97e9259b74419528-79432",
+  phoneRequired: "49957848d231a2a9-79504",
+  companionPhone: "ec209d96a5e665c8-81222",
 } as const;
 
 describe("the page of a form with a phone and no date or time", () => {

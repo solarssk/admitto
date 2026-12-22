@@ -86,7 +86,10 @@ describe("axe-core finds nothing to report", { timeout: 30_000 }, () => {
       question({ key: "city", label: "City", type: "select", options: ["Amsterdam", "Berlin", "Copenhagen", "Dublin", "Edinburgh", "Frankfurt", "Geneva"] }),
     ];
     const window = running(renderRegistrationFormPage(formModel({ questions: choices }), { nonce: NONCE }));
+    // The terms are ticked first: Send stops at an unticked box before it checks the form, and then no choice is marked at all.
+    window.document.getElementById("f-terms").checked = true;
     window.document.getElementById("reg-submit").click();
+    expect(window.document.getElementById("f-q0-trigger").classList.contains("searchable-select__trigger--invalid")).toBe(true);
     // Opening a choice moves the focus into its panel, which shuts the one that was open: one panel is open at a time.
     window.document.getElementById("f-q0-trigger").click();
     expect(await violations(window)).toEqual([]);
