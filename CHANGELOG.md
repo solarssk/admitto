@@ -209,6 +209,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Bump `effect` to 3.22.5 (high: ReDoS in Schema.TemplateLiteral, GHSA-7589-6fvf-x4pw) (Prisma pins it exactly) ([#1977](https://github.com/solarssk/admitto/pull/1977))
 - Bump `css-what` to 8.1.0 and the semgrep `wcmatch` and `opentelemetry` pins past moderate advisories ([#2109](https://github.com/solarssk/admitto/pull/2109))
 - Bump `semver` to 7.8.6 (moderate ReDoS in range parsing), and `semgrep` to 1.190.0 with the `mcp` and `wcmatch` hand-pins kept ([#2130](https://github.com/solarssk/admitto/pull/2130))
+- Bump `mysql2` (high: SQL injection, GHSA-f763-mv98-7rv9) and `parse5` (high: denial of service, GHSA-wp8c-jm64-5g84) past their advisories ([#2145](https://github.com/solarssk/admitto/pull/2145))
 
 ## [0.7.7] - 2026-10-18
 
