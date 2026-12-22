@@ -277,15 +277,6 @@ jobs:
       - if: steps.node-modules-cache.outputs.cache-hit != 'true'
         run: npm rebuild esbuild argon2 @prisma/engines prisma @prisma/client
       - run: npm run db:generate -w @admitto/db
-      # One advisory is accepted on purpose: GHSA-fc5q-39xc-vjpf (picomatch ReDoS through repeated
-      # extglobs, published 2026-11-17, affects every version up to 4.0.7, NO patched release yet).
-      # picomatch reaches the repo only through dev tooling (vite, vitest, tinyglobby), not the
-      # production tree or the image. Remove ACCEPTED_ADVISORY once picomatch has a patched release
-      # (the step prints a notice when the advisory disappears from the report).
-      - name: Dependency audit (high and critical, one accepted advisory)
-        env:
-          ACCEPTED_ADVISORY: GHSA-fc5q-39xc-vjpf
-        run: bash scripts/audit-gate.sh
       - name: License compliance check (report-only - see scripts/check-licenses.mjs)
         continue-on-error: true
         run: node scripts/check-licenses.mjs
@@ -308,6 +299,26 @@ jobs:
           path: scripts/coverage/lcov.info
           retention-days: 1
       - run: npm run typecheck --workspaces --if-present
+
+  # The full audit judges the whole lockfile, not the change, so it does not run on ordinary PRs
+  # (a new advisory would block all of them, including the fixes). What a PR adds is checked by
+  # dependency-review. Here it gates releases: release PRs, and main pushes, which release.yml
+  # waits for. dependency-audit.yml runs it daily.
+  dependency-audit:
+    name: Dependency audit
+    if: github.event_name == 'push' || startsWith(github.event.pull_request.title, 'release:')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24.17.0"
+      - run: bash scripts/audit-gate.sh
 
   actionlint:
     name: Workflow files lint
@@ -755,7 +766,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-    needs: [lint-and-typecheck, actionlint, test-web, test-admin, test-rest, e2e-checkin-smoke]
+    needs: [lint-and-typecheck, actionlint, test-web, test-admin, test-rest, e2e-checkin-smoke, dependency-audit]
     if: always()
     steps:
       - name: Check all shards succeeded
@@ -777,6 +788,13 @@ jobs:
           e2e_result="${{ needs.e2e-checkin-smoke.result }}"
           if [ "$e2e_result" != "success" ] && [ "$e2e_result" != "skipped" ]; then
             echo "e2e-checkin-smoke did not succeed."
+            exit 1
+          fi
+          # On a release PR the audit must pass. On main it fails the run by itself (release.yml
+          # waits for the whole run) without holding back the image build.
+          audit_result="${{ needs.dependency-audit.result }}"
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "$audit_result" != "success" ] && [ "$audit_result" != "skipped" ]; then
+            echo "dependency-audit did not succeed."
             exit 1
           fi
           echo "All build-test shards passed."
