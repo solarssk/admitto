@@ -1,0 +1,46 @@
+name: Dependency audit
+
+# Daily audit of main's lockfile. A failure opens one issue (or comments on the open one)
+# instead of blocking unrelated PRs; releases are gated by ci.yml's dependency-audit job.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24.17.0"
+      - name: Audit
+        run: |
+          set -o pipefail
+          bash scripts/audit-gate.sh | tee "$RUNNER_TEMP/audit.txt"
+      - name: Open or update the issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Dependency audit is failing on main"
+          body="$RUNNER_TEMP/issue.md"
+          { echo "Run: $RUN_URL"; echo; echo '```'; cat "$RUNNER_TEMP/audit.txt"; echo '```'; } > "$body"
+          number="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body"
+          fi
