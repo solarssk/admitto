@@ -495,7 +495,7 @@ describe("the list of times", { timeout: 30_000 }, () => {
     expect(optionText(page, "minutes")).toEqual(["00", "15", "30", "45"]);
     expect(optionText(page, "meridiem")).toEqual(["AM", "PM"]);
     expect(clockPanel(page).querySelector("[data-time-meridiem-col]").hidden).toBe(false);
-    expect(clockPanel(page).classList.contains("reg-time--twelve")).toBe(true);
+    expect(clockPanel(page).classList.contains("time-input__picker--twelve-hour")).toBe(true);
     expect(list(page, "meridiem").getAttribute("aria-label")).toBe("AM or PM");
   });
 

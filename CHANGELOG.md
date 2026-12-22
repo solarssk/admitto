@@ -94,11 +94,13 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the fields of a registration as a tree, with a question that depends on another hanging under it, and mark each as about the guest or the companion ([#2025](https://github.com/solarssk/admitto/pull/2025))
 - Show the explanatory line of every card in the same darker grey as the rest of the explanatory text, so it reads on the card ([#2023](https://github.com/solarssk/admitto/pull/2023))
 - Tidy the Requests tab: a note over the list says how many requests wait and when the oldest came in, the table sits in a box, and Delete all matching moves to More actions ([#1965](https://github.com/solarssk/admitto/pull/1965))
+- Show the time zone in a notice in the colour and size of its sentence, not small and grey ([#2144](https://github.com/solarssk/admitto/pull/2144))
 - Show Staff users, Role assignments, Active sessions and the Event archiving lists as tables that scroll sideways on a phone, instead of cards ([#2116](https://github.com/solarssk/admitto/pull/2116))
 - Show the Attendees list as a boxed table: from 1440 px every column, then Mail, Wallet, Ticket and Company fold into icons and one line, and "Sort by" moves into Filters ([#2021](https://github.com/solarssk/admitto/pull/2021))
 - Redesign the Legal tab: two cards with plain tables, an Asked switch for each extra consent, Publish and Delete in a row menu, and Back in the editor footer ([#1957](https://github.com/solarssk/admitto/pull/1957))
 - Remove the "Styled form boxes" switch: every guest form now has its own phone, date and time boxes, and the time list offers quarter hours while any typed time still works ([#1954](https://github.com/solarssk/admitto/pull/1954))
 - Keep the date and time of a guest form question on one row on a phone, make the date and time pickers smaller and fade them in ([#1956](https://github.com/solarssk/admitto/pull/1956))
+- Draw the list of times on the guest form with the staff app's own look: soft fades, a light-blue chosen time and the same row height ([#2147](https://github.com/solarssk/admitto/pull/2147))
 - Send the ticket QR code inside the email through SMTP and Microsoft Graph, so it shows without the server and without "download pictures" ([#2149](https://github.com/solarssk/admitto/pull/2149))
 - Use one name, "access method" (Link, Password, Company SSO), instead of "how guests open the form" and "way in" in the screens, the Wiki and the security documents ([#1942](https://github.com/solarssk/admitto/pull/1942))
 
