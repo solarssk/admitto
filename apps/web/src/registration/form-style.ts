@@ -226,19 +226,13 @@ export const REGISTRATION_DATE_CONTROLS_CSS = `
 .reg-date__action:last-child { margin-left: auto; }
 .reg-date__action:hover { text-decoration: underline; }
 .reg-date__action:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
-.reg-time { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); width: 13rem; padding: var(--space-2); }
-.reg-time--twelve { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 17rem; }
-.reg-time__col { min-width: 0; }
-.reg-time__label { display: block; margin: 0 0 var(--space-1); padding: 0 var(--space-1); font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--text-muted); }
-.reg-time__list { margin: 0; padding: 0; list-style: none; max-height: 11.25rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: var(--radius); }
-.reg-time__opt { display: flex; align-items: center; justify-content: center; min-height: 2.25rem; font-variant-numeric: tabular-nums; color: var(--text-primary); cursor: pointer; transition: background-color 0.12s; }
-.reg-time__opt[aria-selected="false"]:hover { background: var(--surface-hover); }
-.reg-time__opt[aria-selected="true"] { background: var(--primary); color: var(--text-on-primary); font-weight: var(--fw-semibold); }
-.reg-time__opt:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
 .reg-dt--pair { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+/* The list of times is the staff app's own popup (time-input-picker.css, copied by the generator): the look is its, and only the place is the form's. A fixed
+   layer at the corner of the screen that the script moves (a transform), as the calendar is, and the same short fade. */
+.reg-time-panel { left: 0; top: 0; z-index: var(--z-dropdown); animation: reg-dt-in 0.15s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .reg-date__nav, .reg-date__day, .reg-time__opt { transition: none; }
-  .reg-dt__panel { animation: none; }
+  .reg-date__nav, .reg-date__day { transition: none; }
+  .reg-dt__panel, .reg-time-panel { animation: none; }
 }
 `;
 

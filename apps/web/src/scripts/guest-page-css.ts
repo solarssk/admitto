@@ -69,6 +69,15 @@ export const GUEST_PAGE_COMPONENT_CLASSES: readonly string[] = [
   "searchable-select__option",
   "searchable-select__name",
   "searchable-select__empty",
+  // The popup of the staff app's time box (the hour, minute and AM/PM columns), which the time list of the guest form is drawn with.
+  "time-input__picker",
+  "time-input__picker--twelve-hour",
+  "time-input__picker-column",
+  "time-input__picker-column--meridiem",
+  "time-input__picker-label",
+  "time-input__picker-scroll",
+  "time-input__picker-option",
+  "time-input__picker-option--selected",
 ];
 
 /** Copied whole, in this order: tokens first, then the element rules that use them. */
@@ -86,6 +95,8 @@ const WHOLE_FILES = [
 const COMPONENT_FILES = [
   { path: "components.css", label: "components.css" },
   { path: "../../../../apps/admin/src/components/searchable-select.css", label: "apps/admin/src/components/searchable-select.css" },
+  // The popup of the time box.
+  { path: "../../../../apps/admin/src/components/time-input-picker.css", label: "apps/admin/src/components/time-input-picker.css" },
   // The motion of the same lists: the fade of an open panel (it rises when it opens upward) and the colour change of a row.
   { path: "../../../../apps/admin/src/components/searchable-select-motion.css", label: "apps/admin/src/components/searchable-select-motion.css" },
 ] as const;

@@ -164,6 +164,8 @@ describe("the banner over the table", () => {
     expect(time?.textContent).toMatch(/ UTC$/);
     // In the look of every time: the zone is quiet, in an element of its own.
     expect(time?.querySelector(".time-stack__zone")?.textContent).toBe(" UTC");
+    // The banner is a notice, and a zone inside a notice takes the colour and the size of its sentence (time-stack.css).
+    expect(banner()?.querySelector(".at-notice")?.contains(time?.querySelector(".time-stack__zone") ?? null)).toBe(true);
   });
 
   it("is over the table, under the toolbar, in the amber of a warning, and is no button and no tile", async () => {
