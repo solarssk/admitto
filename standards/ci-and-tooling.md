@@ -76,8 +76,8 @@ Confirmed on two files sharing a near-identical 5-line explanation:
 
 Keep any such comment as short as possible. Re-check the SonarCloud PR analysis after pushing: a comment is not free because it is not executable code.
 
-**The dependency audit is `scripts/audit-gate.sh`, not a bare `npm audit`.** It fails on every high or critical advisory except the one id in `ACCEPTED_ADVISORY` in the `lint-and-typecheck` step of `ci.yml` (today GHSA-fc5q-39xc-vjpf, picomatch, dev tooling only, no patched release).
+**The dependency audit is `scripts/audit-gate.sh`, not a bare `npm audit`.** It fails on every high or critical advisory that has no unexpired entry in `scripts/audit-exceptions.json`. It runs daily (`dependency-audit.yml`, which opens an issue), on `release:` PRs and on pushes to `main`. Ordinary PRs are checked only for what they add (`dependency-review`).
 
-- Accept an advisory only when it has no fix and does not reach `npm ls --omit=dev`. Put the reason and date in the comment above the variable.
-- Remove the variable when a fix exists. The script prints a `::notice::` once the advisory leaves the report.
-- Run it locally with `ACCEPTED_ADVISORY=<id> bash scripts/audit-gate.sh`. Its test is `scripts/audit-gate.test.mjs`.
+- Accept an advisory only when no fix fits the dependency tree. Give the reason, including what input reaches the code if it ships in the image, and an expiry date at most one month ahead.
+- Remove the entry when a fix exists. The script prints a `::notice::` once the advisory leaves the report.
+- Run it locally with `bash scripts/audit-gate.sh`. Its test is `scripts/audit-gate.test.mjs`.
