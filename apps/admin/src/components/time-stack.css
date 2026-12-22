@@ -21,6 +21,13 @@
   color: var(--text-muted);
 }
 
+/* Inside a notice the zone is a word of the sentence, so it keeps the colour and the size of the text round it: a small grey "UTC" in the middle of a
+   warning reads as a mistake. One rule here, not one in each screen that puts a time in a notice. */
+.at-notice .time-stack__zone {
+  font-size: inherit;
+  color: inherit;
+}
+
 /* The secondary line is a flex line, not inline: otherwise it sits beside the primary time. Its size, line-height and muted colour match the email and the
    location lines of the neighbouring columns. */
 .time-stack__local {

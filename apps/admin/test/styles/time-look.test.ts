@@ -59,6 +59,16 @@ describe("the look of a time", () => {
     expect(zone!.body).toMatch(/color\s*:\s*var\(--text-muted\)/);
   });
 
+  it("keeps that zone in the colour and the size of the text inside a notice, by one rule of the same stylesheet", () => {
+    const inNotice = RULES.find((r) => r.file.endsWith("components/time-stack.css") && r.selector === ".at-notice .time-stack__zone");
+    expect(inNotice, "no rule for the zone of a time inside a notice").toBeDefined();
+    expect(inNotice!.body).toMatch(/font-size\s*:\s*inherit/);
+    expect(inNotice!.body).toMatch(/color\s*:\s*inherit/);
+    // No screen has a rule of its own for it.
+    const own = RULES.filter((r) => /notice/i.test(r.selector) && /time-stack__zone/.test(r.selector) && !r.file.endsWith("components/time-stack.css")).map((r) => `${r.file}: ${r.selector}`);
+    expect(own).toEqual([]);
+  });
+
   it("has no private copy of the log time look left in the stylesheets of the screens", () => {
     const leftovers = RULES.filter((r) => /audit-log-time/.test(r.selector)).map((r) => `${r.file}: ${r.selector}`);
     expect(leftovers).toEqual([]);
