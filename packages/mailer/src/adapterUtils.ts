@@ -1,4 +1,4 @@
-import type { MailMessage, MailerProvider, SendResult } from "./types.js";
+import type { MailerProvider, SendResult } from "./types.js";
 import { emitSystemLog } from "@admitto/shared/system-log";
 
 export function rejectedSendResult(
@@ -13,15 +13,6 @@ export function rejectedSendResult(
     error,
     idempotencyKey,
   };
-}
-
-/**
- * A transport that cannot carry pictures inside a message refuses one that has them, instead of sending it with a broken picture. The caller
- * decides from `capabilities.supportsInlineImages` and keeps the link of the picture for such a transport, so this is the guard behind that decision.
- */
-export function rejectUnsupportedInlineImages(provider: MailerProvider, message: MailMessage): SendResult | undefined {
-  if (!message.inlineImages || message.inlineImages.length === 0) return undefined;
-  return rejectedSendResult(provider, "this transport cannot carry inline images", message.idempotencyKey);
 }
 
 /** Successful sends are the routine, high-volume case - a single bulk send can be hundreds of

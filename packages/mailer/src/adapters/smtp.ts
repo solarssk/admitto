@@ -105,7 +105,7 @@ export class SmtpAdapter implements MailerAdapter {
    * Returns a rejected result on soft failures; rethrows {@link MailDestinationError}
    * so ticket send/resend can map destination SSRF/DNS failures to 422. */
   async send(message: MailMessage): Promise<SendResult> {
-    const validationError = validateMailMessage(message);
+    const validationError = validateMailMessage(message, this.capabilities);
     if (validationError) {
       return rejectedSendResult(this.provider, validationError, message.idempotencyKey);
     }

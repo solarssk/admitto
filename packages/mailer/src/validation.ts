@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseAddressList } from "./senderUtils.js";
-import type { MailMessage } from "./types.js";
+import type { EmailProviderCapabilities, MailMessage } from "./types.js";
 
 /** Disallow SMTP/header injection via control characters. */
 export const NO_CONTROL_CHARS_RE = /[\r\n\0]/;
@@ -79,11 +79,18 @@ export const MAX_INLINE_IMAGE_BYTES = 256 * 1024;
 const INLINE_IMAGE_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** Validate the pictures that travel inside the message: a few, each with a plain id, a PNG that is what it says it is, and small. */
-function validateInlineImages(message: MailMessage): string | undefined {
+/**
+ * Validate the pictures that travel inside the message: the transport can carry them, and there are a few, each with a plain id, a PNG that is
+ * what it says it is, and small. A transport that cannot carry them refuses the message instead of sending it with a broken picture; the caller
+ * decides from `capabilities.supportsInlineImages` and keeps the link of the picture for such a transport.
+ */
+function validateInlineImages(message: MailMessage, capabilities?: Pick<EmailProviderCapabilities, "supportsInlineImages">): string | undefined {
   const images = message.inlineImages;
   if (!images || images.length === 0) {
     return undefined;
+  }
+  if (capabilities && !capabilities.supportsInlineImages) {
+    return "this transport cannot carry inline images";
   }
   if (images.length > MAX_INLINE_IMAGES) {
     return `inlineImages must not hold more than ${MAX_INLINE_IMAGES} images`;
@@ -112,14 +119,15 @@ function validateInlineImages(message: MailMessage): string | undefined {
 
 /**
  * Validate outbound message fields before handing to a transport.
- * Returns a human-readable error or undefined when valid.
+ * Returns a human-readable error or undefined when valid. `capabilities`: those of the transport the message goes to; without
+ * them the message is checked for what it is and not for what the transport can carry.
  */
-export function validateMailMessage(message: MailMessage): string | undefined {
+export function validateMailMessage(message: MailMessage, capabilities?: Pick<EmailProviderCapabilities, "supportsInlineImages">): string | undefined {
   return (
     validateNoControlChars(message) ??
     validateToAddress(message) ??
     validateCcAddresses(message) ??
     validateReplyToAddress(message) ??
-    validateInlineImages(message)
+    validateInlineImages(message, capabilities)
   );
 }

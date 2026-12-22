@@ -3,6 +3,7 @@ import { GraphAdapter } from "../src/adapters/graph.js";
 import type { GraphConfig } from "../src/config.js";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
 import { resetMailSentThrottleForTest } from "../src/adapterUtils.js";
+import { PNG_BYTES, TICKET_QR_HTML, TICKET_QR_IMAGE } from "./inlineImageFixture.js";
 
 beforeEach(() => {
   resetSystemLogBufferForTest();
@@ -102,12 +103,11 @@ describe("GraphAdapter", () => {
       return url.includes("/oauth2/v2.0/token") ? tokenResponse() : acceptedResponse();
     });
     const adapter = new GraphAdapter(config, fetchFn as unknown as typeof fetch);
-    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("test image bytes")]);
     const res = await adapter.send({
       to: "jan@example.com",
       subject: "Ticket",
-      html: '<img src="cid:ticket-qr">',
-      inlineImages: [{ contentId: "ticket-qr", contentType: "image/png", content: png }],
+      html: TICKET_QR_HTML,
+      inlineImages: [TICKET_QR_IMAGE],
     });
     expect(res.status).toBe("accepted");
     expect(adapter.capabilities.supportsInlineImages).toBe(true);
@@ -117,7 +117,7 @@ describe("GraphAdapter", () => {
         "@odata.type": "#microsoft.graph.fileAttachment",
         name: "ticket-qr.png",
         contentType: "image/png",
-        contentBytes: png.toString("base64"),
+        contentBytes: PNG_BYTES.toString("base64"),
         isInline: true,
         contentId: "ticket-qr",
       },

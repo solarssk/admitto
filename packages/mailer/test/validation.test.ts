@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_INLINE_IMAGES, MAX_INLINE_IMAGE_BYTES, validateMailMessage } from "../src/validation.js";
+import { PNG_BYTES, TICKET_QR_IMAGE } from "./inlineImageFixture.js";
 
 describe("validateMailMessage", () => {
   const valid = { to: "jan@example.com", subject: "Hi", html: "<p>x</p>" };
@@ -59,8 +60,7 @@ describe("validateMailMessage", () => {
   });
 
   describe("inline images", () => {
-    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("test image bytes")]);
-    const image = { contentId: "ticket-qr", contentType: "image/png" as const, content: png };
+    const image = TICKET_QR_IMAGE;
 
     it("accepts a few small PNG images with plain ids, and a message with none", () => {
       expect(validateMailMessage({ ...valid, inlineImages: [image] })).toBeUndefined();
@@ -78,8 +78,16 @@ describe("validateMailMessage", () => {
       expect(validateMailMessage({ ...valid, inlineImages: many })).toMatch(/not hold more than/);
       expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, contentType: "image/jpeg" as "image/png" }] })).toMatch(/image\/png/);
       expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, content: Buffer.alloc(0) }] })).toMatch(/between 1 and/);
-      expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, content: Buffer.concat([png, Buffer.alloc(MAX_INLINE_IMAGE_BYTES)]) }] })).toMatch(/between 1 and/);
+      expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, content: Buffer.concat([PNG_BYTES, Buffer.alloc(MAX_INLINE_IMAGE_BYTES)]) }] })).toMatch(/between 1 and/);
       expect(validateMailMessage({ ...valid, inlineImages: [{ ...image, content: Buffer.from("<svg onload=alert(1)>") }] })).toMatch(/must be a PNG/);
+    });
+
+    it("refuses pictures for a transport that cannot carry them, and only then", () => {
+      const message = { ...valid, inlineImages: [image] };
+      expect(validateMailMessage(message, { supportsInlineImages: false })).toBe("this transport cannot carry inline images");
+      expect(validateMailMessage(message, { supportsInlineImages: true })).toBeUndefined();
+      expect(validateMailMessage(valid, { supportsInlineImages: false })).toBeUndefined();
+      expect(validateMailMessage({ ...valid, inlineImages: [] }, { supportsInlineImages: false })).toBeUndefined();
     });
   });
 });
