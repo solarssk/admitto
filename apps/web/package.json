@@ -44,7 +44,7 @@
     "dejavu-fonts-ttf": "^2.37.3",
     "exceljs": "^4.4.0",
     "geo-tz": "^8.1.11",
-    "hono": "^4.13.16",
+    "hono": "^4.13.26",
     "ip-location-api": "5.0.2",
     "pdfkit": "^0.20.2",
     "redis": "^6.2.1",
