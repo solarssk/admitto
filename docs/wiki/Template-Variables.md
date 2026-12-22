@@ -40,7 +40,7 @@ These show details from the current event.
 
 The QR code in a ticket email:
 
-- Sent through SMTP or Microsoft Graph, `qr_image_url` used as the source of an image travels inside the email. The code shows without the server and without "download pictures".
+- Sent through SMTP or Microsoft Graph, `qr_image_url` used as the whole source of an image (`<img src="{{qr_image_url}}">`) travels inside the email. The code shows without the server and without "download pictures". With anything else in the source, such as `{{qr_image_url}}?v=1`, the email links to the image on the server.
 - Sent through Power Automate or export only, the email links to the image on the server instead.
 - A link (`href`) to `qr_image_url` always keeps its address.
 

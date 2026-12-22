@@ -47,9 +47,14 @@ function assertRequiredUrlValue(name: string, value: string): void {
 export const TICKET_QR_CID = "ticket-qr";
 export const TICKET_QR_CID_URL = `cid:${TICKET_QR_CID}`;
 
-/** Whether the placeholder at `offset` is the value of an `src` attribute: `<img src="{{qr_image_url}}">`. */
-function isImageSourceAt(text: string, offset: number): boolean {
-  return /\ssrc\s*=\s*["']$/i.test(text.slice(Math.max(0, offset - 24), offset));
+/**
+ * Whether the placeholder of `length` characters at `offset` is the whole value of an `src` attribute: `<img src="{{qr_image_url}}">`, the quote that
+ * opens the value right before it and the same quote right after it. With anything else in the value (`{{qr_image_url}}?v=1`) the address is a composed
+ * one, and a content id cannot be composed, so that picture keeps its address.
+ */
+function isWholeImageSource(text: string, offset: number, length: number): boolean {
+  const opening = /\ssrc\s*=\s*(["'])$/i.exec(text.slice(Math.max(0, offset - 24), offset));
+  return opening !== null && text[offset + length] === opening[1];
 }
 
 export interface RenderOptions {
@@ -231,7 +236,7 @@ function applyDeferredLinkPlaceholders(
     const inAttribute = quotedAttributeForPlaceholder(contextAt(offset), name);
     // The QR code is a picture that travels inside the message: the HTML names it by its content id, and only where it is the source of an image
     // (a link to the picture, in an `href`, keeps its address). The value is a constant, never a string from the data.
-    if (inlineQr && name === "qr_image_url" && inAttribute && isImageSourceAt(text, offset)) return escapeHtmlAttribute(TICKET_QR_CID_URL);
+    if (inlineQr && name === "qr_image_url" && inAttribute && isWholeImageSource(text, offset, match.length)) return escapeHtmlAttribute(TICKET_QR_CID_URL);
     return formatPlaceholderValue(name, value, inAttribute, baseUrl);
   });
 }

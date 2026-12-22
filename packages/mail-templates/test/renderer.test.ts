@@ -465,6 +465,16 @@ describe("renderTemplateTrustedForStorage", () => {
     expect(TICKET_QR_CID_URL).toBe("cid:ticket-qr");
   });
 
+  it("keeps the address of the QR code where it is only a part of the value of an image source: a content id cannot be composed", () => {
+    const links = { ticket_url: "https://example.com/t/x", qr_image_url: "https://example.com/q/x.png" };
+    for (const compiledHtml of ['<img src="{{qr_image_url}}?v=1">', "<img src='{{qr_image_url}}&v=1'>", '<img src="{{qr_image_url}}{{ticket_url}}">']) {
+      const frozen = renderTemplateTrustedForStorage({ subject: "Hi", compiledHtml }, {});
+      const inline = materializeStoredDeliveryMessage(frozen, links, { inlineQr: true });
+      expect(inline.html, compiledHtml).not.toContain("cid:");
+      expect(inline.html, compiledHtml).toBe(materializeStoredDeliveryMessage(frozen, links).html);
+    }
+  });
+
   it("never lets the data decide the content id: a QR address that says cid: is still checked as an address", () => {
     const frozen = renderTemplateTrustedForStorage({ subject: "Hi", compiledHtml: '<img src="{{qr_image_url}}">' }, {});
     expect(() => materializeStoredDeliveryMessage(frozen, { ticket_url: "https://example.com/t", qr_image_url: "cid:evil" })).toThrow();
