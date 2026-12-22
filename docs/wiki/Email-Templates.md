@@ -52,7 +52,7 @@ Saving or reverting a registration email changes every one of its emails that is
 
 ## Registration emails
 
-A guest who registers through the event's form gets up to four emails of their own, besides the ticket. They are at the end of the template picker, under your own templates. Each one runs on the built-in English text until you save your own.
+A guest who registers through the event's form gets up to five emails of their own, besides the ticket. They are at the end of the template picker, under your own templates. Each one runs on the built-in English text until you save your own.
 
 A guest gets these emails only when registration is turned on for the event. See [Registration Access](Registration-Access).
 
@@ -62,6 +62,7 @@ A guest gets these emails only when registration is turned on for the event. See
 | Registration: received | The registration waits for your decision, and the guest did not have to confirm the address first |
 | Registration: waiting list | The event is full and the registration goes on the waiting list |
 | Registration: declined | You decline a registration and choose to let the guest know |
+| Registration: already registered | Someone sends the form again with an address that is registered already, and the registration waits for your decision, is on the waiting list or was accepted |
 
 **What the guest does with the confirmation link**
 
@@ -69,6 +70,7 @@ A guest gets these emails only when registration is turned on for the event. See
 - After the button, the guest sees where the registration stands: registered, waiting for your decision, or on the waiting list. A second click shows "Your address is already confirmed" and sends no second email.
 - The link works for 24 hours after the guest sent the form. After that, the guest sees "This link has expired" and a button to register again.
 - A guest who sends the form again with the same address while the link still works gets the same link in a new email. This happens at most once in 10 minutes. An address also gets at most 3 emails of this kind in 24 hours, across all events.
+- When the address is registered already, the page says the same as for a new address, and the owner of the address gets the short email *Registration: already registered*. Anyone can send the form with any address, so the email names no status and holds no ticket, link or name from the new form. It follows the same limits as the link above. A declined guest, a guest whose ticket was revoked and an address that only an imported attendee holds get nothing.
 - The link keeps working while registration is on for the event. It stops when you turn registration off, archive the event, or the event is over.
 
 **Change one**

@@ -49,7 +49,7 @@ const FRESH_SELECT = {
       email_verified_at: true,
       decided_by: true,
       attendee_id: true,
-      attendee: { select: { erased_at: true } },
+      attendee: { select: { erased_at: true, status: true } },
     },
   },
 } as const satisfies Prisma.RegistrationMailSelect;

@@ -143,7 +143,7 @@ What the guest reads when something about the companion is not accepted:
 
 ## When a guest sends the form
 
-The guest sees `Check your inbox` with the address they typed. The page says the same whether the address is new or already registered, so nobody can use the form to find out who is on the list. A second form for an address that is registered changes nothing: the answers already saved are not replaced.
+The guest sees `Check your inbox` with the address they typed. The page says the same whether the address is new or already registered, so nobody can use the form to find out who is on the list. A second form for an address that is registered changes nothing: the answers already saved are not replaced. The owner of that address may get a short email that says so ([Registration emails](Email-Templates#registration-emails)).
 
 What Admitto does, in this order:
 

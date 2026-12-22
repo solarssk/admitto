@@ -242,7 +242,7 @@ describe("placeRegistration: where a guest goes, and the one mail that goes with
 });
 
 describe("placeRegistration: an address that has a place already (D-B14)", () => {
-  it("leaves an existing registration of any state as it is, writes nothing and answers as for a new address", async () => {
+  it("leaves an existing registration of any state as it is, stores nothing of the second submission and answers as for a new address", async () => {
     const eventId = await make.event({ verify: false });
     const states = ["awaiting_email", "pending", "waitlist", "accepted", "rejected"];
     for (const status of states) {
@@ -258,7 +258,11 @@ describe("placeRegistration: an address that has a place already (D-B14)", () =>
       const answer = await place(eventId, make.registrant({ email: existing.email, first_name: "Somebody", last_name: "Else" }));
 
       expect(answer).toEqual(RECEIVED);
-      expect(await make.counts(eventId)).toEqual(before.counts);
+      // No attendee, registration or log row is added. The one thing that may be: the notice to the owner of the address, a mail row
+      // that holds no text, for a registration that waits for a decision, is on the waiting list or is accepted.
+      const after = await make.counts(eventId);
+      expect({ ...after, mails: 0 }).toEqual({ ...before.counts, mails: 0 });
+      expect(after.mails - before.counts.mails).toBe(["pending", "waitlist", "accepted"].includes(status) ? 1 : 0);
       // What the second guest typed did not replace what is there.
       expect(await db.registration.findUnique({ where: { id: existing.id } })).toEqual(before.row);
     }
@@ -509,7 +513,7 @@ describe("placeRegistration: the guest sends the form again while the address wa
     expect((await mailRow((await db.registrationMail.findFirstOrThrow({ where: { registration_id: row.id } })).id)).status).toBe("queued");
   });
 
-  it("mails nothing again for a registration that does not wait for its address, for an address an attendee holds, and for single sign-on", async () => {
+  it("mails nothing again for a refused registration, for an address an attendee holds that waits for its link, and for single sign-on", async () => {
     const eventId = await make.event({ verify: true });
     const asked = vi.fn(async () => true);
     const options: PlacementOptions = { mail: { addressAllowed: asked } };
@@ -523,12 +527,8 @@ describe("placeRegistration: the guest sends the form again while the address wa
       return { row, mail: await mailRow(mail.id) };
     };
     const held = await make.attendee(eventId);
-    const accepted = await make.attendee(eventId);
     const cases = [
-      await withOldMail("pending"),
-      await withOldMail("waitlist"),
       await withOldMail("rejected"),
-      await withOldMail("accepted", { attendeeId: accepted.id }),
       // The address is an attendee's (an import won): the confirmation could only end in "already registered".
       await withOldMail("awaiting_email", { email: held.email }),
     ];
@@ -552,6 +552,168 @@ describe("placeRegistration: the guest sends the form again while the address wa
     await again(eventId, registrant);
 
     expect((await db.registration.findUniqueOrThrow({ where: { id: row.id } })).confirm_expires_at?.getTime()).toBe(row.confirm_expires_at?.getTime());
+  });
+});
+
+describe("placeRegistration: the owner of an address that is registered already is told so (D-B14)", () => {
+  /** The same address again, with other names: what a stranger who typed it would send. */
+  const again = (eventId: string, email: string, options: PlacementOptions = {}, method: RegistrationAccessMethod = "link") =>
+    placeRegistration(
+      db,
+      {
+        eventId,
+        method,
+        registrant: { ...make.registrant({ email }), first_name: "Somebody", last_name: "Else", custom_data: { note: "typed by a stranger" } },
+        ...(method === "sso" ? { sso: person() } : {}),
+      },
+      options,
+    );
+  const noticesOf = (registrationId: string) =>
+    db.registrationMail.findMany({ where: { registration_id: registrationId, template_name: "registration-known" } });
+  /** A registration of this status as staff or a submission left it, with the attendee it was accepted into when it is accepted. */
+  const registered = async (eventId: string, status: string, attendeeStatus = "registered") => {
+    const email = make.address();
+    const attendee = status === "accepted" ? await make.attendee(eventId, { email, status: attendeeStatus }) : undefined;
+    return make.registration(eventId, { status, email, attendeeId: attendee?.id });
+  };
+
+  it.each([["pending"], ["waitlist"], ["accepted"]])(
+    "queues the notice, once, for a registration that is %s, and changes nothing else",
+    async (status) => {
+      const eventId = await make.event({ verify: true });
+      const known = await registered(eventId, status);
+      const before = { row: await db.registration.findUnique({ where: { id: known.id } }), counts: await make.counts(eventId) };
+
+      expect(await again(eventId, known.email)).toEqual(RECEIVED);
+
+      const notices = await noticesOf(known.id);
+      expect(notices).toHaveLength(1);
+      expect(notices[0]).toMatchObject({ event_id: eventId, status: "queued", attempts: 0, sent_at: null });
+      expect(await db.registration.findUnique({ where: { id: known.id } })).toEqual(before.row);
+      const after = await make.counts(eventId);
+      expect(after).toEqual({ ...before.counts, mails: before.counts.mails + 1 });
+    },
+  );
+
+  it("answers a guest the notice is for exactly as it answers a new address", async () => {
+    const eventId = await make.event({ verify: true });
+    const known = await registered(eventId, "pending");
+
+    expect([await again(eventId, known.email), await again(eventId, make.address())]).toEqual([RECEIVED, RECEIVED]);
+  });
+
+  it("tells nothing to a refused guest, to an accepted guest whose place is taken back, or to an address that only an attendee holds", async () => {
+    const eventId = await make.event({ verify: true });
+    const asked = vi.fn(async () => true);
+    const refused = await registered(eventId, "rejected");
+    const revoked = await registered(eventId, "accepted", "revoked");
+    const cancelled = await registered(eventId, "accepted", "cancelled");
+    const imported = await make.attendee(eventId);
+    const before = await make.counts(eventId);
+
+    for (const email of [refused.email, revoked.email, cancelled.email, imported.email]) {
+      expect(await again(eventId, email, { mail: { addressAllowed: asked } })).toEqual(RECEIVED);
+    }
+
+    expect(await make.counts(eventId)).toEqual(before);
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("tells nothing through single sign-on, where the guest who signed in is the one who sent the form", async () => {
+    const eventId = await make.event({ verify: false });
+    const known = await registered(eventId, "pending");
+    const before = await make.counts(eventId);
+
+    expect(await again(eventId, known.email, {}, "sso")).toEqual({ outcome: "already_registered" });
+
+    expect(await make.counts(eventId)).toEqual(before);
+  });
+
+  it("mails nobody a notice within the cooldown of any mail of the registration, a ticket mail a second ago included", async () => {
+    const eventId = await make.event({ verify: false });
+    const known = await registered(eventId, "accepted");
+    const ticket = await db.registrationMail.create({ data: { registration_id: known.id, event_id: eventId, template_name: "ticket" } });
+    const queuedAt = ticket.queued_at.getTime();
+    const asked = vi.fn(async () => true);
+    const options = (at: number): PlacementOptions => ({ now: new Date(at), mail: { addressAllowed: asked } });
+
+    expect(await again(eventId, known.email, options(queuedAt + 1_000))).toEqual(RECEIVED);
+    expect(await again(eventId, known.email, options(queuedAt + CONFIRMATION_RESEND_COOLDOWN_MS - 1))).toEqual(RECEIVED);
+    expect(await noticesOf(known.id)).toHaveLength(0);
+    expect(asked).not.toHaveBeenCalled();
+
+    expect(await again(eventId, known.email, options(queuedAt + CONFIRMATION_RESEND_COOLDOWN_MS))).toEqual(RECEIVED);
+    expect(await noticesOf(known.id)).toHaveLength(1);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the same notice back in the queue as a new revision after the cooldown, and adds no second row", async () => {
+    const eventId = await make.event({ verify: false });
+    const known = await registered(eventId, "pending");
+    await again(eventId, known.email);
+    const [notice] = await noticesOf(known.id);
+    await db.registrationMail.update({
+      where: { id: notice!.id },
+      data: { status: "sent", attempts: 1, sent_at: notice!.queued_at, attempted_at: notice!.queued_at },
+    });
+    const later = new Date(notice!.queued_at.getTime() + CONFIRMATION_RESEND_COOLDOWN_MS);
+
+    expect(await again(eventId, known.email, { now: later })).toEqual(RECEIVED);
+
+    const rows = await noticesOf(known.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: notice!.id, status: "queued", attempts: 0, sent_at: null });
+    expect(rows[0]!.queued_at.getTime()).toBe(later.getTime());
+  });
+
+  it("asks the event's budget of resends, then the address's budget, after the cooldown, and says which budget withheld the notice", async () => {
+    const eventId = await make.event({ verify: false, capacity: 400 });
+    const known = await registered(eventId, "waitlist");
+    const order: string[] = [];
+    const resendAllowed = vi.fn(async (_cap: number) => {
+      order.push("event");
+      return true;
+    });
+    const addressAllowed = vi.fn(async () => {
+      order.push("address");
+      return false;
+    });
+    const onWithheld = vi.fn();
+    const mail = { resendAllowed, addressAllowed, onWithheld, event: { base: 1000, windowMs: 86_400_000 } };
+
+    expect(await again(eventId, known.email, { mail })).toEqual(RECEIVED);
+
+    expect(order).toEqual(["event", "address"]);
+    expect(resendAllowed).toHaveBeenCalledExactlyOnceWith(1200);
+    expect(onWithheld).toHaveBeenCalledExactlyOnceWith("address");
+    expect(await noticesOf(known.id)).toHaveLength(0);
+  });
+
+  it("queues no notice when the event's budget of mail is spent, and does not ask the address", async () => {
+    const eventId = await make.event({ verify: false, capacity: null });
+    const known = await registered(eventId, "pending");
+    const addressAllowed = vi.fn(async () => true);
+    const onWithheld = vi.fn();
+
+    expect(await again(eventId, known.email, { mail: { event: { base: 0, windowMs: 86_400_000 }, addressAllowed, onWithheld } })).toEqual(RECEIVED);
+
+    expect(onWithheld).toHaveBeenCalledExactlyOnceWith("event");
+    expect(addressAllowed).not.toHaveBeenCalled();
+    expect(await noticesOf(known.id)).toHaveLength(0);
+  });
+
+  it("queues no notice for a registration whose confirmation link was never answered, and keeps sending its link", async () => {
+    const eventId = await make.event({ verify: true });
+    const registrant = make.registrant();
+    await place(eventId, registrant);
+    const row = (await make.registrationByEmail(eventId, registrant.email))!;
+    const mail = await db.registrationMail.findFirstOrThrow({ where: { registration_id: row.id } });
+    await db.registrationMail.update({ where: { id: mail.id }, data: { queued_at: new Date(Date.now() - 3_600_000) } });
+
+    expect(await again(eventId, registrant.email)).toEqual(RECEIVED);
+
+    expect(await noticesOf(row.id)).toHaveLength(0);
+    expect((await db.registrationMail.findUniqueOrThrow({ where: { id: mail.id } })).queued_at.getTime()).toBeGreaterThan(Date.now() - 60_000);
   });
 });
 

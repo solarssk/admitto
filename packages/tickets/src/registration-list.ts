@@ -163,7 +163,7 @@ export function registrationListWhere(
  */
 export function canRetryRegistrationMail(
   mail: { template_name: string; status: string; retryable: boolean | null },
-  registration: { status: string; confirm_expires_at: Date | null },
+  registration: { status: string; confirm_expires_at: Date | null; attendee?: { status: string } | null },
   nowMs: number,
 ): boolean {
   return (

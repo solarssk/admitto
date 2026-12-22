@@ -220,6 +220,15 @@ Every form that asks a phone, a date or a time draws the product's own boxes, wi
 - What the second submission typed is not stored.
 - The answer, the headers and the time are those of every other address.
 
+**Registered already.** A form sent again for an address whose registration waits for a decision, is on the waiting list, or is accepted with a place that is still held queues a short notice to that address (`registration-known`).
+
+- It goes to the address on the registration, so only its owner reads it. The answer, the headers and the time are those of every other address.
+- It names no state and holds no ticket, link, name or answer. The built-in text uses only the event's own values, and the row of the mail holds no address and no text. Nothing the second submission typed is stored, sent or logged.
+- It follows the limits of the link: once in 10 minutes for a registration, counted from its newest mail of any kind (so a guest who was just mailed a ticket gets no notice a second later), 3 mails a day for an address across the instance, the event's mail budget and its budget of resends. A spent limit withholds the mail and changes nothing a sender can see.
+- It is not sent to a refused guest, to an accepted guest whose ticket was revoked or cancelled, to an address that only an attendee holds (an import), or through single sign-on. The worker checks the same rule again before it sends.
+- An erasure deletes the registration and its mail rows, so an erased guest is never mailed.
+- Why: a mail to the owner is the usual way to tell a guest who forgot, and it tells a stranger nothing (OWASP's guidance on user enumeration). The limits are throttling in the sense of NIST SP 800-63B, so the mail cannot be used to flood a mailbox. The content and the logs keep to what is needed (GDPR Article 5(1)(c), Article 32).
+
 **Logs.**
 
 - Nothing that identifies a guest, or the guest's companion, is logged, and no password or hash.

@@ -53,6 +53,7 @@ async function retryInTransaction(
       id: true,
       status: true,
       confirm_expires_at: true,
+      attendee: { select: { status: true } },
       mails: {
         orderBy: [{ queued_at: "desc" }, { id: "desc" }],
         take: 1,
