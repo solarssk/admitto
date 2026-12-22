@@ -33,6 +33,8 @@ describe("buildAttendeeMailLinks", () => {
     expect(links.ticket_url).not.toContain("att-1");
     expect(links.apple_wallet_url).toBe("");
     expect(links.google_wallet_url).toBe("");
+    // The QR code carries the token itself, the string the /q/ route draws.
+    expect(links.qr_payload).toBe("tok_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij");
   });
 
   it("Mode A — wallet URLs populated when the event has wallet configured", () => {
@@ -106,6 +108,17 @@ describe("buildAttendeeMailLinks", () => {
     expect(links.ticket_url).toBe(`${BASE}/t/summer-gala/a/${PUBLIC_REF}`);
     expect(links.qr_image_url).toBe(`${BASE}/q/summer-gala/a/${PUBLIC_REF}.png`);
     expect(links.ticket_url).not.toContain("att-b2");
+    // An agency attendee's code carries the agency's own payload, as the /q/:slug/a/ route draws it.
+    expect(links.qr_payload).toBe("AGENCY-QR-001");
+  });
+
+  it("Mode B — the payload is the agency's external id when it has no payload of its own", () => {
+    const links = buildAttendeeMailLinks(
+      { id: "att-b3", public_ref: PUBLIC_REF, qr_payload: null, external_uuid: "11111111-2222-3333-4444-555555555555" },
+      EVENT,
+      BASE,
+    );
+    expect(links.qr_payload).toBe("11111111-2222-3333-4444-555555555555");
   });
 
   it("Mode B — throws when public_ref missing", () => {
@@ -162,7 +175,8 @@ describe("buildAttendeeMailLinks - the event's own address (D-C6)", () => {
 
   it("uses the instance for everything when the event has no address of its own", () => {
     const links = buildAttendeeMailLinks(INTERNAL, EVENT_WITH_WALLET, BASE, TOKEN);
-    for (const url of Object.values(links)) expect(new URL(url).origin).toBe(BASE);
+    // Every address; the payload of the QR code is not an address.
+    for (const [name, url] of Object.entries(links)) if (name !== "qr_payload") expect(new URL(url).origin).toBe(BASE);
   });
 
   it("puts no link of the instance in a ticket or a QR link of an event with a verified address", () => {

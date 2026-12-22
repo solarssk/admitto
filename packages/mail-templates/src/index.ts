@@ -50,6 +50,8 @@ export {
   renderTemplateTrusted,
   renderTemplateTrustedForStorage,
   materializeStoredDeliveryMessage,
+  TICKET_QR_CID,
+  TICKET_QR_CID_URL,
   stripEmptyUrlAttributes,
   absolutizeBundledTicketAssetUrls,
   STORAGE_DEFERRED_LINK_PLACEHOLDERS,

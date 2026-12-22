@@ -38,6 +38,12 @@ These show details from the current event.
 | `qr_image_url` | The ticket QR code. Insert it through the image chip |
 | `download_page_url` | Planned. It currently renders empty |
 
+The QR code in a ticket email:
+
+- Sent through SMTP or Microsoft Graph, `qr_image_url` used as the source of an image travels inside the email. The code shows without the server and without "download pictures".
+- Sent through Power Automate or export only, the email links to the image on the server instead.
+- A link (`href`) to `qr_image_url` always keeps its address.
+
 ## Wallet
 
 | Variable | Use |

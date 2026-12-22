@@ -5,6 +5,7 @@ import { resolveBaseUrl } from "./baseUrl.js";
 import { resolveAttendeeMailLinks } from "./links.js";
 import { mapSendResultToDelivery } from "./mapSendResult.js";
 import { readDeliveriesBeforeSend } from "./sendable.js";
+import { materializeForTransport, type TransportMessage } from "./inline-qr.js";
 import { snapshotUnusableUpdate, tryMaterializeStoredMessage } from "./snapshot-unusable.js";
 import { sanitizeDeliveryError } from "./sanitizeError.js";
 import { withDeliveryOwnership } from "./ownership.js";
@@ -89,10 +90,14 @@ async function retryOwnedDelivery(
     throw err;
   }
 
+  // The transport is known now: the QR code goes inside the message where the transport can carry it.
+  const forTransport: TransportMessage =
+    (await materializeForTransport({ subject: delivery.rendered_subject, html: delivery.rendered_html }, links, mailer.capabilities)) ?? materialized;
   const message = {
     to: delivery.recipient_email,
-    subject: materialized.subject,
-    html: materialized.html,
+    subject: forTransport.subject,
+    html: forTransport.html,
+    ...(forTransport.inlineImages ? { inlineImages: forTransport.inlineImages } : {}),
     idempotencyKey: `${delivery.attendee_id}:${delivery.purpose}:retry:${delivery.id}`,
   };
 

@@ -43,6 +43,15 @@ function assertRequiredUrlValue(name: string, value: string): void {
   }
 }
 
+/** The id a transport that carries pictures inside a message gives the QR code of a ticket mail, and the address the HTML names it by. */
+export const TICKET_QR_CID = "ticket-qr";
+export const TICKET_QR_CID_URL = `cid:${TICKET_QR_CID}`;
+
+/** Whether the placeholder at `offset` is the value of an `src` attribute: `<img src="{{qr_image_url}}">`. */
+function isImageSourceAt(text: string, offset: number): boolean {
+  return /\ssrc\s*=\s*["']$/i.test(text.slice(Math.max(0, offset - 24), offset));
+}
+
 export interface RenderOptions {
   /** Public instance URL (`BASE_URL`) — required to absolutize `/uploads/…` branding assets in email HTML. */
   baseUrl?: string;
@@ -210,6 +219,7 @@ function applyDeferredLinkPlaceholders(
   links: DeferredLinkVars,
   mode: "html" | "subject",
   baseUrl?: string,
+  inlineQr = false,
 ): string {
   const contextAt = createHtmlAttributeContextReader(text);
   return text.replace(VALID_PLACEHOLDER_RE, (match, name: string, offset: number) => {
@@ -219,6 +229,9 @@ function applyDeferredLinkPlaceholders(
       return formatSubjectPlaceholderValue(name, value, baseUrl);
     }
     const inAttribute = quotedAttributeForPlaceholder(contextAt(offset), name);
+    // The QR code is a picture that travels inside the message: the HTML names it by its content id, and only where it is the source of an image
+    // (a link to the picture, in an `href`, keeps its address). The value is a constant, never a string from the data.
+    if (inlineQr && name === "qr_image_url" && inAttribute && isImageSourceAt(text, offset)) return escapeHtmlAttribute(TICKET_QR_CID_URL);
     return formatPlaceholderValue(name, value, inAttribute, baseUrl);
   });
 }
@@ -297,17 +310,21 @@ export function renderTemplateTrustedForStorage(
   return { subject, html };
 }
 
-/** Substitute deferred ticket/wallet link placeholders into a frozen delivery snapshot. */
+/**
+ * Substitute deferred ticket/wallet link placeholders into a frozen delivery snapshot. With `inlineQr` the QR code is named by its content id
+ * (`cid:ticket-qr`) where it is the source of an image: the caller then sends the picture inside the message (a transport that can carry it).
+ */
 export function materializeStoredDeliveryMessage(
   frozen: RenderedTemplate,
   links: DeferredLinkVars,
-  options?: RenderOptions,
+  options?: RenderOptions & { inlineQr?: boolean },
 ): RenderedTemplate {
   const baseUrl = options?.baseUrl;
+  const inlineQr = options?.inlineQr === true;
   return {
     subject: applyDeferredLinkPlaceholders(frozen.subject, links, "subject", baseUrl),
     html: finalizeRenderedHtml(
-      applyDeferredLinkPlaceholders(frozen.html, links, "html", baseUrl),
+      applyDeferredLinkPlaceholders(frozen.html, links, "html", baseUrl, inlineQr),
       baseUrl,
     ),
   };

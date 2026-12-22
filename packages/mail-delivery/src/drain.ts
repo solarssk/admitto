@@ -14,7 +14,8 @@ import {
 } from "./drain-retry.js";
 import { resolveAttendeeMailLinks } from "./links.js";
 import { mapSendResultToDelivery } from "./mapSendResult.js";
-import { snapshotUnusableUpdate, tryMaterializeStoredMessage } from "./snapshot-unusable.js";
+import { materializeForTransport } from "./inline-qr.js";
+import { snapshotUnusableUpdate } from "./snapshot-unusable.js";
 import { sanitizeDeliveryError } from "./sanitizeError.js";
 import { readDeliveriesBeforeSend } from "./sendable.js";
 import { withDeliveryOwnership } from "./ownership.js";
@@ -256,9 +257,10 @@ async function sendOwnedSnapshot(
     return applied ? "failed" : "skipped";
   }
 
-  const materialized = tryMaterializeStoredMessage(
+  const materialized = await materializeForTransport(
     { subject: delivery.rendered_subject, html: delivery.rendered_html },
     links,
+    mailer.capabilities,
   );
   if (!materialized) {
     // Only this row fails, and for good: the rest of the batch and the next tick carry on.
@@ -277,6 +279,7 @@ async function sendOwnedSnapshot(
     to: delivery.recipient_email,
     subject: materialized.subject,
     html: materialized.html,
+    ...(materialized.inlineImages ? { inlineImages: materialized.inlineImages } : {}),
     idempotencyKey: isRetry
       ? `${delivery.attendee_id}:${delivery.purpose}:retry:${delivery.id}`
       : `${delivery.attendee_id}:${delivery.purpose}:${delivery.id}`,
