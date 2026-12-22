@@ -23,6 +23,11 @@ updates:
     # #1254, both bumping 4.1.11 -> 5.0.0 independently) - the same class of bug PR #1035 first
     # patched a symptom of, and PR #734 fixed manually pre-Dependabot-groups.
     groups:
+      # All security fixes in one PR: one at a time, each still carries the others' advisories.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
       vitest:
         patterns:
           - "vitest"

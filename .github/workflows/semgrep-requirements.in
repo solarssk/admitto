@@ -9,4 +9,4 @@ semgrep==1.190.0
 # `mcp==1.29.0`; same --no-deps reason, and `semgrep scan` never starts an MCP server.
 # The .txt also hand-pins the opentelemetry family to 1.45.2 / 0.66b2 (fixes GHSA-xcq7-p3pf-p88h and the traceparent DoS)
 # while semgrep declares `~=1.37.0`; same --no-deps reason. Regenerating reverts it to 1.37.0.
-# The .txt also hand-pins wcmatch==11.2 (ReDoS fix) while semgrep declares `wcmatch~=8.3`; same --no-deps reason.
+# The .txt also hand-pins wcmatch==13.0.0 (ReDoS fixes) while semgrep declares `wcmatch~=8.3`; same --no-deps reason.

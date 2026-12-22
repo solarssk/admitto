@@ -1,0 +1,14 @@
+[
+  {
+    "id": "GHSA-42h4-gpjh-8xhf",
+    "package": "domutils",
+    "expires": "2027-01-22",
+    "reason": "Patched only in 4.x; cheerio 1.2.0 (MJML) needs 3.x. MJML parses the templates staff save, guest values are substituted afterwards."
+  },
+  {
+    "id": "GHSA-67qx-9g9r-35qr",
+    "package": "domutils",
+    "expires": "2027-01-22",
+    "reason": "Same as GHSA-42h4-gpjh-8xhf. The affected getFeed() is for feed documents, which this app never parses."
+  }
+]

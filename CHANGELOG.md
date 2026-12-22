@@ -19,6 +19,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Bump `effect` to 3.22.5 (high: ReDoS in Schema.TemplateLiteral, GHSA-7589-6fvf-x4pw) (Prisma pins it exactly) ([#1977](https://github.com/solarssk/admitto/pull/1977))
 - Bump `css-what` to 8.1.0 and the semgrep `wcmatch` and `opentelemetry` pins past moderate advisories ([#2109](https://github.com/solarssk/admitto/pull/2109))
 - Bump `semver` to 7.8.6 (moderate ReDoS in range parsing), and `semgrep` to 1.190.0 with the `mcp` and `wcmatch` hand-pins kept ([#2130](https://github.com/solarssk/admitto/pull/2130))
+- Bump `es-toolkit`, `postcss-selector-parser` and the semgrep `wcmatch` pin, and run the full dependency audit daily and for releases instead of on every PR, with dated exceptions ([#2158](https://github.com/solarssk/admitto/pull/2158))
 
 ## [0.7.7] - 2026-10-18
 
