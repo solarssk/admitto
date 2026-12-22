@@ -30,6 +30,11 @@ export interface EventLinkInput {
 export interface AttendeeMailLinks {
   ticket_url: string;
   qr_image_url: string;
+  /** What the QR code carries when it is the attendee's own ticket token: the one string the `/q/` route draws, so a mail that carries the picture
+   * inside it draws the same code. Null for an agency attendee. The agency's payload is an identifier the agency owns and may give to someone else
+   * once this attendee is erased, and a picture inside a mail cannot be recalled, so no copy of it goes inside one (the link to the picture on the server
+   * does not outlive the erasure). Like the links, it is held in memory for one send and never stored. */
+  qr_payload: string | null;
   apple_wallet_url: string;
   google_wallet_url: string;
 }
@@ -91,7 +96,7 @@ export function buildAttendeeMailLinks(
     const qr_image_url = `${guestRoot}/q/${event.slug}/a/${ref}.png`;
     const agencyUrl = validatedAgencyTicketUrl(agency);
     const ticket_url = agencyUrl ?? `${guestRoot}/t/${event.slug}/a/${ref}`;
-    return { ticket_url, qr_image_url, ...walletUrls(event, `${root}/t/${event.slug}/a/${ref}`) };
+    return { ticket_url, qr_image_url, qr_payload: null, ...walletUrls(event, `${root}/t/${event.slug}/a/${ref}`) };
   }
 
   if (!plaintextToken) {
@@ -101,6 +106,7 @@ export function buildAttendeeMailLinks(
   return {
     ticket_url: `${guestRoot}/t/${plaintextToken}`,
     qr_image_url: `${guestRoot}/q/${plaintextToken}.png`,
+    qr_payload: plaintextToken,
     ...walletUrls(event, `${root}/t/${plaintextToken}`),
   };
 }

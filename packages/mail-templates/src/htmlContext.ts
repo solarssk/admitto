@@ -16,6 +16,18 @@ const EMPTY_CONTEXT: HtmlAttributeContext = {
   inBareTagMarkup: false,
 };
 
+/** What the same scan knows about an offset beyond `HtmlAttributeContext`: the tag it is in and, inside a quoted value, the attribute and the quote that hold it. */
+export interface DetailedHtmlContext extends HtmlAttributeContext {
+  /** The name of the tag the offset is in, as written in the template, or null outside a tag. */
+  tagName: string | null;
+  /** The name of the attribute whose quoted value holds the offset, as written, or null outside a quoted value. */
+  quotedAttributeName: string | null;
+  /** The quote that holds that value, or null outside a quoted value. */
+  quote: '"' | "'" | null;
+}
+
+const EMPTY_DETAILED_CONTEXT: DetailedHtmlContext = { ...EMPTY_CONTEXT, tagName: null, quotedAttributeName: null, quote: null };
+
 /** Reads actual HTML comments at ascending offsets, including bogus declarations. */
 export function createHtmlCommentContextReader(html: string): (index: number) => boolean {
   const comments = collectHtmlSourceRanges(html).comments;
@@ -99,14 +111,55 @@ function newAttributeScanState(): AttributeScanState {
   return { phase: "beforeName", name: "" };
 }
 
-function attributeContext(state: AttributeScanState): HtmlAttributeContext {
-  const quoted = state.phase === "doubleQuoted" || state.phase === "singleQuoted";
+function quoteOf(phase: AttributePhase): '"' | "'" | null {
+  if (phase === "doubleQuoted") return '"';
+  if (phase === "singleQuoted") return "'";
+  return null;
+}
+
+function attributeContext(state: AttributeScanState, tagName: string): DetailedHtmlContext {
+  const quote = quoteOf(state.phase);
+  const quoted = quote !== null;
   const unquoted = state.phase === "unquoted" || state.phase === "beforeValue";
   return {
     inTag: true,
     inQuotedAttribute: quoted,
     unquotedAttributeName: unquoted ? state.name : null,
     inBareTagMarkup: !quoted && !unquoted,
+    tagName,
+    quotedAttributeName: quoted ? state.name : null,
+    quote,
+  };
+}
+
+/**
+ * Reads contexts at ascending placeholder offsets in one template, with the tag and the quoted attribute that hold each one. Each validation or
+ * substitution owns a reader; no template text is retained in a process-wide cache.
+ */
+export function createDetailedHtmlContextReader(html: string): (index: number) => DetailedHtmlContext {
+  const ranges = collectHtmlSourceRanges(html);
+  const tags = ranges.startTags;
+  let tagIndex = 0;
+  let activeTag: SourceRange | undefined;
+  let tagName = "";
+  let cursor = 0;
+  let attributes = newAttributeScanState();
+  return (index) => {
+    while (tags.at(tagIndex) && tags.at(tagIndex)!.endOffset <= index) tagIndex++;
+    const tag = tags.at(tagIndex);
+    if (!tag || tag.startOffset >= index) {
+      return ranges.structuralBoundaries.has(index)
+        ? { ...EMPTY_DETAILED_CONTEXT, inTag: true, inBareTagMarkup: true }
+        : EMPTY_DETAILED_CONTEXT;
+    }
+    if (activeTag !== tag) {
+      activeTag = tag;
+      cursor = skipTagName(html, tag.startOffset, index);
+      tagName = html.slice(tag.startOffset + 1, cursor);
+      attributes = newAttributeScanState();
+    }
+    while (cursor < index) cursor = advanceTagScan(html, cursor, attributes);
+    return attributeContext(attributes, tagName);
   };
 }
 
@@ -115,27 +168,10 @@ function attributeContext(state: AttributeScanState): HtmlAttributeContext {
  * substitution owns a reader; no template text is retained in a process-wide cache.
  */
 export function createHtmlAttributeContextReader(html: string): (index: number) => HtmlAttributeContext {
-  const ranges = collectHtmlSourceRanges(html);
-  const tags = ranges.startTags;
-  let tagIndex = 0;
-  let activeTag: SourceRange | undefined;
-  let cursor = 0;
-  let attributes = newAttributeScanState();
+  const read = createDetailedHtmlContextReader(html);
   return (index) => {
-    while (tags.at(tagIndex) && tags.at(tagIndex)!.endOffset <= index) tagIndex++;
-    const tag = tags.at(tagIndex);
-    if (!tag || tag.startOffset >= index) {
-      return ranges.structuralBoundaries.has(index)
-        ? { ...EMPTY_CONTEXT, inTag: true, inBareTagMarkup: true }
-        : EMPTY_CONTEXT;
-    }
-    if (activeTag !== tag) {
-      activeTag = tag;
-      cursor = skipTagName(html, tag.startOffset, index);
-      attributes = newAttributeScanState();
-    }
-    while (cursor < index) cursor = advanceTagScan(html, cursor, attributes);
-    return attributeContext(attributes);
+    const { inTag, inQuotedAttribute, unquotedAttributeName, inBareTagMarkup } = read(index);
+    return { inTag, inQuotedAttribute, unquotedAttributeName, inBareTagMarkup };
   };
 }
 

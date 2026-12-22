@@ -33,6 +33,8 @@ describe("buildAttendeeMailLinks", () => {
     expect(links.ticket_url).not.toContain("att-1");
     expect(links.apple_wallet_url).toBe("");
     expect(links.google_wallet_url).toBe("");
+    // The QR code carries the token itself, the string the /q/ route draws.
+    expect(links.qr_payload).toBe("tok_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij");
   });
 
   it("Mode A — wallet URLs populated when the event has wallet configured", () => {
@@ -106,6 +108,18 @@ describe("buildAttendeeMailLinks", () => {
     expect(links.ticket_url).toBe(`${BASE}/t/summer-gala/a/${PUBLIC_REF}`);
     expect(links.qr_image_url).toBe(`${BASE}/q/summer-gala/a/${PUBLIC_REF}.png`);
     expect(links.ticket_url).not.toContain("att-b2");
+    // The agency's own payload is an identifier the agency owns and may give to someone else after an erasure: no copy of it goes inside a mail.
+    expect(links.qr_payload).toBeNull();
+  });
+
+  it("Mode B — the agency's external id is no payload for a picture inside a mail either", () => {
+    const links = buildAttendeeMailLinks(
+      { id: "att-b3", public_ref: PUBLIC_REF, qr_payload: null, external_uuid: "11111111-2222-3333-4444-555555555555" },
+      EVENT,
+      BASE,
+    );
+    expect(links.qr_payload).toBeNull();
+    expect(links.qr_image_url).toBe(`${BASE}/q/summer-gala/a/${PUBLIC_REF}.png`);
   });
 
   it("Mode B — throws when public_ref missing", () => {
@@ -162,7 +176,8 @@ describe("buildAttendeeMailLinks - the event's own address (D-C6)", () => {
 
   it("uses the instance for everything when the event has no address of its own", () => {
     const links = buildAttendeeMailLinks(INTERNAL, EVENT_WITH_WALLET, BASE, TOKEN);
-    for (const url of Object.values(links)) expect(new URL(url).origin).toBe(BASE);
+    // Every address; the payload of the QR code is not an address.
+    for (const [name, url] of Object.entries(links)) if (name !== "qr_payload") expect(new URL(url).origin).toBe(BASE);
   });
 
   it("puts no link of the instance in a ticket or a QR link of an event with a verified address", () => {

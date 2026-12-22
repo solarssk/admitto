@@ -12,9 +12,10 @@ export const SNAPSHOT_UNUSABLE_ERROR = "The stored message can no longer be rend
 export function tryMaterializeStoredMessage(
   frozen: Parameters<typeof materializeStoredDeliveryMessage>[0],
   links: Parameters<typeof materializeStoredDeliveryMessage>[1],
+  options?: { inlineQr?: boolean },
 ): ReturnType<typeof materializeStoredDeliveryMessage> | null {
   try {
-    return materializeStoredDeliveryMessage(frozen, links);
+    return materializeStoredDeliveryMessage(frozen, links, options);
   } catch {
     return null;
   }

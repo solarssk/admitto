@@ -27,7 +27,8 @@ import { formatDate, formatEventHoursRangeText } from "@admitto/shared/region-da
 import { issueTicket, loadEventTicketTypes, parseTicketAddressComponents } from "@admitto/tickets";
 import { resolveBaseUrl } from "./baseUrl.js";
 import { claimInitialDelivery, createResendDelivery, type ClaimInitialInput } from "./claim.js";
-import { snapshotUnusableUpdate, tryMaterializeStoredMessage } from "./snapshot-unusable.js";
+import { materializeForTransport } from "./inline-qr.js";
+import { snapshotUnusableUpdate } from "./snapshot-unusable.js";
 import {
   GUEST_DOMAIN_SELECT,
   buildAttendeeMailLinks,
@@ -128,18 +129,14 @@ export function resolveTicketTypeLabel(
   return ticketTypeLabels.get(ticketType) ?? ticketType;
 }
 
-function materializePendingMessage(item: PendingSend): MailMessage | null {
-  const rendered = tryMaterializeStoredMessage(
+async function materializePendingMessage(item: PendingSend, mailer: MailerAdapter): Promise<MailMessage | null> {
+  const rendered = await materializeForTransport(
     { subject: item.frozenSubject, html: item.frozenHtml },
     item.links,
+    mailer.capabilities,
   );
   if (!rendered) return null;
-  return {
-    to: item.to,
-    subject: rendered.subject,
-    html: rendered.html,
-    idempotencyKey: item.idempotencyKey,
-  };
+  return { to: item.to, ...rendered, idempotencyKey: item.idempotencyKey };
 }
 
 /** Attendee fields needed to process a single ticket-email send. */
@@ -490,7 +487,7 @@ export async function deliverPendingBatch(mailer: MailerAdapter, pending: Pendin
   const messages: MailMessage[] = [];
   const sendable: PendingSend[] = [];
   for (const item of pending) {
-    const message = materializePendingMessage(item);
+    const message = await materializePendingMessage(item, mailer); // NOSONAR - one message after the other: each may draw its picture
     if (message) {
       messages.push(message);
       sendable.push(item);

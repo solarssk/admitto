@@ -8,6 +8,7 @@ import {
 const LINKS = {
   ticket_url: "https://tickets.example.com/t/abc",
   qr_image_url: "https://tickets.example.com/q/abc.png",
+  qr_payload: "abc",
   apple_wallet_url: "",
   google_wallet_url: "",
 };
