@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception";
 import { readFile } from "node:fs/promises";
 import { join, extname } from "node:path";
 import { bodyLimit } from "hono/body-limit";
+import { routePath } from "hono/route";
 import { Prisma, prisma as defaultPrisma, type PrismaClient, type AttendeeStatus } from "@admitto/db";
 import { recordTicketViewed } from "@admitto/mail-delivery";
 import type { MailDeliveryDeps } from "@admitto/mail-delivery";
@@ -777,7 +778,7 @@ export function createApp(options: CreateAppOptions = {}) {
       "code" in err && typeof err.code === "string" ? err.code : undefined;
     const logFields = {
       method: c.req.method,
-      path: c.req.routePath || "/[unmatched]",
+      path: routePath(c) || "/[unmatched]",
       error_name: errorName,
       ...(errorCode ? { error_code: errorCode } : {}),
     };
