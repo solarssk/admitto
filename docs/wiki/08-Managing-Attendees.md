@@ -30,19 +30,29 @@ Open the correct event. Check its ticket types and custom attendee fields before
 
 ### Add one attendee
 
+<p align="center">
+  <img src="assets/managing-attendees-1-add-attendee.png" width="896" alt="The Attendees page with the Add attendee dialog open and filled in with an invented guest. Badge 2 marks the Add attendee button on the page, 3 the Email field, 4 the First name and Last name fields, 5 the Company and Department fields, 6 the Ticket type field and 7 the Add attendee button of the dialog.">
+</p>
+
 1. Open **Attendees**.
 2. Select **Add attendee**.
-3. Enter the required first name, last name, and email. Last name is required even for a single-name attendee.
-4. Select a ticket type and complete any event-specific fields when needed. The event's own fields are under the heading **Custom fields**. A line under a field says what it asks for.
+3. Enter the **Email**. It is required.
+4. Enter the **First name** and the **Last name**. Both are required. Last name is required even for a single-name attendee.
+5. Optionally enter the **Company** and the **Department**.
+6. Select a **Ticket type** and complete any event-specific fields when needed. The event's own fields are under the heading **Custom fields**. A line under a field says what it asks for.
    - A date has a date picker. A date and time has a date picker and a time field, and names the event's time zone under them.
    - A long text has a box with a count of the characters, and a phone number has a telephone field.
    - A question that is shown only for a certain answer to another question appears right after that question once the answer is chosen. Until then it is hidden, not required and not saved.
-5. Save the attendee. A field that breaks its type or rules is named in a message, and nothing is saved until you fix it.
-6. Open the new record and check the displayed details.
+7. Select **Add attendee** in the dialog. A field that breaks its type or rules is named in a message, and nothing is saved until you fix it.
+8. Open the new record and check the displayed details.
 
 ### Find attendees on the list
 
-1. Use search (the clear button clears the box) and filters when needed. Filters include mail delivery status and any custom attendee fields defined for this event.
+<p align="center">
+  <img src="assets/managing-attendees-2-list.png" width="896" alt="The Attendees list with the Filters panel open. Badge 1 marks the search box and the Filters button, 2 marks the Rows per page choice and 4 marks the Export menu.">
+</p>
+
+1. Use search (the clear button clears the box) and filters when needed. Filters include ticket type, attendance, check-in status, mail delivery status and any custom attendee fields defined for this event.
 2. Choose how many rows per page to show.
 3. On phones, attendees appear as cards. On desktop, they appear as a table.
 4. Use the single **Export** menu for approved exports of the current view.
@@ -50,8 +60,12 @@ Open the correct event. Check its ticket types and custom attendee fields before
 
 ### Bulk actions
 
-1. Select one or more rows (or use the header checkbox for the page).
-2. From the bulk bar, choose only the action you need:
+<p align="center">
+  <img src="assets/managing-attendees-3-bulk-actions.png" width="896" alt="Two attendees selected on the Attendees list, with the bulk bar above the table and its More actions menu open. Badge 1 marks the checkboxes and 2 marks the bulk bar.">
+</p>
+
+1. Select one or more rows (or use the header checkbox for the page). The bulk bar shows how many are selected, and its **×** (**Clear selection**) clears the selection.
+2. On the bulk bar, choose only the action you need. The bar itself shows **Send tickets** and **Check in**; the other actions are under its **More actions**:
 
    | Group | Actions |
    |-------|---------|
@@ -60,32 +74,42 @@ Open the correct event. Check its ticket types and custom attendee fields before
    | Revoking | **Revoke check-in**, **Revoke items**, **Revoke pass**. **Revoke pass** has the choice **Tell the guests by email**, off by default: each guest whose pass is revoked then gets the email *Ticket: revoked* (see [Email Templates](21-Email-Templates#revoked-ticket-email)) |
    | Wallet | **Void wallet pass**, **Push updates**, **Refresh status**, **Delete wallet pass**, **Remove from provider**. Enabled only when the selection includes at least one attendee who added a pass |
    | Changes | **Change ticket type** (it also pushes the new type to any already-issued wallet passes in the selection, in the background), **Change attendance status**, **Set company**, **Set department** (you type one value and it is applied to every selected attendee) |
-   | Export | **Export** the selection as CSV |
+   | Export | **Export selected** gives the selection as CSV |
    | Privacy and mistakes | **Erase personal data** of the selected people, for privacy requests (see [Erase personal data](#erase-personal-data-privacy-requests)). **Remove from event** for the selected people, for mistakes, which changes Reports (see [Remove from event](#remove-from-event-mistakes)) |
 
 3. Confirm when Admitto asks, then verify the list and a sample detail page.
 
 ### Review or update one attendee
 
+<p align="center">
+  <img src="assets/managing-attendees-4-detail.png" width="896" alt="The detail page of an attendee. Badge 1 marks the name with its avatar, 2 the Edit button, 3 the status strip, 4 the tabs, 5 the Delivery history card and 6 the More actions button.">
+</p>
+
 1. Open the attendee detail page. The header shows the attendee's initials in an avatar before the name. On a phone the avatar is left out.
 2. The profile is read-only until you open **Edit** in the header. Save profile changes from that dialog. The event's own fields are under the heading **Custom fields**, as in the Filters panel. The box of a sensitive question is empty and says **Hidden after saving**: type a new value to replace the answer, or leave it empty to keep it. A question that is shown only for a certain answer follows the same rule as in **Add attendee**.
 3. Review the status strip: **Pass**, Attendance, Ticket delivery, Check-in, and Wallet.
-4. Use **Additional information** for custom fields, **Companion** for the person the guest brings (see [Correct or remove a guest's companion](#correct-or-remove-a-guests-companion)), **Notes** for shared operator notes, and **Activity** for a plain-language history of changes, newest first.
+4. Use **Additional information** for custom fields, **Companion** for the person the guest brings (see [Correct or remove a guest's companion](#correct-or-remove-a-guests-companion)), **Notes** for shared operator notes, and **Activity log** for a plain-language history of changes, newest first.
    - **Additional information** and the **Companion** card show a sensitive question as **Hidden**. An Administrator or a Superadmin selects **Show** under it, confirms that the click is recorded in the audit log, and sees the answers of that person; **Hide** (or two minutes) hides them again. An Operator sees no button. A question with no answer reads **No answer**. See [Sensitive questions](11-Custom-Attendee-Fields#sensitive-questions).
    - **Additional information** shows a date in your date format. A date and time shows the time at the event, with the event's time zone named, so every colleague reads the same text. A long answer shows under its label with its line breaks.
-   - Activity is paged like the other tables. Pick **Rows per page** (10, 25, 50, or 100) and use **Previous** and **Next** at the bottom to reach older entries.
+   - The Activity log is paged like the other tables. Pick **Rows per page** (10, 25, 50, or 100) and use **Previous** and **Next** at the bottom to reach older entries.
    - While you browse older pages, the list stays fixed even if colleagues add entries. Go back to page 1 to see the newest.
    - The tab you are on is kept in the page address (`?tab=activity` or `?tab=notes`), so you can bookmark or share a link that opens straight to it.
-   - Every time on this page is on the event's clock, with its UTC offset, for example "15:00 UTC+2": **Registered on**, the **Wallet** card, **Activity**, **Notes**, **Delivery history** and the check-in time. Everyone who opens the page reads the same time. Hold the pointer over a time to see it in UTC and, when Admitto recorded the time zone the action happened in, on that clock too.
+   - Every time on this page is on the event's clock, with its UTC offset, for example "15:00 UTC+2": **Registered on**, the **Wallet** card, **Activity log**, **Notes**, **Delivery history** and the check-in time. Everyone who opens the page reads the same time. Hold the pointer over a time to see it in UTC and, when Admitto recorded the time zone the action happened in, on that clock too.
 5. Delivery history supports **View sent message** (the rendered mail exactly as sent, including the real ticket link and QR code) and **View delivery details**.
-6. Use the red **Revoke** control for revoke pass and revoke check-in.
-7. **More actions** holds:
+
+<p align="center">
+  <img src="assets/managing-attendees-5-more-actions.png" width="522" alt="The More actions menu of an attendee, listing Resend ticket, Copy ticket link, Revoke check-in, Revoke items, Revoke pass, Erase personal data and Remove from event. Badge 6 marks the More actions button.">
+</p>
+
+6. **More actions** holds:
 
    | Action | What it does |
    |--------|--------------|
-   | **Resend ticket** | Sends the ticket again |
+   | **Resend ticket** | Sends the ticket again. It is greyed out while the event has no mail transport (set one up under **Event settings** → **Mailing**) |
    | **Copy ticket link** | Copies the attendee's ticket URL to the clipboard without sending anything. It issues the ticket first if it has not been issued yet, so it works even for an attendee who has never been sent a mail. It fails only when a ticket can never be issued: for a cancelled or revoked attendee, or an agency-imported attendee missing its reference |
-   | **Revoke items** | Revokes the items issued to the attendee |
+   | **Revoke check-in** | Undoes the attendee's check-in |
+   | **Revoke items** | Revokes the items issued to the attendee. They go back to pending |
+   | **Revoke pass** | Blocks check-in for the attendee. Once a pass is revoked, **Restore pass** takes its place and re-enables check-in |
    | **Erase personal data** | For a privacy request. Needs a typed confirmation (see below) |
    | **Remove from event** | For a mistake. Needs a reason and a typed confirmation (see below) |
    | Wallet actions | Offered once the attendee has added a wallet pass: **Void wallet pass**, **Push updates**, **Refresh status**, **Delete wallet pass**, and **Remove from provider** (greyed out until the pass is voided or expired) |
@@ -113,7 +137,7 @@ A guest can bring one companion when the event allows it (see [A guest's compani
 - Both actions are for an Administrator or a Superadmin. They are turned off on an archived event, and an erased attendee has no companion card.
 - You cannot add a companion here. A companion takes a place, so only the guest adds one, on the registration form.
 - **Edit** is off, with the reason on hover, when the page could not read the event's questions. Reload the page and try again.
-- **Activity** on the attendee's page and the **Audit** log show **Companion updated** and **Companion removed**. They record which attendee and which action, never the companion's name or an answer.
+- **Activity log** on the attendee's page and the **Audit** log show **Companion updated** and **Companion removed**. They record which attendee and which action, never the companion's name or an answer.
 - The request window on the **Requests** tab keeps showing the companion as the guest sent them, until you remove the companion. Editing a companion does not change that copy.
 
 ### Erase personal data (privacy requests)
