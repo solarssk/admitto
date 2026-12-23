@@ -1001,6 +1001,7 @@ function ReportsPageBody({ eventId }: Readonly<{ eventId: string }>) {
         <div style={{ display: activeTab === "wallets" ? "contents" : "none" }}>
           <WalletsReportsTab
             eventId={eventId}
+            timezone={event.timezone}
             walletPlatforms={walletPlatforms}
             isActive={activeTab === "wallets"}
             onEmptyChange={setWalletsEmpty}

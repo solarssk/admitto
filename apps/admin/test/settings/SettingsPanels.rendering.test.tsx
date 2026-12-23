@@ -3248,14 +3248,14 @@ describe("EventArchivingPanel rendering", () => {
     ]);
   });
 
-  it("shows the Created date in the creator's own timezone rather than UTC, when known", async () => {
-    // 11:30 PM UTC on the 21st is already the 22nd in Kolkata (UTC+5:30) - an unambiguous way to
-    // tell the two apart without depending on exact formatted-string equality.
+  it("shows the Created date on the clock of the event, and names the creator's clock in the tooltip, when known", async () => {
+    // 11:30 PM UTC on the 21st is already the 22nd in the event's Warsaw (UTC+2), and the creator's Kolkata clock is only the tooltip.
     // Pinned so the "Jun"/month-name assertions below don't depend on the test runner's own locale.
     setPreferredLocale("en-US");
     vi.mocked(fetchAdminEvents).mockResolvedValueOnce([
       makeEvent({
         title: "Diwali Meetup",
+        timezone: "Europe/Warsaw",
         created_at: "2026-06-21T23:30:00.000Z",
         created_by_timezone: "Asia/Kolkata",
       }),
@@ -3266,6 +3266,7 @@ describe("EventArchivingPanel rendering", () => {
     // In the Created column of a wide screen, and in the line under the event name of a narrower one.
     expect(screen.getAllByText(/Jun 22, 2026/)).toHaveLength(2);
     expect(screen.queryByText(/Jun 21, 2026/)).toBeNull();
+    expect(document.querySelector(".archiving-table td time.event-time")?.getAttribute("title")).toContain("Asia/Kolkata, UTC+5:30");
     expect(screen.getByRole("button", { name: "Archive" })).toBeTruthy();
   });
 

@@ -18,9 +18,9 @@ First, which kind of screen it is. An **event screen** is any page under an even
 
 Why the event's clock: the guest form, the check-in and the reports already read on it, so staff, guests and the door share one clock for an event. It is a way of reading, not a claim about where something happened, so the tooltip gives the clock of the person who acted, and UTC. An event can be far from the people who work on it; those clocks are one hover away. A hover does not exist on a phone, so a screen that needs a clock other than the event's shows it in its text.
 
-The helpers add the offset or "UTC" to a time. A date alone has none. The event's own date is a calendar day stored as noon UTC, so it goes through `formatEventCalendarDate`, never through a zone: in a zone far east of UTC a zone would show the next day.
+A list of events (the Event archiving list in the Organisation settings) is not under one event, so each row reads on the clock of its own event, as its Date column does; the tooltip adds UTC and the actor's clock as everywhere else.
 
-**Rollout.** The rule moves screen group by screen group, in the pull requests of #2142. A screen that still shows an action in the zone Admitto stored for it, else UTC (`formatActorTime`), has not been moved yet. Do not copy that into a new screen. The last pull request of the series deletes this paragraph.
+The helpers add the offset or "UTC" to a time. A date alone has none. The event's own date is a calendar day stored as noon UTC, so it goes through `formatEventCalendarDate`, never through a zone: in a zone far east of UTC a zone would show the next day.
 
 ## How a time looks
 
@@ -30,12 +30,11 @@ A time is never monospace, and never a hand made "subdued" line: the logs, the t
 
 ## Where the viewer's own zone is still read
 
-The scan in `time-zone-standard.test.ts` lists each such read it finds, with its reason. They are of four kinds:
+The scan in `time-zone-standard.test.ts` lists each such read it finds, with its reason. They are of three kinds:
 
 - A screen read live by the person who just acted: a check-in screen read by the operator who is scanning, a test mail or a health check they have just run.
 - The secondary "Your local time" line under a UTC time.
 - A default or a unit, not a displayed time: the zone offered first for a new event, Fahrenheit or Celsius, a 12 or 24 hour clock.
-- The Recent activity feed on the Overview. It groups its rows under "Today" and day headings in the reader's own zone, and a row that arrives live carries this browser's zone. Every other row follows the rule above.
 
 ## What checks this
 

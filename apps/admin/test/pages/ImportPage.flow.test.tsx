@@ -60,7 +60,7 @@ vi.mock("react-router", async (importOriginal) => {
   return {
     ...actual,
     useOutletContext: () => ({
-      event: { id: "evt-1", title: "Demo", archived_at: null },
+      event: { id: "evt-1", title: "Demo", archived_at: null, timezone: "Europe/Warsaw" },
     }),
   };
 });
@@ -1071,7 +1071,7 @@ describe("ImportPage history + done screen (#358 Phase C)", () => {
     expect(screen.getByText("171")).toBeTruthy();
   });
 
-  it("shows the time of an import in the zone it was queued from, and in UTC when none was stored", async () => {
+  it("shows the time of an import on the event's clock, and names the zone it was queued from in the tooltip when one was stored", async () => {
     setPreferredLocale("en-GB");
     try {
       fetchEventCustomFields.mockResolvedValue([]);
@@ -1090,9 +1090,12 @@ describe("ImportPage history + done screen (#358 Phase C)", () => {
       renderPage();
 
       expect(await screen.findByText("unzoned.csv")).toBeTruthy();
-      const dateOf = (filename: string) => screen.getByText(filename).closest("tr")?.querySelector(".import-history__date")?.textContent;
-      expect(dateOf("kolkata.csv")).toBe("07 Jun 2026, 15:30 UTC+5:30");
-      expect(dateOf("unzoned.csv")).toBe("07 Jun 2026, 10:00 UTC");
+      // The event is in Warsaw (UTC+2 in June): 10:00 UTC is 12:00 there, whatever zone the import was queued from.
+      const timeOf = (filename: string) => screen.getByText(filename).closest("tr")?.querySelector(".import-history__date time");
+      expect(timeOf("kolkata.csv")?.textContent).toBe("07 Jun 2026, 12:00 UTC+2");
+      expect(timeOf("unzoned.csv")?.textContent).toBe("07 Jun 2026, 12:00 UTC+2");
+      expect(timeOf("kolkata.csv")?.getAttribute("title")).toContain("Asia/Kolkata, UTC+5:30");
+      expect(timeOf("unzoned.csv")?.getAttribute("title")).toBe("07 Jun 2026, 10:00 UTC");
     } finally {
       setPreferredLocale(null);
     }

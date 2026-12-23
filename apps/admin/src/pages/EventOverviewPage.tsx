@@ -32,12 +32,12 @@ import type {
   RegistrationCountsDto,
   TicketTypeDto,
 } from "../api/types.js";
+import { otherClocks } from "../components/EventTime.js";
 import {
   calendarDateInZone,
-  formatActorTime,
   formatEventDate,
+  formatEventDateTime,
   formatRelativeTime as formatRelativeTimeShared,
-  getBrowserTimeZone,
 } from "../utils/event-dates.js";
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
 import {
@@ -494,8 +494,8 @@ function ActivityIcon({ entry }: Readonly<{ entry: DisplayActivityEntry }>) {
 
 /** Live SSE check-ins reshaped to look like a `recent_activity` row so they can render in the
  * same timeline immediately, ahead of the next overview poll (#373). The stream carries no zone
- * of its own, and it also carries other operators' scans, so each row is stamped with this
- * browser's zone: the reader's own clock, like the feed's "Today" (standards/admin-spa/time-display.md). */
+ * of its own, and it also carries other operators' scans, so a row has no actor zone: like every
+ * row of the feed it reads on the event's clock (standards/admin-spa/time-display.md). */
 function liveCheckinsAsActivity(checkins: StreamCheckinEvent[]): DisplayActivityEntry[] {
   return checkins.map((c) => ({
     id: `live-checkin:${c.attendeeId}-${c.admittedAt}`,
@@ -505,7 +505,7 @@ function liveCheckinsAsActivity(checkins: StreamCheckinEvent[]): DisplayActivity
     attendee_id: c.attendeeId,
     message: "checked in",
     occurred_at: c.admittedAt,
-    actor_timezone: getBrowserTimeZone(),
+    actor_timezone: null,
     ticketType: c.ticketType,
   }));
 }
@@ -682,12 +682,16 @@ function RecentActivityCard({
                      * this follows the closest established convention instead, the two-line
                      * stacked time cell from AttendeesTable's CheckInCell (bold/primary line over
                      * a smaller muted line). */}
-                    <time className="overview-activity__time" dateTime={entry.occurred_at}>
+                    <time
+                      className="overview-activity__time"
+                      dateTime={entry.occurred_at}
+                      title={otherClocks(entry.occurred_at, timezone, { zone: entry.actor_timezone, label: "Actor's zone" })}
+                    >
                       <span className="overview-activity__time-relative">
                         {formatRelativeTime(entry.occurred_at)}
                       </span>
                       <span className="overview-activity__time-absolute">
-                        {formatActorTime(entry.occurred_at, entry.actor_timezone)}
+                        {formatEventDateTime(entry.occurred_at, timezone)}
                       </span>
                     </time>
                   </li>
@@ -1786,7 +1790,7 @@ function EventOverviewPageBody() {
               activity={overview.recent_activity}
               liveCheckins={recentCheckins}
               ticketTypes={ticketTypes}
-              timezone={getBrowserTimeZone()}
+              timezone={event.timezone}
               archived={isEventArchived(event)}
             />
           </div>

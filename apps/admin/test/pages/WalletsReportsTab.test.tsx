@@ -310,7 +310,7 @@ describe("WalletsReportsTab", () => {
     const read = deferred<EventWalletReportsResponse>();
     fetchEventWalletReports.mockReturnValue(read.promise);
     try {
-      renderWithToast(<WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />);
+      renderWithToast(<WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />);
       const placeholder = screen.getByRole("status", { name: "Loading the wallet report" });
       expect(placeholder.classList.contains("at-loading-hold")).toBe(true);
       expect(screen.queryByText("No wallet passes yet")).toBeNull();
@@ -334,7 +334,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValue(fixture());
 
     renderWithToast(
-      <WalletsReportsTab isActive={false} eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive={false} eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -346,16 +346,17 @@ describe("WalletsReportsTab", () => {
     expect(screen.getByText("Wallet platform")).toBeTruthy();
   });
 
-  it("names the time of the last sync in UTC in the hints of Wallet adoption and Pass validity", async () => {
+  it("names the time of the last sync on the event's clock in the hints of Wallet adoption and Pass validity", async () => {
     setPreferredLocale("en-GB");
     try {
       fetchEventWalletReports.mockResolvedValue(fixture({ synced_at: "2026-08-01T10:00:00.000Z" }));
-      renderWithToast(<WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />);
+      renderWithToast(<WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />);
       await reportLoaded("Wallet adoption");
 
       const hintOf = (title: string) => getTooltipText(cardByTitle(title).querySelector(".at-tooltip-trigger") as HTMLElement);
-      expect(hintOf("Wallet adoption")).toContain("Synced at 01 Aug 2026, 10:00 UTC - ");
-      expect(hintOf("Pass validity")).toContain("Most recently checked at 01 Aug 2026, 10:00 UTC (");
+      // The fixture event is in Warsaw: 10:00 UTC is 12:00 there in August.
+      expect(hintOf("Wallet adoption")).toContain("Synced at 01 Aug 2026, 12:00 UTC+2 - ");
+      expect(hintOf("Pass validity")).toContain("Most recently checked at 01 Aug 2026, 12:00 UTC+2 (");
     } finally {
       setPreferredLocale(null);
     }
@@ -366,7 +367,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValueOnce(fixture());
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
 
     await screen.findByText("Could not load wallet report");
@@ -386,7 +387,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
 
     await screen.findByText("Could not load wallet report");
@@ -401,7 +402,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockRejectedValueOnce(new ApiError(403, "forbidden", "forbidden"));
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
 
     await screen.findByText("Could not load wallet report");
@@ -414,7 +415,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValue(data);
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -569,7 +570,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValue(fixture({ pending_removal: pendingRemoval }));
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -584,7 +585,7 @@ describe("WalletsReportsTab", () => {
     );
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -609,7 +610,7 @@ describe("WalletsReportsTab", () => {
     );
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -621,7 +622,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValue(fixture({ passes_truncated: true }));
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -640,7 +641,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValue(fixture({ issued_by_day: [] }));
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -665,7 +666,7 @@ describe("WalletsReportsTab", () => {
     );
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -678,7 +679,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValue(fixture());
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -704,7 +705,7 @@ describe("WalletsReportsTab", () => {
     );
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -731,7 +732,7 @@ describe("WalletsReportsTab", () => {
     );
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -748,7 +749,7 @@ describe("WalletsReportsTab", () => {
   it("formats chart tooltip/label text with correct singular/plural and rounding", async () => {
     fetchEventWalletReports.mockResolvedValue(fixture());
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -819,7 +820,7 @@ describe("WalletsReportsTab", () => {
       );
 
       renderWithToast(
-        <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+        <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
       );
       await reportLoaded("Wallet adoption");
 
@@ -834,7 +835,7 @@ describe("WalletsReportsTab", () => {
     );
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -855,7 +856,7 @@ describe("WalletsReportsTab", () => {
       );
 
       renderWithToast(
-        <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+        <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
       );
       await reportLoaded("Wallet adoption");
 
@@ -867,7 +868,7 @@ describe("WalletsReportsTab", () => {
   it("formats the cumulative chart's tooltip label as a full date", async () => {
     fetchEventWalletReports.mockResolvedValue(fixture());
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -877,7 +878,7 @@ describe("WalletsReportsTab", () => {
   it("formats the days of the cumulative chart in UTC, the zone its points are pinned in, whatever zone the browser is in", async () => {
     fetchEventWalletReports.mockResolvedValue(fixture());
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -902,7 +903,7 @@ describe("WalletsReportsTab", () => {
   it("prevents the browser's default focus-ring outline on a chart click, at the mousedown event level", async () => {
     fetchEventWalletReports.mockResolvedValue(fixture());
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -918,7 +919,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValue(fixture());
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: false, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: false, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -936,7 +937,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValue(fixture());
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: false, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: false, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -952,7 +953,7 @@ describe("WalletsReportsTab", () => {
     fetchEventWalletReports.mockResolvedValue(fixture());
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -1011,7 +1012,7 @@ describe("WalletsReportsTab", () => {
     );
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
     await reportLoaded("Wallet adoption");
 
@@ -1030,7 +1031,7 @@ describe("WalletsReportsTab", () => {
     );
 
     renderWithToast(
-      <WalletsReportsTab isActive eventId="evt-1" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
+      <WalletsReportsTab isActive eventId="evt-1" timezone="Europe/Warsaw" walletPlatforms={{ apple: true, google: true, samsung: true, any: true }} />,
     );
 
     expect(await screen.findByText("No wallet passes yet")).toBeTruthy();

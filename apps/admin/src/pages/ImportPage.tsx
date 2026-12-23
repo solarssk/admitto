@@ -986,7 +986,7 @@ function ImportPageBody({ eventId }: Readonly<{ eventId: string }>) {
               />
             </Card>
           )}
-          <ImportHistoryCard list={history} />
+          <ImportHistoryCard list={history} timezone={event.timezone} />
         </div>
       )}
 

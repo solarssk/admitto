@@ -55,7 +55,7 @@ New attendees are created, permitted fields on matched attendees are updated whe
 
 ## What changes after this action
 
-A committed import changes the attendee list and records an import-history entry. Validation alone writes nothing.
+A committed import changes the attendee list and records an import-history entry, dated on the event's clock. Validation alone writes nothing.
 
 ## Common problems
 

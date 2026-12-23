@@ -32,7 +32,7 @@ Open the correct organisation and event. If another manager may be editing the s
    - The bar turns amber or red when a check needs attention.
    - Problems are listed first, and each row opens the page where you fix it.
    - When registration is on for the event, the checklist also has a **Registrations** row. It counts the requests that wait for a decision and the guests on the waiting list, and says when the event holds more seats than its limit. It opens the requests that wait for a decision. See [Registration Requests](Registration-Requests).
-3. Review the KPI tiles (including attendees and **Failed delivery**), the **Check-in progress** card, and **Recent activity**. Recent activity covers check-ins, attendees added, item issue, return and revoke, mail failures, and imports.
+3. Review the KPI tiles (including attendees and **Failed delivery**), the **Check-in progress** card, and **Recent activity**. Recent activity covers check-ins, attendees added, item issue, return and revoke, mail failures, and imports. Its days ("Today", "Yesterday") and its times are on the event's clock, the same for everyone; hold the pointer over a time to see it in UTC.
 4. Use **Pinned note**, **Key contacts** and **Important links & files** when your event keeps that operational context on Overview.
 5. Follow a readiness prompt when it points to unfinished setup.
 
@@ -136,7 +136,7 @@ When you are done, return to **Overview** and confirm that the event shows the i
 - Pushes trigger automatically from a bulk ticket type change, or from saving a wallet-relevant event settings or location field.
 - You can also push by hand: **Attendees** → **More actions** → **Push updates**. It pushes to every already-installed pass across the whole event at once. Use it when nothing wallet-relevant changed but a pass still needs refreshing.
 - Each entry shows:
-  - when it ran, in UTC, with the triggering admin's own local time underneath when known (it is a server action, not tied to the event's venue time zone)
+  - when it ran, on the event's clock. Hold the pointer over the time to see it in UTC and, when known, in the local time of the admin who triggered it
   - its **Scope**: the number of specific attendees pushed, or "Whole event" plus which kind of save triggered it
   - how many passes were updated, skipped or errored
 - Single-attendee edits push immediately and do not appear in this list.

@@ -41,7 +41,7 @@ import { PanelLoadError } from "./PanelLoadError.js";
 import { SettingsPanelSkeleton, type SettingsSkeletonCard } from "./SettingsPanelSkeleton.js";
 import { loadWithTimeout, rejectOnAbort } from "../utils/load-timeout.js";
 import { LOAD_TIMEOUT_MESSAGE, SLOW_NOTICE_MS } from "../utils/loading-timing.js";
-import { formatUtcDateTime } from "../utils/event-dates.js";
+import { formatEventDateTime } from "../utils/event-dates.js";
 
 /** The cards of the panel's placeholder: the mailbox settings, and the last automatic check. */
 export const BOUNCE_SKELETON_CARDS: ReadonlyArray<SettingsSkeletonCard> = [
@@ -90,7 +90,7 @@ function lastRunCountsLine(run: EventBounceIngestLastRunDto): string {
   return parts.join(" · ");
 }
 
-function LastRunSummary({ run }: Readonly<{ run: EventBounceIngestLastRunDto }>) {
+function LastRunSummary({ run, timezone }: Readonly<{ run: EventBounceIngestLastRunDto; timezone: string }>) {
   return (
     <output
       className={`org-mail-summary${
@@ -107,7 +107,7 @@ function LastRunSummary({ run }: Readonly<{ run: EventBounceIngestLastRunDto }>)
         <strong>
           {run.ok ? "OK" : "Failed"}
           {" · "}
-          {formatUtcDateTime(run.at)}
+          {formatEventDateTime(run.at, timezone)}
         </strong>
         <span>{lastRunCountsLine(run)}</span>
       </div>
@@ -118,8 +118,11 @@ function LastRunSummary({ run }: Readonly<{ run: EventBounceIngestLastRunDto }>)
 function RecentChecksList({
   runs,
   excludeAt,
+  timezone,
 }: Readonly<{
   runs: EventBounceIngestLastRunDto[];
+  /** The event's zone: the clock the times of the runs are read on. */
+  timezone: string;
   /** Hide the same run already shown in the Last automatic check summary. */
   excludeAt?: string | null;
 }>) {
@@ -152,7 +155,7 @@ function RecentChecksList({
                 {run.ok ? "OK" : "Failed"}
               </span>
               <span className="event-bounce-ingest__recent-run-meta">
-                {formatUtcDateTime(run.at)} · {lastRunCountsLine(run)}
+                {formatEventDateTime(run.at, timezone)} · {lastRunCountsLine(run)}
               </span>
             </li>
           ))}
@@ -166,7 +169,10 @@ function LastAutomaticCheckBody({
   lastRun,
   enabled,
   recentRuns,
+  timezone,
 }: Readonly<{
+  /** The event's zone: the clock the times of the runs are read on. */
+  timezone: string;
   lastRun: EventBounceIngestLastRunDto | null | undefined;
   enabled: boolean;
   recentRuns: EventBounceIngestLastRunDto[] | null | undefined;
@@ -191,8 +197,8 @@ function LastAutomaticCheckBody({
   }
   return (
     <>
-      <LastRunSummary run={lastRun} />
-      <RecentChecksList runs={recentRuns ?? []} excludeAt={lastRun.at} />
+      <LastRunSummary run={lastRun} timezone={timezone} />
+      <RecentChecksList runs={recentRuns ?? []} excludeAt={lastRun.at} timezone={timezone} />
     </>
   );
 }
@@ -276,6 +282,8 @@ export const EventBounceIngestPanel = forwardRef<
   EventBounceIngestPanelHandle,
   Readonly<{
     eventId: string;
+    /** The event's zone: the clock the times of the automatic checks are read on. */
+    timezone: string;
     isArchived: boolean;
     onDirtyChange?: (dirty: boolean) => void;
     onSavingChange?: (saving: boolean) => void;
@@ -283,7 +291,7 @@ export const EventBounceIngestPanel = forwardRef<
     onSaved?: () => void;
   }>
 >(function EventBounceIngestPanel(
-  { eventId, isArchived, onDirtyChange, onSavingChange, onSaved },
+  { eventId, timezone, isArchived, onDirtyChange, onSavingChange, onSaved },
   ref,
 ) {
   const { addToast } = useToast();
@@ -744,6 +752,7 @@ export const EventBounceIngestPanel = forwardRef<
         }
       >
         <LastAutomaticCheckBody
+          timezone={timezone}
           lastRun={apiData?.lastRun}
           enabled={apiData?.enabled ?? false}
           recentRuns={apiData?.recentRuns}
