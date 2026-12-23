@@ -134,6 +134,15 @@ describe("admitRegistrations: the attendee, the registration and the mail", () =
     expect(await db.attendee.count({ where: { event_id: later } })).toBe(1);
   });
 
+  it("queues the ticket for an event that has no settings row at all: the switch counts as on", async () => {
+    const eventId = await make.event({ mode: "approval", settings: false });
+    const registration = await make.registration(eventId, { status: "pending", email: make.address("no-settings") });
+
+    await admit(eventId, [registration.id]);
+
+    expect(await make.templatesOf(registration.id)).toEqual(["ticket"]);
+  });
+
   it("admits from the waiting list and from rejected (D-B8), in one request", async () => {
     const { eventId, rows } = await queue({}, ["pending", "waitlist", "rejected"]);
 
