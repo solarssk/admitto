@@ -33,7 +33,11 @@ Open **Organisation settings**. Save one area at a time and verify the visible r
 
 One consolidated tab for organisation name, logo, colour palette, built-in fonts and custom font uploads, with one shared Save and Reset. The Theme card has no preview block: the Admin panel colour and font change this app while you edit, and the font tiles say which styles each font has.
 
-- **Theme by surface:** the Admin panel's colour and font pick are the instance's base. The Ticket page can keep matching the Admin panel automatically (**Same as Admin panel**), or use its own colour and font, independently of each other. The Registration form (the guest sign-up page and its confirmation page) has its own colour and font too, and by default follows the Ticket page (**Same as Ticket page**). A pale colour is fine: Admitto switches the text on the form's buttons to dark so it stays readable. **Restore defaults** clears all three picks. Only the Admin panel pick is applied to this app while you edit; the other two show on the public pages after you save.
+- **Theme by surface:** the Admin panel's colour and font pick are the instance's base.
+  - The Ticket page can keep matching the Admin panel automatically (**Same as Admin panel**), or use its own colour and font, independently of each other.
+  - The Registration form (the guest sign-up page and its confirmation page) has its own colour and font too, and by default follows the Ticket page (**Same as Ticket page**). A pale colour is fine: Admitto switches the text on the form's buttons to dark so it stays readable.
+  - **Restore defaults** clears all three picks.
+  - Only the Admin panel pick is applied to this app while you edit; the other two show on the public pages after you save.
 - **Logo upload:** uploading a logo opens an adjust popup, so you can trim margins before saving. Transparent PNG and WebP keep their transparency.
 - **Re-crop behaviour:** **Edit image** restores the last crop and zoom after Save and reload, because Admitto keeps the full upload for re-edit. Organisation logos uploaded before crop persistence need one full-file upload the first time you re-crop. Later crop and zoom edits restore from that saved original. External web-link logos cannot be re-cropped in Admitto.
 
@@ -61,20 +65,22 @@ Shared outbound connections. They are configured in this tab, not through deploy
 - Without the check, a script can send the form and guess an event password. The usual limits still apply, with no tightening: 30 password tries in 15 minutes from one address, 120 a minute for one event, and 600 registrations a minute for one event. You can retune them with `RATE_LIMIT_OVERRIDES`. An event password is often weak, so for an event with a public link or a weak password, use the company SSO or a strong password.
 - The saved keys are kept while the check is **Off**. Turn it **On** again and they apply.
 - The change is recorded in **Logs**, on the **Audit** view, as "Bot protection updated".
-- While it is **On**, choose the provider (Cloudflare Turnstile is the only one for now) and use **Test connection** to ask Cloudflare whether it accepts the secret key you typed, or the saved one when you typed none. Nothing is saved by the test.
+- While it is **On**, choose the provider (Cloudflare Turnstile is the only provider) and use **Test connection** to ask Cloudflare whether it accepts the secret key you typed, or the saved one when you typed none. Nothing is saved by the test.
 - Save the Cloudflare Turnstile **Site key** and **Secret key** here. Turnstile checks that a visitor to the registration form is not a bot. A form that guests reach by a public link or a password stays closed until both keys are saved.
 - The secret key is stored encrypted and is never shown again. Use **Set**, **Change** or **Clear** on it, then Save once for the whole tab.
 - In Cloudflare, add the address of this instance to the hostnames of the widget.
 - Cloudflare sees each visitor's IP address and browser details when the form opens. Name it in your privacy notice. See [SUBPROCESSORS.md](https://github.com/solarssk/admitto/blob/main/docs/security/SUBPROCESSORS.md).
 - An administrator turns registration on for each event with the main button in the header of the event's **Registration** page. See [Registration Access](Registration-Access).
-- **Company SSO for guests.** Identity providers are set up under **Identity**. A Superadmin chooses the provider of each event in **Event settings → Registration**. At the identity provider, enter the return address `https://<address of this instance>/sso/callback` once for the whole instance (that tab also lists it, and an event's own address, under **Setup for your IT team**). If a gateway such as Cloudflare Access stands in front of Admitto, it must let `/sso/callback`, `/r/*` and `/legal/*` through without asking for a sign-in. See [Registration Access](Registration-Access).
+- **Company SSO for guests.** Identity providers are set up under **Identity**. A Superadmin chooses the provider of each event in **Event settings → Registration**.
+  - At the identity provider, enter the return address `https://<address of this instance>/sso/callback` once for the whole instance (that tab also lists it, and an event's own address, under **Setup for your IT team**).
+  - If a gateway such as Cloudflare Access stands in front of Admitto, it must let `/sso/callback`, `/r/*` and `/legal/*` through without asking for a sign-in. See [Registration Access](Registration-Access).
 
 **Support contact and Test connection**
 
 - MET Norway and Nominatim both need **Support contact** on General for their User-Agent. Without it, weather forecasts and Maps **Test connection** stay unavailable.
 - Use **Test connection** next to each provider to probe the draft settings without saving first.
 
-**What this tab is not.** It is not Event Settings → Integrations, which is currently a placeholder tab reserved for a future inbound API connection and is not yet available. Apple and Google Wallet are configured per event, on that event's Settings → Wallet tab, not here.
+**What this tab is not.** Apple and Google Wallet are configured per event, on that event's Settings → Wallet tab, not here.
 
 ### Notifications
 
@@ -150,7 +156,9 @@ Review Core infrastructure and External integrations status.
 **Core and External**
 
 - **Background worker** (in Core): a heartbeat from the Admitto worker process that drains mail and runs import and export jobs, bounce detection and retention. If that row is degraded, start the worker (`npm run worker` locally, or the compose `worker` service). Once its heartbeat is at least a minute old, its expanded details show **Last seen** (for example "12 min before this report"). It is measured against this report's own **Generated** time, not the current time.
-- **Registration mail queue** (in Core) counts the emails that guest registrations queue, such as the confirmation link, the same way **Mail delivery queue** counts ticket emails. It is Degraded when an email failed and will be tried again, when an email failed for good in the last seven days (the mail service refused it, its text could not be used, or every attempt was used, so the worker has stopped trying), or when 50 or more are waiting. It shows counts only. A registration that is not confirmed within 24 hours is deleted, so a confirmation link that never arrives means the guest has to register again.
+- **Registration mail queue** (in Core) counts the emails that guest registrations queue, such as the confirmation link, the same way **Mail delivery queue** counts ticket emails. It shows counts only.
+  - It is Degraded when an email failed and will be tried again, when an email failed for good in the last seven days (the mail service refused it, its text could not be used, or every attempt was used, so the worker has stopped trying), or when 50 or more are waiting.
+  - A registration that is not confirmed within 24 hours is deleted, so a confirmation link that never arrives means the guest has to register again.
 - **External rows** are labelled **role, provider**, for example `Address lookup, Nominatim`, `Map tiles, OpenStreetMap`, and `Weather, MET Norway` or `Weather, Open-Meteo`. Turning **Maps** off in External services marks **Map tiles** as Maps disabled. **Address lookup, Nominatim** stays available for the Location tab. Each configured identity provider appears as its own row. Cloudflare Access is listed separately.
 - **Bot protection, Turnstile** is Degraded when guest registration by public link or password is on for an event but the Turnstile keys are not saved, or when the saved secret key cannot be read (often a changed `ENCRYPTION_KEY`). It is Not configured while no event needs the keys and none are saved, and it says "Off for this organisation" while bot protection is **Off**. It does not call Cloudflare, so it does not show whether Cloudflare accepts the keys.
 - **File storage** reports whether the local upload directory (`UPLOAD_DIR`) exists and is writable. If the folder is missing, it shows as not configured (Admitto creates it on the first branding upload). A misconfigured path that points at a file instead of a folder is reported as down.

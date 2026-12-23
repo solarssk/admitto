@@ -77,6 +77,7 @@
 - [Glossary](Glossary)
 - [Import File Reference](Import-File-Reference)
 - [Validation Reference](Validation-Reference)
+- [Validation Reference: Attendees and Fields](Validation-Reference-Attendees)
 - [Notifications and Messages Reference](Notifications-and-Messages-Reference)
 
 **Help**
