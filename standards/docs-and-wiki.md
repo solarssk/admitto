@@ -16,6 +16,7 @@ If something does not fit an existing file, add a section to the closest one. Do
 
 - **When to update:** for every human- or AI-authored PR, assess whether a user-visible workflow, role, terminology, availability status, or recovery step changed. Update the relevant Wiki source page when it did; otherwise complete the `No Wiki update needed` declaration in the PR template with a specific reason.
 - **How to update:** edit the source pages under `docs/wiki/`, then run `npm run docs:check`.
+- **Page files:** name a page file `NN-Page-Name.md`, where `NN` is its two-digit number in the order of `docs/wiki/_Sidebar.md`. `Home.md` and `_Sidebar.md` keep their names. The sidebar link text starts with the number (`05 · Create an Event`), and the page title has none. To add a page, give it the next number, or move the pages after it with `git mv` and fix every link to them, also outside `docs/wiki/`.
 - **Publishing:** do not edit the GitHub Wiki directly. The publish workflow replaces it from `docs/wiki/` after merge.
 - **Content restrictions:** write user guidance in clear English, use only synthetic examples, and never publish customer names, personal data, environments, credentials, or unsupported operational workarounds.
 
