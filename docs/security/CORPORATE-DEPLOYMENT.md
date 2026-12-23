@@ -113,7 +113,7 @@ define whether staff paths are VPN-only, zero-trust gated, or public with strong
 - The initial platform administrator (a superadmin) is created in the browser on first start. With an empty database, every staff URL redirects to `/setup`.
 - The CLI (`docker compose run --rm app node packages/auth/dist/cli.js bootstrap-superadmin --email ...`) remains as a break-glass path when the web UI is unavailable.
 
-## Guest registration (0.8)
+## Guest registration
 
 Checklist for IT: [An event's own address for guests](../../deploy/README.md#an-events-own-address-for-guests-checklist-for-it). Points that matter for review:
 
