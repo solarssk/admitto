@@ -13,7 +13,8 @@ import { useCardLoad } from "../hooks/useCardLoad.js";
 import { useListLoad } from "../hooks/useListLoad.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventDto } from "../api/types.js";
-import { formatActorTime, formatEventDateTime } from "../utils/event-dates.js";
+import { EventTime } from "../components/EventTime.js";
+import { formatEventDateTime } from "../utils/event-dates.js";
 import { UsersListSkeleton, type SkeletonColumn } from "../pages/users/UsersListSkeleton.js";
 import "../components/item-table.css";
 import "../components/scroll-table.css";
@@ -50,21 +51,22 @@ function actorLabel(displayName: string | null | undefined, email: string | null
   return displayName || email || "-";
 }
 
-/** Created/archived date+time in the acting admin's own timezone when known, UTC otherwise (formatActorTime). */
-function actorDateTime(iso: string | null | undefined, timezone: string | null | undefined): string {
-  return iso ? formatActorTime(iso, timezone) : "-";
+/** Created/archived date+time as text, on the clock of the event of the row, as its Date column is. */
+function actorDateTime(iso: string | null | undefined, eventZone: string): string {
+  return iso ? formatEventDateTime(iso, eventZone) : "-";
 }
 
 /** Date/time + "by <actor>" subline, shared by the desktop table cell and the mobile card row. */
 function actorCell(
   iso: string | null | undefined,
-  timezone: string | null | undefined,
+  eventZone: string,
+  actorZone: string | null | undefined,
   displayName: string | null | undefined,
   email: string | null | undefined,
 ): ReactNode {
   return (
     <>
-      {actorDateTime(iso, timezone)}
+      {iso ? <EventTime iso={iso} eventZone={eventZone} actor={{ zone: actorZone, label: "Actor's zone" }} /> : "-"}
       <span className="archiving-subdued archiving-subdued--block">by {actorLabel(displayName, email)}</span>
     </>
   );
@@ -76,7 +78,7 @@ function foldedSummary(event: EventDto): { text: string; title: string } {
   const count = event.attendee_count;
   const noun = count === 1 ? "attendee" : "attendees";
   const attendees = typeof count === "number" ? `${count} ${noun}` : null;
-  const created = `created ${actorDateTime(event.created_at, event.created_by_timezone)}`;
+  const created = `created ${actorDateTime(event.created_at, event.timezone)}`;
   const author = `by ${actorLabel(event.created_by_display_name, event.created_by_email)}`;
   return {
     text: [attendees, created].filter(Boolean).join(" · "),
@@ -238,6 +240,7 @@ export function EventArchivingPanel() {
                       <div>
                         {actorCell(
                           event.created_at,
+                          event.timezone,
                           event.created_by_timezone,
                           event.created_by_display_name,
                           event.created_by_email,
@@ -248,6 +251,7 @@ export function EventArchivingPanel() {
                       <td>
                         {actorCell(
                           event.archived_at,
+                          event.timezone,
                           event.archived_by_timezone,
                           event.archived_by_display_name,
                           event.archived_by_email,

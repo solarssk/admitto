@@ -219,6 +219,8 @@ export const WALLET_PUSH_HISTORY_PAGE_SIZE_DEFAULT = 10;
 
 interface WalletPushHistoryCardProps {
   readonly history: WalletPushHistoryState;
+  /** The event's zone: the clock the times of the pushes are read on. */
+  readonly timezone: string;
 }
 
 /** Recent wallet_push jobs for this event, from the async job system's own triggers (bulk
@@ -227,7 +229,7 @@ interface WalletPushHistoryCardProps {
  * This is the automatic *data* refresh (name/ticket type/venue/etc. already on an issued pass) -
  * not the same thing as a custom text message, which is Communication > Wallets > Send, and has
  * its own separate history there. */
-function WalletPushHistoryCard({ history }: WalletPushHistoryCardProps) {
+function WalletPushHistoryCard({ history, timezone }: WalletPushHistoryCardProps) {
   const { list, page, pageSize, setPage, setPageSize } = history;
   const card = useCardLoad(list);
   const rows = list.data?.items ?? [];
@@ -257,7 +259,7 @@ function WalletPushHistoryCard({ history }: WalletPushHistoryCardProps) {
             description="Pushes appear here after a bulk wallet push for this event, such as a ticket-type change."
           />
         ) : (
-          <WalletPushHistoryRows rows={rows} />
+          <WalletPushHistoryRows rows={rows} timezone={timezone} />
         )}
       </RefetchRegion>
     );
@@ -617,7 +619,7 @@ export function EventWalletPanel({
           </div>
         </div>
       </Card>
-      <WalletPushHistoryCard history={walletPushHistory} />
+      <WalletPushHistoryCard history={walletPushHistory} timezone={event.timezone} />
       {!isArchived && (
         <SettingsFooter
           validationErrors={computeWalletFieldMappingErrors(form.walletFieldMapping, walletCustomFieldOptions)}

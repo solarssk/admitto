@@ -36,11 +36,14 @@ function readMailReport(eventId: string, signal?: AbortSignal) {
 
 export const WalletsReportsTab = memo(function WalletsReportsTab({
   eventId,
+  timezone,
   walletPlatforms,
   isActive,
   onEmptyChange,
 }: Readonly<{
   eventId: string;
+  /** The event's zone: the clock of the times the report names. */
+  timezone: string;
   walletPlatforms: EnabledWalletPlatforms;
   isActive: boolean;
   onEmptyChange?: (empty: boolean) => void;
@@ -48,7 +51,7 @@ export const WalletsReportsTab = memo(function WalletsReportsTab({
   const load = useReportFetch(readWalletReport, eventId, "Could not load wallet report.");
   return (
     <ReportTab label="Wallet report" errorTitle="Could not load wallet report" load={load} placeholder={WalletsReportsSkeleton}>
-      {([report, { WalletsReport }]) => <WalletsReport data={report} walletPlatforms={walletPlatforms} isActive={isActive} onEmptyChange={onEmptyChange} />}
+      {([report, { WalletsReport }]) => <WalletsReport data={report} timezone={timezone} walletPlatforms={walletPlatforms} isActive={isActive} onEmptyChange={onEmptyChange} />}
     </ReportTab>
   );
 });

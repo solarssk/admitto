@@ -6,7 +6,7 @@ import { SearchableSelect } from "../components/SearchableSelect.js";
 import { TimeInput } from "../components/TimeInput.js";
 import { TimezoneSelect } from "../components/TimezoneSelect.js";
 import type { EventSettingsFormPanelProps } from "../pages/EventSettingsPage.js";
-import { formatActorTime } from "../utils/event-dates.js";
+import { EventTime } from "../components/EventTime.js";
 import { buildEventTypeOptions } from "./eventTypeOptions.js";
 import { LogoAwareSettingsFooter, NO_AUTOFILL_PROPS } from "./mailTransportFormParts.js";
 
@@ -62,9 +62,13 @@ export function EventGeneralInfoPanel({
               </Badge>
             </p>
             <p className="field-hint">
-              {isArchived && event.archived_at
-                ? `Archived on ${formatActorTime(event.archived_at, event.archived_by_timezone)}.`
-                : "Active events accept check-ins and allow attendee edits."}
+              {isArchived && event.archived_at ? (
+                <>
+                  Archived on <EventTime iso={event.archived_at} eventZone={event.timezone} actor={{ zone: event.archived_by_timezone, label: "Actor's zone" }} />.
+                </>
+              ) : (
+                "Active events accept check-ins and allow attendee edits."
+              )}
             </p>
           </div>
           <div className="settings-field-group">
@@ -77,9 +81,11 @@ export function EventGeneralInfoPanel({
             <p>
               Created:{" "}
               <strong>
-                {event.created_at
-                  ? formatActorTime(event.created_at, event.created_by_timezone)
-                  : "-"}
+                {event.created_at ? (
+                  <EventTime iso={event.created_at} eventZone={event.timezone} actor={{ zone: event.created_by_timezone, label: "Actor's zone" }} />
+                ) : (
+                  "-"
+                )}
               </strong>
             </p>
             <p className="field-hint">When this event was first set up.</p>

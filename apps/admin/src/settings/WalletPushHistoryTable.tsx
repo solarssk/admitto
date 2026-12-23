@@ -1,20 +1,15 @@
 import { HintLabel, Skeleton, StatusBadge } from "@admitto/ui";
 import type { WalletPushHistoryEntry, WalletPushHistoryScope } from "../api/client.js";
-import { ActorOrViewerLocalTimeLine } from "../components/ActorOrViewerLocalTimeLine.js";
-import { TimeStack } from "../components/TimeStack.js";
-import { formatUtcDateTime } from "../utils/event-dates.js";
+import { EventTime } from "../components/EventTime.js";
 import { SLOW_NOTICE_TEXT } from "../utils/loading-timing.js";
 import "../components/item-table.css";
 import "../components/scroll-table.css";
 import "./wallet-push-history-table.css";
 
-/** This is when the push job ran on the server, not an event-schedule fact - always UTC-primary
- * with the triggering admin's own local time underneath, same as Delivery log's "Sent / Queued"
- * column. Deliberately not event-timezone: an admin in one timezone triggering a push for an
- * event venue in another would otherwise see neither their own clock nor a real operational
- * instant, just a third, unrelated time. */
+/** This is when the push job ran on the server. It reads on the event's clock like every time of an event screen, the same text for every
+ * viewer; the tooltip of a time adds UTC and the local time of whoever's browser triggered it, when known. */
 const WALLET_PUSH_HISTORY_TIME_HINT =
-  "Top: when this ran, in UTC. Below: the same moment in the local time of whoever's browser triggered it, when known.";
+  "When this ran, on the event's clock. Hold the pointer over a time to see it in UTC and in the local time of whoever's browser triggered it, when known.";
 
 /** "3 attendees", "Whole event · location update" - the scope column's text. `null` (a job from
  * before this field existed) reads as an em-dash rather than a blank cell, so it's visibly "we
@@ -37,15 +32,11 @@ const countsLine = (entry: WalletPushHistoryEntry): string => `${entry.reissued}
 const COUNT_COLUMNS = ["Updated", "Skipped", "Errored"] as const;
 const COUNT_CELL = "wallet-push-history__count wallet-push-history__from-1180";
 const SKELETON_ROWS = 3;
-/** The bar inside a row (66px with its cell padding, as a row with a time and a local-time line is at its widest column), measured in Chrome. */
+/** The bar inside a row (66px with its cell padding, as a row is at its widest column: 67 to 68px with the counts folded under the scope below 1180px, or the time on two lines on a phone; 60px on a wide screen), measured in Chrome. */
 const ROW_BAR_HEIGHT = 41;
 
-function PushTime({ entry }: Readonly<{ entry: WalletPushHistoryEntry }>) {
-  return (
-    <TimeStack primary={formatUtcDateTime(entry.created_at)}>
-      {entry.client_timezone && <ActorOrViewerLocalTimeLine iso={entry.created_at} actorTimezone={entry.client_timezone} />}
-    </TimeStack>
-  );
+function PushTime({ entry, timezone }: Readonly<{ entry: WalletPushHistoryEntry; timezone: string }>) {
+  return <EventTime iso={entry.created_at} eventZone={timezone} actor={{ zone: entry.client_timezone, label: "Actor's zone" }} />;
 }
 
 /** The state of a push, and for one that failed what the job stored of why (a sentence, never an exception message). */
@@ -74,11 +65,11 @@ function ColumnHeads({ withHint }: Readonly<{ withHint: boolean }>) {
   );
 }
 
-function PushRow({ entry }: Readonly<{ entry: WalletPushHistoryEntry }>) {
+function PushRow({ entry, timezone }: Readonly<{ entry: WalletPushHistoryEntry; timezone: string }>) {
   return (
     <tr>
       <td>
-        <PushTime entry={entry} />
+        <PushTime entry={entry} timezone={timezone} />
       </td>
       <td>
         <PushStatus entry={entry} />
@@ -96,7 +87,7 @@ function PushRow({ entry }: Readonly<{ entry: WalletPushHistoryEntry }>) {
 }
 
 /** The pushes of one page: one table at every width, scrolling sideways on a narrow screen. */
-export function WalletPushHistoryRows({ rows }: Readonly<{ rows: readonly WalletPushHistoryEntry[] }>) {
+export function WalletPushHistoryRows({ rows, timezone }: Readonly<{ rows: readonly WalletPushHistoryEntry[]; /** The event's zone: the clock the times are read on. */ timezone: string }>) {
   return (
     <div className="item-table wallet-push-history-box">
       <div className="attendees-table-wrap scroll-table">
@@ -106,7 +97,7 @@ export function WalletPushHistoryRows({ rows }: Readonly<{ rows: readonly Wallet
           </thead>
           <tbody>
             {rows.map((entry) => (
-              <PushRow key={entry.id} entry={entry} />
+              <PushRow key={entry.id} entry={entry} timezone={timezone} />
             ))}
           </tbody>
         </table>

@@ -1043,8 +1043,9 @@ describe("EventOverviewPage redesign (#344-#350, #373, #374)", () => {
     expect(streamHandler).not.toBeNull();
   });
 
-  it("shows a Recent activity row in the zone it was stored with, and in UTC when none was stored", async () => {
+  it("shows a Recent activity row on the event's clock, and names the clock it was stored with in the tooltip", async () => {
     setPreferredLocale("en-GB");
+    mockEventOverrides = { timezone: "Europe/Warsaw" };
     try {
       const entry = (id: string, actorTimezone: string | null): EventRecentActivityEntry => ({
         id,
@@ -1061,11 +1062,16 @@ describe("EventOverviewPage redesign (#344-#350, #373, #374)", () => {
       renderPage();
       await waitFor(() => expect(screen.getByText("Unzoned Guest")).toBeTruthy());
 
+      // The event is in Warsaw (UTC+2 in June): 13:00 UTC is 15:00 there, whatever zone the row was stored with.
       const absoluteTimeOf = (name: string) => screen.getByText(name).closest("li")?.querySelector(".overview-activity__time-absolute")?.textContent;
-      expect(absoluteTimeOf("Kolkata Guest")).toBe("28 Jun 2026, 18:30 UTC+5:30");
-      expect(absoluteTimeOf("Unzoned Guest")).toBe("28 Jun 2026, 13:00 UTC");
+      const timeOf = (name: string) => screen.getByText(name).closest("li")?.querySelector("time");
+      expect(absoluteTimeOf("Kolkata Guest")).toBe("28 Jun 2026, 15:00 UTC+2");
+      expect(absoluteTimeOf("Unzoned Guest")).toBe("28 Jun 2026, 15:00 UTC+2");
+      expect(timeOf("Kolkata Guest")?.getAttribute("title")).toContain("Asia/Kolkata, UTC+5:30");
+      expect(timeOf("Unzoned Guest")?.getAttribute("title")).toBe("28 Jun 2026, 13:00 UTC");
     } finally {
       setPreferredLocale(null);
+      mockEventOverrides = {};
     }
   });
 

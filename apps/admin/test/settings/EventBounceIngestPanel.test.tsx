@@ -71,7 +71,7 @@ function bounceResponse(
 function renderPanel(isArchived = false) {
   const ref = createRef<EventBounceIngestPanelHandle>();
   const result = renderWithToast(
-    <EventBounceIngestPanel ref={ref} eventId="evt-1" isArchived={isArchived} />,
+    <EventBounceIngestPanel ref={ref} eventId="evt-1" timezone="Europe/Warsaw" isArchived={isArchived} />,
   );
   return { ...result, ref };
 }
@@ -435,7 +435,7 @@ describe("EventBounceIngestPanel", () => {
     expect(screen.getByText(/1 bounced/)).toBeTruthy();
   });
 
-  it("shows the time of the last check and of each recent check in UTC", async () => {
+  it("shows the time of the last check and of each recent check on the event's clock", async () => {
     setPreferredLocale("en-GB");
     try {
       const run = (at: string, messagesSeen: number) => ({
@@ -454,9 +454,10 @@ describe("EventBounceIngestPanel", () => {
       mockFetch.mockResolvedValueOnce(bounceResponse({ enabled: true, lastRun: newer, recentRuns: [newer, older] }));
       renderPanel();
 
-      expect(await screen.findByText("OK · 06 Aug 2026, 11:30 UTC")).toBeTruthy();
+      // The event is in Warsaw: 11:30 UTC is 13:30 there in August.
+      expect(await screen.findByText("OK · 06 Aug 2026, 13:30 UTC+2")).toBeTruthy();
       expect(document.querySelector(".event-bounce-ingest__recent-run-meta")?.textContent).toBe(
-        "06 Aug 2026, 10:00 UTC · 1 seen · 0 bounced · 0 errors",
+        "06 Aug 2026, 12:00 UTC+2 · 1 seen · 0 bounced · 0 errors",
       );
     } finally {
       setPreferredLocale(null);

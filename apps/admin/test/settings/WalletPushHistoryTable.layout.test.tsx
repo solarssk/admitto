@@ -30,20 +30,20 @@ const text = (element: Element | null | undefined) => element?.textContent ?? nu
 
 describe("the Wallet push history table", () => {
   it("draws the pushes in the shared box, with the Date heading explained and none of the old wrapper that scrolled", () => {
-    const { container } = render(<WalletPushHistoryRows rows={ROWS} />);
+    const { container } = render(<WalletPushHistoryRows rows={ROWS} timezone="Europe/Warsaw" />);
 
     const table = container.querySelector(".item-table.wallet-push-history-box > .attendees-table-wrap > table.table");
     expect(table).toBeTruthy();
     expect(container.querySelector(".wallet-push-history-table-wrap")).toBeNull();
     expect(table!.querySelectorAll("tbody tr")).toHaveLength(3);
-    // The hint of the first heading says whose clock the second line of a time is.
+    // The hint of the first heading says which clock the times are on.
     const date = table!.querySelector("thead th");
     expect(date?.textContent).toContain("Date");
     expect(date?.querySelector(".at-hint-label .ti-info-circle")).toBeTruthy();
   });
 
   it("keeps the columns in the order their widths are written for, with the three counts the ones a narrower screen folds", () => {
-    const { container } = render(<WalletPushHistoryRows rows={ROWS} />);
+    const { container } = render(<WalletPushHistoryRows rows={ROWS} timezone="Europe/Warsaw" />);
 
     // wallet-push-history-table.css writes the widths by position, so a column moved here would take another column's width.
     const head = [...container.querySelectorAll("thead th")];
@@ -60,7 +60,7 @@ describe("the Wallet push history table", () => {
   });
 
   it("folds the counts into one line under the scope, which is the only place that line is, so that no number is in the page twice", () => {
-    const { container } = render(<WalletPushHistoryRows rows={ROWS} />);
+    const { container } = render(<WalletPushHistoryRows rows={ROWS} timezone="Europe/Warsaw" />);
 
     const lines = [...container.querySelectorAll(".wallet-push-history__below-1180")];
     expect(lines.map(text)).toEqual(["3 updated · 1 skipped · 0 errored", "0 updated · 0 skipped · 2 errored", "1204 updated · 12 skipped · 0 errored"]);
@@ -72,26 +72,28 @@ describe("the Wallet push history table", () => {
   });
 
   it("gives a failed push the reason under its badge, and a push that succeeded none", () => {
-    const { container } = render(<WalletPushHistoryRows rows={ROWS} />);
+    const { container } = render(<WalletPushHistoryRows rows={ROWS} timezone="Europe/Warsaw" />);
 
     const reasons = [...container.querySelectorAll("tbody tr")].map((row) => text(row.querySelector(".wallet-push-history__error")));
     expect(reasons).toEqual([null, "The wallet provider did not answer in time.", null]);
     expect(within(container.querySelectorAll("tbody tr")[1] as HTMLElement).getByText("Failed")).toBeTruthy();
   });
 
-  it("shows the time in UTC with the clock of whoever triggered the push under it, when it is known", () => {
-    const { container } = render(<WalletPushHistoryRows rows={ROWS} />);
+  it("shows the time on the event's clock, and names the clock of whoever triggered the push in the tooltip, when it is known", () => {
+    const { container } = render(<WalletPushHistoryRows rows={ROWS} timezone="Europe/Warsaw" />);
 
+    // The event is in Warsaw: 10:00 UTC is 12:00 there in June.
     const rows = [...container.querySelectorAll("tbody tr")];
-    expect(rows[0]!.querySelector(".time-stack__utc")?.textContent).toMatch(/10:00.* UTC$/);
-    expect(rows[0]!.querySelector(".time-stack__local")).toBeTruthy();
-    expect(rows[1]!.querySelector(".time-stack__local")).toBeNull();
+    expect(rows[0]!.querySelector("time.event-time")?.textContent).toMatch(/12:00.* UTC\+2$/);
+    expect(rows[0]!.querySelector("time.event-time")?.getAttribute("title")).toContain("Asia/Tokyo, UTC+9");
+    expect(rows[1]!.querySelector("time.event-time")?.getAttribute("title")).toMatch(/10:00.* UTC$/);
+    expect(container.querySelector(".time-stack__local")).toBeNull();
   });
 });
 
 describe("the Wallet push history on a narrow screen", () => {
   it("is the same table, which scrolls sideways, and never cards", () => {
-    const { container } = render(<WalletPushHistoryRows rows={ROWS} />);
+    const { container } = render(<WalletPushHistoryRows rows={ROWS} timezone="Europe/Warsaw" />);
 
     expect(container.querySelector(".attendees-table-wrap.scroll-table > table")).toBeTruthy();
     expect(container.querySelector(".wallet-push-history__cards")).toBeNull();

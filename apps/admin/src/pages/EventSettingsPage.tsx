@@ -1661,6 +1661,7 @@ function EventSettingsPageBody({ eventId }: Readonly<{ eventId: string }>) {
               key={`bounce-${mailCardResetKey}`}
               ref={bouncePanelRef}
               eventId={eventId}
+              timezone={event.timezone}
               isArchived={isArchived}
               onDirtyChange={setBounceDirty}
               onSavingChange={setBounceSaving}

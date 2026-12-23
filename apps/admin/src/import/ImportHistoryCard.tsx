@@ -6,7 +6,7 @@ import { RefreshWarning } from "../components/RefreshWarning.js";
 import { RetryEmptyState } from "../components/RetryEmptyState.js";
 import { useCardLoad } from "../hooks/useCardLoad.js";
 import type { ListLoad } from "../hooks/useListLoad.js";
-import { formatActorTime } from "../utils/event-dates.js";
+import { EventTime } from "../components/EventTime.js";
 import { ImportHistorySkeleton } from "./ImportHistorySkeleton.js";
 import "../attendees/attendees.css";
 import "../components/item-table.css";
@@ -14,7 +14,7 @@ import "../pages/import.css";
 
 const NO_ENTRIES: ImportHistoryEntry[] = [];
 
-function ImportHistoryTable({ entries }: Readonly<{ entries: readonly ImportHistoryEntry[] }>) {
+function ImportHistoryTable({ entries, timezone }: Readonly<{ entries: readonly ImportHistoryEntry[]; timezone: string }>) {
   return (
     <div className="item-table import-table import-table--history">
       <div className="attendees-table-wrap">
@@ -32,7 +32,9 @@ function ImportHistoryTable({ entries }: Readonly<{ entries: readonly ImportHist
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id}>
-                <td className="import-history__date">{formatActorTime(entry.created_at, entry.client_timezone)}</td>
+                <td className="import-history__date">
+                  <EventTime iso={entry.created_at} eventZone={timezone} actor={{ zone: entry.client_timezone, label: "Actor's zone" }} />
+                </td>
                 <td className="import-history__file">{entry.filename ?? <span className="import-sample__empty">-</span>}</td>
                 <td
                   className={
@@ -55,12 +57,12 @@ function ImportHistoryTable({ entries }: Readonly<{ entries: readonly ImportHist
 
 /**
  * "Import history" card from the design mockup: recent commits with their outcome counts, read from the audit log (no
- * dedicated table). Timestamps show the zone the import was queued from, with its offset, and UTC when none was stored (formatActorTime).
+ * dedicated table). Timestamps read on the event's clock; the tooltip adds UTC and the zone the import was queued from, when one was stored.
  * It follows the loading standard of a list in a card (`useListLoad` and `useCardLoad`): a placeholder with the table's own
  * shape for the first read, an error with a busy Retry that stays on screen until the answer is in, and the rows kept,
  * blocked and dimmed, while the refresh that follows an import runs (a refresh that fails keeps them and says so).
  */
-export function ImportHistoryCard({ list }: Readonly<{ list: ListLoad<ImportHistoryEntry[]> }>) {
+export function ImportHistoryCard({ list, timezone }: Readonly<{ list: ListLoad<ImportHistoryEntry[]>; /** The event's zone: the clock the dates are read on. */ timezone: string }>) {
   const card = useCardLoad(list);
   const entries = list.data ?? NO_ENTRIES;
   let body: ReactNode;
@@ -86,7 +88,7 @@ export function ImportHistoryCard({ list }: Readonly<{ list: ListLoad<ImportHist
             description="The imports of this event are listed here."
           />
         ) : (
-          <ImportHistoryTable entries={entries} />
+          <ImportHistoryTable entries={entries} timezone={timezone} />
         )}
       </RefetchRegion>
     );

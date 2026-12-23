@@ -14,6 +14,7 @@ import {
   makeSuperadminAssignment,
   mockMatchMedia,
   renderWithToast,
+  timeText,
 } from "../test-utils.js";
 import type { RoleAssignment, TicketTypeDto } from "../../src/api/types.js";
 import { legalAnswer, settings as registrationSettingsFixture } from "../registration/accessData.js";
@@ -164,7 +165,7 @@ import type {
   OpsConfigDto,
 } from "../../src/api/types.js";
 import { ARCHIVED_ACTION_TOOLTIP } from "../../src/components/ArchivedGuard.js";
-import { formatEventDateTime, formatUtcDateTime } from "../../src/utils/event-dates.js";
+import { formatEventDateTime } from "../../src/utils/event-dates.js";
 
 const activeEvent = {
   id: "evt-1",
@@ -785,23 +786,31 @@ describe("EventSettingsPage tabs", () => {
   it("shows the created date and an active hint in the Status card", async () => {
     vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
     renderSettings();
+    // The event is in Warsaw: midnight UTC is one o'clock there in January.
     expect(
-      await screen.findByText(formatUtcDateTime(activeEvent.created_at)),
+      await screen.findByText(timeText(formatEventDateTime(activeEvent.created_at, "Europe/Warsaw"))),
     ).toBeTruthy();
     expect(
       screen.getByText("Active events accept check-ins and allow attendee edits."),
     ).toBeTruthy();
   });
 
-  it("shows the created date in the acting admin's timezone when known", async () => {
+  it("shows the created date on the event's clock, and names the clock of the acting admin in the tooltip when known", async () => {
     vi.mocked(fetchEventSettings).mockResolvedValueOnce({
       ...activeEvent,
-      created_by_timezone: "Europe/Warsaw",
+      created_by_timezone: "Asia/Kolkata",
     });
     renderSettings();
-    expect(
-      await screen.findByText(formatEventDateTime(activeEvent.created_at, "Europe/Warsaw")),
-    ).toBeTruthy();
+    const time = (await screen.findByText(timeText(formatEventDateTime(activeEvent.created_at, "Europe/Warsaw")))).closest("time");
+    expect(time?.getAttribute("title")).toContain("Asia/Kolkata, UTC+5:30");
+  });
+
+  it("shows a dash in place of the created date when the event has none", async () => {
+    vi.mocked(fetchEventSettings).mockResolvedValueOnce({ ...activeEvent, created_at: undefined });
+    renderSettings();
+    const line = await screen.findByText("Created:");
+    expect(line.textContent).toBe("Created: -");
+    expect(line.querySelector("time")).toBeNull();
   });
 
   it("updates date, capacity, and timezone on the General tab", async () => {
@@ -833,9 +842,8 @@ describe("EventSettingsPage tabs", () => {
   it("shows an 'Archived on <date>' hint in the Status card for archived events", async () => {
     vi.mocked(fetchEventSettings).mockResolvedValueOnce(archivedEvent);
     renderSettings("/admin/events/evt-2/settings");
-    expect(
-      await screen.findByText(`Archived on ${formatUtcDateTime(archivedEvent.archived_at)}.`),
-    ).toBeTruthy();
+    const time = await screen.findByText(timeText(formatEventDateTime(archivedEvent.archived_at, "Europe/Warsaw")));
+    expect(time.closest("p")?.textContent).toBe(`Archived on ${formatEventDateTime(archivedEvent.archived_at, "Europe/Warsaw")}.`);
   });
 
   it("clears a set logo from the Images tab", async () => {
@@ -1148,7 +1156,7 @@ describe("EventSettingsPage tabs", () => {
     expect(fetchWalletPushHistory).toHaveBeenCalledWith("evt-1", 1, 10, expect.anything());
   });
 
-  it("shows the push time in UTC, with the triggering admin's own local time underneath when known", async () => {
+  it("shows the push time on the event's clock, with the triggering admin's own clock in the tooltip when known", async () => {
     vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
     vi.mocked(fetchWalletPushHistory).mockResolvedValueOnce({
       items: [
@@ -1180,24 +1188,20 @@ describe("EventSettingsPage tabs", () => {
     renderSettings("/admin/events/evt-1/settings?tab=wallet");
     await screen.findAllByText("Succeeded");
 
-    // Always UTC first, regardless of the event's own timezone - this is when the job actually
-    // ran on the server, not an event-schedule fact (Event settings for this fixture is IST).
-    // Locale-independent: check for "UTC" and the digits, not a full formatted string (see
-    // event-dates.test.ts for why - Intl output shape varies by locale). Taken from the primary
-    // line of a time (`time-stack__utc`), as the column header's own HintLabel hint text also
-    // contains the word "UTC"; each one has the zone (`time-stack__zone`) at its end.
-    const utcCells = [...document.querySelectorAll(".time-stack__utc")];
-    expect(utcCells).toHaveLength(2);
-    for (const cell of utcCells) {
-      expect(cell.textContent).toMatch(/10:00.* UTC$/);
-      expect(cell.querySelector(".time-stack__zone")?.textContent).toBe(" UTC");
+    // Every time reads on the event's clock (Warsaw: UTC+2 in June), the same text for every viewer; the tooltip names UTC and, when the job
+    // stored one, the clock of the browser that triggered it. Locale-independent: the digits and the zone, not a full formatted string (see
+    // event-dates.test.ts for why - Intl output shape varies by locale).
+    const times = [...document.querySelectorAll(".wallet-push-history-box time.event-time")];
+    expect(times).toHaveLength(2);
+    for (const time of times) {
+      expect(time.textContent).toMatch(/12:00.* UTC\+2$/);
+      expect(time.querySelector(".time-stack__zone")?.textContent).toBe(" UTC+2");
     }
-
-    // job-1 has a stored client_timezone - gets a second, subdued local-time line; job-2 (no
-    // client_timezone) doesn't, and nothing throws for its absence.
-    const localTimeLines = document.querySelectorAll(".time-stack__local");
-    expect(localTimeLines).toHaveLength(1);
-    expect(localTimeLines[0]!.textContent).toMatch(/\d{1,2}:\d{2}/);
+    // job-1 has a stored client_timezone (Kolkata) and names it in the tooltip; job-2 (none) names UTC only, and nothing throws for its absence.
+    const [withZone, withoutZone] = times;
+    expect(withZone!.getAttribute("title")).toContain("Asia/Kolkata, UTC+5:30");
+    expect(withoutZone!.getAttribute("title")).toMatch(/10:00.* UTC$/);
+    expect(document.querySelectorAll(".time-stack__local")).toHaveLength(0);
   });
 
   it("draws the push history in the shared box, which scrolls sideways", async () => {
