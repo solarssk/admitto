@@ -20,7 +20,7 @@ Why the event's clock: the guest form, the check-in and the reports already read
 
 The helpers add the offset or "UTC" to a time. A date alone has none. The event's own date is a calendar day stored as noon UTC, so it goes through `formatEventCalendarDate`, never through a zone: in a zone far east of UTC a zone would show the next day.
 
-**Still on the older rule:** the Attendees pages, the delivery log, the import and wallet push histories, the Event settings panels and the Overview. They show an action in the zone Admitto stored for it, else UTC (`formatActorTime`). Do not copy that into a new screen. Each pull request that moves a group deletes its name from this list.
+**Rollout.** The rule moves screen group by screen group, in the pull requests of #2142. A screen that still shows an action in the zone Admitto stored for it, else UTC (`formatActorTime`), has not been moved yet. Do not copy that into a new screen. The last pull request of the series deletes this paragraph.
 
 ## How a time looks
 
