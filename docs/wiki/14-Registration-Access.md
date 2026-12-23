@@ -6,7 +6,7 @@
 
 Turn guest registration on or off for an event, copy the link you give to guests, and set what the form asks.
 
-- **Turn on or off, and copy the link:** the buttons in the header of the event's **Registration** page, which is in the event menu after **Overview**. The same header is on every tab. A badge next to the title says **Open**, **Closed** or **Not ready**.
+- **Turn on or off, and copy the link:** the buttons in the header of the event's **Registration** page, which is in the event menu after **Overview**. The same header is on every tab. Its main button follows the state: **Turn registration on**, **Copy link** while registration is on, or **See the Checklist** while a row of the checklist is not done.
 - **What the form asks:** the **Registration** tab of the event's **Event settings**, in four cards, in the order of a guest's way:
   - **Access method**
   - **Company SSO**
@@ -30,30 +30,49 @@ Registration is off for every event until you turn it on. Until then, the addres
 
 **Check what registration needs**
 
+<p align="center">
+  <img src="assets/registration-access-1-checklist.png" width="896" alt="The Checklist tab of the Registration page while registration is off and two rows are open. Badge 1 marks the Checklist tab, 2 the Registration checklist card and 3 the message under its bar.">
+</p>
+
 1. Open the event, then **Registration**, then the **Checklist** tab. The tab has the number of steps that are still open next to its name. The number is the same for everybody.
 2. Read the card **Registration checklist** at the top. The bar and the pill "N of M done" at the right of the header say how far you are. Every card on the tab shows its status as a pill at the right of its header.
-3. Read the message under the bar. It says what state registration is in: "Ready. Registration can be turned on." (with a **Turn registration on** button), "Registration is open." (with a **Turn off** button), or what is still missing.
+3. Read the message under the bar. It says what state registration is in: "N steps are open. Registration can be turned on when they are done.", "Ready. Registration can be turned on." or "Registration is open." The **For you** card lists what is still open, and each row has a button that opens the place where you fix it.
 
 **Turn registration on**
 
-1. Open the event's **Registration** page. The badge next to the title says **Closed**, and the main button is **Turn registration on**. While the **Checklist** tab has a row that is not done, the badge says **Not ready**, and the main button is **See the Checklist**.
+1. Open the event's **Registration** page. When every row of the **Checklist** tab is done, the main button in the header is **Turn registration on**. While a row is not done, it is **See the Checklist**. On the **Checklist** tab itself, **Turn registration on** is grey, and its tooltip says how many steps are open.
 2. Select **Turn registration on**. Registration starts with the mode that holds every request for you to accept or reject. To accept guests by themselves, go to **Event settings → Registration** and switch **Approve requests by hand** off, then select **Save**. That switch is grey while registration is off.
+
+<p align="center">
+  <img src="assets/registration-access-2-header.png" width="596" alt="The header of the Registration page while registration is on, with its More actions menu open. Badge 3 marks the Copy link button and the Open the form item.">
+</p>
+
 3. Select **Copy link** in the header, and give the link to your guests. When registration is on, **Copy link** is the main button. **Open the form**, in **More actions**, opens the form in a new tab.
 
-On the **Checklist** tab, when every step is done, the green message has the button **Turn registration on**. It does the same as the main button in the header.
+On the **Checklist** tab, when every step is done, the message says to turn registration on in the page header.
 
 **Turn registration off**
 
-1. In the header of the **Registration** page, open **More actions** and select **Turn registration off**. On the **Checklist** tab, the message "Registration is open." has the button **Turn off**.
+1. In the header of the **Registration** page, open **More actions** and select **Turn registration off**.
 2. Read what changes, then select **Turn off registration**.
 
 ## 🎉 Expected result
 
 - The toast says "Registration is on." or "Registration is off."
-- The badge in the header shows **Open** or **Closed**, and the number on the **Checklist** tab follows it.
+- The main button in the header changes to **Copy link** or **Turn registration on**, and the number on the **Checklist** tab follows it.
 - With registration on, the link that **Copy link** copies opens the form.
 
 ## ⚖️ Important decisions
+
+**The Registration tab of Event settings**
+
+<p align="center">
+  <img src="assets/registration-access-3-settings.png" width="896" alt="The top of the Registration tab of Event settings: the Access method card with Link chosen and bot protection off, and the Company SSO card, whose fields are off.">
+</p>
+
+<p align="center">
+  <img src="assets/registration-access-4-settings.png" width="896" alt="The lower part of the Registration tab: the Form card with the company question and the companion switched on, and the Handling requests card with its five switches, and Reset and Save at the bottom.">
+</p>
 
 **Accept by hand or automatically**
 
@@ -175,7 +194,7 @@ When a check fails, the card names the reason:
 | Action | Result |
 |---|---|
 | **Save** | Only the settings you changed are saved. Each save is recorded in the audit log as "Registration settings changed", with the names and the new values of what changed, and never a password |
-| Turn registration on (the button in the header or the one on the **Checklist** tab) | The form opens at once. It is refused while a row of the checklist is not done |
+| Turn registration on (the button in the header) | The form opens at once. It is refused while a row of the checklist is not done |
 | Change the access method of an event that is on, or switch **Asked** for a consent on the **Legal** tab | Only while registration is on: refused when a step the server checks is not done. Complete the blocking steps first |
 | Switch **Approve requests by hand** | The new mode applies to new requests. **Save** it in **Event settings → Registration** |
 | Turn registration off | The form answers "not found" at once |
@@ -190,7 +209,7 @@ When you turn registration off, guests can no longer open the form, and confirma
 
 | Problem | What to do |
 |---|---|
-| The badge in the header says **Not ready**, and **Turn registration on** in **More actions** is grey | The **Checklist** tab has a row that is not done. The **Checklist** tab shows how many are open. Select **See the Checklist**, put it right, and try again |
+| The main button in the header says **See the Checklist**, or **Turn registration on** is grey on the **Checklist** tab | The **Checklist** tab has a row that is not done. The **Checklist** tab shows how many are open. Select **See the Checklist**, put it right, and try again |
 | The page says "This change needs something that is not set up yet" | Nothing was saved. The rows it lists are what is missing. Put them right and select **Save** again |
 | An extra consent is not asked on the form | Switch on **Asked** in its row on the **Legal** tab. If the switch is grey and off, the consent is a draft: publish it first, then switch **Asked** on |
 | "One of the extra consents you chose is not published" | Someone took a text back meanwhile. Publish it again on the **Legal** tab, then switch **Asked** on or off as you want |
