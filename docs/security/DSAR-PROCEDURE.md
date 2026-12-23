@@ -177,7 +177,8 @@ Use it for a guest who registered through the event form and asks to delete thei
 
 - Find the registration: `GET /api/admin/events/:eventId/registrations?q=<name or email>` lists the registrations that match, in every state. Its answer names people, so keep it out of tickets and chat.
 - One or several registrations: `POST /api/admin/events/:eventId/registrations/delete` with `{ "ids": [...] }`. You can delete up to 500 at a time. An id that is not a registration of this event answers `gone`.
-- Everything a filter selects: `POST /api/admin/events/:eventId/registrations/delete-by-filter` with `{ "status": "rejected", "older_than": "90d", "expected": <total>, "selection_digest": <selection_digest> }`. Use the same parameters as the list (`status`, `older_than`, `q`, and at least one of them), and the `total` and `selection_digest` the list gave for them. Admitto reads the filter again before it deletes. If the number is not the one you were given, if the registrations are not the ones the list showed, or if there are more than 500, it deletes nothing and says so.
+- Everything a filter selects: `POST /api/admin/events/:eventId/registrations/delete-by-filter` with `{ "status": "rejected", "older_than": "90d", "expected": <total>, "selection_digest": <selection_digest> }`. Use the same parameters as the list (`status`, `older_than`, `q`, and at least one of them), and the `total` and `selection_digest` the list gave for them.
+  - Admitto reads the filter again before it deletes. If the number is not the one you were given, if the registrations are not the ones the list showed, or if there are more than 500, it deletes nothing and says so.
 
 **How long to keep registrations.** Admitto deletes only the registrations that were never confirmed, 24 hours after the submission. Waiting, rejected and accepted registrations stay until you delete them. Your organisation decides how long to keep them.
 
@@ -229,7 +230,9 @@ It does what the erase API does:
   - Or let the worker's daily retention run do it.
   - If a pass keeps failing, fix the wallet credentials in Event settings, or delete the pass in the provider's own console.
 - **Open admin screens** show the change within 30 seconds. The CLI does not notify them.
-- **Not offered here:** **Remove from event** (a hard delete for mistakes) stays in the admin UI and API. It changes Reports, and it is not an emergency. **Delete registration** ([4.3](#43-delete-a-guest-registration)) stays in the API too, so a guest who was not accepted has no command here. For a guest who was accepted, `attendees erase` deletes the registration with the attendee. The old manual SQL delete is gone. It bypassed both audit writers and the wallet provider, and it removed the entry instead of erasing the personal data.
+- **Not offered here:** **Remove from event** (a hard delete for mistakes) stays in the admin UI and API.
+  - It changes Reports, and it is not an emergency. **Delete registration** ([4.3](#43-delete-a-guest-registration)) stays in the API too, so a guest who was not accepted has no command here. For a guest who was accepted, `attendees erase` deletes the registration with the attendee.
+  - Do not delete an attendee with SQL: a manual delete bypasses both audit writers and the wallet provider, and it removes the entry instead of erasing the personal data.
 
 ## 5. SLA (customer-defined)
 

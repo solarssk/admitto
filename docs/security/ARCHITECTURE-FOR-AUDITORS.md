@@ -136,7 +136,7 @@ The table below lists every event that causes Admitto to do something. It is for
 | Admin APIs | Authenticated staff only | Scope checks on event/org; per-user throttling on heavy ops (import, template preview) |
 | Superadmin OIDC config | Authenticated superadmin only | Outbound fetch SSRF guards + rate limits on discover/test |
 | Wallet provider webhook | Internet (provider servers) | Signature verified against the provider's public key before any write; per-event and per-IP throttling; failures return no detail |
-| Guest registration form (`/r/<event>`) | Internet, and only for an event that has registration on; every other address gets the one 404 | Cloudflare Turnstile token on every submit, single use; for an event whose access method is the password, the shared password checked once after the token (an argon2id hash, one `403` for every wrong password, tries counted per client and per event); per-IP, per-event and per-address limits; one answer for every address, so the form does not say who is registered; the mail is queued and sent by the worker, never from the request; see [SECURITY-CONTROLS.md](controls/guest-registration-submit.md#guest-registration-submit) |
+| Guest registration form (`/r/<event>`) | Internet, and only for an event that has registration on; every other address gets the one 404 | Cloudflare Turnstile token on every submit, single use; per-IP, per-event and per-address limits; one answer for every address; the mail is queued and sent by the worker (details under the table) |
 | Address confirmation link (`/r/<event>/confirm/<token>`) | Internet. A link that is not signed for its registration gets the one 404 | A signature the server makes, compared in constant time and checked before anything is read; opening the page changes nothing and only its button posts; cross-site check and per-IP limit on the post; the link is worth 24 hours; see [SECURITY-CONTROLS.md](controls/guest-registration-submit.md#address-confirmation) |
 | Database | Internal network | Not published to internet |
 | Container image | Pulled by customer | Multi-arch image with attestations and signed release SBOMs (details under the table) |
@@ -148,6 +148,15 @@ The table below lists every event that causes Admitto to do something. It is for
 - Release SBOMs carry a Sigstore signature and a provenance file (see "Verifying a release" in SECURITY.md).
 - Git tags are created by CI and are not GPG/SSH-signed.
 - CI scanning is documented in SECURITY.md.
+
+**Guest registration form**
+
+- A Cloudflare Turnstile token on every submit, single use.
+- For an event whose access method is the password, the shared password is checked once after the token: an argon2id hash, one `403` for every wrong password, tries counted per client and per event.
+- Per-IP, per-event and per-address limits.
+- One answer for every address, so the form does not say who is registered.
+- The mail is queued and sent by the worker, never from the request.
+- See [Guest registration submit](controls/guest-registration-submit.md#guest-registration-submit).
 
 Specific paths and headers are defined in deployment runbooks - not repeated here to avoid
 coupling public docs to one customer's perimeter design.
