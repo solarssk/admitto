@@ -2,18 +2,18 @@
 
 **Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.5.0
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Prepare and test the browser ticket and QR code used at check-in.
 
-## Before you start
+## ✅ Before you start
 
 Prepare a synthetic attendee with an active pass. Save and test the ticket email template, including `ticket_url` and `qr_image_url`.
 
 > [!WARNING]
 > Treat ticket links and QR codes as access credentials. Do not publish them in documentation, screenshots, issues, or test files.
 
-## Steps
+## 🪜 Steps
 
 1. Open **Communication** and select the ticket template.
 2. Preview the message and confirm that the ticket button and QR image are present.
@@ -27,11 +27,11 @@ Prepare a synthetic attendee with an active pass. Save and test the ticket email
 7. Scan its QR code in the correct test event.
 8. Confirm the expected check-in result, then correct the synthetic check-in if needed.
 
-## Expected result
+## 🎉 Expected result
 
 The email opens a valid browser ticket, the QR image renders clearly, and the code resolves only in the intended event workflow.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - A ticket is event-specific and belongs to one attendee.
 - Active and Confirmed passes can be admitted. Cancelled and Revoked passes cannot.
@@ -41,11 +41,11 @@ The email opens a valid browser ticket, the QR image renders clearly, and the co
   - If the wallet provider cannot be reached, the ticket reloads with a message asking the attendee to try again.
   - The QR code stays the source of truth for check-in either way.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 An attendee ticket may be issued when the delivery is prepared. Sending or resending creates delivery records; scanning a valid code records check-in separately.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -54,7 +54,7 @@ An attendee ticket may be issued when the delivery is prepared. Sending or resen
 | **The code is invalid at check-in** | Confirm the selected event and the on-screen result |
 | **The ticket is revoked or cancelled** | Opening the public ticket link shows the event card with a notice that the ticket is no longer valid (no QR code). Review [Pass Statuses](19-Pass-Statuses). Do not create a replacement attendee |
 
-## Related pages
+## 🔗 Related pages
 
 - [Email Templates](21-Email-Templates)
 - [Sending Messages and Delivery](24-Sending-Tickets-and-Delivery)

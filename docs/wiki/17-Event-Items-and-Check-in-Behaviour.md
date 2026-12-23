@@ -2,15 +2,15 @@
 
 **Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.6.4
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Configure items handled at the entrance and the supported behaviour of the event's check-in screen.
 
-## Before you start
+## ✅ Before you start
 
 Agree what operators will physically issue or return. Decide whether operators need a confirmation step, manual lookup, and automatic screen clearing after admission.
 
-## Steps
+## 🪜 Steps
 
 ### Event items
 
@@ -31,11 +31,11 @@ Agree what operators will physically issue or return. Decide whether operators n
 6. Select **Save** to apply the changes - unlike Event items, these four settings are not saved individually.
 7. Test the complete flow with a synthetic attendee and every required item. On check-in, operators attest with **Mark issued** / **Mark given**, not a free-form instruction.
 
-## Expected result
+## 🎉 Expected result
 
 Operators see the intended item actions and check-in flow for the event, including confirmation, lookup, badge issue, and screen clearing.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - An item action records a real issue or return; configure only actions operators should perform.
 - Disabling an item does not erase its earlier issue and return history.
@@ -46,11 +46,11 @@ Operators see the intended item actions and check-in flow for the event, includi
 - Turning off manual lookup affects the check-in screen, not the admin Attendees page.
 - Avoid changing these settings while operators are actively admitting attendees.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 Active items and behaviour settings become available on check-in devices. Later changes affect new operator actions; recorded check-ins and item history remain in the event history.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -70,7 +70,7 @@ The page reads the event's items and its attendee fields together, because the i
 - After you add or change an item, the card stays on screen, dimmed and not clickable, while the page is read again. If that fails, the page shows the error instead of a card that may be out of date.
 - **Create** and **Save** show a spinner on the button while they work.
 
-## Related pages
+## 🔗 Related pages
 
 - [Custom Attendee Fields](11-Custom-Attendee-Fields)
 - [Operator Quick Start](27-Operator-Quick-Start)

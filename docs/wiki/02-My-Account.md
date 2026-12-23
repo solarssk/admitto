@@ -2,7 +2,7 @@
 
 **Audience:** All staff (Operators, Organisation Admins, Superadmins) · **Required role:** Any signed-in staff account · **Feature status:** ✅ Available · **Last verified:** Admitto 0.6.8
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Manage your own account from **My account**:
 
@@ -14,7 +14,7 @@ Manage your own account from **My account**:
 - your active sessions
 - your own notification preferences
 
-## Before you start
+## ✅ Before you start
 
 Sign in and open **My account** from the top-right account menu. No special permission is needed. Every signed-in staff account can manage its own profile, password and two-factor authentication.
 
@@ -27,7 +27,7 @@ Sign in and open **My account** from the top-right account menu. No special perm
 | **Sessions** | Active sessions and revoke actions |
 | **Notifications** | Your personal grid of alert types, with an Email and an In-app switch each |
 
-## Steps
+## 🪜 Steps
 
 ### Profile tab
 
@@ -90,7 +90,7 @@ Enter your current password and a new one (at least 12 characters).
 
 **The options menu** (three-dot icon in the card's header) has two more actions:
 
-- **Reset everything:** clears every confirmed two-factor method at once. See [Important decisions](#important-decisions).
+- **Reset everything:** clears every confirmed two-factor method at once. See [Important decisions](#%EF%B8%8F-important-decisions).
 - **Forget all trusted devices:** ends every "Remember this device" trust for this account at once, without waiting for each to expire. It is available whenever you have a confirmed two-factor method, even without a local password (unlike Reset everything). It is disabled when there is nothing to forget.
 
 If your role requires two-factor authentication and you have a confirmed method, both **Remove** and the full reset ask you to confirm first. Use a code from your authenticator app, a backup code, or a passkey or security key.
@@ -175,11 +175,11 @@ Each has its own **Email** and **In-app** switch.
 
 **Operators** see the same grid and bell. They never receive the five alert types in the grid, because those are aimed at organisation admins and superadmins, so the switches stay unused for that role.
 
-## Expected result
+## 🎉 Expected result
 
 Profile changes take effect immediately and are visible to administrators who view your account (for example in Users & roles). A password change or a session revoke signs out every other active session immediately. The device you are using stays signed in.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **Your profile**
 
@@ -218,7 +218,7 @@ Profile changes take effect immediately and are visible to administrators who vi
 - An account with neither has nothing to unlink with self-service. That is an intentional dead end, not a bug.
 - A role granted to you by an identity provider group cannot be turned into a role you control just by unlinking SSO. Your administrator has to remove the grant first, or you leave the group.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 - A changed display name appears wherever your name is shown to other staff: role assignments, audit and security logs, delivery history.
 - A changed password or a session revoke ends every other active session. You need to sign in again on those devices.
@@ -228,7 +228,7 @@ Profile changes take effect immediately and are visible to administrators who vi
 - If you remove your last two-factor method (the authenticator app via Remove, a passkey, or a security key) and your role requires two-factor authentication, you are asked to set one up again the next time you sign in.
 - Regenerating backup codes immediately invalidates every code from the previous batch. Only the new set shown at that moment is valid.
 
-## Common problems
+## 🛠️ Common problems
 
 **Profile and loading**
 
@@ -275,7 +275,7 @@ Profile changes take effect immediately and are visible to administrators who vi
 |---------|------------------------------|
 | **The bell never shows an unread count for an Operator account** | The five alert types in the grid are aimed at organisation admins and superadmins, so an Operator is never sent one of them, even with every switch turned on. An Operator's bell still shows an unread count whenever their own password, two-factor method, passkey or SSO connection changes. That alert applies to every role and cannot be turned off |
 
-## Related pages
+## 🔗 Related pages
 
 - [Roles and Permissions](03-Roles-and-Permissions)
 - [Identity and SSO](37-Identity-and-SSO)

@@ -2,15 +2,15 @@
 
 **Audience:** Superadmins · **Required role:** Superadmin · **Feature status:** ✅ Available · **Last verified:** Admitto 0.5.5
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Use the three log views to investigate supported administration and sign-in problems.
 
-## Before you start
+## ✅ Before you start
 
 Define the event, user, action, and approximate time you are investigating. Use the event timezone for event activity and the timestamps shown by each log view.
 
-## Steps
+## 🪜 Steps
 
 1. Open **Organisation settings**, then **Logs**.
 2. Switch between **System**, **Audit**, and **Security** with the shared view toggle (one panel, not three separate cards). The page address keeps the view (`?tab=logs&log=audit`), so a refresh, a bookmark or a link you send opens the same one.
@@ -23,11 +23,11 @@ Define the event, user, action, and approximate time you are investigating. Use 
 7. Apply search, action, event, and date filters before exporting.
 8. Superadmins can **Export logs** (CSV) from Audit and Security. Copy or export only the minimum rows needed for the approved investigation.
 
-## Expected result
+## 🎉 Expected result
 
 The selected view shows a bounded, relevant sequence of events without requiring access to deployment consoles.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - System logs are a recent operational view, not a permanent audit record. Their timestamps stay in **UTC** so every viewer sees the same instant and can match container or stdout logs.
 - Browser error reports in System logs show only a fixed category: render failure, uncaught error, unhandled rejection, resource load failure, or CSP violation. They do not include exception text, stacks or page URLs. Detailed browser diagnostics remain local in development.
@@ -36,11 +36,11 @@ The selected view shows a bounded, relevant sequence of events without requiring
 - A missing row does not prove an action never happened if it is outside retention or the selected filters.
 - Log exports can contain staff identifiers. Handle them as controlled operational data.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 Viewing does not change product state. Exporting can create an audit entry and produces a file that must be stored and removed according to policy.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -56,7 +56,7 @@ Viewing does not change product state. Exporting can create an audit entry and p
 - While you change a filter or the page, the rows stay on screen (dimmed, and not clickable) until the new ones arrive.
 - On Audit and Security, **Export logs** shows a spinner while the file is made.
 
-## Related pages
+## 🔗 Related pages
 
 - [Organisation Settings](34-Organisation-Settings)
 - [Identity and SSO](37-Identity-and-SSO)

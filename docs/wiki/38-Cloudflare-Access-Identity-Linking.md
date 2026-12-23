@@ -2,7 +2,7 @@
 
 **Audience:** Superadmins · **Required role:** Superadmin · **Feature status:** ✅ Available · **Last verified:** Admitto 0.6.0
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Bind Cloudflare Access sign-ins to an existing, already-linked Admitto account, so a staff member who has signed in through your direct OIDC provider (for example Authentik, Okta, Microsoft Entra ID, or OneLogin) once can pass through Cloudflare Access and land in the admin panel without a second Admitto sign-in screen. This page covers the identity-linking layer specifically. Set up the base Cloudflare Access connection first from [Identity and SSO](37-Identity-and-SSO).
 
@@ -30,7 +30,7 @@ flowchart TD
 - Disabling Cloudflare Access does not disable sign-in: staff can still reach `/login` and sign in through the direct provider, entirely bypassing Cloudflare. The reverse also holds - if Cloudflare Access itself has an outage while the identity provider is healthy, staff are not locked out as long as `/login` stays reachable outside Cloudflare's protected paths (see Important decisions below), since the direct sign-in talks to the identity provider on its own, independent of Cloudflare.
 - Your identity provider's own event log may not show a clearly labelled "Admitto" entry for a Cloudflare Access sign-in - from its side, that sign-in only ever authorized the generic Cloudflare application, not Admitto specifically. The direct sign-in is the one it logs against an application actually named for Admitto.
 
-## Before you start
+## ✅ Before you start
 
 - Complete both the direct OIDC provider setup and the base Cloudflare Access connection (team URL, audience tag, protected paths) described in [Identity and SSO](37-Identity-and-SSO) first.
 - Keep a way back into Admitto that does not depend on Cloudflare before changing anything here - a break-glass local password session, or network access to the origin that bypasses Cloudflare.
@@ -39,7 +39,7 @@ flowchart TD
 > [!CAUTION]
 > A wrong claim name or a mismatched identifier silently blocks every sign-in through Cloudflare, including your own, with no fallback on the same path once Cloudflare is already enforcing on it. Verify each change in Cloudflare's own identity provider Test result before touching a real sign-in.
 
-## Steps
+## 🪜 Steps
 
 1. At your identity provider, add a custom claim that returns a stable identifier for the signed-in user, for example `admitto_identity`.
    - Providers name this differently: a scope mapping, attribute mapping, or claim mapping, depending on the provider.
@@ -60,11 +60,11 @@ flowchart TD
 7. Select this direct provider as **Direct identity provider** in Admitto's Cloudflare Access settings (see [Identity and SSO](37-Identity-and-SSO)) if you have not already, and confirm the account you will test with has signed in through the direct provider at least once - that sign-in is what actually creates the link Cloudflare's assertion will match against.
 8. Sign in through the Cloudflare-protected URL in a private/incognito window. You should land directly in the admin panel with no second Admitto sign-in screen.
 
-## Expected result
+## 🎉 Expected result
 
 A staff member already linked to the selected direct provider signs in through Cloudflare Access and enters the admin panel directly. Anyone Cloudflare authenticates who has never signed in through that direct provider is denied, with no account created and no link guessed from their email address.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **What Cloudflare Access does and does not decide**
 
@@ -89,11 +89,11 @@ If that account's usual landing page is `/admin` and Cloudflare protects that pa
 - **If at least one event exists:** the account lands on the check-in surface (`/operator`) instead. Every admin and superadmin can already use that page, and it is not behind Cloudflare.
 - **If the instance is brand-new with no events yet:** there is no check-in surface to use either, so Admitto falls back one step further, to My account (`/account`).
 
-## What changes after this action
+## 🔄 What changes after this action
 
 Staff already linked to the selected direct provider skip Admitto's own sign-in screen when arriving through Cloudflare Access. Nobody else gains access through this path. Local-password and direct-OIDC sign-in still work exactly as before for every account whose landing page isn't `/admin`; for one whose landing page is `/admin` and is now Cloudflare-protected, see the check-in redirect behaviour described above.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -114,7 +114,7 @@ The page says, for example, "You signed in through Cloudflare Access, but this a
 | `source_user_inactive` | The linked local account is deactivated |
 | `cloudflare_subject_already_linked` | This Cloudflare identity is already bound to a different local account than the one the claim points to |
 
-## Related pages
+## 🔗 Related pages
 
 - [Identity and SSO](37-Identity-and-SSO) - base OIDC and Cloudflare Access setup
 - [Logs and Audit](35-Logs-and-Audit) - where to read `auth.cf_access` reason codes

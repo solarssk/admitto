@@ -2,11 +2,11 @@
 
 **Audience:** Superadmins (configuration), Administrators and Superadmins (attendee actions) · **Required role:** Superadmin for Event Settings → Wallet; Administrator or Superadmin for attendee wallet actions · **Feature status:** ✅ Available · **Last verified:** Admitto 0.7.4
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Understand what Admitto's Apple and Google Wallet integration supports today, where each piece is configured, and where to go for the detailed setup steps. For the field-by-field template setup walkthrough, see [Wallet Passes - PassCreator Template Setup](20-Wallet-Passes-PassCreator-Setup).
 
-## Before you start
+## ✅ Before you start
 
 Wallet passes are delivered through PassCreator, a third-party pass-generation service. It is the only supported provider. You need a PassCreator account, an API key and a template before any of this works. Admitto never signs or hosts pass files itself.
 
@@ -163,7 +163,7 @@ Remove from provider exists to stop the provider counting a no-longer-valid pass
   - Once PassCreator finishes that activation, a follow-up Admitto change is still needed before the button becomes tappable. It has to read the real install-link field that PassCreator returns once activated, and wire it into the ticket page.
   - Registration-status display (the Attendees table, an attendee's Wallet card) already reads real PassCreator data and needs no further changes.
 
-## Related pages
+## 🔗 Related pages
 
 - [Wallet Passes - PassCreator Template Setup](20-Wallet-Passes-PassCreator-Setup) - the detailed field-mapping walkthrough
 - [Event Overview and Settings](06-Event-Overview-and-Settings)

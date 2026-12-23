@@ -2,15 +2,15 @@
 
 **Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.6.4
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Define event-specific attendee information for forms, imports, exports, filtering the attendee list, and supported operator views.
 
-## Before you start
+## ✅ Before you start
 
 Decide which information is necessary for this event. Choose a stable field name before importing data and avoid collecting information that the event does not need.
 
-## Steps
+## 🪜 Steps
 
 1. Open the event's **Registration** page, then the **Fields** tab. The **Attendee fields** card lists the fields.
 2. Select **Add field**.
@@ -25,11 +25,11 @@ Decide which information is necessary for this event. Choose a stable field name
 11. Mark the field **Required** only when everyone who is asked the question must have a valid value. A question about a companion is asked only when the guest brings one.
 12. Create the field and test it with a synthetic attendee or dry-run import.
 
-## Expected result
+## 🎉 Expected result
 
 The field appears in supported attendee and import workflows with the label, type, options, and required state you selected.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **Field ID and import**
 
@@ -203,7 +203,7 @@ A Yes / No or Single choice question can have other questions that wait for one 
 - A guest cannot send the form until every **Required** field is answered.
 - A question can be shown only when another yes/no or select question has a certain answer. A question that is not shown is not required, and a guest's answer to it is never saved. Admitto keeps an answer that was saved while the question was shown. Set it under **Registration form** in the field editor, see [Icon, condition and suggestions](#icon-condition-and-suggestions). The rules are in the [Validation Reference](44-Validation-Reference-Attendees#custom-attendee-fields-registration-page).
 
-## What changes after this action
+## 🔄 What changes after this action
 
 The field becomes part of the event's attendee data. Editing its label, description, type, required state, or options affects later data entry and validation. Existing values are not rewritten automatically.
 
@@ -221,7 +221,7 @@ A phone number is saved as a + and its digits. A number saved earlier in another
 - Removing an option outright (its **×** button) asks for confirmation the same way before it disappears.
 - None of this applies to a brand-new option that has not been saved yet.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -252,7 +252,7 @@ When you edit a Select field, Admitto reads how many attendees use each option, 
 - **Save** and the remove buttons stay off in that state, because the numbers decide whether a change is risky.
 - **Save** and **Create field** show a spinner while they work.
 
-## Related pages
+## 🔗 Related pages
 
 - [Registration Form Fields](13-Registration-Form-Fields)
 - [Validation Reference](43-Validation-Reference)

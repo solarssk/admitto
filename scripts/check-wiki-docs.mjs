@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, relative } from "node:path";
+import { decodedFragment, missingStageHeadings, pageAnchors } from "./wiki-check-lib.mjs";
 
 const repositoryRoot = resolve(import.meta.dirname, "..");
 const wikiRoot = resolve(repositoryRoot, "docs/wiki");
@@ -85,16 +86,6 @@ const workflowPages = new Set([
   "37-Identity-and-SSO.md",
   "35-Logs-and-Audit.md",
 ]);
-const workflowHeadings = [
-  "What this page helps you do",
-  "Before you start",
-  "Steps",
-  "Expected result",
-  "Important decisions",
-  "What changes after this action",
-  "Common problems",
-  "Related pages",
-];
 
 function fail(message) {
   console.error(`docs:check: ${message}`);
@@ -161,6 +152,12 @@ function parseMetadataByline(text) {
   return rows;
 }
 
+const anchorCache = new Map();
+function anchorsOf(path) {
+  if (!anchorCache.has(path)) anchorCache.set(path, pageAnchors(readFileSync(path, "utf8")));
+  return anchorCache.get(path);
+}
+
 function isEmailCharacter(character) {
   return (character >= "a" && character <= "z")
     || (character >= "A" && character <= "Z")
@@ -216,8 +213,8 @@ if (!existsSync(wikiRoot) || !statSync(wikiRoot).isDirectory()) {
         fail(`${relativePath} has an invalid feature status.`);
       }
       if (workflowPages.has(fileName)) {
-        for (const heading of workflowHeadings) {
-          if (!text.includes(`## ${heading}`)) fail(`${relativePath} is missing the ${heading} section.`);
+        for (const { icon, title } of missingStageHeadings(text)) {
+          fail(`${relativePath} is missing the "${icon} ${title}" section.`);
         }
       }
     }
@@ -225,6 +222,13 @@ if (!existsSync(wikiRoot) || !statSync(wikiRoot).isDirectory()) {
     for (const { target, isImage, alternativeText } of markdownLinks(text)) {
       const localTarget = localTargetForLink(target, isImage);
       if (isImage && !alternativeText) fail(`${relativePath} has an image without alternative text.`);
+      const fragmentStart = target.indexOf("#");
+      const anchorPage = target.startsWith("#") ? filePath : localTarget;
+      if (!isImage && fragmentStart !== -1 && anchorPage?.startsWith(wikiRoot) && existsSync(anchorPage)) {
+        if (!anchorsOf(anchorPage).has(decodedFragment(target.slice(fragmentStart + 1)))) {
+          fail(`${relativePath} links to a missing heading: ${target}`);
+        }
+      }
       if (!localTarget) continue;
       if (!localTarget.startsWith(wikiRoot)) {
         fail(`${relativePath} links outside docs/wiki: ${target}`);

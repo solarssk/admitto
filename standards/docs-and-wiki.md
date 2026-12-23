@@ -17,6 +17,7 @@ If something does not fit an existing file, add a section to the closest one. Do
 - **When to update:** for every human- or AI-authored PR, assess whether a user-visible workflow, role, terminology, availability status, or recovery step changed. Update the relevant Wiki source page when it did; otherwise complete the `No Wiki update needed` declaration in the PR template with a specific reason.
 - **How to update:** edit the source pages under `docs/wiki/`, then run `npm run docs:check`.
 - **Page files:** name a page file `NN-Page-Name.md`, where `NN` is its two-digit number in the order of `docs/wiki/_Sidebar.md`. `Home.md` and `_Sidebar.md` keep their names. The sidebar link text starts with the number (`05 · Create an Event`), and the page title has none. To add a page, give it the next number, or move the pages after it with `git mv` and fix every link to them, also outside `docs/wiki/`.
+- **Links to a heading:** use the anchor that GitHub makes from the heading. `npm run docs:check` checks it. An icon in front of a heading leaves a hyphen in front of the anchor (`#-steps`), and the icons ⚖️ and 🛠️ also leave an invisible character that a link writes as `%EF%B8%8F`.
 - **Publishing:** do not edit the GitHub Wiki directly. The publish workflow replaces it from `docs/wiki/` after merge.
 - **Content restrictions:** write user guidance in clear English, use only synthetic examples, and never publish customer names, personal data, environments, credentials, or unsupported operational workarounds.
 
@@ -35,11 +36,20 @@ If something does not fit an existing file, add a section to the closest one. Do
 - **Agents: this is a hard handoff gate** (same priority as local tests before push). See `.cursor/rules/wiki-docs-pr-gate.mdc`.
 - Body-only fixes need a **new push** on the PR head (`gh run rerun` keeps the stale event body); stacked PRs each need their own correct checkbox.
 
-For workflow pages, use the same reader-facing structure: `What this page helps you do`, `Before
-you start`, `Steps`, `Expected result`, `Important decisions`, `What changes after this action`,
-`Common problems`, and `Related pages`. Reference and landing pages may use a structure that fits
-their purpose. Verify factual instructions against the current `main` UI and domain behaviour;
-the documentation check proves structural consistency, not product correctness.
+For workflow pages, use the same reader-facing structure. Each stage is a `##` heading that starts with its icon, and `npm run docs:check` fails a workflow page that lacks one:
+
+| Icon | Heading |
+|---|---|
+| 🎯 | `What this page helps you do` |
+| ✅ | `Before you start` |
+| 🪜 | `Steps` |
+| 🎉 | `Expected result` |
+| ⚖️ | `Important decisions` |
+| 🔄 | `What changes after this action` |
+| 🛠️ | `Common problems` |
+| 🔗 | `Related pages` |
+
+Reference and landing pages may use a structure that fits their purpose. Verify factual instructions against the current `main` UI and domain behaviour; the documentation check proves structural consistency, not product correctness.
 
 
 ### Readable text

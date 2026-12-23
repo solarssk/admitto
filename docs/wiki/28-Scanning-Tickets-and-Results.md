@@ -2,17 +2,17 @@
 
 **Audience:** Check-in Operators · **Required role:** Operator for the event · **Feature status:** ✅ Available · **Last verified:** Admitto 0.6.4
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Scan tickets and respond consistently to every supported check-in result.
 
-## Before you start
+## ✅ Before you start
 
 - Open the assigned active event and set a clear device label when asked.
 - Test the camera or hardware scanner with an approved test ticket.
 - Confirm whether the event requires a second confirmation before admission.
 
-## Steps
+## 🪜 Steps
 
 1. Open **Check-in**.
 2. Choose how to scan:
@@ -28,7 +28,7 @@ Scan tickets and respond consistently to every supported check-in result.
 6. Mark required items with **Mark issued** / **Mark returned** when the attendee card offers those actions (attest after the physical hand-over).
 7. Open a row in **Recent scans** when you need to reopen that attendee's card.
 
-## Expected result
+## 🎉 Expected result
 
 One of these results appears:
 
@@ -40,24 +40,24 @@ One of these results appears:
 | REVOKED | The pass was revoked or cancelled. | Do not admit. Escalate to an Event Manager. |
 | INVALID | The code is not valid for this event. | Check the QR or use manual lookup when enabled. |
 
-## Important decisions
+## ⚖️ Important decisions
 
 - A green result belongs only to the attendee shown on screen.
 - Item buttons record a real hand-over or return; do not press them before the physical action.
 - Do not create a replacement attendee or use another person's ticket to bypass a blocked result.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 A valid admission records the attendee, time, device, and method in the event history. Item actions update the attendee's event-item state.
 
-## Common problems
+## 🛠️ Common problems
 
 - **The camera does not start:** check browser camera permission or use the hardware scanner.
 - **The code is hard to read in low light:** tap the torch button next to the camera controls, if it appears. If it does not appear, that device's camera does not expose torch control to the browser - use the venue's lighting or a separate flashlight instead.
 - **The scanner types but does not submit:** refocus the scan field and try one complete code.
 - **The wrong event is open:** stop scanning and return to the event list.
 
-## Related pages
+## 🔗 Related pages
 
 - [Operator Quick Start](27-Operator-Quick-Start)
 - [Manual Lookup and Corrections](29-Manual-Lookup-and-Corrections)

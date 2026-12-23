@@ -2,15 +2,15 @@
 
 **Audience:** Organisation Admins and Superadmins · **Required role:** Administrator for assignments; Superadmin for staff accounts · **Feature status:** ✅ Available · **Last verified:** Admitto 0.6.0
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Manage staff accounts and assign access at the correct scope.
 
-## Before you start
+## ✅ Before you start
 
 Decide what the person must do, which organisation or event they need, and when the access should end.
 
-## Steps
+## 🪜 Steps
 
 1. Open **Users & roles**. KPI tiles above the tabs summarise **Staff users**, **Via SSO**, **MFA coverage**, and **Active sessions**.
 2. Superadmins can use **Staff users** to invite, search, edit, enable, or disable staff accounts.
@@ -31,11 +31,11 @@ Decide what the person must do, which organisation or event they need, and when 
    - **Event** scope: for an Operator.
 9. Confirm the assignment by signing in with a synthetic test account, or by asking the user to verify their visible events.
 
-## Expected result
+## 🎉 Expected result
 
 The user sees only the administration or check-in surfaces allowed by their current role type and scopes.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **Role types and scopes**
 
@@ -55,11 +55,11 @@ The user sees only the administration or check-in surfaces allowed by their curr
 - Resetting another Superadmin's two-factor or password, or revoking their sessions, requires the acting Superadmin to confirm their own authenticator app, backup code, passkey or security key first. This protects against a single compromised Superadmin session being used to silently take over or lock out another Superadmin account. Acting on your own account never requires this.
 - If you signed in through single sign-on and have no local password, you cannot set up any of these yourself to satisfy this. Registering a passkey or security key also needs a local password first. Ask another Superadmin who already has one confirmed to perform the action instead.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 New sessions use the updated assignments. Use **Active sessions** when access must end immediately.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -85,7 +85,7 @@ New sessions use the updated assignments. Use **Active sessions** when access mu
 - After 30 seconds it stops waiting and shows "The server did not answer in time" with a **Retry** button.
 - While you search, filter or change page on Staff users or Role assignments, or after you edit, invite, delete or revoke on any of the three tabs, the rows stay on screen, dimmed and not clickable, until the new list arrives.
 
-## Related pages
+## 🔗 Related pages
 
 - [Roles and Permissions](03-Roles-and-Permissions)
 - [Organisation Administration](31-Organisation-Administration)

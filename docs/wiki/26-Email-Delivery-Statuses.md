@@ -48,7 +48,7 @@ The Communication page header shows a running count of currently bounced attende
 - If the log cannot be read, the tab says so with a **Retry**. While it is Live, it also comes back by itself once the server answers again.
 - When it is the next page that cannot be read, the page buttons stay under the message, so **Previous** takes you back.
 
-## Related pages
+## 🔗 Related pages
 
 - [Sending Messages and Delivery](24-Sending-Tickets-and-Delivery)
 - [Mail Delivery Administration](36-Mail-Delivery-Administration)

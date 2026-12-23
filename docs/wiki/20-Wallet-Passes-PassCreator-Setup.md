@@ -2,15 +2,15 @@
 
 **Audience:** Superadmins · **Required role:** Superadmin · **Feature status:** ✅ Available · **Last verified:** Admitto 0.7.4
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Configure a PassCreator template so an event's Apple Wallet and Google Wallet passes show real attendee and event data. Without this, the card prints literal placeholder text such as `eventDate`.
 
-## Before you start
+## ✅ Before you start
 
 Have a PassCreator account with a pass template already created for the event. Know that template's API key and Template ID (from the PassCreator dashboard, under API Keys and the template's own page).
 
-## Steps
+## 🪜 Steps
 
 1. Open the PassCreator dashboard, then **Templates** and the event's template.
 2. Open **Editor**, then **Design & Content → Additional Properties** (also labelled **Personalization**).
@@ -31,11 +31,11 @@ Have a PassCreator account with a pass template already created for the event. K
    - Set **Value** to that property's placeholder token instead.
 10. In Admitto, open the event's **Event settings → Wallet** tab and use **Test connection** to confirm the API key and Template ID are still correct. Then ask a real attendee's ticket page (or your own test attendee) to add the pass, and check that the card shows real values.
 
-## Expected result
+## 🎉 Expected result
 
 The Apple Wallet and Google Wallet pass shows the attendee's name, the event date, hours, location, and ticket type as real values, not literal field names.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **How placeholders work**
 
@@ -60,11 +60,11 @@ The Apple Wallet and Google Wallet pass shows the attendee's name, the event dat
   - There is no automatic way to point it at Admitto's value without step 9.
 - **Ticket status** ("Valid" / "Checked in" / "Revoked" / "Cancelled") reflects the attendee's status at the moment the pass was created or last reissued. It is not a live value. Nothing in Admitto refreshes an already-issued pass automatically when the attendee is later checked in or revoked. A card can keep showing "Valid" after the attendee has actually checked in.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 New and reissued wallet passes for this event's attendees show real data. Passes already added to an attendee's phone before this fix do not update automatically. The attendee needs to re-add the pass from their ticket page.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -129,7 +129,7 @@ Without that template setting on, PassCreator silently ignores the expiration da
 
 **What happens once a pass expires.** A background job checks every active or voided pass's own expiration date. It does this independently of PassCreator and of whether the event is archived. It marks the pass **Expired** once that date has passed. That is the same terminal status a manually set expiration reaches. An expired pass can no longer be restored, the same as one whose event is already over.
 
-## Related pages
+## 🔗 Related pages
 
 - [Wallet Passes Overview](39-Wallet-Passes-Overview) - what the wallet integration supports overall, and where each piece is configured
 - [Event Overview and Settings](06-Event-Overview-and-Settings)

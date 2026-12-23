@@ -2,9 +2,9 @@
 
 **Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.7.4
 
-- [What this page helps you do](#what-this-page-helps-you-do)
-- [Before you start](#before-you-start)
-- [Steps](#steps)
+- [What this page helps you do](#-what-this-page-helps-you-do)
+- [Before you start](#-before-you-start)
+- [Steps](#-steps)
   - [Add one attendee](#add-one-attendee)
   - [Find attendees on the list](#find-attendees-on-the-list)
   - [Bulk actions](#bulk-actions)
@@ -12,21 +12,21 @@
   - [Correct or remove a guest's companion](#correct-or-remove-a-guests-companion)
   - [Erase personal data (privacy requests)](#erase-personal-data-privacy-requests)
   - [Remove from event (mistakes)](#remove-from-event-mistakes)
-- [Expected result](#expected-result)
-- [Important decisions](#important-decisions)
-- [What changes after this action](#what-changes-after-this-action)
-- [Common problems](#common-problems)
-- [Related pages](#related-pages)
+- [Expected result](#-expected-result)
+- [Important decisions](#%EF%B8%8F-important-decisions)
+- [What changes after this action](#-what-changes-after-this-action)
+- [Common problems](#%EF%B8%8F-common-problems)
+- [Related pages](#-related-pages)
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Add one attendee, find and review attendee records, run bulk actions on a selection, and make supported attendee-level corrections. That includes erasing a person's personal data for a privacy request and removing an entry that was a mistake.
 
-## Before you start
+## ✅ Before you start
 
 Open the correct event. Check its ticket types and custom attendee fields before adding data that depends on them.
 
-## Steps
+## 🪜 Steps
 
 ### Add one attendee
 
@@ -151,11 +151,11 @@ Good to know:
 
 Use [Importing Attendees](09-Importing-Attendees) for a prepared list rather than adding many records one by one.
 
-## Expected result
+## 🎉 Expected result
 
 The attendee appears once in the event with accurate contact, ticket, and event-specific details. Bulk actions apply only to the selection you confirmed.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **In general**
 
@@ -235,7 +235,7 @@ These are in the Attendees header **More actions**. Each appears once the event 
 - It removes only passes that have been voided or expired for at least a day. That is a safety margin before something irreversible at the wallet service. A pass restored in that window is never touched. **Remove from provider** on one attendee has no such waiting time.
 - Only one run at a time per event, the same as **Void active passes**.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 - Saved attendee details become available to templates, ticket rendering, filters, exports, and check-in.
 - A pass-state change can immediately affect whether the ticket can be admitted.
@@ -249,7 +249,7 @@ These are in the Attendees header **More actions**. Each appears once the event 
 - A bulk ticket type change reports the wallet push outcome in a toast once it finishes. A pass that could not be reached stays on its previous ticket type until you retry with **Push updates**.
 - Editing an attendee's name, email, company, department, or ticket type also refreshes their already-issued active wallet pass, if they have one. Unlike the bulk ticket type change above, this push happens immediately and does not appear in Event settings → Wallet's push history list.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -262,7 +262,7 @@ These are in the Attendees header **More actions**. Each appears once the event 
 | **Remove from event is greyed out** | The event is archived, and its numbers are final. For a privacy request, use **Erase personal data**, which still works there |
 | **The wallet pass is still at the provider after an erasure** | The provider could not be reached. Select **Try again** in the dialog, or open the erased entry and use **Try again** next to the pass. Admitto also tries again by itself about once a day. If it keeps failing, check the wallet connection in Event settings, or delete the pass in the provider's own console |
 
-## Related pages
+## 🔗 Related pages
 
 - [Importing Attendees](09-Importing-Attendees)
 - [Event items and Fulfilment](16-Requirements-and-Fulfilment)

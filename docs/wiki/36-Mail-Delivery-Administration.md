@@ -2,14 +2,14 @@
 
 **Audience:** Superadmins · **Required role:** Superadmin for organisation transport; Superadmin for event Mailing settings · **Feature status:** ✅ Available · **Last verified:** Admitto 0.5.1
 
-- [What this page helps you do](#what-this-page-helps-you-do)
-- [Before you start](#before-you-start)
+- [What this page helps you do](#-what-this-page-helps-you-do)
+- [Before you start](#-before-you-start)
 - [How Admitto chooses a transport](#how-admitto-chooses-a-transport)
-- [Steps](#steps)
-- [Expected result](#expected-result)
-- [Important decisions](#important-decisions)
-- [What changes after this action](#what-changes-after-this-action)
-- [Common problems](#common-problems)
+- [Steps](#-steps)
+- [Expected result](#-expected-result)
+- [Important decisions](#%EF%B8%8F-important-decisions)
+- [What changes after this action](#-what-changes-after-this-action)
+- [Common problems](#%EF%B8%8F-common-problems)
 - [Bounce detection (delivery failures)](#bounce-detection-delivery-failures)
   - [What you need](#what-you-need)
   - [Set it up](#set-it-up)
@@ -17,13 +17,13 @@
   - [Good to know](#good-to-know)
   - [Bounce detection problems](#bounce-detection-problems)
 - [Concurrent retry and cancellation](#concurrent-retry-and-cancellation)
-- [Related pages](#related-pages)
+- [Related pages](#-related-pages)
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Select, test, and troubleshoot the supported mail transport used by event messages. Optionally, configure per-event bounce detection from forwarded delivery-failure mail.
 
-## Before you start
+## ✅ Before you start
 
 Obtain approved provider details through your organisation's secure process. Do not paste secrets into issues, screenshots, or this Wiki.
 
@@ -52,7 +52,7 @@ An event uses its dedicated transport only when one is configured. Otherwise, it
 | Microsoft Graph | Microsoft 365 application-only sending | Application credentials and mailbox |
 | Power Automate | Webhook-based delivery | Flow URL and secret key |
 
-## Steps
+## 🪜 Steps
 
 1. Open **Organisation settings**, then **Mail**.
 2. Select the supported transport: **SMTP**, **Microsoft Graph**, or **Power Automate**.
@@ -63,11 +63,11 @@ An event uses its dedicated transport only when one is configured. Otherwise, it
 7. For an event that must use a different transport, open **Event settings**, then **Mailing**, and choose a dedicated configuration. Dedicated SMTP also has **Test connection**.
 8. Test the event transport before sending an event template.
 
-## Expected result
+## 🎉 Expected result
 
 **Test connection** reports that the SMTP account was verified (no message is sent). **Send test email** reports the selected provider and a successful send. Event templates then use the event transport when configured, otherwise the organisation transport.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - SMTP is offered as the recommended general transport in the UI.
 - **Test connection** (SMTP only) checks reachability and login. It does not send a message. **Send test email** delivers a real test message to the address you enter.
@@ -79,11 +79,11 @@ An event uses its dedicated transport only when one is configured. Otherwise, it
   - Ops can allow specific trusted hostnames through the `MAIL_PRIVATE_DESTINATION_ALLOWLIST` environment variable, set on both the app and the background worker.
   - It is not an in-app setting. If your organisation runs its own private mail server and the transport test keeps failing, ask ops to add it to the allowlist.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 Future test and attendee messages use the newly effective transport. Existing delivery records keep their recorded status and provider result.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -150,7 +150,7 @@ The worker and the CLI coordinate each delivery separately. Other deliveries can
 - Snapshot retention rechecks that a message is still terminal and old before clearing it, which preserves a newly queued message.
 - It also skips a delivery while a retry is sending it, so the provider outcome can be recorded. Skipped old snapshots are reconsidered on the next cleanup run.
 
-## Related pages
+## 🔗 Related pages
 
 - [Email Templates](21-Email-Templates)
 - [Email Delivery Statuses](26-Email-Delivery-Statuses)

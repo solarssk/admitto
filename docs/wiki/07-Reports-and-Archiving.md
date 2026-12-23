@@ -2,15 +2,15 @@
 
 **Audience:** Event Managers and Superadmins · **Required role:** Administrator for reports; Superadmin for archiving · **Feature status:** ✅ Available · **Last verified:** Admitto 0.6.7
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Review event attendance, export approved report data, and close an event safely when work is complete.
 
-## Before you start
+## ✅ Before you start
 
 Open the correct event and confirm its time zone. Before archiving, finish check-in, corrections, reporting, and approved follow-up work.
 
-## Steps
+## 🪜 Steps
 
 ### Review and export reports
 
@@ -102,23 +102,23 @@ Email delivery analytics:
 
 Organisation settings → **Archiving** lists active and archived events (one toggle, paginated). It shows who created and who last archived each event, and when.
 
-## Expected result
+## 🎉 Expected result
 
 Reports reflect the recorded admissions and event data. An archived event remains available for review but cannot be changed or used for check-in.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - Only a Superadmin can archive or restore an event.
 - Archiving is not a substitute for correcting unfinished event data.
 - Keep exported attendee data only for the approved purpose and retention period.
 - Restoring an event makes supported work possible again. It should have a clear operational reason.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 - An export creates a separate file outside Admitto. Handle it accordingly.
 - Archiving changes the entire event to read-only, including attendee updates, communication actions, settings, and check-in.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -138,7 +138,7 @@ The report is being read from the server. After 30 seconds, or when the read fai
   - When it works, the keyboard focus goes to the tab.
   - Going back to a tab you have already opened does not read it again.
 
-## Related pages
+## 🔗 Related pages
 
 - [Event Overview and Settings](06-Event-Overview-and-Settings)
 - [Managing Attendees](08-Managing-Attendees)
