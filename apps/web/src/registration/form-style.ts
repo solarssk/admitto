@@ -281,6 +281,31 @@ export const REGISTRATION_SSO_CSS = `
 .reg-center .at-notice { width: 100%; max-width: 360px; text-align: left; animation: none; }
 `;
 
+/**
+ * What the screens of a confirmed address add (the steps under the text, D-C5): four steps, the ones done in green with a tick, the one
+ * the registration is at in the accent colour, the rest grey, in a row on a wide card and in a column on a narrow one. Only those pages
+ * carry these rules; every other page is the page it was, byte for byte.
+ */
+export const REGISTRATION_STEPS_CSS = `
+.reg-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; align-items: flex-start; width: 100%; max-width: 470px; }
+.reg-steps li { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; gap: 7px; position: relative; font-size: var(--fs-xs); color: var(--text-muted); text-align: center; line-height: 1.3; padding: 0 4px; }
+.reg-steps li::before { content: ""; position: absolute; top: 11px; right: 50%; width: 100%; height: 2px; background: var(--border); }
+.reg-steps li:first-child::before { display: none; }
+.reg-steps li.is-done::before, .reg-steps li.is-now::before { background: var(--status-ok-fg); }
+.reg-steps__dot { position: relative; z-index: 1; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; background: var(--surface-card); border: 2px solid var(--border); }
+.reg-steps .ic { font-size: 14px; }
+.reg-steps .is-done .reg-steps__dot { background: var(--status-ok-fg); border-color: var(--status-ok-fg); color: var(--surface-card); }
+.reg-steps .is-now .reg-steps__dot { border-color: var(--primary); }
+.reg-steps .is-now .reg-steps__dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
+.reg-steps .is-done, .reg-steps .is-now { color: var(--text-primary); }
+.reg-steps .is-now { font-weight: var(--fw-semibold); }
+@media (max-width: 480px) {
+  .reg-steps { flex-direction: column; gap: 14px; max-width: 250px; margin: 6px auto 0; }
+  .reg-steps li { grid-template-columns: 24px 1fr; justify-items: start; text-align: left; gap: 12px; align-items: center; padding: 0; }
+  .reg-steps li::before { top: -14px; right: auto; left: 11px; width: 2px; height: 14px; }
+}
+`;
+
 const BLACK = "#000000";
 /** WCAG AA for the 14 px and 18 px text of a button. */
 const MIN_TEXT_CONTRAST = 4.5;
@@ -307,11 +332,13 @@ export function inkOnPrimaryRule(theme?: BrandingTheme | null): string {
 /** The whole stylesheet of a guest page, for the instance branding `theme`. `styled`: what the form needs of the own
  * boxes (see `styledNeedsOf` of ./form-controls.ts); only a page with such a question has their rules, and the rules of the date and
  * the time only when the form asks a date or a time. `companySignIn`: the page is one of an event whose way in is the company
- * sign-in, which has the rules of REGISTRATION_SSO_CSS and no other page has. */
+ * sign-in, which has the rules of REGISTRATION_SSO_CSS and no other page has. `withSteps`: the page is a screen of a confirmed
+ * address, which has the rules of REGISTRATION_STEPS_CSS and no other page has. */
 export function buildRegistrationPageStyles(
   brandingTheme?: BrandingTheme | null,
   styled: StyledNeeds | null = null,
   companySignIn = false,
+  withSteps = false,
 ): string {
   // The colour and the font of the form: its own pick, else the ticket page's, else the admin's.
   const theme = registrationBrandingTheme(brandingTheme);
@@ -323,6 +350,7 @@ export function buildRegistrationPageStyles(
     styled ? REGISTRATION_STYLED_CONTROLS_CSS : "",
     styled?.date ? REGISTRATION_DATE_CONTROLS_CSS : "",
     companySignIn ? REGISTRATION_SSO_CSS : "",
+    withSteps ? REGISTRATION_STEPS_CSS : "",
   ]
     .filter((part) => part !== "")
     .join("\n");

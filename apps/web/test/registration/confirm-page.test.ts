@@ -18,7 +18,7 @@ const textOf = (el: { textContent: string | null } | null) => (el?.textContent ?
 const SCREENS: Array<{ name: string; screen: ConfirmScreen; title: string; badge: "" | "ok" | "warn" | "muted"; icon: string }> = [
   { name: "the page the link opens", screen: { kind: "ask" }, title: "Confirm your email address", badge: "", icon: "#i-mail" },
   { name: "a guest who is registered", screen: { kind: "placed", status: "accepted" }, title: "You are registered", badge: "ok", icon: "#i-check" },
-  { name: "a guest whose registration awaits a decision", screen: { kind: "placed", status: "pending" }, title: "Registration received", badge: "ok", icon: "#i-check" },
+  { name: "a guest whose registration awaits a decision", screen: { kind: "placed", status: "pending" }, title: "Address confirmed", badge: "ok", icon: "#i-check" },
   { name: "a guest on the waiting list", screen: { kind: "placed", status: "waitlist" }, title: "You are on the waiting list", badge: "warn", icon: "#i-hourglass" },
   { name: "a second click", screen: { kind: "already" }, title: "Your address is already confirmed", badge: "ok", icon: "#i-check" },
   { name: "a link that ran out", screen: { kind: "expired" }, title: "This link has expired", badge: "muted", icon: "#i-clock" },
@@ -121,13 +121,17 @@ describe("what a page says about the registration", () => {
   const sentences = (screen: ConfirmScreen) => textOf(documentOf(renderConfirmPage(screen, model())).querySelector(".reg-center p"));
 
   it("tells the state of the registration that was just placed, in the words of the mockup", () => {
-    expect(sentences({ kind: "placed", status: "accepted" })).toBe("Thank you. Your address is confirmed. Your ticket is on its way to your inbox.");
+    expect(sentences({ kind: "placed", status: "accepted" })).toBe("Your address is confirmed. Your ticket is on its way to your inbox.");
     expect(sentences({ kind: "placed", status: "pending" })).toBe(
-      "Thank you. Your address is confirmed. The organisers will review your registration and email you as soon as there is a decision.",
+      "Your registration is now with the organisers. We will email you when it is accepted.",
     );
-    expect(sentences({ kind: "placed", status: "waitlist" })).toBe(
-      "All places are taken right now. If one becomes free, the organisers can offer it to you, and we will email you.",
-    );
+    expect(sentences({ kind: "placed", status: "waitlist" })).toBe("All places are taken right now. If one becomes free, we will email you.");
+  });
+
+  it("promises a mail only for good news: nothing says a mail comes for every decision, because a refusal sends none by default (D-B8)", () => {
+    for (const status of ["accepted", "pending", "waitlist"] as const) {
+      expect(sentences({ kind: "placed", status }).toLowerCase()).not.toMatch(/decision|every|declin|reject/);
+    }
   });
 
   it("says nothing about a decision for a registration that was placed before: a second click is told the address is confirmed, whatever became of it", () => {
@@ -187,5 +191,53 @@ describe("axe-core finds nothing to report", () => {
 
   it.each(SCREENS)("on $name", async ({ screen }) => {
     expect(await violations(renderConfirmPage(screen, model()))).toEqual([]);
+  });
+});
+
+describe("the four steps under the text of a registration that is placed", () => {
+  const stepsOf = (screen: ConfirmScreen) =>
+    [...documentOf(renderConfirmPage(screen, model())).querySelectorAll(".reg-steps li")].map((li: Dom) => [
+      li.className,
+      textOf(li).replace(/^Done: /, ""),
+    ]);
+
+  it("show what is done, where the registration is and what comes next, for each state", () => {
+    expect(stepsOf({ kind: "placed", status: "pending" })).toEqual([
+      ["is-done", "Form sent"],
+      ["is-done", "Address confirmed"],
+      ["is-now", "Organisers decide"],
+      ["", "Ticket by email"],
+    ]);
+    expect(stepsOf({ kind: "placed", status: "accepted" })).toEqual([
+      ["is-done", "Form sent"],
+      ["is-done", "Address confirmed"],
+      ["is-done", "Accepted"],
+      ["is-now", "Ticket by email"],
+    ]);
+    expect(stepsOf({ kind: "placed", status: "waitlist" })).toEqual([
+      ["is-done", "Form sent"],
+      ["is-done", "Address confirmed"],
+      ["is-now", "Waiting for a place"],
+      ["", "Ticket by email"],
+    ]);
+  });
+
+  it("are an ordered list a screen reader reads in order, with the current step marked and the finished ones said to be done", () => {
+    const doc = documentOf(renderConfirmPage({ kind: "placed", status: "pending" }, model()));
+    const list = doc.querySelector("ol.reg-steps");
+    expect(list?.getAttribute("aria-label")).toBe("Where your registration stands");
+    expect(doc.querySelectorAll('.reg-steps [aria-current="step"]')).toHaveLength(1);
+    expect(textOf(doc.querySelector('.reg-steps [aria-current="step"]'))).toBe("Organisers decide");
+    expect(doc.querySelectorAll(".reg-steps .reg-sr")).toHaveLength(2);
+    expect(doc.querySelectorAll(".reg-steps__dot[aria-hidden='true']")).toHaveLength(4);
+  });
+
+  it("are on the three placed screens only, and only those pages carry their rules", () => {
+    for (const screen of SCREENS) {
+      const html = renderConfirmPage(screen.screen, model());
+      const has = documentOf(html).querySelector(".reg-steps") !== null;
+      expect(has, screen.name).toBe(screen.screen.kind === "placed");
+      expect(html.includes(".reg-steps {"), screen.name).toBe(has);
+    }
   });
 });

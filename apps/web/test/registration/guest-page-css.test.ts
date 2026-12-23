@@ -127,7 +127,8 @@ describe("every class of the product the pages use has its rules in the styleshe
   });
 
   it("has a rule in the stylesheet for every other class the pages use, so a misspelt class name is caught", () => {
-    const everything = buildRegistrationPageStyles();
+    // The screens of a confirmed address have the rules of the steps besides: no other page carries them.
+    const everything = buildRegistrationPageStyles(undefined, null, false, true);
     const classes = new Set<string>();
     for (const html of pages) {
       for (const el of documentOf(html).querySelectorAll("[class]") as Iterable<Dom>) {
