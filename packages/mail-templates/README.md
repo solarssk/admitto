@@ -28,8 +28,8 @@ Outlook-safe mail template renderer for Admitto ticket emails.
 | `logo_url`, `header_image_url` | Optional URLs - empty omits `src`/`href` (no `src=""`) |
 | `apple_wallet_url`, `google_wallet_url` | Optional add-to-wallet links, filled per attendee when the event has wallet configured and that platform enabled (they open the Admitto redirect route that creates or reuses the pass); empty otherwise |
 | `download_page_url` | Reserved - always empty today |
-| `confirm_url` | Signed e-mail confirmation link of a guest registration (`buildConfirmUrl` in `@admitto/mail-delivery`). An optional URL placeholder, not required; only `registration-confirm` carries a value |
-| `contact_name`, `contact_email` | Who the guest writes to: the first event contact with an e-mail by `sort_order`, else the organization's support contact (`resolveEventContactVars`). Empty when neither exists. Refused at save time outside registration mails |
+| `confirm_url` | Signed email confirmation link of a guest registration (`buildConfirmUrl` in `@admitto/mail-delivery`). An optional URL placeholder, not required; only `registration-confirm` carries a value |
+| `contact_name`, `contact_email` | Who the guest writes to: the first event contact with an email by `sort_order`, else the organization's support contact (`resolveEventContactVars`). Empty when neither exists. Refused at save time outside registration mails |
 | `contact_line` | The whole sentence "Questions? Contact NAME at EMAIL.", or empty when there is no contact. Every built-in registration body uses it. Refused at save time outside registration mails |
 
 URL validation applies to **runtime values**, not to `href="{{ticket_url}}"` in the template source.
@@ -64,7 +64,7 @@ What the worker fills in when it sends a registration mail (`drainRegistrationMa
 
 ## Template format
 
-A body is MJML, compiled on save to table-based, inline-CSS HTML. There is no second format: a template saved as HTML before 0.8 was wrapped in `<mj-raw>` by the migration `20261208120000_mail_template_mjml_only`.
+A body is MJML, compiled on save to table-based, inline-CSS HTML. There is no second format. The migration `20261208120000_mail_template_mjml_only` wrapped the HTML of a template that was saved earlier in `<mj-raw>`.
 
 Built-in default is MJML, text-only header (no `{{logo_url}}` section).
 

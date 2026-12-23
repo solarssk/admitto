@@ -129,7 +129,7 @@ Operator tablets get one long session on the day of their event, with no inactiv
 
 ### Passwords and sign-in protection
 
-Admitto checks every new password against a blocklist, never locks an account, and limits password sign-in attempts per e-mail address.
+Admitto checks every new password against a blocklist, never locks an account, and limits password sign-in attempts per email address.
 
 #### Password blocklist
 
@@ -149,7 +149,7 @@ Local password authentication never locks or disables an account after repeated 
 
 The per-email limit slows guessing, and it also lets anyone who knows an address block that account for the rest of the minute.
 
-- Password sign-in accepts 10 attempts a minute for one e-mail address, from any client address.
+- Password sign-in accepts 10 attempts a minute for one email address, from any client address.
 - Every attempt is counted before the password is checked (see [Rate limiting](rate-limiting.md#rate-limiting)).
 - After 10 attempts, even the account owner is refused with "Too many requests" until the minute is over.
 - Anyone who knows an address can use up that allowance, and can repeat it.
