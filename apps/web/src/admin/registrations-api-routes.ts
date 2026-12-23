@@ -175,6 +175,8 @@ const LIST_SELECT = {
   created_at: true,
   companions: true,
   submitted_timezone: true,
+  // Only for the mail's fit (registrationMailMisfit): whether an accepted guest's place is still held.
+  attendee: { select: { status: true } },
 } as const satisfies Prisma.RegistrationSelect;
 
 const DETAIL_SELECT = {
@@ -200,6 +202,8 @@ const DETAIL_SELECT = {
   submitted_country: true,
   submitted_region: true,
   attendee_id: true,
+  // Only for the mail's fit (registrationMailMisfit), as in the list.
+  attendee: { select: { status: true } },
 } as const satisfies Prisma.RegistrationSelect;
 
 const LAST_MAIL_SELECT = {
@@ -239,7 +243,7 @@ function plainObjectOrNull(value: unknown): Record<string, unknown> | null {
 
 function mailBrief(
   mail: { template_name: string; status: string; retryable: boolean | null },
-  registration: { status: string; confirm_expires_at: Date | null },
+  registration: { status: string; confirm_expires_at: Date | null; attendee?: { status: string } | null },
   nowMs: number,
 ): RegistrationMailBriefDto {
   return {
@@ -286,7 +290,7 @@ function serializeConsents(value: unknown): Record<string, string> {
 
 function serializeMail(
   row: MailRow,
-  registration: { status: string; confirm_expires_at: Date | null },
+  registration: { status: string; confirm_expires_at: Date | null; attendee?: { status: string } | null },
   nowMs: number,
 ): RegistrationMailDto {
   return {

@@ -40,7 +40,7 @@ URL validation applies to **runtime values**, not to `href="{{ticket_url}}"` in 
 
 ## System templates (registration mails)
 
-`SYSTEM_TEMPLATE_NAMES` lists the mails a guest gets before an attendee exists: `registration-confirm`, `registration-received`, `registration-waitlist`, `registration-rejected`. Each has an English built-in default; an organizer's override is an ordinary `MailTemplate` row under the same name. `ticket` is not one of them: it stays the one template ticket delivery sends.
+`SYSTEM_TEMPLATE_NAMES` lists the mails a guest gets before an attendee exists: `registration-confirm`, `registration-received`, `registration-waitlist`, `registration-rejected`, `registration-known`. Each has an English built-in default; an organizer's override is an ordinary `MailTemplate` row under the same name. `ticket` is not one of them: it stays the one template ticket delivery sends.
 
 - Ask `isSystemTemplateName(name)`, not a literal. A system row is flagged `is_system` in the template list, is not counted toward the ten-template cap, is refused by bulk send (422) and does not block permanent event deletion. `isReservedTemplateName` also covers `ticket`, for a free template's name.
 - `systemTemplateLabel(name)` is the name of each mail in the template picker: the label of its built-in default and of a row saved for the first time. It is in this subpath because the admin SPA, which may not import the built-in sources, shows the same name before and after the mail has a row.

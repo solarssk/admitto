@@ -269,8 +269,42 @@ describe("one answer for every address (D-B14)", () => {
       expect((await h.post(slug, h.body(slug, { email, first_name: "Somebody", last_name: "Else" }))).status).toBe(200);
     }
 
-    expect(await countsOf(eventId)).toEqual(before.counts);
+    // The one row that is added is the notice to the owner of the address that waits for a decision.
+    expect(await countsOf(eventId)).toEqual({ ...before.counts, mails: before.counts.mails + 1 });
     expect(await prisma.registration.findMany({ where: { event_id: eventId }, orderBy: { email: "asc" } })).toEqual(before.rows);
+  });
+
+  it("mails the owner of an address that waits for a decision a notice, once, and nothing of the second submission is kept", async () => {
+    const { slug, eventId, h, emails } = await arrange();
+    const registration = await prisma.registration.findUniqueOrThrow({ where: { event_id_email: { event_id: eventId, email: emails.pending } } });
+
+    for (const names of [{ first_name: "Somebody", last_name: "Else" }, { first_name: "Third", last_name: "Try" }]) {
+      expect((await h.post(slug, h.body(slug, { email: emails.pending, ...names }))).status).toBe(200);
+    }
+
+    // One notice, queued by the first submission; the second came inside the cooldown and mailed nothing.
+    const mails = await prisma.registrationMail.findMany({ where: { registration_id: registration.id } });
+    expect(mails.map((mail) => mail.template_name)).toEqual(["registration-known"]);
+    expect(mails[0]).toMatchObject({ status: "queued", attempts: 0 });
+    // The mail row has no text and no address, and the registration holds the names of its owner, not those typed.
+    expect(JSON.stringify(mails)).not.toMatch(/Somebody|Else|Third|Try|@example\.com/);
+    expect(await prisma.registration.findUniqueOrThrow({ where: { id: registration.id } })).toEqual(registration);
+  });
+
+  it("queues no notice when the address has had its three mails of the day, and answers the same", async () => {
+    const { slug, eventId, h, store } = await arrange();
+    const email = nextEmail("spent-known");
+    await prisma.registration.create({
+      data: { event_id: eventId, email, first_name: "Known", last_name: "Guest", name: "Known Guest", status: "waitlist" },
+    });
+    for (let i = 0; i < 3; i += 1) await checkRegistrationMailRecipientRateLimit(store, email);
+    const fresh = await signature(await h.post(slug, h.body(slug, { email: nextEmail("fresh-again") })));
+
+    const known = await signature(await h.post(slug, h.body(slug, { email })));
+
+    expect(known).toEqual(fresh);
+    const registration = await prisma.registration.findUniqueOrThrow({ where: { event_id_email: { event_id: eventId, email } } });
+    expect(await prisma.registrationMail.count({ where: { registration_id: registration.id } })).toBe(0);
   });
 
   it("mails the link again to an address that waits for it, when its last mail is old, and changes nothing else: the same mail row, the same registration", async () => {

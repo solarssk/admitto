@@ -2826,7 +2826,7 @@ export function createApp(options: CreateAppOptions = {}) {
       handleTestSendEventTemplateById(c, db, rateLimitStore, mailDeliveryDeps, mailInjectedBaseUrl),
     ),
   );
-  // The four registration mails, by name: the same four actions as the ticket template's own routes above, for a mail
+  // The registration mails, by name: the same four actions as the ticket template's own routes above, for a mail
   // that has no row of its own yet (the editor opens the built-in default). Once a mail has a row, the by-id routes
   // above serve it. Same chains, limits and archive rules as their counterparts.
   app.get("/api/admin/events/:eventId/system-templates/:name", staffAdminGate, (c) =>

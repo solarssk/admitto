@@ -114,18 +114,37 @@ describe("placeRegistration: the budget of an address", () => {
     expect(await mailsOf(eventId)).toBe(2);
   });
 
-  it("does not ask for an address that has a place already: a registration of any state, or an attendee", async () => {
+  it("does not ask for an address that has a place already when no mail is due: a refused guest, an attendee only, or a mail just queued", async () => {
     const eventId = await make.event({ verify: true });
-    const known = await make.registration(eventId, { status: "pending" });
+    const refused = await make.registration(eventId, { status: "rejected" });
     const held = await make.attendee(eventId);
+    const recent = await make.registration(eventId, { status: "pending" });
+    await db.registrationMail.create({ data: { registration_id: recent.id, event_id: eventId, template_name: "registration-received" } });
     const before = await make.counts(eventId);
     const options = allow(false);
 
-    expect(await place(eventId, make.registrant({ email: known.email }), options)).toEqual(RECEIVED);
+    expect(await place(eventId, make.registrant({ email: refused.email }), options)).toEqual(RECEIVED);
     expect(await place(eventId, make.registrant({ email: held.email }), options)).toEqual(RECEIVED);
+    expect(await place(eventId, make.registrant({ email: recent.email }), options)).toEqual(RECEIVED);
 
     expect(options.mail.addressAllowed).not.toHaveBeenCalled();
     expect(await make.counts(eventId)).toEqual(before);
+  });
+
+  it("asks once for a known address whose notice is due, and queues the notice only when the address may be mailed", async () => {
+    const eventId = await make.event({ verify: true });
+    const withheld = await make.registration(eventId, { status: "waitlist" });
+    const allowed = await make.registration(eventId, { status: "pending" });
+    const refusing = allow(false);
+    const permitting = allow(true);
+
+    expect(await place(eventId, make.registrant({ email: withheld.email }), refusing)).toEqual(RECEIVED);
+    expect(await place(eventId, make.registrant({ email: allowed.email }), permitting)).toEqual(RECEIVED);
+
+    expect(refusing.mail.addressAllowed).toHaveBeenCalledTimes(1);
+    expect(permitting.mail.addressAllowed).toHaveBeenCalledTimes(1);
+    expect(await make.templatesOf(withheld.id)).toEqual([]);
+    expect(await make.templatesOf(allowed.id)).toEqual(["registration-known"]);
   });
 
   it("does not ask for a full event without a waiting list, nor for an event that is closed", async () => {
@@ -350,15 +369,19 @@ describe("placeRegistration: telling the caller that the mail was withheld", () 
     expect(onWithheld.mock.calls).toEqual([["address"]]);
   });
 
-  it("says nothing for an address that has a place already, or for a registration that is not stored", async () => {
-    const eventId = await make.event({ verify: true, capacity: 1, waitlist: false });
-    const known = await make.registration(eventId, { status: "pending" });
+  it("names the budget that withheld the notice to a known address, and says nothing for a registration that is not stored", async () => {
+    const open = await make.event({ verify: true, capacity: null });
+    const known = await make.registration(open, { status: "pending" });
     const onWithheld = vi.fn();
     const mail = { addressAllowed: async () => false, event: { base: 0, windowMs: DAY_MS }, onWithheld };
 
-    await place(eventId, make.registrant({ email: known.email }), { mail });
-    await make.attendees(eventId, 1);
-    await place(eventId, make.registrant(), { mail });
+    await place(open, make.registrant({ email: known.email }), { mail });
+    expect(onWithheld.mock.calls).toEqual([["event"]]);
+
+    onWithheld.mockClear();
+    const full = await make.event({ verify: true, capacity: 1, waitlist: false });
+    await make.attendees(full, 1);
+    await place(full, make.registrant(), { mail });
 
     expect(onWithheld).not.toHaveBeenCalled();
   });

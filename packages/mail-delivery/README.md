@@ -64,7 +64,7 @@ A guest who registers through the event form is not an attendee yet, so no `Emai
 
 The row holds no address and no text, only the template name, the status and a fixed error category. The address and the names are read from the `Registration` row when the mail is sent, so deleting a registration leaves nothing behind.
 
-### The five mails
+### The six mails
 
 | Template | Sent while the registration is | Notes |
 |---|---|---|
@@ -72,6 +72,7 @@ The row holds no address and no text, only the template name, the status and a f
 | `registration-received` | `pending` | |
 | `registration-waitlist` | `waitlist` | |
 | `registration-rejected` | `rejected` | Queued only when staff asked to inform the guest |
+| `registration-known` | `pending`, `waitlist`, or `accepted` with an attendee whose place is held | Queued when the form is sent again for the address. One text for every state, with no link, ticket or name |
 | `ticket` | `accepted` | No mail of its own: see [The ticket row](#the-ticket-row) |
 
 A row whose registration is in another state when its turn comes is not sent. It becomes `cancelled` with the code `registration_changed` (`confirmation_expired` for a link that ran out).

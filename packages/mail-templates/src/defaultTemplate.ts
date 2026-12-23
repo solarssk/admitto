@@ -163,6 +163,23 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
       }),
     },
   ],
+  [
+    // For a guest who sends the form again with an address that is registered already. A stranger can send it, so the text names
+    // no state and carries no ticket, no link and no name: the same words fit a request that waits, a place on the waiting list
+    // and an accepted guest.
+    "registration-known" satisfies SystemTemplateName,
+    {
+      label: systemTemplateLabel("registration-known"),
+      subject: "You are registered for {{event_name}}",
+      body: registrationMjml({
+        paragraphs: [
+          "Someone sent the registration form for {{event_name}} with this address. This address is registered already, so there is nothing more to do.",
+          "This email is only a notice. Your ticket, if you have one, is sent in a separate email.",
+          "If you did not send the form, you can ignore this email. Nothing was changed.",
+        ],
+      }),
+    },
+  ],
 ]);
 
 /** Thrown for a template name with no built-in default. */

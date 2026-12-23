@@ -237,6 +237,60 @@ describe("a registration mail", () => {
   });
 });
 
+describe("the notice to the owner of an address that is registered already", () => {
+  async function acceptedGuest(attendeeStatus = "registered") {
+    const attendee = await prisma.attendee.create({
+      data: { event_id: EVENT_ID, email: uniqueEmail("attendee"), name: "Ada Attendee", public_ref: generateToken(), status: attendeeStatus },
+    });
+    const registration = await createRegistration(prisma, EVENT_ID, "accepted", { attendeeId: attendee.id, email: attendee.email });
+    return { registration, mail: await queueMail(prisma, registration, "registration-known") };
+  }
+
+  it("has one wording for every state, names no state, and holds no link, ticket or name", async () => {
+    const pending = await queuedMailFor(prisma, EVENT_ID, "registration-known", { firstName: "Quentin", lastName: "Quartz" });
+    const waiting = await createRegistration(prisma, EVENT_ID, "waitlist", { firstName: "Wanda", lastName: "Wren" });
+    const onList = await queueMail(prisma, waiting, "registration-known");
+    const accepted = await acceptedGuest();
+    const { messages, deps } = collectMail();
+
+    expect(await drain(deps)).toMatchObject({ claimed: 3, sent: 3 });
+
+    expect(messages.map((message) => message.subject)).toEqual(Array(3).fill("You are registered for Registration Event"));
+    expect(new Set(messages.map((message) => message.html)).size).toBe(1);
+    const html = messages[0]!.html;
+    expect(html).toContain("registered already");
+    expect(html).not.toMatch(/\/confirm\/|\/t\/|href="https?:\/\/tickets/);
+    for (const word of ["Quentin", "Quartz", "Wanda", "Wren", "Ada", "waiting list", "declined"]) expect(html).not.toContain(word);
+    expect(new Set(messages.map((message) => message.to))).toEqual(
+      new Set([pending.registration.email, waiting.email, accepted.registration.email]),
+    );
+    expect(await mailRow(onList.id)).toMatchObject({ status: "accepted", attempts: 1 });
+  });
+
+  it("is not sent when its registration was refused before the tick, and the row says why", async () => {
+    const { registration, mail } = await queuedMailFor(prisma, EVENT_ID, "registration-known");
+    await prisma.registration.update({ where: { id: registration.id }, data: { status: "rejected", decided_by: "staff-1" } });
+    const { messages, deps } = collectMail();
+
+    expect(await drain(deps)).toMatchObject({ claimed: 1, sent: 0, cancelled: 1 });
+
+    expect(messages).toHaveLength(0);
+    expect(await mailRow(mail.id)).toMatchObject({ status: "cancelled", retryable: false, error_code: "registration_changed" });
+  });
+
+  it("is sent to an accepted guest whose place is held, and is not when the place was taken back before the tick", async () => {
+    const held = await acceptedGuest();
+    const takenBack = await acceptedGuest("cancelled");
+    const { messages, deps } = collectMail();
+
+    expect(await drain(deps)).toMatchObject({ claimed: 2, sent: 1, cancelled: 1 });
+
+    expect(messages.map((message) => message.to)).toEqual([held.registration.email]);
+    expect(await mailRow(held.mail.id)).toMatchObject({ status: "accepted" });
+    expect(await mailRow(takenBack.mail.id)).toMatchObject({ status: "cancelled", error_code: "registration_changed" });
+  });
+});
+
 describe("the guest's own words in a registration mail", () => {
   const WITH_NAMES = {
     subject: "Hello {{first_name}} {{last_name}} about {{event_name}}",

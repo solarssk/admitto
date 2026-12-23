@@ -17,12 +17,14 @@ describe("registrationMailFor (D-D2)", () => {
     [{ to: "rejected", notify: true }, "registration-rejected"],
     // A rejection is mailed only when the organiser asked to inform the guest (D-B8).
     [{ to: "rejected", notify: false }, null],
+    // The form sent again for an address that is registered already (D-B14): the owner is told so.
+    [{ to: "known" }, "registration-known"],
   ];
   it.each(cases)("%j queues %s", (moment, template) => {
     expect(registrationMailFor(moment)).toBe(template);
   });
 
-  it("reaches each of the five templates of D-D1 and no other (the database holds the same list)", () => {
+  it("reaches each of the six templates of D-D1 and no other (the database holds the same list)", () => {
     const queued = new Set(cases.flatMap(([moment]) => registrationMailFor(moment) ?? []));
     expect([...queued].sort()).toEqual([...REGISTRATION_MAIL_TEMPLATE_NAME].sort());
   });
@@ -49,9 +51,36 @@ describe("registrationMailMisfit (D-D2)", () => {
     }
   });
 
-  it("covers the five templates the database holds, and no other", () => {
-    const covered = reached.flatMap(([moment]) => registrationMailFor(moment) ?? []);
+  it("covers the six templates the database holds, and no other", () => {
+    const covered = [...reached.flatMap(([moment]) => registrationMailFor(moment) ?? []), "registration-known"];
     expect(covered.sort()).toEqual([...REGISTRATION_MAIL_TEMPLATE_NAME].sort());
+  });
+
+  describe("the notice to a known address", () => {
+    const fits = (status: string, attendee?: { status: string } | null) =>
+      registrationMailMisfit("registration-known", { status, confirm_expires_at: null, ...(attendee === undefined ? {} : { attendee }) }, NOW);
+
+    it("fits a request that waits, a place on the waiting list, and an accepted guest whose place is held", () => {
+      expect(fits("pending")).toBeNull();
+      expect(fits("waitlist")).toBeNull();
+      for (const status of ["registered", "confirmed"]) expect(fits("accepted", { status }), status).toBeNull();
+    });
+
+    it("tells a guest who was refused, or who never confirmed the address, nothing", () => {
+      expect(fits("rejected")).toBe("registration_changed");
+      expect(fits("awaiting_email")).toBe("registration_changed");
+    });
+
+    it("tells an accepted guest whose place is taken back, or who has no attendee to hold one, nothing", () => {
+      for (const status of ["revoked", "cancelled"]) expect(fits("accepted", { status }), status).toBe("registration_changed");
+      expect(fits("accepted", null)).toBe("registration_changed");
+      expect(fits("accepted")).toBe("registration_changed");
+    });
+
+    it("asks nothing of the attendee for a request that has not been accepted", () => {
+      expect(fits("pending", { status: "revoked" })).toBeNull();
+      expect(fits("waitlist", null)).toBeNull();
+    });
   });
 
   it("lets a confirmation go only until its link expires, the moment of the expiry included", () => {

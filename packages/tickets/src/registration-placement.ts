@@ -1,5 +1,11 @@
 import type { Prisma, PrismaClient } from "@admitto/db";
-import { REGISTRATION_MODE, type RegistrationAccessMethod, type RegistrationMode, type RegistrationStatus } from "@admitto/db/status";
+import {
+  EMAIL_DELIVERY_SUCCESS_STATUSES,
+  REGISTRATION_MODE,
+  type RegistrationAccessMethod,
+  type RegistrationMode,
+  type RegistrationStatus,
+} from "@admitto/db/status";
 import { eventEndsAtUtc } from "@admitto/shared";
 import { allowedCompanions, readRegistrationCompanions, type RegistrationCompanion } from "./attendee-companion.js";
 import {
@@ -24,10 +30,11 @@ import { countWaitlisted, decidePlacement, readFreeSeats, seatsNeeded, type Plac
 export const REGISTRATION_CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
- * The least time between two mails that carry one confirmation link: a guest who sends the form again for an address
- * that still waits for it gets the link again only when the last mail was queued longer ago than this (D-C5). The row
- * of the mail holds the time (`queued_at`), so no column counts the re-sends. How many mails one address may get in a day
- * is the address's budget (`SubmissionMailLimits.addressAllowed`).
+ * The least time between two mails that a form sent again may cause for one registration: a guest who sends the form again for
+ * an address that still waits for its link gets the link again, and one whose address is registered gets the notice (D-C5,
+ * D-B14), only when the newest mail of the registration was queued longer ago than this. The row of the mail holds the time
+ * (`queued_at`), so no column counts the re-sends. How many mails one address may get in a day is the address's budget
+ * (`SubmissionMailLimits.addressAllowed`).
  */
 export const CONFIRMATION_RESEND_COOLDOWN_MS = 10 * 60 * 1000;
 
@@ -128,11 +135,12 @@ export function eventMailCap(base: number, capacity: number | null): number {
 export type SubmissionMailLimits = {
   /**
    * The check of the address's mail budget, a limiter that lives outside the database. It is asked inside the
-   * transaction, once, and only for a registration that is about to be stored and that the event's budget allows:
-   * never for an address that has a place already, for a full event, for a request that finds a lock held, or for one
-   * whose registration is not stored in the end. So a guest who is told to try again, or sends the same form twice,
-   * does not use up the budget of their own address. False withholds the mail. It holds the locks of the event while
-   * it runs: it must be quick, and it must not throw. Default: always true.
+   * transaction, once, and only for a mail that is about to be queued and that the event's budget allows: for a new
+   * registration, or for a known address whose confirmation link or notice is due (after the cooldown), never for a
+   * full event, for a request that finds a lock held, or for one whose registration is not stored in the end. So a guest
+   * who is told to try again, or sends the same form twice in a row, does not use up the budget of their own address.
+   * False withholds the mail. It holds the locks of the event while it runs: it must be quick, and it must not throw.
+   * Default: always true.
    */
   addressAllowed?: () => Promise<boolean>;
   /**
@@ -345,15 +353,28 @@ async function insertAwaitingEmail(context: SubmissionContext): Promise<void> {
   await queueMailFor(context, row.id, { to: "awaiting_email" });
 }
 
-/** The columns of a registration that a submission for its address reads. */
-type KnownRegistration = { id: string; status: string; confirm_expires_at: Date | null };
+/** The columns of a registration that a submission for its address reads, and the status of the attendee it was accepted into. */
+type KnownRegistration = {
+  id: string;
+  status: string;
+  confirm_expires_at: Date | null;
+  attendee: { status: string } | null;
+};
 
-type AddressState = { taken: false } | { taken: true; registration: KnownRegistration | null };
+const KNOWN_REGISTRATION_SELECT = {
+  id: true,
+  status: true,
+  confirm_expires_at: true,
+  attendee: { select: { status: true } },
+} satisfies Prisma.RegistrationSelect;
+
+type AddressState = { taken: false } | { taken: true; registration: KnownRegistration | null; heldByAttendee: boolean };
 
 /**
  * What a submission finds for its address: nothing (a new registration is stored), or a place already. A place is held by
- * an attendee of the event (any status) or by a registration, and `registration` is that registration when no attendee
- * holds the address (the one that could be mailed its link again, see sendConfirmationAgain).
+ * an attendee of the event (any status) or by a registration, and `registration` is the registration of the address, if it
+ * has one, whether or not an attendee holds the address too (an accepted guest has both): it is what the owner of the
+ * address may be mailed about (see mailKnownAddress).
  * A registration that waits for its address and has expired is deleted on the way (with its queued mail), so that
  * the guest starts again with a new link instead of being turned away by a row that is about to be cleaned up.
  * Both are read for every address, so the work does not tell a known address from a new one.
@@ -372,19 +393,19 @@ async function lookUpAddress(context: SubmissionContext): Promise<AddressState> 
   const heldByAttendee = (await findAttendeeAddresses(tx, eventId, [registrant.email])).size > 0;
   const existing = await tx.registration.findUnique({
     where: { event_id_email: { event_id: eventId, email: registrant.email } },
-    select: { id: true, status: true, confirm_expires_at: true },
+    select: KNOWN_REGISTRATION_SELECT,
   });
   const expired =
     existing?.status === "awaiting_email" && existing.confirm_expires_at !== null && existing.confirm_expires_at <= now;
   if (existing && expired && !heldByAttendee) await tx.registration.delete({ where: { id: existing.id } });
-  if (heldByAttendee) return { taken: true, registration: null };
+  if (heldByAttendee) return { taken: true, registration: existing, heldByAttendee };
   if (existing === null || expired) {
     // The same person under another address (the provider now holds a new one): the place they have is theirs, and a
     // second one is not made. Only the company sign-in has a person to look for.
     const sameSubject = await findRegistrationOfSubject(context);
-    return sameSubject ? { taken: true, registration: sameSubject } : { taken: false };
+    return sameSubject ? { taken: true, registration: sameSubject, heldByAttendee } : { taken: false };
   }
-  return { taken: true, registration: existing };
+  return { taken: true, registration: existing, heldByAttendee };
 }
 
 /** The registration the signed-in person already has in the event, whatever its state and address. */
@@ -392,25 +413,62 @@ function findRegistrationOfSubject({ tx, eventId, sso }: SubmissionContext): Pro
   if (sso === null) return Promise.resolve(null);
   return tx.registration.findFirst({
     where: { event_id: eventId, sso_provider_id: sso.providerId, sso_subject: sso.subject },
-    select: { id: true, status: true, confirm_expires_at: true },
+    select: KNOWN_REGISTRATION_SELECT,
   });
 }
 
+/** A mail that needs nothing more from anyone: it went out, or it was cancelled because its registration changed. */
+const SETTLED_MAIL_STATUSES: readonly string[] = [...EMAIL_DELIVERY_SUCCESS_STATUSES, "cancelled"];
+
 /**
- * The guest sent the form again for an address that has a registration (D-C5). When it still waits for its address, the
- * mail with the link is queued once more, and the link is the same one, because it is made of the registration's id (the
- * row of the mail is put back in the queue, not added: `requeueMailForMoment`, which asks `registrationMailMisfit` whether
- * the mail still fits, so a registration in any other state, or one whose link ran out, is mailed nothing). Nothing of
- * the registration changes. The mail is withheld, and the guest is told the same either way, when the last one was queued
- * less than `CONFIRMATION_RESEND_COOLDOWN_MS` ago (a guest who sends twice in a row, or someone who sends again and again,
- * mails no one twice at once), or when the event's or the address's budget is spent (the same budgets as a new
- * registration's mail, the address's asked last and spent only by a mail that is queued). The link expires when it did:
- * a re-send does not make it last longer.
+ * Whether a mail of the registration other than the notice still waits to go out, or went wrong (failed, bounced, refused). The
+ * list of requests shows, and the staff's retry sends again, the newest mail of a registration, so a notice that a stranger
+ * caused must not go on top of such a mail: it would hide a failure that staff can still put right.
  */
-async function sendConfirmationAgain(context: SubmissionContext, registration: KnownRegistration): Promise<void> {
+async function hasUnsettledMail(tx: Prisma.TransactionClient, registrationId: string): Promise<boolean> {
+  const open = await tx.registrationMail.findFirst({
+    where: { registration_id: registrationId, template_name: { not: "registration-known" }, status: { notIn: [...SETTLED_MAIL_STATUSES] } },
+    select: { id: true },
+  });
+  return open !== null;
+}
+
+/**
+ * Someone sent the form again for an address that has a registration (D-C5, D-B14). The answer is the same for every address; the
+ * owner of the address may be mailed, and only the owner, because the mail goes to the address on the registration and carries
+ * nothing that this submission typed:
+ * - the registration still waits for its address: the mail with the link is queued once more, and the link is the same one,
+ *   because it is made of the registration's id. The link expires when it did: a re-send does not make it last longer. An
+ *   address that an attendee holds needs no link, and is mailed none;
+ * - the registration waits for a decision, is on the waiting list, or is accepted and its place is held: the short notice that
+ *   the address is registered already (`registration-known`). It names no state and holds no ticket, no link and no name.
+ * - any other registration (rejected, or an accepted one whose place is taken back) is mailed nothing, as D-B8 says of a refusal.
+ * The row of the mail is put back in the queue, not added (`requeueMailForMoment`, which asks `registrationMailMisfit` whether
+ * the mail still fits). Nothing of the registration changes, and nothing of the submission is stored. The mail is withheld, and
+ * the guest is told the same either way, when any mail of the registration was queued less than `CONFIRMATION_RESEND_COOLDOWN_MS`
+ * ago (a guest who sends twice in a row, or someone who sends again and again, mails no one twice at once, and a guest who has just
+ * been mailed the ticket is not mailed a notice a second later), or when another mail of the registration has not settled (the
+ * notice never goes on top of a failure that staff can still send again), or when the event's or the address's budget is spent
+ * (the same budgets as a new registration's mail: the address's, three mails a day across the instance, is asked last and spent
+ * only by a mail that is queued).
+ */
+async function mailKnownAddress(
+  context: SubmissionContext,
+  registration: KnownRegistration,
+  heldByAttendee: boolean,
+): Promise<void> {
   const { tx, eventId, now } = context;
-  await requeueMailForMoment(tx, { eventId, registration, moment: { to: "awaiting_email" } }, now, async (last) => {
-    if (last && now.getTime() - last.queued_at.getTime() < CONFIRMATION_RESEND_COOLDOWN_MS) return false;
+  const waitsForAddress = registration.status === "awaiting_email";
+  if (waitsForAddress && heldByAttendee) return;
+  const moment: RegistrationMailMoment = waitsForAddress ? { to: "awaiting_email" } : { to: "known" };
+  await requeueMailForMoment(tx, { eventId, registration, moment }, now, async () => {
+    const newest = await tx.registrationMail.findFirst({
+      where: { registration_id: registration.id },
+      orderBy: { queued_at: "desc" },
+      select: { queued_at: true },
+    });
+    if (newest && now.getTime() - newest.queued_at.getTime() < CONFIRMATION_RESEND_COOLDOWN_MS) return false;
+    if (moment.to === "known" && (await hasUnsettledMail(tx, registration.id))) return false;
     return mailBudgetAllows(context, true);
   });
 }
@@ -485,8 +543,9 @@ async function submitInTransaction(
   };
   const address = await lookUpAddress(context);
   if (address.taken) {
-    // Single sign-on has no link to send: the provider vouches for the address.
-    if (address.registration && input.method !== "sso") await sendConfirmationAgain(context, address.registration);
+    // Single sign-on has no link to send and nobody to warn: the provider vouches for the address, and the person who is signed in is
+    // the one who sent the form.
+    if (address.registration && input.method !== "sso") await mailKnownAddress(context, address.registration, address.heldByAttendee);
     return input.method === "sso" ? { outcome: "already_registered" } : { outcome: "received" };
   }
   if (needsAddressConfirmation(event.settings, input.method)) await insertAwaitingEmail(context);
@@ -527,8 +586,8 @@ function checkedRegistrant(registrant: RegistrantSubmission): RegistrantSubmissi
  *
  * The answer does not tell a new address from a known one (PlaceRegistrationResult). The mail of a new registration can
  * be withheld by limits the caller passes (`options.mail`, SubmissionMailLimits): the registration is stored all the
- * same. An address whose registration still waits for it gets the same confirmation link again (sendConfirmationAgain),
- * under the same limits and a cooldown, and the answer is the same. Not done here, for the callers: the checks of the
+ * same. An address whose registration still waits for it gets the same confirmation link again, and one that is registered
+ * gets a short notice (mailKnownAddress), under the same limits and a cooldown, and the answer is the same. Not done here, for the callers: the checks of the
  * terms and the consents, the request limits, and the challenge.
  *
  * @throws RegistrantInputError when the address is refused by the input boundary.

@@ -198,13 +198,14 @@ export const REGISTRATION_ACCESS_METHOD = ['link', 'password', 'sso'] as const s
 
 /**
  * RegistrationMail.template_name values (D-D1). 'ticket' only triggers the normal ticket send;
- * the other four are the system templates (SYSTEM_TEMPLATE_NAMES in @admitto/mail-templates).
+ * the other five are the system templates (SYSTEM_TEMPLATE_NAMES in @admitto/mail-templates).
  */
 export type RegistrationMailTemplateName =
   | 'registration-confirm'
   | 'registration-received'
   | 'registration-waitlist'
   | 'registration-rejected'
+  | 'registration-known'
   | 'ticket';
 
 export const REGISTRATION_MAIL_TEMPLATE_NAME = [
@@ -212,6 +213,7 @@ export const REGISTRATION_MAIL_TEMPLATE_NAME = [
   'registration-received',
   'registration-waitlist',
   'registration-rejected',
+  'registration-known',
   'ticket',
 ] as const satisfies RegistrationMailTemplateName[];
 

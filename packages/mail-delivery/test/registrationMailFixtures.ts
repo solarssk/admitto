@@ -82,6 +82,7 @@ export async function queuedMailFor(prisma: PrismaClient, eventId: string, templ
     ["registration-received", "pending"],
     ["registration-waitlist", "waitlist"],
     ["registration-rejected", "rejected"],
+    ["registration-known", "pending"],
   ]).get(template);
   if (!status) throw new Error(`no registration status for ${template}`);
   const registration = await createRegistration(prisma, eventId, status, options);
