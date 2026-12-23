@@ -12,6 +12,7 @@ import {
   drainPendingDeliveries,
   queueRevokedPassNotices,
   renderRevokedPassNotice,
+  retryDelivery,
 } from "../src/index.js";
 import { loadEventMailFacts } from "../src/registration-mail-render.js";
 import { mjmlBody } from "./mjmlBody.js";
@@ -79,6 +80,17 @@ async function createAttendee(overrides: { status?: string; email?: string; even
       public_ref: generateToken(),
     },
   });
+}
+
+/** True when the promise is still unsettled after a short wait. */
+async function staysPending(promise: Promise<unknown>, ms = 300): Promise<boolean> {
+  let settled = false;
+  promise.then(
+    () => (settled = true),
+    () => (settled = true),
+  );
+  await new Promise((resolve) => setTimeout(resolve, ms));
+  return !settled;
 }
 
 const queue = (attendeeIds: string[], eventId = EVENT_ID) =>
@@ -202,6 +214,32 @@ describe("queueRevokedPassNotices", () => {
 
     expect(result).toEqual({ queued: [], skipped: [{ attendeeId: attendee.id, reason: "not_revoked" }] });
     expect(await prisma.emailDelivery.count({ where: { attendee_id: attendee.id } })).toBe(0);
+  });
+
+  it("holds back a restore that comes in while the notice is being created: the notice is queued first, the restore after", async () => {
+    const attendee = await createAttendee();
+    let restore: Promise<unknown> | undefined;
+    let restoreWaited: boolean | undefined;
+    const racing = prisma.$extends({
+      query: {
+        emailDelivery: {
+          async create({ args, query }) {
+            // Inside the transaction, after the status was read under the attendee's lock: a restore has to wait for it.
+            restore = Promise.resolve(prisma.attendee.update({ where: { id: attendee.id }, data: { status: "registered" } }));
+            restoreWaited = await staysPending(restore);
+            return query(args);
+          },
+        },
+      },
+    }) as PrismaClient;
+
+    const result = await queueRevokedPassNotices(EVENT_ID, { attendeeIds: [attendee.id] }, racing, ENV);
+    await restore;
+
+    expect(restoreWaited).toBe(true);
+    expect(result).toEqual({ queued: [attendee.id], skipped: [] });
+    expect(await prisma.emailDelivery.count({ where: { attendee_id: attendee.id } })).toBe(1);
+    expect((await prisma.attendee.findUniqueOrThrow({ where: { id: attendee.id } })).status).toBe("registered");
   });
 
   it("treats an attendee who is removed after their pass was read as gone, as an erased one", async () => {
@@ -421,5 +459,59 @@ describe("the ticket drain", () => {
     const delivery = await prisma.emailDelivery.findFirstOrThrow({ where: { attendee_id: attendee.id } });
     expect(delivery.status).toBe("cancelled");
     expect(delivery.recipient_email).toBeNull();
+  });
+});
+
+describe("the manual retry", () => {
+  const OPTIONS = { baseUrl: "https://tickets.example.com" };
+
+  it("sends a failed notice to a guest who was never issued a ticket, as the worker does", async () => {
+    const attendee = await createAttendee({ email: "Retry.Never.Ticketed@Example.com" });
+    await queue([attendee.id]);
+    const queued = await prisma.emailDelivery.findFirstOrThrow({ where: { attendee_id: attendee.id } });
+    // As after a transient failure of the transport.
+    await prisma.emailDelivery.update({
+      where: { id: queued.id },
+      data: { status: "failed", retryable: true, attempts: 1, error: "timeout", failed_at: new Date() },
+    });
+    const exported: Array<{ message: { to: string; subject: string } }> = [];
+
+    const result = await retryDelivery(
+      queued.id,
+      prisma,
+      ENV,
+      { exportSink: (payload) => exported.push(payload as (typeof exported)[number]) },
+      OPTIONS,
+    );
+
+    expect(result).toEqual({ ok: true });
+    expect(exported).toHaveLength(1);
+    expect(exported[0]!.message.to).toBe("retry.never.ticketed@example.com");
+    expect(exported[0]!.message.subject).toBe("Your ticket for Notice Event was cancelled");
+  });
+
+  it("still refuses a stored ticket mail for a guest who has no ticket: only a message with no link goes without one", async () => {
+    const attendee = await createAttendee({ status: "registered" });
+    const delivery = await prisma.emailDelivery.create({
+      data: {
+        organization_id: ORG_ID,
+        event_id: EVENT_ID,
+        attendee_id: attendee.id,
+        purpose: "resend",
+        provider: "export_only",
+        status: "failed",
+        retryable: true,
+        attempts: 1,
+        recipient_email: attendee.email,
+        rendered_subject: "Your ticket",
+        rendered_html: '<p><a href="{{ticket_url}}">Open</a></p>',
+      },
+    });
+    const exported: unknown[] = [];
+
+    const result = await retryDelivery(delivery.id, prisma, ENV, { exportSink: (payload) => exported.push(payload) }, OPTIONS);
+
+    expect(result).toEqual({ ok: false, reason: "links_unavailable" });
+    expect(exported).toEqual([]);
   });
 });

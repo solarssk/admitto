@@ -211,7 +211,7 @@ function notifyBulkRevokeItemsResult(
 function guestNoticeSentence({ notified, notice_failed: failed }: { notified?: number; notice_failed?: number }): string {
   // The server sends both counts or neither.
   if (notified === undefined || failed === undefined) return "";
-  const told = notified > 0 ? ` ${notified} ${pluralize(notified, "guest")} will get an email.` : "";
+  const told = notified > 0 ? ` ${notified} ${pluralize(notified, "email")} queued.` : "";
   const missed = failed > 0 ? ` ${failed} ${pluralize(failed, "email")} could not be queued.` : "";
   return told + missed;
 }

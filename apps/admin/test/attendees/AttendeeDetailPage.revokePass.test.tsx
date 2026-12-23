@@ -211,7 +211,7 @@ describe("AttendeeDetailPage — Revoke pass / Restore pass (consolidated confir
         expected_updated_at: "2026-01-01T00:00:00.000Z",
         notify_guest: true,
       });
-      expect(await screen.findByText("Pass revoked. The guest will get an email.")).toBeTruthy();
+      expect(await screen.findByText("Pass revoked. The email to the guest is queued.")).toBeTruthy();
     });
 
     it("says that the pass is revoked but the email could not be queued, instead of saying nothing", async () => {
@@ -225,7 +225,7 @@ describe("AttendeeDetailPage — Revoke pass / Restore pass (consolidated confir
       fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
 
       expect(await screen.findByText("Pass revoked. The email to the guest could not be queued.")).toBeTruthy();
-      expect(screen.queryByText("Pass revoked. The guest will get an email.")).toBeNull();
+      expect(screen.queryByText("Pass revoked. The email to the guest is queued.")).toBeNull();
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
 

@@ -33,8 +33,27 @@ export async function lockAttendeeRow(
     ${eventId === undefined ? Prisma.empty : Prisma.sql`AND "event_id" = ${eventId}`}
     FOR KEY SHARE
   `;
-  const row = rows[0];
+  return lockedAttendee(rows[0]);
+}
+
+function lockedAttendee(row: { id: string; status: string; erased_at: Date | null } | undefined): LockedAttendee | null {
   return row ? { id: row.id, status: row.status, erased: row.erased_at !== null } : null;
+}
+
+/**
+ * `lockAttendeeRow`, but `FOR SHARE`: it also holds back an ordinary update of the attendee, a change
+ * of status included, until the transaction ends. It is for a write that is meant only while the
+ * attendee has the status it just read (the notice that a pass was revoked): the status cannot change
+ * between the read and the commit. Use it only there, since every update of the attendee waits for it.
+ * Like `lockAttendeeRow`, it waits for an erasure that holds the row and then reports the row as erased.
+ */
+export async function lockAttendeeRowAgainstUpdates(db: DbClient, attendeeId: string): Promise<LockedAttendee | null> {
+  const rows = await db.$queryRaw<{ id: string; status: string; erased_at: Date | null }[]>`
+    SELECT "id", "status", "erased_at" FROM "Attendee"
+    WHERE "id" = ${attendeeId}
+    FOR SHARE
+  `;
+  return lockedAttendee(rows[0]);
 }
 
 /**

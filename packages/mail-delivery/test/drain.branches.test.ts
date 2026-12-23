@@ -7,7 +7,7 @@ import { createTestPrismaClient } from "@admitto/db/testing";
 import { MailConfigError, resolveMailConfig } from "@admitto/mailer-config";
 import { generateToken } from "@admitto/tickets";
 import { createMailer, sendBatch } from "@admitto/mailer";
-import { resolveAttendeeMailLinks } from "../src/links.js";
+import { resolveLinksForStoredMessage } from "../src/links.js";
 import { cancelBulkSendBatch, claimInitialDelivery, drainPendingDeliveries, sendTicketEmails } from "../src/index.js";
 import { resetDb } from "./resetDb.js";
 import { seedOrgAndEvent } from "./seedOrgAndEvent.js";
@@ -33,7 +33,7 @@ vi.mock("../src/links.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/links.js")>();
   return {
     ...actual,
-    resolveAttendeeMailLinks: vi.fn(actual.resolveAttendeeMailLinks),
+    resolveLinksForStoredMessage: vi.fn(actual.resolveLinksForStoredMessage),
   };
 });
 
@@ -93,11 +93,11 @@ beforeEach(() => {
       return actual.resolveMailConfig(...args);
     },
   );
-  vi.mocked(resolveAttendeeMailLinks).mockReset();
-  vi.mocked(resolveAttendeeMailLinks).mockImplementation(
+  vi.mocked(resolveLinksForStoredMessage).mockReset();
+  vi.mocked(resolveLinksForStoredMessage).mockImplementation(
     async (...args) => {
       const actual = await vi.importActual<typeof import("../src/links.js")>("../src/links.js");
-      return actual.resolveAttendeeMailLinks(...args);
+      return actual.resolveLinksForStoredMessage(...args);
     },
   );
 });
@@ -114,9 +114,9 @@ async function enqueueOne() {
 }
 
 describe("drainPendingDeliveries branch coverage", () => {
-  it("marks failed when resolveAttendeeMailLinks throws", async () => {
+  it("marks failed when resolveLinksForStoredMessage throws", async () => {
     await enqueueOne();
-    vi.mocked(resolveAttendeeMailLinks).mockRejectedValueOnce(new Error("gone"));
+    vi.mocked(resolveLinksForStoredMessage).mockRejectedValueOnce(new Error("gone"));
 
     const drain = await drainPendingDeliveries(prisma, TEST_ENV, NOOP_DEPS, DRAIN_OPTIONS);
     expect(drain).toEqual({ claimed: 1, sent: 0, failed: 1, skipped: 0, eventIds: [EVENT_ID] });
@@ -262,17 +262,17 @@ describe("drainPendingDeliveries branch coverage", () => {
     // Reproduces the exact race the cancel feature depends on: claimDrainCandidates() reads
     // this row via a plain SELECT while it's still "queued", so it stays in this tick's
     // in-memory candidate list even if a concurrent cancelBulkSendBatch() call flips its DB row
-    // to "cancelled" afterward - resolveAttendeeMailLinks is the one async gap between that
+    // to "cancelled" afterward - resolveLinksForStoredMessage is the one async gap between that
     // claim-time read and drain.ts's own fresh status re-check right before the mailer call.
     await enqueueOne();
     const row = await prisma.emailDelivery.findFirstOrThrow({ where: { event_id: EVENT_ID } });
     const batchId = "batch-cancel-race";
     await prisma.emailDelivery.update({ where: { id: row.id }, data: { batch_id: batchId } });
 
-    vi.mocked(resolveAttendeeMailLinks).mockImplementationOnce(async (...args) => {
+    vi.mocked(resolveLinksForStoredMessage).mockImplementationOnce(async (...args) => {
       await cancelBulkSendBatch(prisma, EVENT_ID, batchId);
       const actual = await vi.importActual<typeof import("../src/links.js")>("../src/links.js");
-      return actual.resolveAttendeeMailLinks(...args);
+      return actual.resolveLinksForStoredMessage(...args);
     });
 
     const drain = await drainPendingDeliveries(prisma, TEST_ENV, NOOP_DEPS, DRAIN_OPTIONS);
@@ -286,7 +286,7 @@ describe("drainPendingDeliveries branch coverage", () => {
   it("does not resurrect a cancelled row into the retry pool when the link resolution that raced the cancel then fails", async () => {
     // The failure-path counterpart of the test above: markClaimedRowFailed used to write
     // status:"failed", retryable:true by id with no guard, silently undoing a cancellation
-    // that landed while resolveAttendeeMailLinks was in flight - a later tick would then pick
+    // that landed while resolveLinksForStoredMessage was in flight - a later tick would then pick
     // the "failed"+retryable row back up via the retryable-failed candidate query and actually
     // send the email the admin had stopped. Asserts across two ticks that this cannot happen.
     await enqueueOne();
@@ -294,7 +294,7 @@ describe("drainPendingDeliveries branch coverage", () => {
     const batchId = "batch-cancel-race-failure";
     await prisma.emailDelivery.update({ where: { id: row.id }, data: { batch_id: batchId } });
 
-    vi.mocked(resolveAttendeeMailLinks).mockImplementationOnce(async () => {
+    vi.mocked(resolveLinksForStoredMessage).mockImplementationOnce(async () => {
       await cancelBulkSendBatch(prisma, EVENT_ID, batchId);
       throw new Error("link resolution blew up after the cancel landed");
     });
@@ -323,11 +323,11 @@ describe("drainPendingDeliveries branch coverage", () => {
     await prisma.emailDelivery.update({ where: { id: row.id }, data: { batch_id: batchId } });
 
     // The fresh pre-send status re-check (drain.ts) only runs right before sendBatch - it
-    // cannot see a cancel that lands during resolveAttendeeMailLinks and then again during
+    // cannot see a cancel that lands during resolveLinksForStoredMessage and then again during
     // sendBatch itself, so the guard on the failure write is what actually protects this case.
-    vi.mocked(resolveAttendeeMailLinks).mockImplementationOnce(async (...args) => {
+    vi.mocked(resolveLinksForStoredMessage).mockImplementationOnce(async (...args) => {
       const actual = await vi.importActual<typeof import("../src/links.js")>("../src/links.js");
-      return actual.resolveAttendeeMailLinks(...args);
+      return actual.resolveLinksForStoredMessage(...args);
     });
     vi.mocked(sendBatch).mockImplementationOnce(async () => {
       await cancelBulkSendBatch(prisma, EVENT_ID, batchId);

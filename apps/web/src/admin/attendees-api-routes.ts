@@ -2201,6 +2201,11 @@ export async function handlePatchEventAttendee(c: Context, db: PrismaClient): Pr
         guardPatchTicketTypeChange(c, tx, eventId, profileChanges, profilePatch.ticket_type), operation)
       : await db.$transaction(operation);
 
+    // Queued as soon as the status is saved, before anything about the wallet pass: nothing that goes wrong after the save may cost the
+    // guest the email staff asked for. It is before the answer is built too, so the delivery shows in the history the answer carries.
+    // The pass is revoked whatever comes of it.
+    const guestNotice = await guestNoticeOutcome(c, db, eventId, attendeeId, statusChange, notifyGuest);
+
     let walletPass = updated.wallet_pass;
     let walletPassMaybeStale = false;
     if (statusChange !== undefined) {
@@ -2230,8 +2235,6 @@ export async function handlePatchEventAttendee(c: Context, db: PrismaClient): Pr
       });
     }
 
-    // Queued before the answer is built, so the delivery shows in the history it carries. The pass is revoked whatever comes of it.
-    const guestNotice = await guestNoticeOutcome(c, db, eventId, attendeeId, statusChange, notifyGuest);
     const dto = await buildAttendeeDetailDto(db, eventId, { ...updated, wallet_pass: walletPass });
     return c.json(withGuestNotice(dto, guestNotice));
   } catch (err) {
@@ -2513,8 +2516,30 @@ function isEventWalletAddClosed(event: {
  * wallet isn't configured, the attendee has no WalletPass row, or the pass is already in the
  * target state (a bulk selection can include attendees a previous action already touched). Runs
  * after the caller's own DB transaction has committed - an external network call has no place
- * inside one, same posture as deleteWalletPassesBestEffort above. */
+ * inside one, same posture as deleteWalletPassesBestEffort above. Never throws, the reads before
+ * the provider included: the status is saved by then, and a wallet lookup that fails must not turn
+ * the revoke into an error answer or cost the guest the email staff asked for. */
 async function syncWalletPassOnStatusChangeBestEffort(
+  db: PrismaClient,
+  eventId: string,
+  attendeeId: string,
+  statusChange: "revoked" | "registered",
+): Promise<void> {
+  try {
+    await syncWalletPassOnStatusChange(db, eventId, attendeeId, statusChange);
+  } catch (err) {
+    console.error(`wallet pass ${statusChange} cascade failed:`, { reason: walletFailureCode(err) });
+    recordSystemLog({
+      level: "error",
+      source: "admin",
+      message: "wallet_pass_status_cascade_failed",
+      fields: { eventId, attendeeId, statusChange },
+    });
+  }
+}
+
+/** The reads and the provider command of syncWalletPassOnStatusChangeBestEffort, which catches what they throw. */
+async function syncWalletPassOnStatusChange(
   db: PrismaClient,
   eventId: string,
   attendeeId: string,
@@ -2566,17 +2591,7 @@ async function syncWalletPassOnStatusChangeBestEffort(
   });
   if (!provider) return;
 
-  try {
-    await commandWalletPassStatusCascade(db, attendeeId, walletPass.provider_pass_id, provider, statusChange);
-  } catch (err) {
-    console.error(`wallet pass ${statusChange} cascade failed:`, { reason: walletFailureCode(err) });
-    recordSystemLog({
-      level: "error",
-      source: "admin",
-      message: "wallet_pass_status_cascade_failed",
-      fields: { eventId, attendeeId, statusChange },
-    });
-  }
+  await commandWalletPassStatusCascade(db, attendeeId, walletPass.provider_pass_id, provider, statusChange);
 }
 
 /** The provider command of syncWalletPassOnStatusChangeBestEffort and the write back of its result.

@@ -1857,13 +1857,14 @@ function restoreCapacityMessage({ current, capacity, incoming }: EventFullMeta):
 }
 
 /** What the toast says after a pass was revoked or restored. When the staff member asked to tell the guest, it says what became of the
- * email: the pass is revoked either way, so a notice that could not be queued is a warning, not an error. */
+ * email: the pass is revoked either way, so a notice that could not be queued is a warning, not an error. It says queued, not sent: the
+ * worker sends it a moment later, and the delivery history shows what became of it. */
 function passStatusToast(
   nextStatus: "registered" | "revoked",
   guestNotice: UpdateAttendeeResponse["guest_notice"],
 ): { message: string; variant: "success" | "warning" } {
   if (nextStatus === "registered") return { message: "Pass restored", variant: "success" };
-  if (guestNotice === "queued") return { message: "Pass revoked. The guest will get an email.", variant: "success" };
+  if (guestNotice === "queued") return { message: "Pass revoked. The email to the guest is queued.", variant: "success" };
   if (guestNotice === "not_queued") return { message: "Pass revoked. The email to the guest could not be queued.", variant: "warning" };
   return { message: "Pass revoked", variant: "success" };
 }

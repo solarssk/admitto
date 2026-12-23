@@ -906,7 +906,7 @@ describe("AttendeesPage bulk revoke pass (#549)", () => {
       await waitFor(() => expect(bulkRevokePass).toHaveBeenCalledWith("evt-1", ["att-1", "att-2"], { notify: false }));
     });
 
-    it("asks to tell the guests when it is ticked, and the toast says how many will get an email", async () => {
+    it("asks to tell the guests when it is ticked, and the toast says how many emails were queued", async () => {
       bulkRevokePass.mockResolvedValue({ revoked: 2, skipped: 0, errored: 0, notified: 2, notice_failed: 0 });
       const dialog = await selectTwoAndOpenRevokeDialog();
 
@@ -915,7 +915,7 @@ describe("AttendeesPage bulk revoke pass (#549)", () => {
 
       await waitFor(() => expect(bulkRevokePass).toHaveBeenCalledWith("evt-1", ["att-1", "att-2"], { notify: true }));
       await waitFor(() =>
-        expect(addToast).toHaveBeenCalledWith("2 passes revoked. 2 guests will get an email.", "success"),
+        expect(addToast).toHaveBeenCalledWith("2 passes revoked. 2 emails queued.", "success"),
       );
     });
 
@@ -928,7 +928,7 @@ describe("AttendeesPage bulk revoke pass (#549)", () => {
 
       await waitFor(() =>
         expect(addToast).toHaveBeenCalledWith(
-          "2 passes revoked. 1 guest will get an email. 1 email could not be queued.",
+          "2 passes revoked. 1 email queued. 1 email could not be queued.",
           "warning",
         ),
       );

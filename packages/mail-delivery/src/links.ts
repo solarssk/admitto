@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@admitto/db";
 import { decryptFromString, signRegistrationConfirm } from "@admitto/crypto";
-import { validateHttpUrl } from "@admitto/mail-templates";
+import { holdsDeferredLinkPlaceholder, validateHttpUrl } from "@admitto/mail-templates";
 import { resolveGuestOrigin, type GuestDomain } from "@admitto/shared";
 
 /** Attendee fields required to build mail ticket/QR links. */
@@ -142,6 +142,21 @@ export async function resolveAttendeeMailLinks(
   }
 
   return buildAttendeeMailLinks(attendee, attendee.event, baseUrl, plaintextToken);
+}
+
+/**
+ * The links to fill into a message that was stored when it was queued: the attendee's own when the message holds a ticket or wallet
+ * placeholder, none when it holds none (the notice that a pass was revoked), which must not fail for want of a ticket that was never
+ * issued. The one rule for every place that fills a stored message: the worker, the manual retry and the sent-message preview.
+ * Throws as `resolveAttendeeMailLinks` does when the message needs links and they cannot be built.
+ */
+export async function resolveLinksForStoredMessage(
+  frozen: { subject: string; html: string },
+  attendeeId: string,
+  prisma: PrismaClient,
+  baseUrl: string,
+): Promise<AttendeeMailLinks> {
+  return holdsDeferredLinkPlaceholder(frozen) ? resolveAttendeeMailLinks(attendeeId, prisma, baseUrl) : NO_MAIL_LINKS;
 }
 
 /**

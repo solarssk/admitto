@@ -191,6 +191,7 @@ This section lists what your code must do when it touches attendee data. Each ru
   - What follows is detected, not undone. The write back onto the pass row takes the attendee's row lock again and leaves the row as the erasure kept it (`updateWalletPassUnlessRemoved` answers `attendee_erased` or `wallet_pass_removed`, not one `null`). Delete does not touch the pass row an erasure keeps.
   - A ticket link that an admin copies, and the preview of a sent message that puts the same link into the stored text, check the attendee before the link is put together. They log the retrieval under the lock (`logTicketLinkRetrieved`, which relies on `writeActionLog` returning false for an erased attendee).
   - An erasure that commits in between makes the copy answer `attendee_erased`, and the preview answers the empty message it gives once the erasure is done. No link is handed out.
+  - A stored message that holds no link (the notice that a pass was revoked) hands out none: its preview writes no such entry and ends with the same check under the lock (`attendeeIsLive`).
   - The status refresh is the exception to the write back. It records registration counts, the first download and the lifecycle the provider reports. Those are retained facts about the pass and not personal data. The periodic sync and the webhook write the same columns without any attendee lock, so only the refresh's read is guarded.
 - **`@erased.invalid` is reserved.**
   - Import, manual add and edit reject such an address. A second CHECK refuses it on a live row.

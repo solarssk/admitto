@@ -194,6 +194,41 @@ describe("PATCH /attendees/:id with notify_guest", () => {
     expect(everything).not.toContain(attendee.first_name!);
   });
 
+  it("revokes the pass and queues the notice even when the lookup of the wallet pass fails after the status is saved", async () => {
+    const attendee = await createAttendee(EVENT);
+    const lookup = vi.spyOn(prisma.walletPass, "findUnique").mockRejectedValueOnce(new Error("the database said no"));
+    try {
+      const res = await patch(EVENT, attendee.id, { status: "revoked", notify_guest: true });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ status: "revoked", guest_notice: "queued" });
+    } finally {
+      lookup.mockRestore();
+    }
+    expect(await deliveriesOf([attendee.id])).toHaveLength(1);
+    // The failed lookup is the one that was logged, and the log names ids only.
+    const entries = querySystemLogs({ source: "admin", search: "wallet_pass_status_cascade_failed" });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ fields: { eventId: EVENT, attendeeId: attendee.id, statusChange: "revoked" } });
+  });
+
+  it("queues the notice before the wallet pass is read for the answer, so an answer that fails after the save does not lose it", async () => {
+    const attendee = await createAttendee(EVENT);
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    // The lookup of the wallet sync (logged and ignored) and the read of the pass for the answer (which fails the answer).
+    const lookup = vi.spyOn(prisma.walletPass, "findUnique").mockRejectedValue(new Error("the database said no"));
+    try {
+      const res = await patch(EVENT, attendee.id, { status: "revoked", notify_guest: true });
+
+      expect(res.status).toBe(500);
+    } finally {
+      lookup.mockRestore();
+      consoleError.mockRestore();
+    }
+    expect((await prisma.attendee.findUniqueOrThrow({ where: { id: attendee.id } })).status).toBe("revoked");
+    expect(await deliveriesOf([attendee.id])).toHaveLength(1);
+  });
+
   it("refuses a notify_guest that is not a boolean", async () => {
     const attendee = await createAttendee(EVENT);
     const res = await patch(EVENT, attendee.id, { status: "revoked", notify_guest: "yes" });
@@ -203,6 +238,21 @@ describe("PATCH /attendees/:id with notify_guest", () => {
 });
 
 describe("POST /attendees/bulk-revoke-pass with notify", () => {
+  it("counts the pass as revoked and queues the notice even when the lookup of the wallet pass fails after the status is saved", async () => {
+    const attendee = await createAttendee(EVENT);
+    const lookup = vi.spyOn(prisma.walletPass, "findUnique").mockRejectedValueOnce(new Error("the database said no"));
+    try {
+      const res = await bulkRevoke(EVENT, { attendeeIds: [attendee.id], notify: true });
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ revoked: 1, skipped: 0, errored: 0, notified: 1, notice_failed: 0 });
+    } finally {
+      lookup.mockRestore();
+    }
+    expect((await prisma.attendee.findUniqueOrThrow({ where: { id: attendee.id } })).status).toBe("revoked");
+    expect(await deliveriesOf([attendee.id])).toHaveLength(1);
+  });
+
   it("queues the notice for each pass it revokes, and for no other", async () => {
     const first = await createAttendee(EVENT);
     const second = await createAttendee(EVENT);
