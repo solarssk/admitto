@@ -2,17 +2,17 @@
 
 **Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.8.0
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Write, publish and copy the texts that guests read before they register for an event: the privacy notice, the event terms and any extra consents. You do this on the **Legal** tab of the event's **Registration** page, which is in the event menu.
 
-## Before you start
+## ✅ Before you start
 
 - Every event has its own texts. Nothing is shared between events, so each event can say something different.
 - You write the words. Admitto does not provide texts and does not check what they say.
 - Guests can read a text only after you publish it. Registration cannot be turned on until the privacy notice and the event terms are published.
 
-## Steps
+## 🪜 Steps
 
 **Write the privacy notice or the event terms**
 
@@ -52,7 +52,7 @@ The editor keeps your unsaved changes on the server, two seconds after you stop 
 3. Read what will happen to each text.
 4. Select **Copy texts**.
 
-## Expected result
+## 🎉 Expected result
 
 The tab has two cards:
 
@@ -61,7 +61,7 @@ The tab has two cards:
 
 Each row shows whether the text is **Published**, a **Draft** or **Not written**, with **Edit** and a menu (⋮). The menu has **Publish** or **Unpublish**, **View as a guest** (published texts only) and **Delete**; for a text that is not written yet, **Publish** and **Delete** are grey. In the editor, **Back** is in the footer next to **Save**, and **View as a guest** is in the card header.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **There is one version of each text**
 
@@ -87,7 +87,7 @@ Each row shows whether the text is **Published**, a **Draft** or **Not written**
 - A consent the form asks for cannot be unpublished or deleted while registration is on. Switch off **Asked** first. With registration off, switching it off is done for you.
 - An archived event keeps its texts, and you can read them, but you cannot change them.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 | Action | Result |
 |---|---|
@@ -98,7 +98,7 @@ Each row shows whether the text is **Published**, a **Draft** or **Not written**
 | **Delete** | The text is removed for good, and its page stops working. |
 | **Copy texts** | The texts are saved here one after another, like your own saves. |
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What to do |
 |---|---|
@@ -113,7 +113,7 @@ Each row shows whether the text is **Published**, a **Draft** or **Not written**
 | "Copied 1 of 3 texts, then it stopped" | Run the copy again. Copying the same texts twice does no harm. |
 | The texts could not be loaded | Select **Retry**. If it keeps failing, check **System logs**. |
 
-## Related pages
+## 🔗 Related pages
 
 - [Custom Attendee Fields](11-Custom-Attendee-Fields)
 - [Event Overview and Settings](06-Event-Overview-and-Settings)

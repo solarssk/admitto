@@ -2,13 +2,13 @@
 
 **Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.8.0
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Know what a guest sees and can enter for each kind of question on the registration form, and how the rules of a field show up there. The questions on the form are the custom attendee fields of the event that are switched on for the form.
 
 The form opens for an event only when registration is turned on for it, with the **Registration** switch on its **Registration** page. Until then, every address answers "not found". See [Registration Access](14-Registration-Access).
 
-## Before you start
+## ✅ Before you start
 
 - Create the fields on the **Fields** tab of the event's **Registration** page, and switch **On the form** on for each question a guest should answer. See [Custom Attendee Fields](11-Custom-Attendee-Fields).
 - First name, last name and email are always asked. Company and department are asked only when you switch on **Ask for the company** or **Ask for the department** in the **Form** card, on the **Registration** tab of **Event settings**.
@@ -169,7 +169,7 @@ A guest who sends the form twice at the same moment is registered once. An addre
 | `Try again in a moment.` | Many guests are sending at once, the security check could not be made, or an import is running for the event |
 | `Something went wrong. Check your details and try again.` | The event is full and has no waiting list, or the form closed while the guest was typing. Open the form yourself to see whether it opens |
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---|---|
@@ -184,7 +184,7 @@ A guest who sends the form twice at the same moment is registered once. An addre
 | The form has no part for a companion | Only an event that takes a companion shows it. A required question about the companion that the form cannot show (for example a required single choice with no options) also leaves the part out. The rest of the form stays open |
 | A guest registered but got no mail | Admitto sends at most 3 registration mails a day to one address, and a daily number of mails for one event (1000, or 3 per seat if that is more). Over the limit the registration is saved without its mail. Ask the administrator of the system to raise the limit |
 
-## Related pages
+## 🔗 Related pages
 
 - [Custom Attendee Fields](11-Custom-Attendee-Fields)
 - [Validation Reference](43-Validation-Reference)

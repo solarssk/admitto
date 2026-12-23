@@ -2,15 +2,15 @@
 
 **Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.7.4
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Prepare, preview, save, and test the message sent to attendees, and the four emails a guest gets when they register through the event's form.
 
-## Before you start
+## ✅ Before you start
 
 Confirm the event title, date, timezone, location, attendee data, and effective mail transport. Keep the default ticket template available for ticket delivery.
 
-## Steps
+## 🪜 Steps
 
 1. Open **Communication**, then the **Templates** tab.
 2. Select the ticket template or another named template from the picker at the top.
@@ -29,11 +29,11 @@ Confirm the event title, date, timezone, location, attendee data, and effective 
    - The ticket button and QR image in a test message are placeholders. The button goes nowhere, and the QR is a sample picture.
    - So use the test to check layout only. The real link and QR appear in a message sent to an attendee.
 
-## Expected result
+## 🎉 Expected result
 
 The saved template previews without errors. The test message shows your layout and event details with a placeholder ticket button and QR image (they are not live); for another named template, it reflects whatever content and links you built into it.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - Changing the format button does not convert the source body. Switching a non-empty template asks for confirmation first.
 - A template opens in Write only when Write can write it back exactly as it is. Otherwise it opens as MJML, and a note says why, for example that it holds an element Write has no block for. Nothing is lost: the MJML stays as it was typed, and going to MJML and back changes nothing.
@@ -44,7 +44,7 @@ The saved template previews without errors. The test message shows your layout a
 - Preview uses safe sample values. A template test validates rendering and mail delivery but does not send to attendees.
 - Preview has a sun/moon switch to check how the message looks in a light or dark email client. Dark is a simulated rendering. It is not a guarantee of how any specific real email app's own dark mode will render the message. Different apps can render dark mode differently from this preview and from each other.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 Saving changes the source used for later previews, tests, initial sends, and resends for this event. Messages already sent are unchanged.
 
@@ -108,7 +108,7 @@ When you revoke a pass, you can tick **Tell the guest by email**. The guest then
 - Restoring a pass sends no email.
 - You find it in the guest's **Delivery history** and in the **Delivery log** like any other email. Once it left, it cannot be recalled.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -128,7 +128,7 @@ The event's templates are being read from the server.
 - An event you have no access to says so, in its own words.
 - **Save** and **Send test** show a spinner on the button while they work.
 
-## Related pages
+## 🔗 Related pages
 
 - [Advanced: Editing MJML](22-Advanced-Email-Templates)
 - [Template Variables](23-Template-Variables)

@@ -40,7 +40,7 @@ Restoring a pass can be blocked by event capacity. A Superadmin can use the disp
 - Attendance confirmation describes the attendee's response and does not replace pass status.
 - Delivery status describes a message attempt and does not prove that the pass is active.
 
-## Related pages
+## 🔗 Related pages
 
 - [Managing Attendees](08-Managing-Attendees)
 - [QR Tickets](18-QR-Tickets)

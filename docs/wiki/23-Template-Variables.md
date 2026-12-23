@@ -96,7 +96,7 @@ This group is in the editor only when the event has extra named images (**Images
 - Put URL variables in a link destination and image variables in image markup. The chips help place them safely. Use the `event_map_url` chip to insert a map image.
 - The images of an event can add variables of their own, see [Images](#images). Use only the ones the editor lists.
 
-## Related pages
+## 🔗 Related pages
 
 - [Email Templates](21-Email-Templates)
 - [Advanced: Editing MJML](22-Advanced-Email-Templates)

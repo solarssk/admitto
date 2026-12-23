@@ -4,18 +4,18 @@
 
 ![Import preview showing only fictional attendees](assets/import-preview.png)
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Validate and import many attendees from CSV or XLSX while controlling duplicates and updates.
 
-## Before you start
+## ✅ Before you start
 
 - Download the current CSV template from **Import attendees**.
 - Configure ticket types and custom attendee fields before preparing their columns.
 - Read [Import File Reference](42-Import-File-Reference) for every supported column.
 - Remove practice data and confirm that the source file is approved for this event.
 
-## Steps
+## 🪜 Steps
 
 1. Open the event, then **Attendees**.
 2. Select **More**, then **Import**.
@@ -27,11 +27,11 @@ Validate and import many attendees from CSV or XLSX while controlling duplicates
 8. Turn off **Dry run** only when you intend to write the displayed changes. It unlocks once the summary is on the screen.
 9. Select **Commit**. Admitto queues the import for the background worker and shows progress until it finishes. Keep the worker running (`npm run worker` locally, or compose `worker` in deploy). While it runs, **Commit** shows a spinner and the same bar runs along the file's card; when the success summary (created / updated / skipped) appears, the keyboard focus moves to its title. Then review **Import history**, which refreshes after the import.
 
-## Expected result
+## 🎉 Expected result
 
 New attendees are created, permitted fields on matched attendees are updated when overwrite is on, and every skipped or invalid row has a displayed reason.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **What the file needs**
 
@@ -53,11 +53,11 @@ New attendees are created, permitted fields on matched attendees are updated whe
 - Lock acquisition preserves the full time budget for the final capacity check and writes. Slow acquisition attempts may restart before any writes. A transaction that has started writing is never replayed automatically.
 - Waiting is bounded, so sustained contention can still fail without partially committing attendees.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 A committed import changes the attendee list and records an import-history entry, dated on the event's clock. Validation alone writes nothing.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -71,7 +71,7 @@ A committed import changes the attendee list and records an import-history entry
 | **Import stopped: someone in this event was erased or removed before it finished** | An erasure or a removal stops every import of the event that is still waiting or running, so that none of them can add the person back, whether or not its file lists them. Nobody from that file was added. If the file lists the person, remove them from it. Then validate it again and run the import again |
 | **Event is at capacity** | An Organisation Admin can open **Event settings** and review capacity. A Superadmin-only override is offered only when an authorised exception is required |
 
-## Related pages
+## 🔗 Related pages
 
 - [Import File Reference](42-Import-File-Reference)
 - [Managing Attendees](08-Managing-Attendees)

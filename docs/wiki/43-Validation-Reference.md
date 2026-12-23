@@ -316,7 +316,7 @@ The active provider (Microsoft 365 Graph, SMTP or Power Automate) decides which 
 - If neither the environment variable nor this setting is set, anything that needs an absolute link, such as a ticket email, fails outright outside development instead of guessing one: "Set the Instance URL in Settings → General before sending ticket emails."
 - Only in development does Admitto fall back to `http://localhost:3000`.
 
-## Related pages
+## 🔗 Related pages
 
 - [Validation Reference: Attendees and Fields](44-Validation-Reference-Attendees) - attendee, import and custom field rules
 - [Import File Reference](42-Import-File-Reference) - attendee import columns and rejection reasons

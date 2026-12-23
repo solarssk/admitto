@@ -2,16 +2,16 @@
 
 **Audience:** Technical Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.6.8
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Edit the source of an event email when the standard template needs a controlled layout change.
 
-## Before you start
+## ✅ Before you start
 
 - Save a copy of the current source outside the editor if you may need to restore it.
 - Read [Template Variables](23-Template-Variables) before changing ticket or image placeholders.
 
-## Steps
+## 🪜 Steps
 
 1. Open **Communication**, then the **Templates** tab, and select the template. Switch the card to **MJML** with the switch at the top of its header.
 2. Edit one section at a time. The body is MJML (tags such as `<mj-section>` and `<mj-text>`); put your own HTML only inside `<mj-text>` or `<mj-raw>`.
@@ -19,11 +19,11 @@ Edit the source of an event email when the standard template needs a controlled 
 4. Select **Preview** and resolve every validation message. An unrecognized `{{placeholder}}` is also underlined directly in the editor as you type, so you do not have to open Preview to find it.
 5. Save the template, then send a test to an approved test address.
 
-## Expected result
+## 🎉 Expected result
 
 The preview renders without validation errors, required ticket values are present, and the test message has the intended layout in a normal email client.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - Templates are written in MJML only. A template that was saved as HTML in an earlier version keeps its text, wrapped in `<mj-raw>`. The update itself changes no email. Saving the template compiles the wrapped text; after that, later sends and registration emails not sent yet use it, while a ticket email already queued keeps the text it was queued with.
 - MJML is compiled before sending. Invalid nesting, such as an image inside `<mj-text>`, can fail validation.
@@ -54,11 +54,11 @@ The surrounding template must still be valid MJML. Preview and send a test after
 
 </details>
 
-## What changes after this action
+## 🔄 What changes after this action
 
 Saving replaces the event template source used by later previews, tests, initial sends, and resends. It does not change messages that were already sent.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -69,7 +69,7 @@ Saving replaces the event template source used by later previews, tests, initial
 | **The test succeeds but looks different in one client** | Simplify the layout and test again. Email clients support different subsets of HTML |
 | **Dark preview does not match a real email app's dark mode** | Expected. Preview's dark rendering is Admitto's own simulation, not that specific app's real behaviour. Add `@media (prefers-color-scheme: dark)` CSS with your own background, text and border colours to the body, for a rendering that Preview trusts as authored instead of simulating |
 
-## Related pages
+## 🔗 Related pages
 
 - [Email Templates](21-Email-Templates)
 - [Template Variables](23-Template-Variables)

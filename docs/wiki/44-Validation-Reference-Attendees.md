@@ -201,7 +201,7 @@ The rows that are wrong are marked in the list of suggestions. A row left empty 
 - Every bulk action (change RSVP status, change ticket type, set company or department) takes 1 to 500 attendees at a time.
 - If someone else changes one of the selected attendees at that very moment, that row is quietly left alone and reported back separately. The other rows are still changed, and the batch does not fail. Example: "12 attendees set to X (2 already had it) (1 skipped, changed by someone else just now)".
 
-## Related pages
+## 🔗 Related pages
 
 - [Validation Reference](43-Validation-Reference) - the rules of the other screens
 - [Import File Reference](42-Import-File-Reference) - attendee import columns and rejection reasons

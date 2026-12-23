@@ -2,15 +2,15 @@
 
 **Audience:** Check-in Operators and Event Managers · **Required role:** Operator for the event · **Feature status:** ✅ Available · **Last verified:** Admitto 0.4.13
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Respond safely when check-in loses its connection or live updates.
 
-## Before you start
+## ✅ Before you start
 
 Know who the Organisation Admin for this event is and which network the check-in device should use.
 
-## Steps
+## 🪜 Steps
 
 1. Read the connection banner before trying another action.
 2. If the page says it is offline, pause scans and item changes.
@@ -19,21 +19,21 @@ Know who the Organisation Admin for this event is and which network the check-in
 5. If only **Reconnecting live updates…** appears, do not assume another device's activity is current until the message clears.
 6. Retry one approved test action after recovery.
 
-## Expected result
+## 🎉 Expected result
 
 The connection banner clears, mutations are enabled again, and live check-in history resumes updating.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - Check-in changes are blocked when the main connection is unavailable.
 - The live-update stream and the main application connection are separate. A live-update warning can appear while actions still work.
 - Repeated clicking during an outage does not provide a safe offline queue.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 No attendee state changes until a request succeeds. After reconnection, refresh or reopen the current attendee if its state may have changed on another device.
 
-## Common problems
+## 🛠️ Common problems
 
 | What you see | What it means and what to do |
 |--------------|------------------------------|
@@ -51,7 +51,7 @@ No attendee state changes until a request succeeds. After reconnection, refresh 
 - If it keeps coming back, move the device to a steadier network.
 - If many devices share one network address, an instance administrator can raise the limit (`CHECKIN_STREAM_RATE_LIMIT_PER_EVENT`, 120 per minute by default; see the environment reference).
 
-## Related pages
+## 🔗 Related pages
 
 - [Operator Quick Start](27-Operator-Quick-Start)
 - [Scanning Tickets and Results](28-Scanning-Tickets-and-Results)

@@ -18,7 +18,7 @@
   - [The Identity tab and its editors](#the-identity-tab-and-its-editors)
 - [Related pages](#related-pages)
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Configure supported OIDC sign-in and Cloudflare Access from the administration UI.
 
@@ -44,7 +44,7 @@ Both are optional. A deployment can use local passwords only, OIDC only, Cloudfl
 
 A local password always keeps working as a fallback, unless the account has no local password set (see **Important decisions**). So enabling OIDC or Cloudflare Access is never an all-or-nothing switch.
 
-## Before you start
+## ✅ Before you start
 
 - You need a separate Superadmin session available (another browser profile or a break-glass local account), so you can undo a bad mapping without locking yourself out.
 - Know your public **Instance URL** (Organisation settings → General, or `BASE_URL`). The OIDC Redirect URI is derived from it after the first provider save.
@@ -58,7 +58,7 @@ A local password always keeps working as a fallback, unless the account has no l
 > [!CAUTION]
 > Keep the separate Superadmin session open while testing identity or Cloudflare Access changes. An incorrect configuration can block staff access.
 
-## Steps
+## 🪜 Steps
 
 ### Setting up OIDC (SSO)
 
@@ -131,13 +131,13 @@ Do this in Cloudflare's own dashboard first, then in Admitto:
    - Test in a private browser window.
    - After Cloudflare has authenticated the staff member, Admitto should enter as the already linked direct-provider account, without showing a second Admitto sign-in screen.
 
-## Expected result
+## 🎉 Expected result
 
 - The test account can sign in through the configured provider and receives only the roles produced by approved mappings.
 - When enabled, Cloudflare Access protects only the configured paths.
 - Its verified edge sign-ins bind to the same pre-linked direct-provider account and reconcile that provider's managed group roles on every sign-in.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - OIDC and local sign-in are separate authentication methods.
 - **Unlinking SSO from My account:**
@@ -155,14 +155,14 @@ Do this in Cloudflare's own dashboard first, then in Admitto:
 - Enabling Cloudflare Access with incorrect audience or path values can block staff access.
 - Secrets are never displayed again after saving.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 - Enabled providers appear in the staff sign-in flow.
 - Updated mappings apply when affected users sign in again.
 - Display name and phone number changes made at the identity provider also apply the next time the affected user signs in.
 - Access enforcement applies to configured paths after it is enabled.
 
-## Common problems
+## 🛠️ Common problems
 
 - **The change risks lockout:** stop and use the separate Superadmin session to restore the last known working configuration.
 
@@ -220,7 +220,7 @@ The `reason` of a refused SSO sign-in in System logs (Source: Security):
   - If either could not be loaded, a line under the mappings says so, with its own **Retry** (one line for events and one for organizations).
   - The saved scope shows as "Event" or "Organization" until the names are known.
 
-## Related pages
+## 🔗 Related pages
 
 - [Cloudflare Access - Identity Linking](38-Cloudflare-Access-Identity-Linking) - the identity-linking layer in full detail, with troubleshooting
 - [Users and Roles Administration](32-Users-and-Roles-Administration)

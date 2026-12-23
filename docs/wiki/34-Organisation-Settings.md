@@ -2,17 +2,17 @@
 
 **Audience:** Superadmins · **Required role:** Superadmin · **Feature status:** ✅ Available · **Last verified:** Admitto 0.6.8
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Use the supported instance settings without confusing them with event-level settings.
 
 Admitto shows this area as **Organisation settings**. These settings are available only to Superadmins, and some of them affect the whole instance.
 
-## Before you start
+## ✅ Before you start
 
 Use a named Superadmin account, record the intended change, and prepare a synthetic test account or event.
 
-## Steps
+## 🪜 Steps
 
 Open **Organisation settings**. Save one area at a time and verify the visible result.
 
@@ -169,22 +169,22 @@ Review Core infrastructure and External integrations status.
 - For file storage, it creates a missing upload folder, then writes and removes a tiny probe file in it. It shows Down with "Cannot create the upload folder" if that fails.
 - **Copy for GitHub Issue** and **Export** produce a sanitized Markdown snapshot, with no secrets or instance URL in the dump.
 
-## Expected result
+## 🎉 Expected result
 
 The selected setting is saved, an audit record is created where supported, and the test confirms the intended behaviour.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - Organisation settings can affect every organisation or staff login.
 - Environment-locked values are read-only in the UI and cannot be overridden there.
 - Event-specific mail settings can override the organisation transport for that event.
 - Deployment and emergency recovery are not UI tasks. Use the technical documentation.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 The change can affect future sessions, messages, branding, archiving, or logs, depending on the panel. Existing sessions or sent messages are not automatically rewritten unless the UI says so.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -200,7 +200,7 @@ The change can affect future sessions, messages, branding, archiving, or logs, d
 - Nothing you could have changed is lost, because nothing has been shown yet.
 - This applies to General, Branding, Mail, External services, Notifications, Security and Archiving, and to the Mailing tab of an event. The other tabs follow.
 
-## Related pages
+## 🔗 Related pages
 
 - [Superadmin Quick Start](33-Superadmin-Quick-Start)
 - [Mail Delivery Administration](36-Mail-Delivery-Administration)

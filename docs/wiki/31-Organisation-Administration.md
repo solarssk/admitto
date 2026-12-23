@@ -2,15 +2,15 @@
 
 **Audience:** Organisation Admins · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.5.1
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Understand the organisation scope and manage its events without changing instance-wide settings.
 
-## Before you start
+## ✅ Before you start
 
 Confirm that your account has the Admin role for the organisation that owns the event.
 
-## Steps
+## 🪜 Steps
 
 1. Open **Events** to see active and archived events in your organisation. Each event card shows:
    - a map preview, when maps are enabled and the event has a pin
@@ -31,22 +31,22 @@ Confirm that your account has the Admin role for the organisation that owns the 
 4. Give operators event-scoped access only to the events where they work.
 5. Review event capacity, ticket types, custom fields, and check-in behaviour before event day.
 
-## Expected result
+## 🎉 Expected result
 
 The Organisation Admin can manage organisation events and their staff access but cannot open Superadmin-only instance controls.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - An **organisation** owns events. An **event** owns attendees, operator assignments, event items, templates, and check-in history.
 - Organisation Admin access applies only to events in the assigned organisation.
 - Event **Mailing** and **Wallet** tabs are Superadmin-only, even when other event settings are available to Organisation Admins. On the **Registration** tab, a Superadmin also sets the access method, the bot protection and the limit of Company SSO to one company.
 - Map thumbnails on the Events list show a **© OpenStreetMap** credit on the card. Ticket and mail maps still burn the credit into the PNG. CARTO appears in that burn-in only if you configure CARTO tiles under Organisation Settings → External services.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 Event and access changes take effect for users in the affected scope. They do not change other organisations.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -54,7 +54,7 @@ Event and access changes take effect for users in the affected scope. They do no
 | **A settings tab is missing** | It may be Superadmin-only |
 | **An operator cannot see an event** | Review the event-scoped role assignment |
 
-## Related pages
+## 🔗 Related pages
 
 - [Roles and Permissions](03-Roles-and-Permissions)
 - [Users and Roles Administration](32-Users-and-Roles-Administration)

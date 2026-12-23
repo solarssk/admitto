@@ -23,7 +23,7 @@ The **Event items** page holds the event items. The attendee fields are on the *
 
 Changes in this area can affect imports, attendee forms, check-in, and reports. Avoid changing operator behaviour while active admission is in progress.
 
-## Related pages
+## 🔗 Related pages
 
 - [First Event Checklist](04-First-Event-Checklist)
 - [Importing Attendees](09-Importing-Attendees)

@@ -14,15 +14,15 @@
 - [Common problems](#common-problems)
 - [Related pages](#related-pages)
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Check whether an event is ready and maintain its supported event-level settings.
 
-## Before you start
+## ✅ Before you start
 
 Open the correct organisation and event. If another manager may be editing the same event, agree who will make each change.
 
-## Steps
+## 🪜 Steps
 
 ### Overview
 
@@ -159,11 +159,11 @@ When you are done, return to **Overview** and confirm that the event shows the i
    - Deleting the event also deletes the export files and import files that its jobs left behind.
    - Confirming requires typing the event title.
 
-## Expected result
+## 🎉 Expected result
 
 The overview reflects the current event lifecycle, and saved settings are used by attendee, communication, reporting, and check-in pages.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - A new event gets a random link name (a 26-character code), made by the server, never from the title; it is not shown in the settings and cannot be changed. It appears in the guest form, legal-text and agency ticket addresses (`/r/{link-name}`, `/legal/{link-name}/…`, `/t/{link-name}/a/…`); copy the whole address from the page that shows it. Events made before this change keep their old link name, so addresses already sent stay valid. Ordinary tickets use `/t/{token}` without the link name.
 - Capacity is managed here, not in the **New event** dialog. A blank capacity means unlimited.
@@ -172,7 +172,7 @@ The overview reflects the current event lifecycle, and saved settings are used b
 - Event-specific images override organisation images where the page explains that behaviour.
 - Only a Superadmin can archive, restore or delete an event.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 - Changes to the event title, date, event hours, time zone, capacity or images become the current event configuration.
 - A capacity change can affect future attendee additions and imports. It does not remove existing attendees.
@@ -184,7 +184,7 @@ The overview reflects the current event lifecycle, and saved settings are used b
 - **On wallet passes:** when the event has Wallet configured, saving a change to the title, date, event hours, time zone, venue, address, coordinates, directions, accessibility notes or Maps links also refreshes every attendee's already-issued active wallet pass in the background. It works the same way as a bulk ticket type change.
 - Actions in the Danger zone can revoke recorded check-ins or issued items for the whole event.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -217,7 +217,7 @@ The data is being read from the server. Wait a moment and check your connection.
 - **The Mailing, Wallet and Images tabs:** they read the bounce detection settings, the wallet push history and the image library. The rest of the tab stays usable. Changing the page of the wallet push history keeps the rows on screen, dimmed, until the next page arrives.
 - **Buttons that show a spinner while they work:** **Save** and **Add** in the Pinned note, key contact and link dialogs; **Save** and **Export personal data** in Event settings; **Test connection**, **Run check now**, **Find on map** and **Add image**.
 
-## Related pages
+## 🔗 Related pages
 
 - [Create an Event](05-Create-an-Event)
 - [First Event Checklist](04-First-Event-Checklist)

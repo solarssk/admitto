@@ -2,7 +2,7 @@
 
 **Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.8.0
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Turn guest registration on or off for an event, copy the link you give to guests, and set what the form asks.
 
@@ -16,7 +16,7 @@ Turn guest registration on or off for an event, copy the link you give to guests
 
 Registration is off for every event until you turn it on. Until then, the address of the form answers "not found".
 
-## Before you start
+## ✅ Before you start
 
 - You must be the Administrator of the event's organisation, or a Superadmin. An Operator cannot open this page.
 - Some things are set up for the whole instance, by a Superadmin: bot protection, the list of identity providers for Company SSO (under **Identity**), email sending and the address of the instance. You cannot change them here, and the **Checklist** tab tells you when one is missing.
@@ -26,7 +26,7 @@ Registration is off for every event until you turn it on. Until then, the addres
 - You write the legal texts and the questions yourself. See [Legal Texts and Consents](12-Legal-Texts-and-Consents) and [Registration Form Fields](13-Registration-Form-Fields).
 - An archived event keeps its settings. You can read them and copy the link, but you cannot change anything.
 
-## Steps
+## 🪜 Steps
 
 **Check what registration needs**
 
@@ -47,13 +47,13 @@ On the **Checklist** tab, when every step is done, the green message has the but
 1. In the header of the **Registration** page, open **More actions** and select **Turn registration off**. On the **Checklist** tab, the message "Registration is open." has the button **Turn off**.
 2. Read what changes, then select **Turn off registration**.
 
-## Expected result
+## 🎉 Expected result
 
 - The toast says "Registration is on." or "Registration is off."
 - The badge in the header shows **Open** or **Closed**, and the number on the **Checklist** tab follows it.
 - With registration on, the link that **Copy link** copies opens the form.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **Accept by hand or automatically**
 
@@ -170,7 +170,7 @@ When a check fails, the card names the reason:
 - With the company SSO, the identity provider must also list `https://<address>/sso/callback` as an allowed redirect. See [Organisation Settings](34-Organisation-Settings).
 - IT also keeps the guest pages public on the address. A gateway or Cloudflare Access needs a bypass for `/` (the root, exactly), `/r/*`, `/sso/callback`, `/legal/*`, `/t/*`, `/q/*`, `/m/*`, `/assets/*`, `/uploads/*`, `/vendor/*`, the icon files and `/.well-known/admitto-domain-check`. Everything else on the address answers a plain "not found", so the panel is not reachable there. IT finds the full checklist, including the proxy and HSTS notes, in the deployment guide (`deploy/README.md`, "An event's own address for guests").
 
-## What changes after this action
+## 🔄 What changes after this action
 
 | Action | Result |
 |---|---|
@@ -186,7 +186,7 @@ When a check fails, the card names the reason:
 
 When you turn registration off, guests can no longer open the form, and confirmation links stop working until you turn registration on again. The requests you already have stay on the **Requests** tab, where you can still accept, reject and delete them. Emails that are already queued are still sent.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What to do |
 |---|---|
@@ -207,7 +207,7 @@ When you turn registration off, guests can no longer open the form, and confirma
 | **Save** and the controls are off | The event is archived, or a save is still running |
 | A message says you have no access | Your role does not let you manage this event. Ask a Superadmin |
 
-## Related pages
+## 🔗 Related pages
 
 - [Registration Requests](15-Registration-Requests)
 - [Registration Form Fields](13-Registration-Form-Fields)

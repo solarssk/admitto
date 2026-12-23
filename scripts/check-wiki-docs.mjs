@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, relative } from "node:path";
+import { missingStageHeadings } from "./wiki-check-lib.mjs";
 
 const repositoryRoot = resolve(import.meta.dirname, "..");
 const wikiRoot = resolve(repositoryRoot, "docs/wiki");
@@ -85,16 +86,6 @@ const workflowPages = new Set([
   "37-Identity-and-SSO.md",
   "35-Logs-and-Audit.md",
 ]);
-const workflowHeadings = [
-  "What this page helps you do",
-  "Before you start",
-  "Steps",
-  "Expected result",
-  "Important decisions",
-  "What changes after this action",
-  "Common problems",
-  "Related pages",
-];
 
 function fail(message) {
   console.error(`docs:check: ${message}`);
@@ -216,8 +207,8 @@ if (!existsSync(wikiRoot) || !statSync(wikiRoot).isDirectory()) {
         fail(`${relativePath} has an invalid feature status.`);
       }
       if (workflowPages.has(fileName)) {
-        for (const heading of workflowHeadings) {
-          if (!text.includes(`## ${heading}`)) fail(`${relativePath} is missing the ${heading} section.`);
+        for (const { icon, title } of missingStageHeadings(text)) {
+          fail(`${relativePath} is missing the "${icon} ${title}" section.`);
         }
       }
     }

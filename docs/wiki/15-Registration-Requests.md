@@ -2,20 +2,20 @@
 
 **Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.8.0
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Work through the requests that guests sent through the registration form: read each one, accept or reject it, send a failed email again, and delete the requests you no longer need. You do this on the **Requests** tab of the event's **Registration** page, which is in the event menu.
 
 The form opens for an event only when registration is turned on for it. See [Registration Access](14-Registration-Access).
 
-## Before you start
+## ✅ Before you start
 
 - You must be the Administrator of the event's organisation, or a Superadmin. An Operator cannot open this page.
 - A request is personal data of a guest who may never become an attendee. Admitto keeps it until a staff member deletes it. The one exception is a request that waits for the guest to confirm the address: it is deleted after 24 hours.
 - Accepting a request makes the guest an attendee with a ticket. Deleting an accepted request erases that attendee as well.
 - The event must not be archived to accept, reject or send an email again. Deleting works on an archived event too.
 
-## Steps
+## 🪜 Steps
 
 **Read the list**
 
@@ -78,13 +78,13 @@ The item is in the menu only on the **Requests** tab, and only when the filter s
 4. In **Registered more than**, choose how old a request must be, from 1 hour to 1 year.
 5. The number on the **Filters** button is how many filters are on. Select **Clear filters** in an empty list to turn them all off.
 
-## Expected result
+## 🎉 Expected result
 
 A page of requests with its guest, company, state, last email and the time it was sent. The number on the **Requests** tab is how many requests wait for a decision. It has no number when none does. While some wait, a note over the list says so.
 
 After you accept, reject, send an email again or delete, a short message says what was done. The list and the numbers update at once, and you can go on with the next request without waiting.
 
-## Important decisions
+## ⚖️ Important decisions
 
 **What the search reads**
 
@@ -162,7 +162,7 @@ The column shows the email the guest was sent last, and what happened to it.
 - The time under **Registered** is on the event's clock, with the offset in grey after the time, for example "24 Nov 2026, 07:57 UTC+1". Every staff member reads the same time, and it is the clock of the guest form and of the check-in. The hover and the other clocks work as in the window of a request.
 - An address or a name that is long wraps. It is never cut.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 | Action | Result |
 |---|---|
@@ -175,7 +175,7 @@ The column shows the email the guest was sent last, and what happened to it.
 | **Delete** | The request and its queued emails are removed. An accepted request also erases its attendee and frees the seat. |
 | **Delete all matching** | The same, for every request the filter selects. |
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What to do |
 |---|---|
@@ -192,7 +192,7 @@ The column shows the email the guest was sent last, and what happened to it.
 | "Too many requests. Wait a moment and try again" | You reached 20 actions in a minute. Wait, then go on. |
 | An email says **Failed** | Open the request and select **Send again**. If it fails again, ask a Superadmin to check the mail settings of the event (**Event settings**, **Mailing**). |
 
-## Related pages
+## 🔗 Related pages
 
 - [Registration Access](14-Registration-Access)
 - [Registration Form Fields](13-Registration-Form-Fields)

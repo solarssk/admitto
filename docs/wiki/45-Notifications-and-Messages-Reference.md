@@ -113,7 +113,7 @@ Nobody is emailed or notified for these. You find out only if you look.
 - Notification emails (security alerts) are sent without the organisation's configured Reply-To address. That way a self-alert never shows the same address as both reply target and recipient, which several spam filters flag. A reply goes to the From address instead.
 - Everything else leaves an audit trail only. If you need to know about it as it happens, someone has to watch the log.
 
-## Related pages
+## 🔗 Related pages
 
 - [Email Templates](21-Email-Templates) and [Advanced Email Templates](22-Advanced-Email-Templates)
 - [Template Variables](23-Template-Variables)

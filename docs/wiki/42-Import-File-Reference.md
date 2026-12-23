@@ -93,7 +93,7 @@ If a file that looks shorter is refused for too many rows:
 - **Warning:** the file can continue, but the message should be reviewed.
 - **Skipped row:** Admitto deliberately did not create or update it; the displayed reason explains why.
 
-## Related pages
+## 🔗 Related pages
 
 - [Importing Attendees](09-Importing-Attendees)
 - [Ticket Types](10-Ticket-Types)

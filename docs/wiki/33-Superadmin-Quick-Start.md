@@ -2,15 +2,15 @@
 
 **Audience:** Superadmins · **Required role:** Superadmin · **Feature status:** ✅ Available · **Last verified:** Admitto 0.5.4
 
-## What this page helps you do
+## 🎯 What this page helps you do
 
 Orient yourself in instance-wide administration and choose the correct scope for a supported change.
 
-## Before you start
+## ✅ Before you start
 
 Sign in with your own Superadmin account and complete the security steps shown by Admitto. Use synthetic users and events for tests. Obtain secrets through the approved secure process, never through this Wiki or a public issue.
 
-## Steps
+## 🪜 Steps
 
 1. Confirm the organisation and first administrator before handing over event work.
 2. Use **Organisations** for organisation details and limits.
@@ -28,22 +28,22 @@ Sign in with your own Superadmin account and complete the security steps shown b
 8. Verify every material change with a synthetic account or test event.
 9. Review the relevant audit, system, or security log view when the change requires confirmation.
 
-## Expected result
+## 🎉 Expected result
 
 Each change is made at the narrowest correct scope, and organisation administrators and operators receive only the access needed for their work.
 
-## Important decisions
+## ⚖️ Important decisions
 
 - Superadmin is an instance-level role. Organisation Admin and Operator assignments are scoped more narrowly.
 - Prefer organisation defaults over event overrides unless the event has a real separate requirement.
 - Mail, identity, security, and archiving changes can affect many users. Test before relying on them.
 - Deployment, incident response, privacy requests, and architecture belong in the repository documentation, not the user Wiki.
 
-## What changes after this action
+## 🔄 What changes after this action
 
 Depending on scope, a change can affect the entire instance, one organisation, one event, or one user's access. Role and identity changes can change what a user sees at their next authorised session.
 
-## Common problems
+## 🛠️ Common problems
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
@@ -52,7 +52,7 @@ Depending on scope, a change can affect the entire instance, one organisation, o
 | **An identity test fails** | Keep the existing access path available and review the safe validation error |
 | **An event is unexpectedly read-only** | Check whether it is archived |
 
-## Related pages
+## 🔗 Related pages
 
 - [Organisation Administration](31-Organisation-Administration)
 - [Users and Roles Administration](32-Users-and-Roles-Administration)
