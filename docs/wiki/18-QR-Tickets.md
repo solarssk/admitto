@@ -15,15 +15,20 @@ Prepare a synthetic attendee with an active pass. Save and test the ticket email
 
 ## 🪜 Steps
 
-1. Open **Communication** and select the ticket template.
-2. Preview the message and confirm that the ticket button and QR image are present.
-3. Send a template test to an approved test address.
-4. Send the ticket to the synthetic attendee.
+1. Open **Communication**. On the **Email** tab, choose the ticket template in **Template**.
+2. Check the preview. It must show the **View your ticket** button and the QR image. In the preview the QR image is a grey placeholder marked "Sample QR preview only"; the real code is in the message you send.
+
+<p align="center"><img src="assets/qr-tickets-1-preview.png" width="896" alt="The Email tab of Communication with the ticket email template chosen and its preview. Badge 1 marks the Template field, and badge 2 marks the View your ticket button and the grey QR placeholder."></p>
+
+3. Open the **Templates** tab, select the ticket template and use **Send test** to send it to an approved test address.
+4. Send the ticket to the synthetic attendee. On the **Email** tab, choose **Specific attendees** under **Send to** and pick the attendee. Select **Count recipients** to check, then **Send**. You can also open the attendee and use **More actions**, then **Resend ticket**.
 5. Open **View your ticket** from the received message.
 6. Confirm that the browser ticket shows the correct event and attendee information. Then check what applies to your event:
    - **Logo:** when a logo is configured for the event or organisation, the ticket shows that logo instead of the generic Admitto wordmark.
    - **Location:** when the event has a saved location, check the address, the directions and accessibility notes, and the map links. A saved map pin adds the map image.
    - **Weather:** when weather is enabled and the pin exists, the ticket also shows the forecast for the event day, in Celsius and Fahrenheit together (for example `18°C (64°F)`). While the day is still outside the provider horizon, it shows "Forecast available N days before the event".
+<p align="center"><img src="assets/qr-tickets-2-ticket.png" width="536" alt="The browser ticket of a guest with the event name, date, time and place, the guest's name and the QR code. The QR code is a sample, not a working ticket. Badge 6 marks the event and guest details, and badge 7 marks the QR code."></p>
+
 7. Scan its QR code in the correct test event.
 8. Confirm the expected check-in result, then correct the synthetic check-in if needed.
 

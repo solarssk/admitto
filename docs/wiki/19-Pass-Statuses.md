@@ -26,11 +26,24 @@ Pass status controls whether the ticket is eligible for admission. Attendance co
 
 1. Open the attendee detail page.
 2. Open **More actions**.
-3. Select **Revoke pass** or **Restore pass**.
+3. Select **Revoke pass**, or **Restore pass** when the pass is revoked.
+
+<p align="center"><img src="assets/pass-statuses-1-menu.png" width="896" alt="An attendee page with the More actions menu open. Badge 1 marks the attendee's name, badge 2 marks the More actions button, and badge 3 marks Revoke pass."></p>
+
 4. Read the confirmation. When you revoke, tick **Tell the guest by email** if the guest should know. It is off by default. See [Revoked ticket email](21-Email-Templates#revoked-ticket-email).
-5. Complete the action, then confirm the new status before sending or scanning the ticket.
+5. Select **Revoke**, or **Restore** when you restore a pass, to complete the action.
+
+<p align="center"><img src="assets/pass-statuses-2-revoke.png" width="496" alt="The Revoke pass window with Tell the guest by email ticked. Badge 4 marks the tick, and badge 5 marks the Revoke button."></p>
+
+6. Check that the **Pass** tile at the top of the page shows the new status before you send or scan the ticket.
+
+<p align="center"><img src="assets/pass-statuses-3-revoked.png" width="896" alt="The same attendee page after the pass was revoked. Badge 6 marks the Pass tile, which now reads Revoked. Badge 3 marks Restore pass, which replaces Revoke pass in the More actions menu."></p>
 
 Restoring a pass can be blocked by event capacity. A Superadmin can use the displayed capacity override only for an authorised exception.
+
+A guest who opens the ticket link of a revoked pass sees "Ticket revoked" and no QR code.
+
+<p align="center"><img src="assets/pass-statuses-4-guest.png" width="536" alt="The browser ticket of a guest whose pass was revoked. It shows the event details and a red notice, Ticket revoked, and no QR code."></p>
 
 ## Important distinctions
 
