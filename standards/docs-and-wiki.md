@@ -73,6 +73,13 @@ People with a B1 to C1 level of English read these documents, and they have to w
 - Use GitHub alerts only for important, risky, or irreversible information. Keep to one or two per page.
 - Use collapsed sections only for optional or advanced detail, never for required steps or warnings.
 
+### Screenshots
+
+- Take them from the current build with synthetic data only (invented names, `@example.com` addresses), and crop to what matters.
+- Frame every screenshot the same way, with the product's own colours from `packages/ui/src/styles/tokens/colors.css`: a frame that fades from `#cfe2f7` to `#e9f2fc`, a rounded white panel with a soft shadow, and numbered badges in the ink colour `#1d273b` with a white ring. Add no new hue. Do not use the brand blue `#066fd1` for badges: in the product it means an action.
+- A badge carries the number of the step it points to. A page with no screen to show has no picture.
+- Save a 2x PNG under about 200 KB as `docs/wiki/assets/<page>-<step>.png` (the page name without its number). Embed it as `<img src="assets/..." width="N" alt="...">`, where N is the width in pixels that the reader sees (at most 896). `npm run docs:check` fails a picture whose file is missing or that has no alt text.
+
 ### Checking the PR body before handoff
 
 #### Stacked PRs
