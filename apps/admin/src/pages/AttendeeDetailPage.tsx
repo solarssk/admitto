@@ -48,7 +48,7 @@ import {
   revealAttendeeSensitive,
 } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
-import type { AttendeeDetailDto, DeliveryDto, EraseAttendeesResponse, EventDto, NoteAuthorRole, RsvpStatus, TicketTypeDto, UpdateAttendeePatch, WalletPassActionDto } from "../api/types.js";
+import type { AttendeeDetailDto, DeliveryDto, EraseAttendeesResponse, EventDto, NoteAuthorRole, RsvpStatus, TicketTypeDto, UpdateAttendeePatch, UpdateAttendeeResponse, WalletPassActionDto } from "../api/types.js";
 import {
   loadAttendeeDetailData,
   mergeFormAfterReload,
@@ -76,6 +76,7 @@ import {
   humanizeFieldKey,
 } from "../attendees/attendeeTimeline.js";
 import { CompanionCard } from "../attendees/CompanionCard.js";
+import { GuestNoticeOption } from "../attendees/GuestNoticeOption.js";
 import { AttendeeSensitiveAnswers, sensitiveQuestions } from "../attendees/SensitiveAnswers.js";
 import { guestAnswers } from "../attendees/useSensitiveReveal.js";
 import { EraseAttendeeDialog, EraseWalletResultDialog } from "../attendees/EraseDialogs.js";
@@ -1855,6 +1856,18 @@ function restoreCapacityMessage({ current, capacity, incoming }: EventFullMeta):
   return `Event is at capacity (${current}/${capacity}). Free a slot or increase capacity before restoring this pass.`;
 }
 
+/** What the toast says after a pass was revoked or restored. When the staff member asked to tell the guest, it says what became of the
+ * email: the pass is revoked either way, so a notice that could not be queued is a warning, not an error. */
+function passStatusToast(
+  nextStatus: "registered" | "revoked",
+  guestNotice: UpdateAttendeeResponse["guest_notice"],
+): { message: string; variant: "success" | "warning" } {
+  if (nextStatus === "registered") return { message: "Pass restored", variant: "success" };
+  if (guestNotice === "queued") return { message: "Pass revoked. The guest will get an email.", variant: "success" };
+  if (guestNotice === "not_queued") return { message: "Pass revoked. The email to the guest could not be queued.", variant: "warning" };
+  return { message: "Pass revoked", variant: "success" };
+}
+
 /** Classifies a failed pass status change into the UI action it should trigger — extracted out
  * of handlePassStatusChange (SonarCloud S3776). */
 function classifyPassStatusError(err: unknown): PassStatusErrorOutcome {
@@ -2051,6 +2064,8 @@ export function AttendeeDetailPage() {
   const [activeRevoke, setActiveRevoke] = useState<ActiveRevokeAction>(null);
   const [revokeBusy, setRevokeBusy] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
+  // "Tell the guest by email" of the Revoke pass dialog: off every time the dialog opens (D-B8).
+  const [revokeNotifyGuest, setRevokeNotifyGuest] = useState(false);
   // Same mutually-exclusive-by-construction shape as activeRevoke above, for the wallet pass's
   // own three lifecycle actions.
   const [activeWalletAction, setActiveWalletAction] = useState<ActiveWalletAction>(null);
@@ -2143,6 +2158,7 @@ export function AttendeeDetailPage() {
     setRestoreForceCapacity(false);
     setRevokeError(null);
     setRevokeBusy(false);
+    setRevokeNotifyGuest(false);
     setActiveRevoke(null);
     setWalletError(null);
     setWalletBusy(false);
@@ -2463,6 +2479,7 @@ export function AttendeeDetailPage() {
         {
           status: nextStatus,
           expected_updated_at: detail.updated_at,
+          ...(nextStatus === "revoked" && revokeNotifyGuest ? { notify_guest: true } : {}),
         },
         { force: opts?.force },
       );
@@ -2474,7 +2491,8 @@ export function AttendeeDetailPage() {
       setActiveRevoke(null);
       setRestoreCapacityBlocked(null);
       setRestoreForceCapacity(false);
-      addToast(nextStatus === "revoked" ? "Pass revoked" : "Pass restored", "success");
+      const toast = passStatusToast(nextStatus, updated.guest_notice);
+      addToast(toast.message, toast.variant);
     } catch (err) {
       if (!isStillSelected(target)) return;
       const outcome = classifyPassStatusError(err);
@@ -2978,6 +2996,7 @@ export function AttendeeDetailPage() {
               }}
               onRevokePass={() => {
                 setRevokeError(null);
+                setRevokeNotifyGuest(false);
                 setActiveRevoke("pass");
               }}
               walletPlatforms={walletPlatforms}
@@ -3382,7 +3401,9 @@ export function AttendeeDetailPage() {
             setRevokeError(null);
           }
         }}
-      />
+      >
+        <GuestNoticeOption many={false} checked={revokeNotifyGuest} disabled={revokeBusy} onChange={setRevokeNotifyGuest} />
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={activeRevoke === "restore"}

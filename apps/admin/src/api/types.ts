@@ -496,8 +496,16 @@ export interface UpdateAttendeePatch {
   custom_data_fields?: Record<string, string | null>;
   rsvp_status?: RsvpStatus;
   status?: "registered" | "revoked";
+  /** Read only together with `status: "revoked"`: mail the guest that the pass was revoked. Off when left out. */
+  notify_guest?: boolean;
   expected_updated_at?: string;
 }
+
+/** The answer to a patch of an attendee: the detail, and, when the patch revoked the pass and asked for the notice, what became of it. */
+export type UpdateAttendeeResponse = AttendeeDetailDto & {
+  /** `queued`: the guest gets the email within a minute or so. `not_queued`: the pass is revoked, but the email could not be queued. */
+  guest_notice?: "queued" | "not_queued";
+};
 
 export interface EventFullErrorBody {
   code: "event_full";
@@ -646,6 +654,9 @@ export interface BulkRevokePassResponse {
   skipped: number;
   /** revokeOneAttendeePass threw for this id (unexpected) - safe to retry. */
   errored: number;
+  /** Only when the request asked to tell the guests: how many notices were queued, and how many revoked passes got none. */
+  notified?: number;
+  notice_failed?: number;
 }
 
 /** Bulk wallet-void summary from POST .../attendees/bulk-wallet-void. */

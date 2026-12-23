@@ -78,6 +78,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Edit a mail template in a Write view: type the text, add a button, an image or a divider, or switch the card to MJML ([#2075](https://github.com/solarssk/admitto/pull/2075))
 - Mail the owner of an address that is registered already when someone sends the guest form again, with the same limits as the confirmation link ([#2165](https://github.com/solarssk/admitto/pull/2165))
 - Add the switch "Send the ticket with the acceptance" to Event settings > Registration: off, a guest who is accepted gets an acceptance email now and the ticket when you send it ([#2167](https://github.com/solarssk/admitto/pull/2167))
+- Add "Tell the guest by email" to Revoke pass, for one attendee or a selection, with a new editable email Ticket: revoked ([#2171](https://github.com/solarssk/admitto/pull/2171))
 
 ### Changed
 - Read the times of the Overview feed, Imports, Wallet push history, bounce checks and Event settings on the event's clock, with UTC in the tooltip ([#2170](https://github.com/solarssk/admitto/pull/2170))

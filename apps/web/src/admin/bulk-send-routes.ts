@@ -229,7 +229,9 @@ export async function resolveBulkSendPurpose(
   return name === "ticket" ? "initial" : "resend";
 }
 
-async function assertTemplateForEvent(
+/** The template of a send must be one of this event's, and not a system mail. 404 `template_not_found`, 422 `system_template_not_sendable`,
+ * or null when it can be sent. A client value, so the picker hiding a row is not a guard. Shared by the bulk send and the single resend. */
+export async function assertTemplateForEvent(
   db: PrismaClient,
   eventId: string,
   templateId: string,

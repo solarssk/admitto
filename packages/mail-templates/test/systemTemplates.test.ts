@@ -5,6 +5,7 @@ import {
   DEFAULT_BODY_MJML,
   DEFAULT_SAMPLE_VARS,
   DEFAULT_TEMPLATE_NAME,
+  REVOKED_NOTICE_TEMPLATE_NAME,
   SYSTEM_TEMPLATE_FORBIDDEN_PLACEHOLDERS,
   SYSTEM_TEMPLATE_NAMES,
   UnknownBuiltinTemplateError,
@@ -17,6 +18,7 @@ import {
   findMissingRequiredPlaceholders,
   getBuiltinTemplate,
   getBuiltinTemplateSource,
+  holdsDeferredLinkPlaceholder,
   isReservedTemplateName,
   isSystemTemplateName,
   renderTemplate,
@@ -50,7 +52,7 @@ function fakePrisma(rows: Record<string, { name: string }> = {}) {
 }
 
 describe("system template names", () => {
-  it("are the six registration mails, and ticket is not one of them", () => {
+  it("are the six registration mails and the revoked notice, and ticket is not one of them", () => {
     expect([...SYSTEM_TEMPLATE_NAMES]).toEqual([
       "registration-confirm",
       "registration-received",
@@ -58,7 +60,9 @@ describe("system template names", () => {
       "registration-rejected",
       "registration-known",
       "registration-accepted",
+      "ticket-revoked",
     ]);
+    expect(REVOKED_NOTICE_TEMPLATE_NAME).toBe("ticket-revoked");
     expect(isSystemTemplateName("registration-received")).toBe(true);
     expect(isSystemTemplateName(DEFAULT_TEMPLATE_NAME)).toBe(false);
     expect(isSystemTemplateName("reminder")).toBe(false);
@@ -74,6 +78,7 @@ describe("system template names", () => {
       "Registration: declined",
       "Registration: already registered",
       "Registration: accepted",
+      "Ticket: revoked",
     ]);
     for (const name of SYSTEM_TEMPLATE_NAMES) {
       expect(getBuiltinTemplateSource(name).label, name).toBe(systemTemplateLabel(name));
@@ -99,6 +104,13 @@ describe("system template names", () => {
     expect(disallowedPlaceholdersForTemplate("registration-confirm")).toBe(SYSTEM_TEMPLATE_FORBIDDEN_PLACEHOLDERS);
     expect(disallowedPlaceholdersForTemplate("registration-waitlist").has("confirm_url")).toBe(true);
     expect(disallowedPlaceholdersForTemplate("registration-waitlist").has("contact_line")).toBe(false);
+    // The revoked notice names no one, on top of what every system mail refuses: the sender renders the names empty.
+    const revoked = disallowedPlaceholdersForTemplate(REVOKED_NOTICE_TEMPLATE_NAME);
+    for (const token of [...SYSTEM_TEMPLATE_FORBIDDEN_PLACEHOLDERS, "confirm_url", "first_name", "last_name", "full_name"]) {
+      expect(revoked.has(token), token).toBe(true);
+    }
+    expect(revoked.has("contact_line")).toBe(false);
+    expect(disallowedPlaceholdersForTemplate("registration-accepted").has("first_name")).toBe(false);
     for (const name of ["ticket", "reminder"]) {
       const set = disallowedPlaceholdersForTemplate(name);
       for (const token of ["confirm_url", "contact_name", "contact_email", "contact_line"]) {
@@ -203,9 +215,22 @@ describe("built-in registry", () => {
     expect(body).not.toMatch(/we will email|as soon as|we sent you|was sent|has been sent/i);
   });
 
+  it("tells a guest the ticket was cancelled, and holds no name, ticket, link or reason", () => {
+    // Staff choose to send it when they revoke a pass. It goes to an address that may be one nobody confirmed, so it names no one and
+    // links nothing; the contact line of the skeleton says whom to write to.
+    const { subject, body } = getBuiltinTemplateSource("ticket-revoked");
+    expect(subject).toBe("Your ticket for {{event_name}} was cancelled");
+    expect(body).toContain("The organizers cancelled your ticket for {{event_name}}. It does not work at the entrance any more.");
+    expect(body).toContain("If you think this is a mistake, please contact the organizers.");
+    const tokens = new Set([...extractPlaceholderTokens(subject), ...extractPlaceholderTokens(body)]);
+    expect([...tokens].filter((token) => !["event_name", "event_date", "event_location", "contact_line"].includes(token))).toEqual([]);
+    expect(body).not.toContain("href=");
+    expect(validateTemplate({ subject, body }, undefined, disallowedPlaceholdersForTemplate("ticket-revoked"))).toEqual([]);
+  });
+
   it("requires the confirmation link in the confirmation mail only, and every built-in mail meets its own requirement", () => {
     expect([...requiredPlaceholdersForTemplate("registration-confirm")]).toEqual(["confirm_url"]);
-    for (const name of ["registration-received", "registration-waitlist", "registration-rejected", "registration-known", "registration-accepted", "ticket", "reminder"]) {
+    for (const name of ["registration-received", "registration-waitlist", "registration-rejected", "registration-known", "registration-accepted", "ticket-revoked", "ticket", "reminder"]) {
       expect(requiredPlaceholdersForTemplate(name).size, name).toBe(0);
     }
     for (const name of SYSTEM_TEMPLATE_NAMES) {
@@ -282,6 +307,18 @@ describe("setMailTemplate on a system name", () => {
     ).rejects.toBeInstanceOf(UnknownPlaceholdersError);
   });
 
+  it("refuses the guest's name in the revoked notice, which is rendered without one", async () => {
+    const revoked = { ...scope, name: "ticket-revoked" } as const;
+    for (const token of ["first_name", "last_name", "full_name"]) {
+      await expect(
+        setMailTemplate(revoked, { subject: "S", body: mjmlBody(`<p>Hi {{${token}}}</p>`) }, prisma),
+      ).rejects.toBeInstanceOf(UnknownPlaceholdersError);
+    }
+    expect(upsert).not.toHaveBeenCalled();
+    await setMailTemplate(revoked, { subject: "S", body: mjmlBody("<p>{{event_name}} {{contact_line}}</p>") }, prisma);
+    expect(upsert).toHaveBeenCalledTimes(1);
+  });
+
   it("accepts the contact line and gives a new row its built-in label", async () => {
     await setMailTemplate(scope, { subject: "S", body: mjmlBody("<p>{{contact_line}}</p>") }, prisma);
     expect(upsert).toHaveBeenCalledTimes(1);
@@ -296,6 +333,36 @@ describe("setMailTemplate on a system name", () => {
       prisma,
     );
     expect(upsert).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("holdsDeferredLinkPlaceholder", () => {
+  it("is true when the subject or the body still holds a ticket or wallet link, kept literal in a stored message", () => {
+    for (const name of ["ticket_url", "qr_image_url", "apple_wallet_url", "google_wallet_url"]) {
+      expect(holdsDeferredLinkPlaceholder({ subject: "S", html: `<a href="{{${name}}}">x</a>` }), name).toBe(true);
+      expect(holdsDeferredLinkPlaceholder({ subject: `S {{${name}}}`, html: "<p>x</p>" }), name).toBe(true);
+    }
+  });
+
+  it("is false for a stored message with no such link, and when it is asked again (the shared expression keeps no state)", () => {
+    const message = { subject: "Your ticket for {{event_name}} was cancelled", html: "<p>{{contact_line}} {{event_name}}</p>" };
+    expect(holdsDeferredLinkPlaceholder(message)).toBe(false);
+    expect(holdsDeferredLinkPlaceholder(message)).toBe(false);
+    expect(holdsDeferredLinkPlaceholder({ subject: "", html: "" })).toBe(false);
+    // The same text, asked again after a message that holds a link, is not affected by it.
+    expect(holdsDeferredLinkPlaceholder({ subject: "S", html: "{{ticket_url}}" })).toBe(true);
+    expect(holdsDeferredLinkPlaceholder(message)).toBe(false);
+  });
+
+  it("does not take a look-alike for a placeholder", () => {
+    expect(holdsDeferredLinkPlaceholder({ subject: "{ticket_url} {{ticket_url }} {{TICKET_URL}}", html: "ticket_url" })).toBe(false);
+  });
+
+  it("holds for the built-in ticket mail and not for the revoked notice", async () => {
+    const ticket = await getBuiltinTemplate("ticket");
+    expect(holdsDeferredLinkPlaceholder({ subject: ticket.subjectTemplate, html: ticket.compiledHtmlTemplate })).toBe(true);
+    const revoked = await getBuiltinTemplate("ticket-revoked");
+    expect(holdsDeferredLinkPlaceholder({ subject: revoked.subjectTemplate, html: revoked.compiledHtmlTemplate })).toBe(false);
   });
 });
 

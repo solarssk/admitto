@@ -3,6 +3,7 @@
  * Used by the Admitto worker `mail_delivery` job (ADR 0042).
  */
 import type { PrismaClient } from "@admitto/db";
+import { holdsDeferredLinkPlaceholder } from "@admitto/mail-templates";
 import { createMailer, sendBatch, type BatchSummary, type MailerAdapter } from "@admitto/mailer";
 import { resolveMailConfig } from "@admitto/mailer-config";
 import { resolveBaseUrl } from "./baseUrl.js";
@@ -12,7 +13,7 @@ import {
   isMailDrainRetryDue,
   nextMailDrainAttempts,
 } from "./drain-retry.js";
-import { resolveAttendeeMailLinks } from "./links.js";
+import { NO_MAIL_LINKS, resolveAttendeeMailLinks } from "./links.js";
 import { mapSendResultToDelivery } from "./mapSendResult.js";
 import { materializeForTransport } from "./inline-qr.js";
 import { snapshotUnusableUpdate } from "./snapshot-unusable.js";
@@ -248,13 +249,17 @@ async function sendOwnedSnapshot(
     return "skipped";
   }
 
-  let links;
-  try {
-    links = await resolveAttendeeMailLinks(delivery.attendee_id, prisma, baseUrl);
-  } catch (err) {
-    await assertOwned();
-    const applied = await markClaimedRowFailed(prisma, delivery, err);
-    return applied ? "failed" : "skipped";
+  // The links are the attendee's own ticket and wallet addresses, built from a ticket that has to exist. A stored message that holds no
+  // placeholder for one (the notice that a pass was revoked) needs none, and must not fail for want of a ticket that was never issued.
+  let links = NO_MAIL_LINKS;
+  if (holdsDeferredLinkPlaceholder({ subject: delivery.rendered_subject, html: delivery.rendered_html })) {
+    try {
+      links = await resolveAttendeeMailLinks(delivery.attendee_id, prisma, baseUrl);
+    } catch (err) {
+      await assertOwned();
+      const applied = await markClaimedRowFailed(prisma, delivery, err);
+      return applied ? "failed" : "skipped";
+    }
   }
 
   const materialized = await materializeForTransport(

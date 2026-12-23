@@ -27,8 +27,8 @@ Pass status controls whether the ticket is eligible for admission. Attendance co
 1. Open the attendee detail page.
 2. Open **More actions**.
 3. Select **Revoke pass** or **Restore pass**.
-4. Read the confirmation and complete the action.
-5. Confirm the new status before sending or scanning the ticket.
+4. Read the confirmation. When you revoke, tick **Tell the guest by email** if the guest should know. It is off by default. See [Revoked ticket email](Email-Templates#revoked-ticket-email).
+5. Complete the action, then confirm the new status before sending or scanning the ticket.
 
 Restoring a pass can be blocked by event capacity. A Superadmin can use the displayed capacity override only for an authorised exception.
 

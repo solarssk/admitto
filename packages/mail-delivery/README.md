@@ -78,6 +78,14 @@ The row holds no address and no text, only the template name, the status and a f
 
 A row whose registration is in another state when its turn comes is not sent. It becomes `cancelled` with the code `registration_changed` (`confirmation_expired` for a link that ran out).
 
+### The notice that a pass was revoked
+
+`queueRevokedPassNotices` mails the guest of a revoked pass, when staff ticked "Tell the guest by email" in the Revoke pass dialog (the PATCH of an attendee with `notify_guest`, and `bulk-revoke-pass` with `notify`). It is not a `RegistrationMail`: an imported guest has no registration, and the dialog offers the notice for every attendee. It is an `EmailDelivery` (purpose `resend`, the system template `ticket-revoked`, labelled "Ticket: revoked" even on the built-in default), so the ticket drain sends it, the delivery log shows it, and the erasure's last check covers it.
+
+- It is queued only for an attendee who is not erased and whose pass is revoked when it runs. An id of another event is ignored.
+- It names no one (the three name placeholders render empty) and holds no ticket, QR or wallet link. The drain therefore resolves no links for a stored message that holds none (`holdsDeferredLinkPlaceholder`), so a guest who was never issued a ticket can still get it.
+- It throws, before anything is queued, when the event's mail is not set up or the template cannot be rendered. The routes catch that: the pass stays revoked, and the answer says the email was not queued (`guest_notice: "not_queued"`, `notice_failed`).
+
 ### The check of an event's own address
 
 The same job checks the own addresses of events for guests (`refreshEventDomains`, `event-domain-check.ts`), after the mail of the tick: an address that was never checked, or last checked over a day ago, five at a time. `checkEventDomain` is also what "Check now" in the panel calls. It asks `https://<address>/.well-known/admitto-domain-check` through the SSRF-safe client (`resolveSafeHostname`, then `withPinnedFetch`) and writes one of six results under the lock of the event's settings row. Rules: [An event's own address for guests](../../docs/security/controls/guest-own-address.md#an-events-own-address-for-guests).

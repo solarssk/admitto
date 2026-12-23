@@ -509,7 +509,8 @@ describe("rejecting", () => {
     const message = within(dialog).getByRole("checkbox", { name: "Send a message to the guests" }) as HTMLInputElement;
     expect(message.checked).toBe(false);
     expect(dialog.textContent).toContain("They stay on the list as rejected.");
-    expect(dialog.textContent).toContain("Off: the guests are not told. On: the guests get the decline email.");
+    expect(dialog.textContent).toContain("The email says no place can be offered.");
+    expect(dialog.textContent).not.toMatch(/Off:|On:/);
     expect(dialog.textContent).not.toContain("left out");
     press(dialog, "Reject");
 
@@ -527,7 +528,7 @@ describe("rejecting", () => {
     fireEvent.click(barButton("Reject"));
     const dialog = await dialogNamed("Reject this request?");
     fireEvent.click(within(dialog).getByRole("checkbox", { name: "Send a message to the guest" }));
-    expect(dialog.textContent).toContain("Off: the guest is not told. On: the guest gets the decline email.");
+    expect(dialog.textContent).toContain("The email says no place can be offered.");
     press(dialog, "Reject");
 
     expect(await screen.findByText("1 request rejected. The guests are emailed.")).toBeTruthy();

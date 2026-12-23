@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Checkbox, Notice } from "@admitto/ui";
+import { Notice } from "@admitto/ui";
 import type { RegistrationListItemDto } from "../api/types.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
+import { DialogOption } from "../components/DialogOption.js";
 import {
   acceptedAmong,
   describeFilter,
@@ -71,13 +72,13 @@ function RejectDialog({ rows, busy, error, onConfirm, onCancel }: Readonly<Dialo
       onConfirm={() => onConfirm({ notify })}
       onCancel={onCancel}
     >
-      <Checkbox
+      <DialogOption
         label={one ? "Send a message to the guest" : "Send a message to the guests"}
+        hint="The email says no place can be offered."
         checked={notify}
         disabled={busy}
-        onChange={(event) => setNotify(event.target.checked)}
+        onChange={setNotify}
       />
-      <Note>{one ? "Off: the guest is not told. On: the guest gets the decline email." : "Off: the guests are not told. On: the guests get the decline email."}</Note>
       {skipped ? <Note>{skipped}</Note> : null}
     </ConfirmDialog>
   );

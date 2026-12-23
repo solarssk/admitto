@@ -89,11 +89,21 @@ A guest gets these emails only when registration is turned on for the event. See
 What is different from your other templates:
 
 - You cannot send them to attendees. They are not offered on the **Email** tab, and a bulk send of one is refused.
-- They are not listed in the **Delivery log**.
+- The registration emails are not listed in the **Delivery log**. The revoked ticket email is, because it goes to an attendee.
 - Their name, icon and description are fixed, so the pencil next to the picker is off.
 - The confirmation email must keep `{{confirm_url}}`. No registration email can use the ticket, QR, Wallet or ticket type variables. The editor flags them. See [Template Variables](Template-Variables).
 - A guest's name stays empty until the guest has confirmed the address or you have decided about the registration, so it is always empty in the confirmation email. Write a greeting that reads well without a name, as the built-in emails do ("Hello,").
 - Preview and **Send test** show your event's own contact in `{{contact_line}}`, or nothing when the event has no contact.
+
+## Revoked ticket email
+
+When you revoke a pass, you can tick **Tell the guest by email**. The guest then gets the email **Ticket: revoked**: "Your ticket for the event was cancelled", with the contact of the event. It is at the end of the template picker too, and you edit it like a registration email. The box is off every time the dialog opens, so a guest is told only when you choose to.
+
+- It works for every attendee, also one you imported or added by hand.
+- It names no one and has no ticket link, because the pass no longer works. The editor refuses the guest's name in it.
+- An erased attendee gets nothing. When the event's mail is not set up, the pass is still revoked and a message says that the email could not be queued.
+- Restoring a pass sends no email.
+- You find it in the guest's **Delivery history** and in the **Delivery log** like any other email. Once it left, it cannot be recalled.
 
 ## Common problems
 

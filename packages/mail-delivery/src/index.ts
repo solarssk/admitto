@@ -5,6 +5,12 @@ export type {
   DrainPendingDeliveriesOptions,
   DrainPendingDeliveriesResult,
 } from "./drain.js";
+export { queueRevokedPassNotices, renderRevokedPassNotice } from "./revoked-notice.js";
+export type {
+  QueueRevokedPassNoticesOptions,
+  QueueRevokedPassNoticesResult,
+  RevokedNoticeSkip,
+} from "./revoked-notice.js";
 export { drainRegistrationMails, DEFAULT_REGISTRATION_MAIL_DRAIN_LIMIT } from "./registration-mail-drain.js";
 export type {
   DrainRegistrationMailsOptions,

@@ -27,6 +27,7 @@ import type {
   RemoveAttendeesResponse,
   ThemeResponse,
   UpdateAttendeePatch,
+  UpdateAttendeeResponse,
   ImportPreviewResponse,
   ImportCommitQueuedResponse,
   ImportJobStatusResponse,
@@ -1237,13 +1238,13 @@ export async function updateAttendee(
   attendeeId: string,
   patch: UpdateAttendeePatch,
   options?: { force?: boolean },
-): Promise<AttendeeDetailDto> {
+): Promise<UpdateAttendeeResponse> {
   const forceQuery = options?.force ? "?force=1" : "";
   const res = await fetch(
     `/api/admin/events/${encodeURIComponent(eventId)}/attendees/${encodeURIComponent(attendeeId)}${forceQuery}`,
     jsonPatchInit(patch),
   );
-  return parseJson<AttendeeDetailDto>(res);
+  return parseJson<UpdateAttendeeResponse>(res);
 }
 
 /** Remove one attendee from the event for good (the hard delete, for a duplicate, a test person
@@ -1576,13 +1577,15 @@ export async function bulkRevokeCheckIn(
   return parseJson<BulkRevokeCheckInResponse>(res);
 }
 
+/** `notify` mails each guest whose pass is revoked (the dialog's "Tell the guests by email"); off when left out. */
 export async function bulkRevokePass(
   eventId: string,
   attendeeIds: string[],
+  options?: { notify?: boolean },
 ): Promise<BulkRevokePassResponse> {
   const res = await fetch(
     `/api/admin/events/${encodeURIComponent(eventId)}/attendees/bulk-revoke-pass`,
-    jsonPostInit({ attendeeIds }),
+    jsonPostInit(options?.notify ? { attendeeIds, notify: true } : { attendeeIds }),
   );
   return parseJson<BulkRevokePassResponse>(res);
 }

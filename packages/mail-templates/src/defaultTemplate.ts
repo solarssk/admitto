@@ -196,6 +196,21 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
       }),
     },
   ],
+  [
+    // For a guest whose pass staff revoked, when staff chose to tell them. It carries no name (the address may be one nobody
+    // confirmed) and no ticket link (the pass does not work any more); the contact line of the shared skeleton says whom to write to.
+    "ticket-revoked" satisfies SystemTemplateName,
+    {
+      label: systemTemplateLabel("ticket-revoked"),
+      subject: "Your ticket for {{event_name}} was cancelled",
+      body: registrationMjml({
+        paragraphs: [
+          "The organizers cancelled your ticket for {{event_name}}. It does not work at the entrance any more.",
+          "If you think this is a mistake, please contact the organizers.",
+        ],
+      }),
+    },
+  ],
 ]);
 
 /** Thrown for a template name with no built-in default. */

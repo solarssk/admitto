@@ -22,7 +22,7 @@ export function isVirtualKey(key: string): boolean {
   return key === VIRTUAL_TICKET_KEY || virtualSystemName(key) !== null;
 }
 
-/** The registration mail a picker key stands for while it has no row, else null (a saved row's key is its id). */
+/** The system mail a picker key stands for while it has no row, else null (a saved row's key is its id). */
 export function virtualSystemName(key: string): SystemTemplateName | null {
   if (!key.startsWith(VIRTUAL_KEY_PREFIX)) return null;
   const name = key.slice(VIRTUAL_KEY_PREFIX.length);
@@ -40,7 +40,7 @@ export function activeSystemName(
   return row && isSystemTemplateName(row.name) ? row.name : null;
 }
 
-/** A Tabler icon for each mail, so the six read apart in the picker. A saved row has no icon of its own to show (its
+/** A Tabler icon for each mail, so they read apart in the picker. A saved row has no icon of its own to show (its
  * icon is locked, like its name). */
 export function systemTemplateIcon(name: SystemTemplateName): string {
   switch (name) {
@@ -56,10 +56,12 @@ export function systemTemplateIcon(name: SystemTemplateName): string {
       return "user-check";
     case "registration-accepted":
       return "mail-forward";
+    case "ticket-revoked":
+      return "ticket-off";
   }
 }
 
-/** What each mail is for, in the words of the organizer (D-D2): one short line, about the same length for all six, shown
+/** What each mail is for, in the words of the organizer (D-D2): one short line, about the same length for all of them, shown
  * under its name in the picker. */
 export function systemTemplateDescription(name: SystemTemplateName): string {
   switch (name) {
@@ -75,6 +77,8 @@ export function systemTemplateDescription(name: SystemTemplateName): string {
       return "Tells the owner of an address that it is registered, when someone sends the form again.";
     case "registration-accepted":
       return "Tells a guest they are accepted when you send the ticket later.";
+    case "ticket-revoked":
+      return "Tells a guest their pass was cancelled, when you choose to let them know.";
   }
 }
 
@@ -85,7 +89,7 @@ export interface SystemPickerOption {
   description: string;
 }
 
-/** The six registration mails as template picker entries, in the order a guest meets them: the saved row of each, else
+/** The system mails as template picker entries, in the order a guest meets them: the saved row of each, else
  * the virtual entry for its built-in default. The name and the icon are the product's, never the stored ones. */
 export function systemPickerOptions(templates: readonly MailTemplateListItem[]): SystemPickerOption[] {
   return SYSTEM_TEMPLATE_NAMES.map((name) => ({

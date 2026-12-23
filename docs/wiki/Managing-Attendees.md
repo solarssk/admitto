@@ -54,7 +54,7 @@ Open the correct event. Check its ticket types and custom attendee fields before
    |-------|---------|
    | Tickets | **Send tickets** |
    | Check-in | **Check in** without scanning. It asks for confirmation first, like the other bulk actions, and can normally be undone afterwards with **Revoke check-in** |
-   | Revoking | **Revoke check-in**, **Revoke items**, **Revoke pass** |
+   | Revoking | **Revoke check-in**, **Revoke items**, **Revoke pass**. **Revoke pass** has the choice **Tell the guests by email**, off by default: each guest whose pass is revoked then gets the email *Ticket: revoked* (see [Email Templates](Email-Templates#revoked-ticket-email)) |
    | Wallet | **Void wallet pass**, **Push updates**, **Refresh status**, **Delete wallet pass**, **Remove from provider**. Enabled only when the selection includes at least one attendee who added a pass |
    | Changes | **Change ticket type** (it also pushes the new type to any already-issued wallet passes in the selection, in the background), **Change attendance status**, **Set company**, **Set department** (you type one value and it is applied to every selected attendee) |
    | Export | **Export** the selection as CSV |

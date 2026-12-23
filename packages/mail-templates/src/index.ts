@@ -55,6 +55,7 @@ export {
   stripEmptyUrlAttributes,
   absolutizeBundledTicketAssetUrls,
   STORAGE_DEFERRED_LINK_PLACEHOLDERS,
+  holdsDeferredLinkPlaceholder,
 } from "./render.js";
 export {
   validateTemplate,
@@ -74,6 +75,7 @@ export {
 export type { BuiltinTemplateSource } from "./defaultTemplate.js";
 export {
   SYSTEM_TEMPLATE_NAMES,
+  REVOKED_NOTICE_TEMPLATE_NAME,
   SYSTEM_TEMPLATE_FORBIDDEN_PLACEHOLDERS,
   isSystemTemplateName,
   isReservedTemplateName,

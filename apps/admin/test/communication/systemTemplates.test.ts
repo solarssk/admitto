@@ -61,7 +61,7 @@ describe("activeSystemName", () => {
 });
 
 describe("systemPickerOptions", () => {
-  it("lists the six mails in the order a guest meets them, each with its own icon and the product's label", () => {
+  it("lists the mails in the order a guest meets them, each with its own icon and the product's label", () => {
     expect(systemPickerOptions([]).map(({ id, label, icon }) => ({ id, label, icon }))).toEqual([
       { id: "virtual-registration-confirm", label: "Registration: confirm email", icon: "mail-check" },
       { id: "virtual-registration-received", label: "Registration: received", icon: "mail-opened" },
@@ -69,6 +69,7 @@ describe("systemPickerOptions", () => {
       { id: "virtual-registration-rejected", label: "Registration: declined", icon: "user-x" },
       { id: "virtual-registration-known", label: "Registration: already registered", icon: "user-check" },
       { id: "virtual-registration-accepted", label: "Registration: accepted", icon: "mail-forward" },
+      { id: "virtual-ticket-revoked", label: "Ticket: revoked", icon: "ticket-off" },
     ]);
   });
 
@@ -86,6 +87,7 @@ describe("systemPickerOptions", () => {
       "virtual-registration-rejected",
       "virtual-registration-known",
       "virtual-registration-accepted",
+      "virtual-ticket-revoked",
     ]);
     expect(options[2]).toMatchObject({ id: "tpl-waitlist", label: "Registration: waiting list", icon: "hourglass" });
   });

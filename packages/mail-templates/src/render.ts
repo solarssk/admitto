@@ -333,6 +333,22 @@ export function renderTemplateTrustedForStorage(
 }
 
 /**
+ * Whether a frozen delivery snapshot still holds a ticket or wallet link placeholder, that is, whether sending it needs the
+ * attendee's links. A mail that holds none (the notice that a pass was revoked) needs none, and an attendee who was never
+ * issued a ticket has none to give. Scans with `replace`, like every other pass over the shared global expression here.
+ */
+export function holdsDeferredLinkPlaceholder(frozen: RenderedTemplate): boolean {
+  let found = false;
+  for (const text of [frozen.subject, frozen.html]) {
+    text.replace(VALID_PLACEHOLDER_RE, (match, name: string) => {
+      if (STORAGE_DEFERRED_LINK_PLACEHOLDERS.has(name)) found = true;
+      return match;
+    });
+  }
+  return found;
+}
+
+/**
  * Substitute deferred ticket/wallet link placeholders into a frozen delivery snapshot. With `inlineQr` the QR code is named by its content id
  * (`cid:ticket-qr`) where it is the source of an image: the caller then sends the picture inside the message (a transport that can carry it).
  */

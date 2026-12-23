@@ -38,6 +38,16 @@ export interface AttendeeMailLinks {
   google_wallet_url: string;
 }
 
+/** The links of a mail that holds none: what it is sent with when it has no ticket or wallet placeholder to fill (the notice that a pass
+ * was revoked), so a guest who was never issued a ticket can still get it. */
+export const NO_MAIL_LINKS: AttendeeMailLinks = {
+  ticket_url: "",
+  qr_image_url: "",
+  qr_payload: "",
+  apple_wallet_url: "",
+  google_wallet_url: "",
+};
+
 /** The columns of an event's registration settings that decide the host of its guests' links, and no others. */
 export const GUEST_DOMAIN_SELECT = { custom_domain: true, custom_domain_verified_at: true } as const;
 

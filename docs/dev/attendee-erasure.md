@@ -238,6 +238,10 @@ This section lists what `eraseAttendees` does not do itself, who does it instead
   - A keyed hash of the guest's address is in Redis for up to 24 hours, as the mail budget of the address. It is not the address: only someone who holds the encryption key can check a guess against it. An erasure does not clear it.
 - **A registration mail already handed to the provider** when the erasure runs can still go out once too. The last check takes the registration queue and ends with its transaction, before the send, and the result is one conditional update that finds no row once the registration is gone. A registration mail row stores a code and a fixed sentence, never the provider's text.
 - **A mail already handed to the sender** when the erasure runs can still go out once.
+- **The notice that a pass was revoked** (`queueRevokedPassNotices` in `@admitto/mail-delivery`) is an ordinary delivery, so erasure empties and cancels it like any other.
+  - It is queued through `createResendDelivery`, which locks the attendee's row and creates nothing for an erased attendee, and the same last check (`readDeliveriesBeforeSend`) waits for an open erasure before it is sent.
+  - It carries no name and no ticket link. It is queued only for a revoked, not erased attendee.
+  - A notice that is already with the mailer cannot be recalled.
 - **A ticket mail that already went out keeps its QR code.**
   - Mail sent through SMTP or Microsoft Graph carries the code inside it as a picture, and a mail in a guest's mailbox cannot be taken back.
   - After the erasure a ticket token is gone for good, so the old picture scans as nobody.
