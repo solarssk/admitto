@@ -35,11 +35,20 @@ If something does not fit an existing file, add a section to the closest one. Do
 - **Agents: this is a hard handoff gate** (same priority as local tests before push). See `.cursor/rules/wiki-docs-pr-gate.mdc`.
 - Body-only fixes need a **new push** on the PR head (`gh run rerun` keeps the stale event body); stacked PRs each need their own correct checkbox.
 
-For workflow pages, use the same reader-facing structure: `What this page helps you do`, `Before
-you start`, `Steps`, `Expected result`, `Important decisions`, `What changes after this action`,
-`Common problems`, and `Related pages`. Reference and landing pages may use a structure that fits
-their purpose. Verify factual instructions against the current `main` UI and domain behaviour;
-the documentation check proves structural consistency, not product correctness.
+For workflow pages, use the same reader-facing structure. Each stage is a `##` heading that starts with its icon, and `npm run docs:check` fails a workflow page that lacks one:
+
+| Icon | Heading |
+|---|---|
+| 🎯 | `What this page helps you do` |
+| ✅ | `Before you start` |
+| 🪜 | `Steps` |
+| 🎉 | `Expected result` |
+| ⚖️ | `Important decisions` |
+| 🔄 | `What changes after this action` |
+| 🛠️ | `Common problems` |
+| 🔗 | `Related pages` |
+
+Reference and landing pages may use a structure that fits their purpose. Verify factual instructions against the current `main` UI and domain behaviour; the documentation check proves structural consistency, not product correctness.
 
 
 ### Readable text
