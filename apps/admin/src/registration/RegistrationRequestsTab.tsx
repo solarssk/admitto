@@ -197,11 +197,12 @@ function RegistrationRequestsBody({
             counts={counts.data}
           />
         )}
-        <RequestsBanner counts={counts.data} />
+        <RequestsBanner counts={counts.data} timezone={event.timezone} />
         <RequestsBody
           card={card}
           refreshing={list.refreshing}
           answer={answer}
+          timezone={event.timezone}
           selection={selection}
           onOpen={detail.openRequest}
           onClearFilters={clearAll}
@@ -254,6 +255,7 @@ function RequestsBody({
   card,
   refreshing,
   answer,
+  timezone,
   selection,
   onOpen,
   onClearFilters,
@@ -262,6 +264,8 @@ function RequestsBody({
   card: ReturnType<typeof useCardLoad>;
   refreshing: boolean;
   answer: RequestsAnswer | null;
+  /** The event's zone: the clock the times of the requests are read on. */
+  timezone: string;
   selection: RequestSelection;
   onOpen: OpenRequest;
   onClearFilters: () => void;
@@ -289,7 +293,7 @@ function RequestsBody({
         {answer.items.length === 0 ? (
           <RequestsEmpty kind={emptyKind(answer)} onClearFilters={onClearFilters} onClearFocus={onClearFocus} />
         ) : (
-          <RequestsRows items={answer.items} selection={selection} onOpen={onOpen} />
+          <RequestsRows items={answer.items} timezone={timezone} selection={selection} onOpen={onOpen} />
         )}
       </RefetchRegion>
     </div>

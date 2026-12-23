@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import type { EventCustomFieldDto, EventDto, RegistrationDetailDto, RetryRegistrationMailsDto } from "../../src/api/types.js";
-import { formatActorTime, formatUtcDateTime } from "../../src/utils/event-dates.js";
+import { formatEventDateTime, formatUtcDateTime, formatZonedClockTime } from "../../src/utils/event-dates.js";
 import { SLOW_NOTICE_TEXT } from "../../src/utils/loading-timing.js";
 import { advanceTimers, deferred, getTooltipText, hangUntilAborted, isOff, mockMatchMedia } from "../test-utils.js";
 import { FakeServer, api, resetApi } from "./requestsApi.js";
@@ -19,6 +19,8 @@ const EVERY_STATE = "?tab=requests&status=all";
 const QUEUE = "?tab=requests&status=pending";
 const ARCHIVED = { ...EVENT, archived_at: "2026-10-01T00:00:00.000Z" } as EventDto;
 const utc = formatUtcDateTime;
+/** A time of the window as it reads: on the clock of the event (the fixture event is in Warsaw), with its offset. */
+const clock = (iso: string) => formatEventDateTime(iso, EVENT.timezone);
 
 const field = (source_field: string, label: string, type: EventCustomFieldDto["type"] = "text"): EventCustomFieldDto => ({
   id: `f-${source_field}`,
@@ -197,7 +199,7 @@ describe("what a request says", () => {
     expect(within(box).getAllByText("Nethervane Ltd")).toHaveLength(1);
   });
 
-  it("lists the request: its state, when it was sent and decided and by whom, the address check, the terms and the company, each time in UTC", async () => {
+  it("lists the request: its state, when it was sent and decided and by whom, the address check, the terms and the company, each time on the event's clock", async () => {
     api.fetchRegistration.mockResolvedValue(
       detail("r1", {
         status: "accepted",
@@ -216,12 +218,12 @@ describe("what a request says", () => {
     await within(box).findByText("Request");
 
     expect(valueOf(box, "Status")).toBe("Accepted");
-    expect(valueOf(box, "Sent")).toBe(utc("2026-10-23T10:14:00.000Z"));
+    expect(valueOf(box, "Sent")).toBe(clock("2026-10-23T10:14:00.000Z"));
     expect(valueOf(box, "Company")).toBe("Nethervane Ltd");
     expect(valueOf(box, "Department")).toBe("Marketing");
-    expect(valueOf(box, "Address confirmed")).toBe(utc("2026-10-23T10:16:00.000Z"));
-    expect(valueOf(box, "Terms accepted")).toBe(utc("2026-10-23T10:14:00.000Z"));
-    expect(valueOf(box, "Decision")).toBe(`${utc("2026-10-23T12:30:00.000Z")} by Pat Organiser`);
+    expect(valueOf(box, "Address confirmed")).toBe(clock("2026-10-23T10:16:00.000Z"));
+    expect(valueOf(box, "Terms accepted")).toBe(clock("2026-10-23T10:14:00.000Z"));
+    expect(valueOf(box, "Decision")).toBe(`${clock("2026-10-23T12:30:00.000Z")} by Pat Organiser`);
     expect(valueOf(box, "Language")).toBe("en");
   });
 
@@ -236,7 +238,7 @@ describe("what a request says", () => {
     expect(within(box).queryByText("Company", { selector: "dt" })).toBeNull();
     expect(within(box).queryByText("Department", { selector: "dt" })).toBeNull();
     expect(within(box).queryByText("Language", { selector: "dt" })).toBeNull();
-    expect(valueOf(box, "Decision")).toBe(utc("2026-10-23T12:30:00.000Z"));
+    expect(valueOf(box, "Decision")).toBe(clock("2026-10-23T12:30:00.000Z"));
   });
 
   it("shows where the request came from under its own heading: the zone, the approximate place, the address as code, and the language", async () => {
@@ -256,7 +258,7 @@ describe("what a request says", () => {
     expect(valueOf(box, "Language")).toBe("pl-PL");
   });
 
-  it("shows the time a guest sent the request on one line, in the zone of their browser when it was kept", async () => {
+  it("shows the time a guest sent the request on the event's clock, and names the guest's own clock in the tooltip when the zone of their browser was kept", async () => {
     api.fetchRegistration.mockResolvedValue(
       detail("r1", { created_at: "2026-01-15T10:00:00.000Z", origin: { ip: null, time_zone: "Asia/Tokyo", country: null, region: null } }),
     );
@@ -267,13 +269,15 @@ describe("what a request says", () => {
     await within(box).findByText("Request", { selector: "h3" });
 
     const sent = within(box).getByText("Sent", { selector: "dt" }).parentElement!.querySelector("dd")!;
-    expect(sent.querySelector("time")?.getAttribute("datetime")).toBe("2026-01-15T10:00:00.000Z");
-    // One line, in the zone the guest's browser reported, not in UTC.
-    expect(sent.textContent).toBe(formatActorTime("2026-01-15T10:00:00.000Z", "Asia/Tokyo"));
+    const time = sent.querySelector("time")!;
+    expect(time.getAttribute("datetime")).toBe("2026-01-15T10:00:00.000Z");
+    // One line, on the clock of the event; UTC and the guest's clock are the tooltip.
+    expect(sent.textContent).toBe(clock("2026-01-15T10:00:00.000Z"));
+    expect(time.getAttribute("title")).toBe(`${utc("2026-01-15T10:00:00.000Z")}\nGuest's zone: ${formatZonedClockTime("2026-01-15T10:00:00.000Z", "Asia/Tokyo")}`);
     expect(sent.querySelector(".time-stack__local")).toBeNull();
   });
 
-  it("has no clock of the guest under the time of a request whose zone was not kept, and never puts the viewer's own there", async () => {
+  it("names only UTC in the tooltip of a request whose zone was not kept, and never puts the viewer's own clock there", async () => {
     api.fetchRegistration.mockResolvedValue(detail("r1"));
     renderTab({ search: EVERY_STATE });
     await loaded();
@@ -282,7 +286,8 @@ describe("what a request says", () => {
     await within(box).findByText("Request", { selector: "h3" });
 
     const sent = within(box).getByText("Sent", { selector: "dt" }).parentElement!.querySelector("dd")!;
-    expect(sent.textContent).toBe(utc("2026-10-23T10:14:00.000Z"));
+    expect(sent.textContent).toBe(clock("2026-10-23T10:14:00.000Z"));
+    expect(sent.querySelector("time")?.getAttribute("title")).toBe(utc("2026-10-23T10:14:00.000Z"));
     expect(sent.querySelector(".time-stack__local")).toBeNull();
   });
 
@@ -316,7 +321,7 @@ describe("what a request says", () => {
     api.fetchRegistration.mockResolvedValue(detail("r1", { status: "awaiting_email", email_verified_at: null, confirm_expires_at: "2026-10-24T10:14:00.000Z" }));
     let box = await openRequest("r1", "Ann Kowalska");
     await within(box).findByText("Request");
-    expect(valueOf(box, "Address confirmed")).toBe(`Not confirmed yet. The link works until ${utc("2026-10-24T10:14:00.000Z")}.`);
+    expect(valueOf(box, "Address confirmed")).toBe(`Not confirmed yet. The link works until ${clock("2026-10-24T10:14:00.000Z")}.`);
     fireEvent.click(within(box).getByRole("button", { name: "Close" }));
 
     api.fetchRegistration.mockResolvedValue(detail("r2", { email_verified_at: null, confirm_expires_at: null }));
@@ -383,9 +388,9 @@ describe("what a request says", () => {
     const box = await openRequest("r1", "Ann Kowalska");
     await within(box).findByText("Consents");
 
-    expect(valueOf(box, "Marketing emails and event news")).toBe(`Given ${utc("2026-10-23T10:14:00.000Z")}`);
+    expect(valueOf(box, "Marketing emails and event news")).toBe(`Given ${clock("2026-10-23T10:14:00.000Z")}`);
     // A consent the event no longer has a text for is named by its key.
-    expect(valueOf(box, "Partners news")).toBe(`Given ${utc("2026-10-23T10:14:30.000Z")}`);
+    expect(valueOf(box, "Partners news")).toBe(`Given ${clock("2026-10-23T10:14:30.000Z")}`);
   });
 
   it("shows the person the guest brings: their name and their answers", async () => {
@@ -468,7 +473,7 @@ describe("what a request says", () => {
 
     let box = await openRequest("r1", "Ann Kowalska");
     await within(box).findByText("Consents");
-    expect(valueOf(box, "Marketing")).toBe(`Given ${utc("2026-10-23T10:14:00.000Z")}`);
+    expect(valueOf(box, "Marketing")).toBe(`Given ${clock("2026-10-23T10:14:00.000Z")}`);
     expect(screen.queryByRole("alert")).toBeNull();
     fireEvent.click(within(box).getByRole("button", { name: "Close" }));
 
@@ -516,15 +521,15 @@ describe("the emails of a request", () => {
     expect(items).toHaveLength(3);
     expect(items[0]?.textContent).toContain("Address confirmation");
     expect(items[0]?.textContent).toContain("Sent");
-    expect(items[0]?.textContent).toContain(`Sent ${utc("2026-10-23T10:15:00.000Z")}`);
+    expect(items[0]?.textContent).toContain(`Sent ${clock("2026-10-23T10:15:00.000Z")}`);
     // One try is the normal case and goes unsaid; only more than one is told.
     expect(items[0]?.textContent).not.toContain("attempt");
     expect(items[1]?.textContent).toContain("Request received");
     expect(items[1]?.textContent).toContain("Pending");
-    expect(items[1]?.textContent).toContain(`Queued ${utc("2026-10-23T10:20:00.000Z")}`);
+    expect(items[1]?.textContent).toContain(`Queued ${clock("2026-10-23T10:20:00.000Z")}`);
     // A failed email that the worker still tries by itself is not final, and says so, with what went wrong and how often it was tried.
     expect(items[2]?.textContent).toContain("Retrying");
-    expect(items[2]?.textContent).toContain(`Last tried ${utc("2026-10-23T10:30:00.000Z")}. 3 attempts`);
+    expect(items[2]?.textContent).toContain(`Last tried ${clock("2026-10-23T10:30:00.000Z")}. 3 attempts`);
     expect(items[2]?.textContent).toContain("The mail server did not accept the message.");
   });
 

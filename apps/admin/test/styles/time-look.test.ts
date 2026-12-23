@@ -69,6 +69,17 @@ describe("the look of a time", () => {
     expect(own).toEqual([]);
   });
 
+  it("balances the time of an event screen in a table cell, by one rule of the same stylesheet, and keeps it inline in a sentence", () => {
+    const cell = RULES.find((r) => r.file.endsWith("components/time-stack.css") && r.selector === "td > .event-time");
+    expect(cell, "no rule for the time of an event screen in a cell").toBeDefined();
+    expect(cell!.body).toMatch(/text-wrap\s*:\s*balance/);
+    expect(cell!.body).toMatch(/display\s*:\s*block/);
+    // Only a cell makes it a block: a rule for `.event-time` alone would break the sentence round it.
+    expect(RULES.filter((r) => /(^|[ ,])\.event-time\b/.test(r.selector) && !r.selector.startsWith("td >")).map((r) => `${r.file}: ${r.selector}`)).toEqual([]);
+    // No screen has a rule of its own for it.
+    expect(RULES.filter((r) => /event-time/.test(r.selector) && !r.file.endsWith("components/time-stack.css")).map((r) => `${r.file}: ${r.selector}`)).toEqual([]);
+  });
+
   it("has no private copy of the log time look left in the stylesheets of the screens", () => {
     const leftovers = RULES.filter((r) => /audit-log-time/.test(r.selector)).map((r) => `${r.file}: ${r.selector}`);
     expect(leftovers).toEqual([]);
