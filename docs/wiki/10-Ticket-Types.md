@@ -12,12 +12,17 @@ Decide which groups genuinely need different preparation, communication, check-i
 
 ## 🪜 Steps
 
+<p align="center">
+  <img src="assets/ticket-types-1-add-type.png" width="896" alt="The Ticket types tab with a new type, Volunteer, added and not yet saved. Badge 1 marks the tab, 2 the Add button, 3 the new row, 4 a row whose label and colour can be edited, 5 the Save button and 6 the trash icon of a row.">
+</p>
+
 1. Open **Event settings**, then **Ticket types**.
-2. Select **Add ticket type**, type the intended label, and choose a colour that helps staff distinguish the type.
-3. Add the remaining types needed by the event, or edit an existing type's label or colour.
-4. Select **Save** to apply the new types and any label/colour edits, or **Reset** to discard them. Leaving the page with unsaved additions or edits prompts for confirmation.
-5. Review attendee counts before removing an existing type. Select its trash icon and confirm - removal takes effect immediately and does not wait for Save.
-6. Use the configured label or key in attendee imports.
+2. Select **Add** (its tooltip reads **Add ticket type**). A new row appears under the existing types.
+3. Type the intended label and choose a colour with the swatch, one that helps staff distinguish the type. Press **Enter** in the label field, or click outside the row, to add it. **Esc** or an empty label drops the row.
+4. Add the remaining types needed by the event, or edit an existing type's label or colour in its row.
+5. Select **Save** to apply the new types and any label/colour edits, or **Reset** to discard them. Leaving the page with unsaved additions or edits prompts for confirmation.
+6. Review attendee counts before removing an existing type. Select its trash icon and confirm - removal takes effect immediately and does not wait for Save.
+7. Use the configured label or key in attendee imports.
 
 ## 🎉 Expected result
 
