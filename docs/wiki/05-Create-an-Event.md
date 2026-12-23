@@ -11,9 +11,9 @@ Create the event workspace before adding attendees, messages, event items, or op
 Prepare the event title, calendar date, timezone, and optional location.
 
 > [!NOTE]
-> Admitto creates a short, permanent ID from the title automatically. You do not choose it in the New event form.
-> - Agency ticket links use it, for example `/t/summer-summit/a/…`. Ordinary tickets use a private token only (`/t/…`).
-> - A title without Latin letters or digits (for example Cyrillic only) still gets a unique `event-…` ID, so **Create event** stays available.
+> Admitto gives every new event a random link name (a 26-character code). The server makes it, never from the title. You do not choose it, it is not shown in the settings, and it cannot be changed.
+> - The guest form, legal-text and agency ticket addresses use it (`/r/{link-name}`, `/legal/{link-name}/…`, `/t/{link-name}/a/…`). Copy the whole address from the page that shows it.
+> - Ordinary tickets use `/t/{token}` without the link name.
 
 ## 🪜 Steps
 
