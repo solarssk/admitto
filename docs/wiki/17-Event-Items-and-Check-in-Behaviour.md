@@ -52,7 +52,7 @@ Operators see the intended item actions and check-in flow for the event, includi
 
 - An item action records a real issue or return; configure only actions operators should perform.
 - Disabling an item does not erase its earlier issue and return history.
-- You cannot switch an item off while an attendee holds it as issued. Record the returns first.
+- You cannot switch an item off while an attendee holds it as issued. For an item with **Requires return**, record the returns first. For any other item, including Badge, an administrator resets the attendee's issued items to pending with **Revoke items** in **More actions** on the attendee's page.
 - **Badge** cannot be deleted; disable it when badges are not used at the door.
 - **Companion** is an item Admitto adds by itself when it admits a guest who brings a companion. Only guests who have a companion are offered it at check-in, with the companion's name beside it. The operator marks it issued when the companion comes in.
 - You can switch **Companion** off. If you delete it, the next guest with a companion adds it again.
@@ -70,7 +70,7 @@ Active items and behaviour settings become available on check-in devices. Later 
 |---------|------------------------------|
 | **Issue badge at entry is disabled** | Enable Badge and its **Issue on check-in** option first |
 | **Badge cannot be removed** | That is expected. Set it inactive instead |
-| **An item will not switch off** | An attendee still holds it as issued, and a toast says to record returns before disabling it. Record the returns, then try again |
+| **An item will not switch off** | An attendee still holds it as issued. For an item with **Requires return**, record the returns with **Mark returned**. For any other item, including Badge, an administrator resets the attendee's issued items: **More actions**, then **Revoke items**, on the attendee's page. Then switch the item off |
 | **Operators cannot search attendees** | Review **Allow manual lookup**. Check-in search matches name and email only (not company or department) |
 | **A scan stops at a preview** | Confirmation is required. The operator must confirm the attendee |
 | **The result disappears too quickly** | Review **Auto-advance after valid check-in** |
