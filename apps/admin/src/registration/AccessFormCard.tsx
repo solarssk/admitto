@@ -38,6 +38,13 @@ const APPROVAL_OFF_TEXT = "You can choose this once registration is on.";
 
 type FormChange = Partial<Pick<AccessDraft, ToggleKey | "mode">>;
 
+/** The sentence under a switch: the reason when the identity provider decides it, the "off" sentence of the ticket switch while it is off, else its own text. */
+function toggleText(name: ToggleKey, draft: AccessDraft, text: string, byProvider: boolean): string {
+  if (byProvider) return VERIFY_EMAIL_PROVIDER_TEXT;
+  if (name === "ticket_with_acceptance" && !draft[name]) return TICKET_LATER_TEXT;
+  return text;
+}
+
 function ToggleRow({ name, draft, disabled, onChange }: Readonly<{ name: ToggleKey; draft: AccessDraft; disabled: boolean; onChange: (change: FormChange) => void }>) {
   const { title, text } = TOGGLES[name];
   const byProvider = providerDecides(name, draft);
@@ -45,7 +52,7 @@ function ToggleRow({ name, draft, disabled, onChange }: Readonly<{ name: ToggleK
     <div className="settings-row settings-row--switch">
       <div className="settings-row__text">
         <strong>{title}</strong>
-        <p>{byProvider ? VERIFY_EMAIL_PROVIDER_TEXT : name === "ticket_with_acceptance" && !draft[name] ? TICKET_LATER_TEXT : text}</p>
+        <p>{toggleText(name, draft, text, byProvider)}</p>
       </div>
       <Switch checked={draft[name]} disabled={disabled || byProvider} aria-label={title} onChange={(event) => onChange({ [name]: event.target.checked })} />
     </div>
