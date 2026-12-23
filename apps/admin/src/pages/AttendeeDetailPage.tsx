@@ -63,9 +63,7 @@ import { useRetryKeepingError } from "../hooks/useRetryKeepingError.js";
 import { loadWithTimeout, rejectOnAbort } from "../utils/load-timeout.js";
 import { LOAD_TIMEOUT_MESSAGE, SLOW_NOTICE_MS } from "../utils/loading-timing.js";
 import {
-  formatActorTime,
   formatAdmissionDisplayParts,
-  formatUtcDateTime,
   type AdmissionDisplayParts,
 } from "../utils/event-dates.js";
 import {
@@ -132,7 +130,7 @@ import { PaginationFooter } from "../components/PaginationFooter.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { canRevokeCheckIn } from "../checkin/revokeEligibility.js";
 import { ROLE_BADGE_VARIANT, ROLE_LABELS } from "../auth/role-labels.js";
-import { formatDeliveryHistoryTimeParts, deliveryHistoryIcon, deliveryStatusBadgeKey, rowTimestamp, countDeliveryOutcomes } from "../communication/delivery-format.js";
+import { SENDER_CLOCK, deliveryHistoryTimeParts, deliveryHistoryIcon, deliveryStatusBadgeKey, rowTimestamp, countDeliveryOutcomes } from "../communication/delivery-format.js";
 import { DeliveryRowMenu } from "../communication/DeliveryRowMenu.js";
 import { SentMessagePreviewModal } from "../communication/SentMessagePreviewModal.js";
 import { DeliveryDetailsModal } from "../communication/DeliveryDetailsModal.js";
@@ -142,8 +140,11 @@ import { isOrgAdmin, isSuperadmin } from "../auth/capabilities.js";
 import { ACTIVITY_PAGE_SIZE_OPTIONS, useActivityLog } from "../attendees/useActivityLog.js";
 import "../attendees/attendees.css";
 import "../attendees/attendee-fields-grid.css";
-import { TimeText } from "../components/TimeStack.js";
+import { EventTime, otherClocks } from "../components/EventTime.js";
 import { DialogHeader } from "../components/DialogHeader.js";
+
+/** Names the clock of the person who acted in the tooltip of a time (components/EventTime.tsx). */
+const ACTOR_CLOCK = "Actor's zone";
 
 const TAB_IDS = ["overview", "activity", "notes"] as const;
 type TabId = (typeof TAB_IDS)[number];
@@ -876,16 +877,16 @@ function walletTone(pass: WalletPassActionDto | null): ChipTone {
  * UTC by cross-checking a live pass's raw value against PassCreator's own dashboard, which shows
  * the same moment already converted to the viewer's local time (PO review, 2026-08-13). It is the
  * ATTENDEE's own action on their own device, in a timezone PassCreator's API does not expose, so it
- * is shown in UTC like every other time on the Wallet card. Appending "Z" makes it a real ISO
- * instant so it goes through the same formatUtcDateTime as the other rows instead of being shown
- * as an unparsed raw string. */
-function formatFirstDownloadedAt(raw: string): string {
+ * is read on the event's clock like every other time on the page, with UTC in the tooltip.
+ * Appending "Z" makes it a real ISO instant, so it goes through the same EventTime as the other
+ * rows instead of being shown as an unparsed raw string. */
+function FirstDownloaded({ raw, eventZone }: Readonly<{ raw: string; eventZone: string }>) {
   const iso = `${raw.replace(" ", "T")}Z`;
   // A value that doesn't match the expected "YYYY-MM-DD HH:MM:SS" shape (already has an offset,
   // uses a different separator, ...) would otherwise silently become an Invalid Date with no
   // fallback - show the raw provider string instead of that.
-  if (Number.isNaN(new Date(iso).getTime())) return raw;
-  return formatUtcDateTime(iso);
+  if (Number.isNaN(new Date(iso).getTime())) return <span>{raw}</span>;
+  return <EventTime iso={iso} eventZone={eventZone} />;
 }
 
 function itemStateLabel(state: string): string {
@@ -1088,7 +1089,7 @@ function AttendeeOverviewTab({
             )}
             <div className="attendee-detail-row">
               <span>Registered on</span>
-              <TimeText>{formatActorTime(detail.created_at, detail.client_timezone)}</TimeText>
+              <EventTime iso={detail.created_at} eventZone={event.timezone} actor={{ zone: detail.client_timezone, label: ACTOR_CLOCK }} />
             </div>
           </div>
         </Card>
@@ -1180,13 +1181,13 @@ function AttendeeOverviewTab({
                     the first tap on Add to Wallet, which may be a mail scanner's; voided_at,
                     last_synced_at and registration_checked_at are admin or worker actions with no
                     persisted zone; first_downloaded_at is PassCreator's own UTC value), so every
-                    row is UTC: the same text for every viewer, never the viewer's own zone or the
-                    event's. The zone an admin acted in is on the Activity tab
+                    row reads on the event's clock, the same text for every viewer, and its tooltip
+                    names UTC only. The zone an admin acted in is in the tooltip of the Activity tab
                     (standards/admin-spa/time-display.md). */}
                 {detail.wallet_pass.first_downloaded_at && (
                   <div className="attendee-detail-row">
                     <span>First downloaded</span>
-                    <TimeText>{formatFirstDownloadedAt(detail.wallet_pass.first_downloaded_at)}</TimeText>
+                    <FirstDownloaded raw={detail.wallet_pass.first_downloaded_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {/* Admitto's own capture (WalletPass.user_agent's schema comment) - same source
@@ -1210,13 +1211,13 @@ function AttendeeOverviewTab({
                 {detail.wallet_pass.issued_at && (
                   <div className="attendee-detail-row">
                     <span>Pass created</span>
-                    <TimeText>{formatUtcDateTime(detail.wallet_pass.issued_at)}</TimeText>
+                    <EventTime iso={detail.wallet_pass.issued_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {detail.wallet_pass.voided_at && (
                   <div className="attendee-detail-row">
                     <span>Voided</span>
-                    <TimeText>{formatUtcDateTime(detail.wallet_pass.voided_at)}</TimeText>
+                    <EventTime iso={detail.wallet_pass.voided_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {/* Set once "Remove from provider" has run (PR 3) - status above stays whatever
@@ -1224,19 +1225,19 @@ function AttendeeOverviewTab({
                 {detail.wallet_pass.provider_removed_at && (
                   <div className="attendee-detail-row">
                     <span>Removed from provider</span>
-                    <TimeText>{formatUtcDateTime(detail.wallet_pass.provider_removed_at)}</TimeText>
+                    <EventTime iso={detail.wallet_pass.provider_removed_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {detail.wallet_pass.last_synced_at && (
                   <div className="attendee-detail-row">
                     <span>Last updated</span>
-                    <TimeText>{formatUtcDateTime(detail.wallet_pass.last_synced_at)}</TimeText>
+                    <EventTime iso={detail.wallet_pass.last_synced_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {detail.wallet_pass.registration_checked_at && (
                   <div className="attendee-detail-row">
                     <span>Last system status update</span>
-                    <TimeText>{formatUtcDateTime(detail.wallet_pass.registration_checked_at)}</TimeText>
+                    <EventTime iso={detail.wallet_pass.registration_checked_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {detail.wallet_pass.last_error_code && (
@@ -1308,10 +1309,8 @@ function AttendeeOverviewTab({
                 {detail.deliveries.map((delivery) => {
                   const statusMeta = resolveStatusMeta(deliveryStatusBadgeKey(delivery.status));
                   const iconTone = statusMeta.variant;
-                  const timeParts = formatDeliveryHistoryTimeParts(
-                    rowTimestamp(delivery),
-                    delivery.client_timezone,
-                  );
+                  const deliveredAt = rowTimestamp(delivery);
+                  const timeParts = deliveryHistoryTimeParts(deliveredAt, event.timezone);
                   return (
                     <li className="attendee-delivery" key={delivery.id}>
                       <Tooltip content={statusMeta.label} className="attendee-delivery__icon-tip">
@@ -1335,16 +1334,18 @@ function AttendeeOverviewTab({
                           </div>
                         )}
                       </div>
-                      <span className="attendee-delivery__time time-text">
-                        {timeParts ? (
-                          <>
-                            <span className="attendee-delivery__time-date">{timeParts.date}</span>
-                            <span className="attendee-delivery__time-clock">{timeParts.time}</span>
-                          </>
-                        ) : (
-                          "-"
-                        )}
-                      </span>
+                      {timeParts && deliveredAt ? (
+                        <time
+                          className="attendee-delivery__time time-text"
+                          dateTime={deliveredAt}
+                          title={otherClocks(deliveredAt, event.timezone, { zone: delivery.client_timezone, label: SENDER_CLOCK })}
+                        >
+                          <span className="attendee-delivery__time-date">{timeParts.date}</span>
+                          <span className="attendee-delivery__time-clock">{timeParts.time}</span>
+                        </time>
+                      ) : (
+                        <span className="attendee-delivery__time time-text">-</span>
+                      )}
                       <DeliveryRowMenu
                         row={delivery}
                         onViewSentMessage={setSentMessageRow}
@@ -1368,6 +1369,7 @@ function AttendeeOverviewTab({
       {detailsRow && (
         <DeliveryDetailsModal
           eventId={event.id}
+          timezone={event.timezone}
           row={detailsRow}
           showOpenAttendee={false}
           onClose={() => setDetailsRow(null)}
@@ -1385,6 +1387,7 @@ function AttendeeOverviewTab({
  * keeps this tab's own conditional rendering out of the component's cognitive-complexity count). */
 function AttendeeActivityTab({
   actionLog,
+  timezone,
   total,
   page,
   pageSize,
@@ -1395,6 +1398,8 @@ function AttendeeActivityTab({
   ticketTypes,
 }: Readonly<{
   actionLog: AttendeeDetailDto["action_log"];
+  /** The event's zone: the clock every time of the page is read on. */
+  timezone: string;
   total: number;
   page: number;
   pageSize: number;
@@ -1427,9 +1432,7 @@ function AttendeeActivityTab({
                   {detailText && <span>{detailText}</span>}
                 </div>
                 <div className="at-tl-meta">
-                  <time className="at-tl-time" dateTime={entry.created_at}>
-                    {formatActorTime(entry.created_at, entry.client_timezone)}
-                  </time>
+                  <EventTime className="at-tl-time" iso={entry.created_at} eventZone={timezone} actor={{ zone: entry.client_timezone, label: ACTOR_CLOCK }} />
                   <span className="at-tl-actor">
                     <i className="ti ti-user" aria-hidden="true" />
                     {getTimelineActor(entry)}
@@ -1502,6 +1505,7 @@ type NoteEditState = {
  * other (matches the mockup's "Internal, visible to staff only, never shown to the attendee"). */
 function AttendeeNotesTab({
   notes,
+  event,
   notesTotal,
   notesPage,
   notesPageSize,
@@ -1601,12 +1605,9 @@ function AttendeeNotesTab({
                       </Badge>
                     )}
                   </div>
-                  {/* AttendeeNote has no per-note captured timezone (unlike Activity log entries), so
-                   * its time is UTC: the same text for every viewer, never the viewer's own zone or
-                   * the event's (standards/admin-spa/time-display.md). */}
-                  <time className="at-notes-list__time" dateTime={note.created_at}>
-                    {formatUtcDateTime(note.created_at)}
-                  </time>
+                  {/* AttendeeNote has no per-note captured timezone (unlike Activity log entries), so the
+                   * tooltip names UTC only (standards/admin-spa/time-display.md). */}
+                  <EventTime className="at-notes-list__time" iso={note.created_at} eventZone={event.timezone} />
                 </div>
                 {isEditing ? (
                   <div className="at-notes-list__edit">
@@ -3069,6 +3070,7 @@ export function AttendeeDetailPage() {
       {tab === "activity" && (
         <AttendeeActivityTab
           actionLog={activityLog.action_log}
+          timezone={event.timezone}
           total={activityLog.action_log_total}
           page={activityLog.action_log_page}
           pageSize={activityLog.action_log_page_size}

@@ -899,7 +899,7 @@ describe("AttendeeDetailPage: who erased the person", () => {
     await screen.findByRole("heading", { name: /Erased attendee/ });
   }
 
-  it("says who in the notice and keeps the erasure as the one entry of the Activity log, timed in the staff member's zone", async () => {
+  it("says who in the notice and keeps the erasure as the one entry of the Activity log, timed on the event's clock", async () => {
     await openActivityTab({ erasure: erasure() });
 
     expect(screen.getByText(/^Personal data erased on .*2026 by Admin Example\.$/)).toBeTruthy();
@@ -907,21 +907,24 @@ describe("AttendeeDetailPage: who erased the person", () => {
     expect(within(entry).getByText("Personal data erased")).toBeTruthy();
     expect(within(entry).getByText("Through the admin app")).toBeTruthy();
     expect(within(entry).getByText("Admin Example")).toBeTruthy();
-    // 12:00 UTC is 17:30 in Kolkata, where the staff member was, and 14:00 in the event's Warsaw.
-    const time = within(entry).getByText(/17:30/);
-    expect(time.textContent).toMatch(/UTC\+5:30/);
+    // 12:00 UTC is 14:00 in the event's Warsaw, the clock of the entry, and 17:30 in Kolkata, where the staff member was: that one is in the tooltip.
+    const time = within(entry).getByText(/14:00/).closest("time")!;
+    expect(time.textContent).toMatch(/UTC\+2$/);
     expect(time.getAttribute("datetime")).toBe("2026-10-08T12:00:00.000Z");
+    expect(time.getAttribute("title")).toContain("Actor's zone: ");
+    expect(time.getAttribute("title")).toContain("Asia/Kolkata, UTC+5:30");
     expect(screen.getByText("The rest of the change history was erased with the personal data.")).toBeTruthy();
     expect(screen.queryByText("History erased")).toBeNull();
     // Not Superadmin: no address, and no hint that there is one.
     expect(entry.textContent).not.toMatch(/from /);
   });
 
-  it("tells the time in UTC when the entry kept no zone", async () => {
+  it("tells the time on the event's clock when the entry kept no zone, and names UTC only in the tooltip", async () => {
     await openActivityTab({ erasure: erasure({ timezone: null }) });
 
-    const time = within(screen.getByRole("listitem")).getByText(/12:00/);
-    expect(time.textContent).toMatch(/ UTC$/);
+    const time = within(screen.getByRole("listitem")).getByText(/14:00/).closest("time")!;
+    expect(time.textContent).toMatch(/ UTC\+2$/);
+    expect(time.getAttribute("title")).toMatch(/12:00.* UTC$/);
   });
 
   it("tells a Superadmin from where: the address, and where it is", async () => {

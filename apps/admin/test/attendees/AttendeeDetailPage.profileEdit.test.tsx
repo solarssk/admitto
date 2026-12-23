@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { Link, MemoryRouter, Route, Routes } from "react-router";
 import { AttendeeDetailPage } from "../../src/pages/AttendeeDetailPage.js";
-import { baseAttendeeDetailEvent, makeOrgAdminAssignment, mockMatchMedia, renderWithToast } from "../test-utils.js";
+import { baseAttendeeDetailEvent, makeOrgAdminAssignment, mockMatchMedia, renderWithToast, timeText } from "../test-utils.js";
 import { loadAttendeeDetailData } from "./attendeeDetailPageSetup.js";
 import { setPreferredLocale, setPreferredTimeFormat } from "../../src/utils/locale-store.js";
 import { ANSWER_TYPE_FIELDS, answerField } from "./answerTypeFixtures.js";
@@ -729,9 +729,9 @@ describe("AttendeeDetailPage extended guest information (#365)", () => {
   });
 
   it.each([
-    ["Asia/Kolkata", "05 Jan 2026, 15:00 UTC+5:30"],
-    [null, "05 Jan 2026, 09:30 UTC"],
-  ])("shows Registered on in the zone of the admin who added the attendee (%s), and in UTC when none was stored", async (zone, expected) => {
+    ["Asia/Kolkata", true],
+    [null, false],
+  ])("shows Registered on on the event's clock, and names the clock of the admin who added the attendee (%s) in the tooltip when it was stored", async (zone, named) => {
     setPreferredLocale("en-GB");
     try {
       mockLoad(baseDetail({ created_at: "2026-01-05T09:30:00.000Z", client_timezone: zone }));
@@ -739,7 +739,37 @@ describe("AttendeeDetailPage extended guest information (#365)", () => {
       await screen.findByRole("heading", { name: "Anna" });
 
       const row = screen.getByText("Registered on").closest(".attendee-detail-row");
-      expect(row?.querySelector(".time-text")?.textContent).toBe(expected);
+      // The event is in Warsaw: 09:30 UTC is 10:30 there, whatever zone the admin was in.
+      expect(row?.querySelector(".time-text")?.textContent).toBe("05 Jan 2026, 10:30 UTC+1");
+      const title = row?.querySelector("time")?.getAttribute("title") ?? "";
+      expect(title).toContain("05 Jan 2026, 09:30 UTC");
+      expect(title.includes("Asia/Kolkata, UTC+5:30")).toBe(named);
+    } finally {
+      setPreferredLocale(null);
+    }
+  });
+
+  it("shows the time of an Activity entry on the event's clock, and names the clock of the admin who acted in the tooltip", async () => {
+    setPreferredLocale("en-GB");
+    try {
+      mockLoad(
+        baseDetail({
+          action_log: [
+            { id: "log-1", action_type: "attendees_imported", actor_display: "Admin Example", metadata: null, created_at: "2026-01-05T09:30:00.000Z", client_timezone: "Asia/Kolkata" },
+            { id: "log-0", action_type: "attendees_imported", actor_display: null, metadata: null, created_at: "2026-01-04T09:30:00.000Z", client_timezone: null },
+          ],
+          action_log_total: 2,
+        }),
+      );
+      renderPage();
+      await screen.findByRole("heading", { name: "Anna" });
+      fireEvent.click(screen.getByRole("tab", { name: /Activity log/ }));
+
+      // The event is in Warsaw: 09:30 UTC is 10:30 there. The admin who imported sat in Kolkata, which is only the tooltip's second line.
+      const [withZone, withoutZone] = (await screen.findAllByText(timeText("05 Jan 2026, 10:30 UTC+1"))).concat(screen.getAllByText(timeText("04 Jan 2026, 10:30 UTC+1")));
+      expect(withZone!.closest("time")?.getAttribute("title")).toContain("Actor's zone: ");
+      expect(withZone!.closest("time")?.getAttribute("title")).toContain("Asia/Kolkata, UTC+5:30");
+      expect(withoutZone!.closest("time")?.getAttribute("title")).toBe("04 Jan 2026, 09:30 UTC");
     } finally {
       setPreferredLocale(null);
     }
@@ -827,7 +857,7 @@ describe("AttendeeDetailPage extended guest information (#365)", () => {
     expect(within(itemsList).getByText("Not yet")).toBeTruthy();
   });
 
-  it("shows a delivery whose send stored no browser zone in UTC, not in the event's zone", async () => {
+  it("shows the time of a delivery on the event's clock, and names UTC only in the tooltip when the send stored no browser zone", async () => {
     setPreferredLocale("en-GB");
     onTestFinished(() => setPreferredLocale(null));
     mockLoad(
@@ -854,10 +884,10 @@ describe("AttendeeDetailPage extended guest information (#365)", () => {
     renderPage();
     await screen.findByRole("heading", { name: "Anna" });
 
-    // The event is in Warsaw (UTC+1 in January): that zone is not what the send happened in, so it is not shown.
+    // The event is in Warsaw (UTC+1 in January): 09:31 UTC is 10:31 there. The send stored no browser zone, so the tooltip names UTC only.
     const deliveryCard = document.querySelector(".attendee-delivery") as HTMLElement;
-    expect(deliveryCard.textContent).toMatch(/09:31 UTC(?!\+)/);
-    expect(deliveryCard.textContent).not.toMatch(/UTC\+1/);
+    expect(deliveryCard.textContent).toMatch(/10:31.*UTC\+1/);
+    expect(deliveryCard.querySelector("time")?.getAttribute("title")).toBe("05 Jan 2026, 09:31 UTC");
   });
 
   it("lists mail delivery history when deliveries exist, with a working row menu", async () => {

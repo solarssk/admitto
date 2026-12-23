@@ -3,11 +3,12 @@ import { Button, Card, EmptyState, Notice, PageHeader } from "@admitto/ui";
 import type { EnabledWalletPlatforms } from "@admitto/shared";
 import type { AttendeeDetailDto, AttendeeErasureDto, EventDto, TicketTypeDto } from "../api/types.js";
 import { isEventArchived } from "../components/ArchivedGuard.js";
+import { EventTime } from "../components/EventTime.js";
 import { MoreActionsMenuItem } from "../components/MoreActionsMenuItem.js";
 import { RefreshWarning } from "../components/RefreshWarning.js";
 import { useDropdownMenu } from "../components/useDropdownMenu.js";
 import { useIsDesktop } from "../hooks/useIsDesktop.js";
-import { formatActorTime, formatEventDate } from "../utils/event-dates.js";
+import { formatEventDate } from "../utils/event-dates.js";
 import { ERASED_ATTENDEE_LABEL, erasedByName, erasedNoticeText, erasureViaLine } from "./erasedAttendee.js";
 import { MailStatusBadge } from "./mailStatusBadge.js";
 import { REMOVE_ARCHIVED_TOOLTIP } from "./removeAttendee.js";
@@ -180,7 +181,8 @@ function ErasedOverviewTab({
 function ErasedActivityTab({
   erasure,
   erasedAt,
-}: Readonly<{ erasure: AttendeeErasureDto | null; erasedAt: string }>) {
+  timezone,
+}: Readonly<{ erasure: AttendeeErasureDto | null; erasedAt: string; timezone: string }>) {
   if (erasure === null) {
     return (
       <Card padded>
@@ -205,9 +207,7 @@ function ErasedActivityTab({
             <span>{erasureViaLine(erasure)}</span>
           </div>
           <div className="at-tl-meta">
-            <time className="at-tl-time" dateTime={erasedAt}>
-              {formatActorTime(erasedAt, erasure.timezone)}
-            </time>
+            <EventTime className="at-tl-time" iso={erasedAt} eventZone={timezone} actor={{ zone: erasure.timezone, label: "Actor's zone" }} />
             {name !== null && (
               <span className="at-tl-actor">
                 <i className="ti ti-user" aria-hidden="true" />
@@ -318,7 +318,7 @@ export function ErasedAttendeeView({
           onWalletTryAgain={onWalletTryAgain}
         />
       )}
-      {tab === "activity" && <ErasedActivityTab erasure={erasure} erasedAt={erasedAt} />}
+      {tab === "activity" && <ErasedActivityTab erasure={erasure} erasedAt={erasedAt} timezone={event.timezone} />}
       {tab === "notes" && <ErasedNotesTab />}
     </>
   );
