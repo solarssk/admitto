@@ -44,7 +44,7 @@ Prepare the event title, calendar date, timezone, and optional location.
 Admitto creates an active event and opens its **Overview** page directly.
 
 <p align="center">
-  <img src="assets/create-an-event-3-overview.png" width="808" alt="The Overview page of the new event, with its name, date and place in the sidebar and no attendees yet.">
+  <img src="assets/create-an-event-3-overview.png" width="792" alt="The Overview page of the new event, with its name, date and place in the sidebar and no attendees yet.">
 </p>
 
 ## ⚖️ Important decisions
