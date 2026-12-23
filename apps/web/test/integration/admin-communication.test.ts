@@ -73,6 +73,8 @@ const ATT_A6 = "att-admin-comm-a6";
 const ATT_A7 = "att-admin-comm-a7";
 const ATT_C1 = "att-admin-comm-c1";
 
+/** A stored ticket mail as the send pipeline leaves it: the link is still a placeholder, filled in only when the message is shown or sent. */
+const TICKET_MAIL_HTML = '<a href="{{ticket_url}}">Open ticket</a>';
 const DLV_A1_INITIAL = "dlv-admin-comm-a1-initial";
 const DLV_A1_RESEND = "dlv-admin-comm-a1-resend";
 const DLV_A2_TEMPLATED = "dlv-admin-comm-a2-templated";
@@ -251,7 +253,7 @@ async function seed(client: PrismaClient) {
       status: "sent",
       recipient_email: "anna@example.com",
       rendered_subject: "Your ticket",
-      rendered_html: "<p>secret ticket html</p>",
+      rendered_html: TICKET_MAIL_HTML,
       sent_at: new Date("2026-09-01T12:00:00Z"),
     },
   });
@@ -391,7 +393,7 @@ async function seed(client: PrismaClient) {
       status: "sent",
       recipient_email: "frank@example.com",
       rendered_subject: "Your ticket",
-      rendered_html: "<p>secret ticket html</p>",
+      rendered_html: TICKET_MAIL_HTML,
       sent_at: new Date("2026-09-08T12:00:00Z"),
     },
   });
@@ -407,7 +409,7 @@ async function seed(client: PrismaClient) {
       status: "sent",
       recipient_email: "grace@example.com",
       rendered_subject: "Your ticket",
-      rendered_html: "<p>secret ticket html</p>",
+      rendered_html: TICKET_MAIL_HTML,
       sent_at: new Date("2026-09-09T12:00:00Z"),
     },
   });
@@ -1211,6 +1213,39 @@ describe("GET /api/admin/events/:eventId/deliveries/:deliveryId/rendered", () =>
     expect(res.status).toBe(200);
     const body = (await res.json()) as { subject: string | null; html: string | null };
     expect(body).toEqual({ subject: null, html: null });
+  });
+
+  it("shows a stored message that holds no link to an attendee who has no ticket yet, and records no ticket link", async () => {
+    // The notice that a pass was revoked: it links nothing, so it needs no ticket, and no ticket link was handed out by showing it.
+    const id = "dlv-admin-comm-no-link-notice";
+    await prisma.emailDelivery.create({
+      data: {
+        id,
+        organization_id: ORG_A,
+        event_id: EVENT_A,
+        attendee_id: ATT_A1,
+        purpose: "resend",
+        provider: "export_only",
+        status: "sent",
+        recipient_email: "anna@example.com",
+        rendered_subject: "Your ticket for Event A was cancelled",
+        rendered_html: "<p>The organizers cancelled your ticket.</p>",
+        template_label_snapshot: "Ticket: revoked",
+        sent_at: new Date("2026-09-10T12:00:00Z"),
+      },
+    });
+    const logged = () => prisma.attendeeActionLog.count({ where: { attendee_id: ATT_A1, action_type: "ticket_link_retrieved" } });
+    const before = await logged();
+
+    const res = await app.request(`/api/admin/events/${EVENT_A}/deliveries/${id}/rendered`, { headers: { Cookie: adminCookie } });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({
+      subject: "Your ticket for Event A was cancelled",
+      html: "<p>The organizers cancelled your ticket.</p>",
+    });
+    expect(await logged()).toBe(before);
   });
 
   it("returns null subject/html rather than erroring for an agency attendee with no public_ref yet", async () => {

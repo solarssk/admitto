@@ -191,6 +191,7 @@ This section lists what your code must do when it touches attendee data. Each ru
   - What follows is detected, not undone. The write back onto the pass row takes the attendee's row lock again and leaves the row as the erasure kept it (`updateWalletPassUnlessRemoved` answers `attendee_erased` or `wallet_pass_removed`, not one `null`). Delete does not touch the pass row an erasure keeps.
   - A ticket link that an admin copies, and the preview of a sent message that puts the same link into the stored text, check the attendee before the link is put together. They log the retrieval under the lock (`logTicketLinkRetrieved`, which relies on `writeActionLog` returning false for an erased attendee).
   - An erasure that commits in between makes the copy answer `attendee_erased`, and the preview answers the empty message it gives once the erasure is done. No link is handed out.
+  - A stored message that holds no link (the notice that a pass was revoked) hands out none: its preview writes no such entry and ends with the same check under the lock (`attendeeIsLive`).
   - The status refresh is the exception to the write back. It records registration counts, the first download and the lifecycle the provider reports. Those are retained facts about the pass and not personal data. The periodic sync and the webhook write the same columns without any attendee lock, so only the refresh's read is guarded.
 - **`@erased.invalid` is reserved.**
   - Import, manual add and edit reject such an address. A second CHECK refuses it on a live row.
@@ -238,6 +239,10 @@ This section lists what `eraseAttendees` does not do itself, who does it instead
   - A keyed hash of the guest's address is in Redis for up to 24 hours, as the mail budget of the address. It is not the address: only someone who holds the encryption key can check a guess against it. An erasure does not clear it.
 - **A registration mail already handed to the provider** when the erasure runs can still go out once too. The last check takes the registration queue and ends with its transaction, before the send, and the result is one conditional update that finds no row once the registration is gone. A registration mail row stores a code and a fixed sentence, never the provider's text.
 - **A mail already handed to the sender** when the erasure runs can still go out once.
+- **The notice that a pass was revoked** (`queueRevokedPassNotices` in `@admitto/mail-delivery`) is an ordinary delivery, so erasure empties and cancels it like any other.
+  - It is queued through `createResendDelivery`, which locks the attendee's row and creates nothing for an erased attendee, and the same last check (`readDeliveriesBeforeSend`) waits for an open erasure before it is sent.
+  - It carries no name and no ticket link. It is queued only for a revoked, not erased attendee.
+  - A notice that is already with the mailer cannot be recalled.
 - **A ticket mail that already went out keeps its QR code.**
   - Mail sent through SMTP or Microsoft Graph carries the code inside it as a picture, and a mail in a guest's mailbox cannot be taken back.
   - After the erasure a ticket token is gone for good, so the old picture scans as nobody.

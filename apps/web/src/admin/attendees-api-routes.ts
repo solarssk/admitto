@@ -134,6 +134,7 @@ import { loadAttendeeErasureRecordForViewer, type AttendeeErasureRecord } from "
 import { loadEventAdminJob } from "./admin-job-http.js";
 import { enqueueWalletPushJob } from "./wallet-push-routes.js";
 import { mailTransportSetupErrorResponse } from "./mail-settings-shared.js";
+import { guestNoticeOutcome, queueGuestRevokedNotices, withGuestNotice } from "./revoked-pass-notice.js";
 import {
   assertEventCapacityForIncoming,
   acquireEventCapacityLock,
@@ -144,7 +145,7 @@ import {
 import { attachmentContentDisposition } from "./content-disposition.js";
 import { randomUUID } from "node:crypto";
 import { optimisticAttendeeUpdate, StaleWriteError, isStaleWrite } from "./optimistic-update.js";
-import { resolveBulkSendAttendeeIds, BULK_SEND_LIMIT } from "./bulk-send-routes.js";
+import { assertTemplateForEvent, resolveBulkSendAttendeeIds, BULK_SEND_LIMIT } from "./bulk-send-routes.js";
 import { publishActivityChanged } from "./checkin-sse-publish.js";
 
 const ATTENDEE_DETAIL_SELECT = {
@@ -244,6 +245,8 @@ const patchAttendeeFieldsSchema = z
 const patchAttendeeSchema = patchAttendeeFieldsSchema.extend({
   // Optional at parse time; required in handler when computePatchChanges finds a real delta (no-op exempt).
   expected_updated_at: z.string().datetime({ offset: true }).optional(),
+  // "Tell the guest by email" of the Revoke pass dialog: read only when this request revokes the pass, off when left out (D-B8).
+  notify_guest: z.boolean().optional(),
 });
 
 const resendBodySchema = z
@@ -2143,6 +2146,7 @@ export async function handlePatchEventAttendee(c: Context, db: PrismaClient): Pr
     expected_updated_at: expectedUpdatedAtRaw,
     rsvp_status: patchRsvp,
     status: patchStatus,
+    notify_guest: notifyGuest,
     ...profilePatch
   } = parsed.data;
 
@@ -2197,6 +2201,11 @@ export async function handlePatchEventAttendee(c: Context, db: PrismaClient): Pr
         guardPatchTicketTypeChange(c, tx, eventId, profileChanges, profilePatch.ticket_type), operation)
       : await db.$transaction(operation);
 
+    // Queued as soon as the status is saved, before anything about the wallet pass: nothing that goes wrong after the save may cost the
+    // guest the email staff asked for. It is before the answer is built too, so the delivery shows in the history the answer carries.
+    // The pass is revoked whatever comes of it.
+    const guestNotice = await guestNoticeOutcome(c, db, eventId, attendeeId, statusChange, notifyGuest);
+
     let walletPass = updated.wallet_pass;
     let walletPassMaybeStale = false;
     if (statusChange !== undefined) {
@@ -2227,7 +2236,7 @@ export async function handlePatchEventAttendee(c: Context, db: PrismaClient): Pr
     }
 
     const dto = await buildAttendeeDetailDto(db, eventId, { ...updated, wallet_pass: walletPass });
-    return c.json(dto);
+    return c.json(withGuestNotice(dto, guestNotice));
   } catch (err) {
     return patchAttendeeErrorResponse(c, err);
   }
@@ -2507,8 +2516,30 @@ function isEventWalletAddClosed(event: {
  * wallet isn't configured, the attendee has no WalletPass row, or the pass is already in the
  * target state (a bulk selection can include attendees a previous action already touched). Runs
  * after the caller's own DB transaction has committed - an external network call has no place
- * inside one, same posture as deleteWalletPassesBestEffort above. */
+ * inside one, same posture as deleteWalletPassesBestEffort above. Never throws, the reads before
+ * the provider included: the status is saved by then, and a wallet lookup that fails must not turn
+ * the revoke into an error answer or cost the guest the email staff asked for. */
 async function syncWalletPassOnStatusChangeBestEffort(
+  db: PrismaClient,
+  eventId: string,
+  attendeeId: string,
+  statusChange: "revoked" | "registered",
+): Promise<void> {
+  try {
+    await syncWalletPassOnStatusChange(db, eventId, attendeeId, statusChange);
+  } catch (err) {
+    console.error(`wallet pass ${statusChange} cascade failed:`, { reason: walletFailureCode(err) });
+    recordSystemLog({
+      level: "error",
+      source: "admin",
+      message: "wallet_pass_status_cascade_failed",
+      fields: { eventId, attendeeId, statusChange },
+    });
+  }
+}
+
+/** The reads and the provider command of syncWalletPassOnStatusChangeBestEffort, which catches what they throw. */
+async function syncWalletPassOnStatusChange(
   db: PrismaClient,
   eventId: string,
   attendeeId: string,
@@ -2560,17 +2591,7 @@ async function syncWalletPassOnStatusChangeBestEffort(
   });
   if (!provider) return;
 
-  try {
-    await commandWalletPassStatusCascade(db, attendeeId, walletPass.provider_pass_id, provider, statusChange);
-  } catch (err) {
-    console.error(`wallet pass ${statusChange} cascade failed:`, { reason: walletFailureCode(err) });
-    recordSystemLog({
-      level: "error",
-      source: "admin",
-      message: "wallet_pass_status_cascade_failed",
-      fields: { eventId, attendeeId, statusChange },
-    });
-  }
+  await commandWalletPassStatusCascade(db, attendeeId, walletPass.provider_pass_id, provider, statusChange);
 }
 
 /** The provider command of syncWalletPassOnStatusChangeBestEffort and the write back of its result.
@@ -3332,6 +3353,8 @@ const bulkRevokeCheckInAttendeesBodySchema = z
 const bulkRevokePassAttendeesBodySchema = z
   .object({
     attendeeIds: z.array(z.string().max(128)).min(1).max(BULK_SEND_LIMIT),
+    // "Tell the guest by email" of the dialog: each guest whose pass this request revokes gets the notice. Off when left out (D-B8).
+    notify: z.boolean().optional(),
   })
   .strict();
 
@@ -3480,6 +3503,29 @@ export async function handleBulkRevokeAttendeeItems(c: Context, db: PrismaClient
   }
 }
 
+/** Account for each settled pass revoke on its own, as `tallyBulkRevokeCheckInOutcomes` does above: one unexpected failure does not hide the
+ * result of its neighbours in the same chunk. The ids of the passes that were revoked are collected, for the notice to their guests. */
+function tallyBulkRevokePassOutcomes(
+  c: Context,
+  eventId: string,
+  batch: ReadonlyArray<{ id: string }>,
+  settled: ReadonlyArray<PromiseSettledResult<"revoked" | "skipped">>,
+  counts: { revoked: number; skipped: number; errored: number },
+  revokedIds: string[],
+): void {
+  for (const [index, outcome] of settled.entries()) {
+    const { id } = batch[index]!;
+    if (outcome.status === "rejected") {
+      console.error("bulk revoke pass: revokeOneAttendeePass failed:", outcome.reason);
+      recordBulkAttendeeActionFailure(c, eventId, "revoke_pass", { attendeeId: id });
+      counts.errored += 1;
+      continue;
+    }
+    counts[outcome.value] += 1;
+    if (outcome.value === "revoked") revokedIds.push(id);
+  }
+}
+
 /** Revokes a single attendee's pass (status -> revoked), same effect as the single-attendee
  * PATCH's status-change branch but scoped to just that transition - no profile/RSVP fields, no
  * expected_updated_at optimistic-concurrency check (a bulk selection doesn't carry a per-row
@@ -3564,6 +3610,7 @@ export async function handleBulkRevokeAttendeePass(c: Context, db: PrismaClient)
   }
 
   const counts = { revoked: 0, skipped: 0, errored: 0 };
+  const revokedIds: string[] = [];
   try {
     const owned = await db.attendee.findMany({
       where: { id: { in: parsed.data.attendeeIds }, event_id: eventId },
@@ -3577,20 +3624,13 @@ export async function handleBulkRevokeAttendeePass(c: Context, db: PrismaClient)
           revokeOneAttendeePass(eventId, a.id, a.status as AttendeeStatus, audit, db),
         ),
       );
-      for (const [index, outcome] of settled.entries()) {
-        if (outcome.status === "rejected") {
-          console.error("bulk revoke pass: revokeOneAttendeePass failed:", outcome.reason);
-          recordBulkAttendeeActionFailure(c, eventId, "revoke_pass", {
-            attendeeId: batch[index]!.id,
-          });
-          counts.errored += 1;
-          continue;
-        }
-        counts[outcome.value] += 1;
-      }
+      tallyBulkRevokePassOutcomes(c, eventId, batch, settled, counts, revokedIds);
     }
 
-    return c.json(counts);
+    if (parsed.data.notify !== true) return c.json(counts);
+    // One pass for the whole selection: the event, its contact and the template are read once, not per attendee.
+    const { queued, notQueued } = await queueGuestRevokedNotices(c, db, eventId, revokedIds);
+    return c.json({ ...counts, notified: queued, notice_failed: notQueued });
   } catch (err) {
     console.error("bulk revoke pass failed:", err);
     recordBulkAttendeeActionFailure(c, eventId, "revoke_pass", {
@@ -4120,6 +4160,15 @@ export async function handleCreateEventAttendee(c: Context, db: PrismaClient): P
   }
 }
 
+/**
+ * The template that a single resend names, when it names one (the Delivery log's row-level "Resend" sends the template that bounced). A delivery
+ * of a system mail, the notice that a pass was revoked, is in the log, so its row can be asked to be sent again: refused like a bulk send of
+ * one, because it would send the ticket or the notice to a guest it was never meant for. Null when there is nothing to refuse.
+ */
+function refusedResendTemplate(db: PrismaClient, eventId: string, templateId: string | undefined): Promise<Response | null> {
+  return templateId ? assertTemplateForEvent(db, eventId, templateId) : Promise.resolve(null);
+}
+
 /** POST /api/admin/events/:eventId/attendees/:id/resend */
 export async function handleResendEventAttendeeTicket(
   c: Context,
@@ -4140,6 +4189,9 @@ export async function handleResendEventAttendeeTicket(
   if (!parsed.success) {
     return c.json({ error: "validation_failed" }, 400);
   }
+
+  const refusedTemplate = await refusedResendTemplate(db, eventId, parsed.data.templateId);
+  if (refusedTemplate) return refusedTemplate;
 
   const to = parsed.data.to;
   const alternate = Boolean(to && to !== existing.email);

@@ -4,12 +4,14 @@
 export const DEFAULT_TEMPLATE_NAME = "ticket";
 
 /**
- * System mails sent to a guest before an Attendee exists (registration form, v0.8). Each has a
- * built-in default; an override is an ordinary `MailTemplate` row under the same name. The names
- * carry a hyphen, so a free label ("New template" slugs to `_`) can never produce one, but an
- * override is still an ordinary row - so everything that lists, counts, sends or protects event
- * templates asks {@link isSystemTemplateName} instead of comparing literals. `ticket` is not in
- * this list: it stays the one template ticket delivery sends, in the list and in bulk send.
+ * System mails the app sends to a guest on its own: the registration mails, sent before an Attendee
+ * exists (registration form, v0.8), and `ticket-revoked`, the notice that staff can send when they
+ * revoke a pass. Each has a built-in default; an override is an ordinary `MailTemplate` row under
+ * the same name. The names carry a hyphen, so a free label ("New template" slugs to `_`) can never
+ * produce one, but an override is still an ordinary row - so everything that lists, counts, sends
+ * or protects event templates asks {@link isSystemTemplateName} instead of comparing literals.
+ * `ticket` is not in this list: it stays the one template ticket delivery sends, in the list and
+ * in bulk send.
  */
 export const SYSTEM_TEMPLATE_NAMES = [
   "registration-confirm",
@@ -18,9 +20,14 @@ export const SYSTEM_TEMPLATE_NAMES = [
   "registration-rejected",
   "registration-known",
   "registration-accepted",
+  "ticket-revoked",
 ] as const;
 
 export type SystemTemplateName = (typeof SYSTEM_TEMPLATE_NAMES)[number];
+
+/** The system mail that tells a guest staff revoked their pass. It is queued as an ordinary delivery (`queueRevokedPassNotices`
+ * in `@admitto/mail-delivery`), not as a `RegistrationMail`, because the guest may have been imported and have no registration. */
+export const REVOKED_NOTICE_TEMPLATE_NAME = "ticket-revoked" satisfies SystemTemplateName;
 
 const SYSTEM_TEMPLATE_NAME_SET: ReadonlySet<string> = new Set(SYSTEM_TEMPLATE_NAMES);
 
@@ -46,6 +53,8 @@ export function systemTemplateLabel(name: SystemTemplateName): string {
       return "Registration: already registered";
     case "registration-accepted":
       return "Registration: accepted";
+    case "ticket-revoked":
+      return "Ticket: revoked";
   }
 }
 
@@ -83,6 +92,16 @@ const NON_CONFIRM_SYSTEM_FORBIDDEN: ReadonlySet<string> = new Set([
   "confirm_url",
 ]);
 
+/** The notice that a pass was revoked names no one: the address may be one nobody confirmed, and anyone can type any name
+ * for an address. The sender renders the three names empty (`renderRevokedPassNotice`), so a template that used one would
+ * read "Hi ,": refuse it at save time instead. */
+const REVOKED_NOTICE_FORBIDDEN: ReadonlySet<string> = new Set([
+  ...NON_CONFIRM_SYSTEM_FORBIDDEN,
+  "first_name",
+  "last_name",
+  "full_name",
+]);
+
 /** The ticket and free-form mails are sent without registration values, so a template using them
  * would render blank text or a stripped link: refuse it at save time instead. */
 const NON_REGISTRATION_FORBIDDEN: ReadonlySet<string> = new Set([
@@ -96,6 +115,7 @@ const NON_REGISTRATION_FORBIDDEN: ReadonlySet<string> = new Set([
  * as the `disallowed` argument of `validateTemplate` / `assertValidTemplate`. */
 export function disallowedPlaceholdersForTemplate(name: string): ReadonlySet<string> {
   if (name === "registration-confirm") return SYSTEM_TEMPLATE_FORBIDDEN_PLACEHOLDERS;
+  if (name === REVOKED_NOTICE_TEMPLATE_NAME) return REVOKED_NOTICE_FORBIDDEN;
   if (isSystemTemplateName(name)) return NON_CONFIRM_SYSTEM_FORBIDDEN;
   return NON_REGISTRATION_FORBIDDEN;
 }

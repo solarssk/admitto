@@ -35,6 +35,7 @@ import {
   UnquotedAttributePlaceholderError,
   resolveTemplateById,
   TemplateNotFoundError,
+  holdsDeferredLinkPlaceholder,
   type SystemTemplateName,
   type TemplateSource,
 } from "@admitto/mail-templates";
@@ -44,7 +45,7 @@ import {
   countDeliveries,
   getDeliveryWithTimeline,
   getRenderedDelivery,
-  resolveAttendeeMailLinks,
+  resolveLinksForStoredMessage,
   tryMaterializeStoredMessage,
   sendTestEmail,
   toDeliveryDto,
@@ -844,21 +845,20 @@ export async function handleGetEventDelivery(c: Context, db: PrismaClient): Prom
 
 /**
  * The stored message of a delivery with its real ticket links filled in, or `null` when it cannot
- * be shown: the attendee has no ticket to link to yet, or the stored text no longer passes the
- * renderer (saved before a stricter check). Both are "not available" like an expired preview,
- * not a server error; anything else (a decryption failure, a DB error) is rethrown.
+ * be shown: the attendee has no ticket to link to yet (for a message that has a link to fill), or
+ * the stored text no longer passes the renderer (saved before a stricter check). Both are "not
+ * available" like an expired preview, not a server error; anything else (a decryption failure, a
+ * DB error) is rethrown.
  */
 async function materializeStoredPreview(
-  rendered: { attendee_id: string; rendered_subject: string | null; rendered_html: string | null },
+  frozen: { subject: string; html: string },
+  attendeeId: string,
   db: PrismaClient,
   baseUrl: string,
 ) {
   try {
-    const links = await resolveAttendeeMailLinks(rendered.attendee_id, db, baseUrl);
-    return tryMaterializeStoredMessage(
-      { subject: rendered.rendered_subject ?? "", html: rendered.rendered_html ?? "" },
-      links,
-    );
+    const links = await resolveLinksForStoredMessage(frozen, attendeeId, db, baseUrl);
+    return tryMaterializeStoredMessage(frozen, links);
   } catch (err) {
     // Only the specific "nothing to build a link from yet" shape is a genuine "not available"
     // response, same distinction handleGetAttendeeTicketLink makes - a decryption failure or a
@@ -908,14 +908,17 @@ export async function handleGetRenderedEventDelivery(
   // committed the message is gone (the snapshot is nulled), so that is what is answered here too.
   if (!(await attendeeIsLive(db, rendered.attendee_id))) return c.json({ subject: null, html: null });
 
-  const materialized = await materializeStoredPreview(rendered, db, baseUrlOrRes);
+  const frozen = { subject: rendered.rendered_subject ?? "", html: rendered.rendered_html ?? "" };
+  const materialized = await materializeStoredPreview(frozen, rendered.attendee_id, db, baseUrlOrRes);
   if (!materialized) return c.json({ subject: null, html: null });
 
-  // Logged under the attendee's lock: an erasure that committed since the check above is seen here,
-  // and the message with the link, which the erasure has just invalidated, is not handed out.
-  if (!(await logTicketLinkRetrieved(c, db, eventId, rendered.attendee_id))) {
-    return c.json({ subject: null, html: null });
-  }
+  // The last check, under the attendee's lock: an erasure that committed since the check above is seen here,
+  // and the message, which the erasure has just invalidated, is not handed out. The audit entry says a ticket
+  // link was retrieved, so it is written only for a message that holds one.
+  const stillThere = holdsDeferredLinkPlaceholder(frozen)
+    ? await logTicketLinkRetrieved(c, db, eventId, rendered.attendee_id)
+    : await attendeeIsLive(db, rendered.attendee_id);
+  if (!stillThere) return c.json({ subject: null, html: null });
 
   c.header("Cache-Control", "no-store");
   return c.json({

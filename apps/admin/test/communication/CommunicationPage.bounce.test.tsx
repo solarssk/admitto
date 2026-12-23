@@ -492,6 +492,28 @@ describe("CommunicationPage bounce banner", () => {
     expect(await screen.findByText("Failed to dismiss the bounce notice.")).toBeTruthy();
   });
 
+  it("offers no Resend for a bounced notice of a revoked pass on the built-in text: it has a label and no template row, so a Resend would send the ticket in its place", async () => {
+    fetchEventTemplate.mockResolvedValue(templatePayload);
+    fetchEventOverview.mockResolvedValue({
+      email_bounced: 1,
+      email_failed: 0,
+      email_sent: 10,
+      email_queued: 0,
+    });
+    fetchEventDeliveries.mockResolvedValue({
+      items: [makeBouncedDelivery({ template_id: null, template_name: "Ticket: revoked" })],
+      total: 1,
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "View delivery log" }));
+    // The row still has its other action, so the menu is there and only Resend is missing.
+    await openRowMenu("Dismiss bounce");
+
+    expect(screen.queryByRole("menuitem", { name: "Resend" })).toBeNull();
+    expect(resendTicket).not.toHaveBeenCalled();
+  });
+
   it("greys out Resend and Dismiss bounce for a row once its dismiss succeeds", async () => {
     await dismissGuestOneBounce();
 

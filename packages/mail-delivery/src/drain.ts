@@ -12,7 +12,7 @@ import {
   isMailDrainRetryDue,
   nextMailDrainAttempts,
 } from "./drain-retry.js";
-import { resolveAttendeeMailLinks } from "./links.js";
+import { resolveLinksForStoredMessage, type AttendeeMailLinks } from "./links.js";
 import { mapSendResultToDelivery } from "./mapSendResult.js";
 import { materializeForTransport } from "./inline-qr.js";
 import { snapshotUnusableUpdate } from "./snapshot-unusable.js";
@@ -248,9 +248,16 @@ async function sendOwnedSnapshot(
     return "skipped";
   }
 
-  let links;
+  // The links are the attendee's own ticket and wallet addresses, built from a ticket that has to exist, for a message that holds a
+  // placeholder for one (see resolveLinksForStoredMessage).
+  let links: AttendeeMailLinks;
   try {
-    links = await resolveAttendeeMailLinks(delivery.attendee_id, prisma, baseUrl);
+    links = await resolveLinksForStoredMessage(
+      { subject: delivery.rendered_subject, html: delivery.rendered_html },
+      delivery.attendee_id,
+      prisma,
+      baseUrl,
+    );
   } catch (err) {
     await assertOwned();
     const applied = await markClaimedRowFailed(prisma, delivery, err);

@@ -10,7 +10,13 @@ export {
   parseWalletFieldMapping,
 } from "./resolve.js";
 export { issueTicket, issueTicketsForEvent } from "./issue.js";
-export { isAttendeeGone, lockAttendeeRow, lockAttendeesForUpdate, lockLiveAttendees } from "./attendee-lock.js";
+export {
+  isAttendeeGone,
+  lockAttendeeRow,
+  lockAttendeeRowAgainstUpdates,
+  lockAttendeesForUpdate,
+  lockLiveAttendees,
+} from "./attendee-lock.js";
 export {
   MAX_COMPANION_SLOTS,
   allowedCompanions,

@@ -2,7 +2,7 @@ import type { PrismaClient } from "@admitto/db";
 import { createMailer, sendBatch } from "@admitto/mailer";
 import { MailConfigError, resolveMailConfig } from "@admitto/mailer-config";
 import { resolveBaseUrl } from "./baseUrl.js";
-import { resolveAttendeeMailLinks } from "./links.js";
+import { resolveLinksForStoredMessage } from "./links.js";
 import { mapSendResultToDelivery } from "./mapSendResult.js";
 import { readDeliveriesBeforeSend } from "./sendable.js";
 import { withInlineQr } from "./inline-qr.js";
@@ -49,7 +49,12 @@ async function retryOwnedDelivery(
   const baseUrl = options.baseUrl ?? resolveBaseUrl(env);
   let links;
   try {
-    links = await resolveAttendeeMailLinks(delivery.attendee_id, prisma, baseUrl);
+    links = await resolveLinksForStoredMessage(
+      { subject: delivery.rendered_subject, html: delivery.rendered_html },
+      delivery.attendee_id,
+      prisma,
+      baseUrl,
+    );
   } catch {
     return { ok: false, reason: "links_unavailable" };
   }

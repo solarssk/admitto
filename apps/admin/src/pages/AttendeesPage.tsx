@@ -59,6 +59,7 @@ import type {
   TicketTypeDto,
 } from "../api/types.js";
 import { AddAttendeeModal } from "../attendees/AddAttendeeModal.js";
+import { GuestNoticeOption } from "../attendees/GuestNoticeOption.js";
 import { AttendeesTable } from "../attendees/AttendeesTable.js";
 import { BulkEraseDialog, EraseWalletResultDialog } from "../attendees/EraseDialogs.js";
 import { erasedToast, placesFreedBy, redactedRowsAfterErasure, rowsWithPassesRemoved } from "../attendees/erasedAttendee.js";
@@ -205,12 +206,22 @@ function notifyBulkRevokeItemsResult(
   }
 }
 
+/** What a bulk revoke-pass says about the emails to the guests, when the staff member asked for them: the passes are revoked either way, so
+ * emails that could not be queued are said next to the ones that were. Empty when they were not asked for. */
+function guestNoticeSentence({ notified, notice_failed: failed }: { notified?: number; notice_failed?: number }): string {
+  // The server sends both counts or neither.
+  if (notified === undefined || failed === undefined) return "";
+  const told = notified > 0 ? ` ${notified} ${pluralize(notified, "email")} queued.` : "";
+  const missed = failed > 0 ? ` ${failed} ${pluralize(failed, "email")} could not be queued.` : "";
+  return told + missed;
+}
+
 /** Standard "N passes revoked (M already revoked or cancelled)" toast for a bulk revoke-pass
  * result — shared shape with notifyBulkRevokeCheckInResult above (extracted, not inlined in the
  * handler, to keep handleBulkRevokePassSelected's own cognitive complexity within Sonar's
  * threshold). */
 function notifyBulkRevokePassResult(
-  result: { revoked: number; skipped: number; errored: number },
+  result: { revoked: number; skipped: number; errored: number; notified?: number; notice_failed?: number },
   addToast: (message: string, variant?: ToastVariant) => void,
 ) {
   const { revoked, skipped, errored } = result;
@@ -221,7 +232,8 @@ function notifyBulkRevokePassResult(
 
   if (revoked > 0) {
     // Not pluralize() - "pass" needs "passes", not the naive "passs" a bare +s would give.
-    addToast(`${revoked} ${revoked === 1 ? "pass" : "passes"} revoked${noteSuffix}.`, errored > 0 ? "warning" : "success");
+    const toastVariant = errored > 0 || (result.notice_failed ?? 0) > 0 ? "warning" : "success";
+    addToast(`${revoked} ${revoked === 1 ? "pass" : "passes"} revoked${noteSuffix}.${guestNoticeSentence(result)}`, toastVariant);
     return;
   }
 
@@ -1197,6 +1209,8 @@ export function AttendeesPage() {
   const [bulkRevokePassBusy, setBulkRevokePassBusy] = useState(false);
   const [bulkRevokePassConfirmOpen, setBulkRevokePassConfirmOpen] = useState(false);
   const [bulkRevokePassError, setBulkRevokePassError] = useState<string | null>(null);
+  // "Tell the guests by email" of the dialog: off every time it opens (D-B8).
+  const [bulkRevokePassNotify, setBulkRevokePassNotify] = useState(false);
   const [bulkVoidWalletBusy, setBulkVoidWalletBusy] = useState(false);
   const [bulkVoidWalletConfirmOpen, setBulkVoidWalletConfirmOpen] = useState(false);
   const [bulkVoidWalletError, setBulkVoidWalletError] = useState<string | null>(null);
@@ -2098,7 +2112,7 @@ export function AttendeesPage() {
       addToast,
       apiErrorFallback: "Revoke pass failed.",
       genericFallback: "Failed to revoke pass.",
-      action: (id) => bulkRevokePass(id, [...selectedIds]),
+      action: (id) => bulkRevokePass(id, [...selectedIds], { notify: bulkRevokePassNotify }),
       onSuccess: (result) => {
         notifyBulkRevokePassResult(result, addToast);
         setBulkRevokePassConfirmOpen(false);
@@ -2504,6 +2518,7 @@ export function AttendeesPage() {
         bulkRevokeItemsBusy={bulkRevokeItemsBusy}
         onBulkRevokePass={() => {
           setBulkRevokePassError(null);
+          setBulkRevokePassNotify(false);
           setBulkRevokePassConfirmOpen(true);
         }}
         bulkRevokePassBusy={bulkRevokePassBusy}
@@ -2829,7 +2844,14 @@ export function AttendeesPage() {
             setBulkRevokePassError(null);
           }
         }}
-      />
+      >
+        <GuestNoticeOption
+          many={revokablePassCount !== 1}
+          checked={bulkRevokePassNotify}
+          disabled={bulkRevokePassBusy}
+          onChange={setBulkRevokePassNotify}
+        />
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={bulkVoidWalletConfirmOpen}
