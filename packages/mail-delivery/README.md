@@ -82,9 +82,9 @@ A row whose registration is in another state when its turn comes is not sent. It
 
 `queueRevokedPassNotices` mails the guest of a revoked pass, when staff ticked "Tell the guest by email" in the Revoke pass dialog (the PATCH of an attendee with `notify_guest`, and `bulk-revoke-pass` with `notify`). It is not a `RegistrationMail`: an imported guest has no registration, and the dialog offers the notice for every attendee. It is an `EmailDelivery` (purpose `resend`, the system template `ticket-revoked`, labelled "Ticket: revoked" even on the built-in default), so the ticket drain sends it, the delivery log shows it, and the erasure's last check covers it.
 
-- It is queued only for an attendee who is not erased and whose pass is revoked when it runs. An id of another event is ignored.
+- It is queued only for an attendee who is not erased or removed and whose pass is revoked when the delivery is created: the status is read again under the attendee's row lock (`createResendDelivery` with `requireStatus`), so a restore that came in meanwhile is respected. An id of another event is ignored.
 - It names no one (the three name placeholders render empty) and holds no ticket, QR or wallet link. The drain therefore resolves no links for a stored message that holds none (`holdsDeferredLinkPlaceholder`), so a guest who was never issued a ticket can still get it.
-- It throws, before anything is queued, when the event's mail is not set up or the template cannot be rendered. The routes catch that: the pass stays revoked, and the answer says the email was not queued (`guest_notice: "not_queued"`, `notice_failed`).
+- It throws, before anything is queued, when the event's mail is not set up or the template cannot be rendered. After that one attendee's failure is `failed` in the result and does not stop the others, and what was queued stays queued and is counted. The routes catch the first kind: the pass stays revoked, and the answer says the email was not queued (`guest_notice: "not_queued"`, `notice_failed`).
 
 ### The check of an event's own address
 

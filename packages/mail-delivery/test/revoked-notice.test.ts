@@ -180,6 +180,99 @@ describe("queueRevokedPassNotices", () => {
     expect(await prisma.emailDelivery.count({ where: { attendee_id: attendee.id } })).toBe(0);
   });
 
+  it("queues nothing for a pass that is restored after it was read: the status is read again under the attendee's lock", async () => {
+    const attendee = await createAttendee();
+    let restore: (() => Promise<unknown>) | null = () =>
+      prisma.attendee.update({ where: { id: attendee.id }, data: { status: "registered" } });
+    const racing = prisma.$extends({
+      query: {
+        attendee: {
+          async findMany({ args, query }) {
+            const rows = await query(args);
+            const run = restore;
+            restore = null;
+            if (run) await run();
+            return rows;
+          },
+        },
+      },
+    }) as PrismaClient;
+
+    const result = await queueRevokedPassNotices(EVENT_ID, { attendeeIds: [attendee.id] }, racing, ENV);
+
+    expect(result).toEqual({ queued: [], skipped: [{ attendeeId: attendee.id, reason: "not_revoked" }] });
+    expect(await prisma.emailDelivery.count({ where: { attendee_id: attendee.id } })).toBe(0);
+  });
+
+  it("treats an attendee who is removed after their pass was read as gone, as an erased one", async () => {
+    const attendee = await createAttendee();
+    let remove: (() => Promise<unknown>) | null = () => prisma.attendee.delete({ where: { id: attendee.id } });
+    const racing = prisma.$extends({
+      query: {
+        attendee: {
+          async findMany({ args, query }) {
+            const rows = await query(args);
+            const run = remove;
+            remove = null;
+            if (run) await run();
+            return rows;
+          },
+        },
+      },
+    }) as PrismaClient;
+
+    const result = await queueRevokedPassNotices(EVENT_ID, { attendeeIds: [attendee.id] }, racing, ENV);
+
+    expect(result).toEqual({ queued: [], skipped: [{ attendeeId: attendee.id, reason: "erased" }] });
+  });
+
+  it("keeps the notices it queued when the delivery of one attendee fails, and names the one that failed", async () => {
+    const first = await createAttendee();
+    const failing = await createAttendee();
+    const last = await createAttendee();
+    const flaky = prisma.$extends({
+      query: {
+        emailDelivery: {
+          async create({ args, query }) {
+            if ((args.data as { attendee_id?: string }).attendee_id === failing.id) throw new Error("the database said no");
+            return query(args);
+          },
+        },
+      },
+    }) as PrismaClient;
+
+    const result = await queueRevokedPassNotices(EVENT_ID, { attendeeIds: [first.id, failing.id, last.id] }, flaky, ENV);
+
+    expect([...result.queued].sort()).toEqual([first.id, last.id].sort());
+    expect(result.skipped).toEqual([{ attendeeId: failing.id, reason: "failed" }]);
+    expect(await prisma.emailDelivery.count({ where: { attendee_id: { in: [first.id, last.id] } } })).toBe(2);
+    expect(await prisma.emailDelivery.count({ where: { attendee_id: failing.id } })).toBe(0);
+  });
+
+  it("fails before it queues anything when the template cannot be rendered, instead of once for each attendee", async () => {
+    // Saved straight into the table: the editor and setMailTemplate would have refused the placeholder.
+    await prisma.mailTemplate.create({
+      data: {
+        scope_type: "event",
+        scope_id: EVENT_ID,
+        name: "ticket-revoked",
+        label: "Broken",
+        subject_template: "Gone: {{event_name}}",
+        body_template: "x",
+        compiled_html_template: "<p>{{no_such_placeholder}}</p>",
+      },
+    });
+    try {
+      const attendee = await createAttendee();
+
+      await expect(queue([attendee.id])).rejects.toThrow();
+
+      expect(await prisma.emailDelivery.count({ where: { attendee_id: attendee.id } })).toBe(0);
+    } finally {
+      await prisma.mailTemplate.deleteMany({ where: { scope_type: "event", scope_id: EVENT_ID, name: "ticket-revoked" } });
+    }
+  });
+
   it("leaves out an id that is not of this event, without reporting it", async () => {
     const elsewhere = await createAttendee({ eventId: OTHER_EVENT_ID });
 

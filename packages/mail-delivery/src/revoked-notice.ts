@@ -9,8 +9,9 @@
  * - It names no one. The three name placeholders render empty, because anyone can type any name for an address nobody confirmed, and
  *   the template editor refuses them (`disallowedPlaceholdersForTemplate`).
  * - It carries no ticket, QR or wallet link: the pass does not work any more, and a guest who was never issued a ticket has none to give.
- * - It is queued only for an attendee who is not erased and whose pass is revoked now, read again here, so a restore that came in
- *   between is respected. A mail that already left cannot be recalled.
+ * - It is queued only for an attendee who is not erased and whose pass is revoked when the delivery is created: the status is read under
+ *   the attendee's row lock, so a restore that came in meanwhile is respected. A mail that already left cannot be recalled.
+ * - One attendee's failure does not stop the others: it is reported as `failed`, and what was queued before it stays queued and is counted.
  *
  * Nothing in here logs: the caller counts, and no address or name leaves this module.
  */
@@ -26,7 +27,7 @@ import {
 } from "@admitto/mail-templates";
 import { resolveMailConfig } from "@admitto/mailer-config";
 import { resolveBaseUrl } from "./baseUrl.js";
-import { createResendDelivery } from "./claim.js";
+import { createResendDelivery, type ClaimInitialInput } from "./claim.js";
 import { loadEventMailFacts, type EventMailFacts } from "./registration-mail-render.js";
 
 export interface QueueRevokedPassNoticesOptions {
@@ -40,8 +41,12 @@ export interface QueueRevokedPassNoticesOptions {
   sessionId?: string;
 }
 
-/** Why an attendee got no notice. The ids that are not of this event are not reported: they are not this event's to mail. */
-export type RevokedNoticeSkip = "not_revoked" | "erased";
+/**
+ * Why an attendee got no notice. `erased` also stands for an attendee who was removed from the event meanwhile: they are gone for the
+ * notice as well. `failed` is an error of this attendee's own delivery. The ids that are not of this event are not reported: they are
+ * not this event's to mail.
+ */
+export type RevokedNoticeSkip = "not_revoked" | "erased" | "failed";
 
 export interface QueueRevokedPassNoticesResult {
   /** The attendees whose notice is queued (the worker sends it within a tick). */
@@ -62,10 +67,57 @@ export function renderRevokedPassNotice(
   );
 }
 
+/** What the notices of one call share: read once, not for each attendee. */
+interface SharedNoticeInput {
+  eventId: string;
+  facts: EventMailFacts;
+  template: ResolvedTemplate;
+  provider: string;
+  batchId: string;
+  options: QueueRevokedPassNoticesOptions;
+}
+
+/** Why a delivery that was not created was not: the attendee as they are now (a removed one is gone, like an erased one). */
+async function whyNotQueued(prisma: PrismaClient, attendeeId: string): Promise<RevokedNoticeSkip> {
+  const now = await prisma.attendee.findUnique({ where: { id: attendeeId }, select: { erased_at: true } });
+  return now === null || now.erased_at !== null ? "erased" : "not_revoked";
+}
+
+/** Queues the notice for one attendee who looked revoked and not erased when the call read them, or says why not. */
+async function queueNoticeFor(
+  shared: SharedNoticeInput,
+  attendee: { id: string; email: string },
+  prisma: PrismaClient,
+): Promise<"queued" | RevokedNoticeSkip> {
+  const { eventId, facts, template, options } = shared;
+  const rendered = renderRevokedPassNotice(facts, template, attendee.email);
+  const input: ClaimInitialInput = {
+    organizationId: facts.organizationId,
+    eventId,
+    attendeeId: attendee.id,
+    batchId: shared.batchId,
+    templateId: template.templateId,
+    // The built-in default has no row to take a label from: the log still names the mail, and a delivery with a label and no template
+    // row is not offered a "Resend", which would send the ticket in its place.
+    templateLabel: template.templateLabel ?? systemTemplateLabel(REVOKED_NOTICE_TEMPLATE_NAME),
+    hasWalletCta: false,
+    provider: shared.provider,
+    recipientEmail: attendee.email,
+    renderedSubject: rendered.subject,
+    renderedHtml: rendered.html,
+    timezone: options.timezone,
+    actorUserId: options.actorUserId,
+    sessionId: options.sessionId,
+  };
+  const created = await createResendDelivery(input, prisma, "revoked");
+  return created ? "queued" : whyNotQueued(prisma, attendee.id);
+}
+
 /**
  * Queues the notice for each of these attendees (one delivery each, sent by the worker), in one pass that reads the event, its
- * contact and the template once. Throws when the event's mail is not set up or the template cannot be rendered, before any
- * delivery is queued; the caller says so to the staff member. A delivery that is queued stays queued.
+ * contact and the template once. Throws, before any delivery is queued, when the event's mail is not set up or the template cannot be
+ * rendered; the caller says so to the staff member. After that nothing throws for one attendee: it is `failed` in the result, the others
+ * go on, and a delivery that is queued stays queued.
  */
 export async function queueRevokedPassNotices(
   eventId: string,
@@ -87,43 +139,24 @@ export async function queueRevokedPassNotices(
     prisma,
     REVOKED_NOTICE_TEMPLATE_NAME,
   );
+  // A template that cannot be rendered fails here, before anything is queued, and not once for each attendee.
+  renderRevokedPassNotice(facts, template, "guest@example.com");
   const { provider } = await resolveMailConfig(eventId, prisma, env);
-  const batchId = randomUUID();
+  const shared: SharedNoticeInput = { eventId, facts, template, provider, batchId: randomUUID(), options };
 
   for (const attendee of attendees) {
-    if (attendee.erased_at !== null) {
-      result.skipped.push({ attendeeId: attendee.id, reason: "erased" });
-      continue;
+    let outcome: "queued" | RevokedNoticeSkip;
+    if (attendee.erased_at !== null) outcome = "erased";
+    else if (attendee.status !== "revoked") outcome = "not_revoked";
+    else {
+      try {
+        outcome = await queueNoticeFor(shared, attendee, prisma); // NOSONAR - attendees are queued one at a time on purpose, in order
+      } catch {
+        outcome = "failed";
+      }
     }
-    if (attendee.status !== "revoked") {
-      result.skipped.push({ attendeeId: attendee.id, reason: "not_revoked" });
-      continue;
-    }
-    const rendered = renderRevokedPassNotice(facts, template, attendee.email);
-    // The built-in default has no row to take a label from: the log still names the mail, and a delivery with a label and no template
-    // row is not offered a "Resend", which would send the ticket in its place.
-    const created = await createResendDelivery( // NOSONAR - attendees are queued one at a time on purpose, in order
-      {
-        organizationId: facts.organizationId,
-        eventId,
-        attendeeId: attendee.id,
-        batchId,
-        templateId: template.templateId,
-        templateLabel: template.templateLabel ?? systemTemplateLabel(REVOKED_NOTICE_TEMPLATE_NAME),
-        hasWalletCta: false,
-        provider,
-        recipientEmail: attendee.email,
-        renderedSubject: rendered.subject,
-        renderedHtml: rendered.html,
-        timezone: options.timezone,
-        actorUserId: options.actorUserId,
-        sessionId: options.sessionId,
-      },
-      prisma,
-    );
-    // Null: the attendee was erased after the read above, and nothing was created.
-    if (created) result.queued.push(attendee.id);
-    else result.skipped.push({ attendeeId: attendee.id, reason: "erased" });
+    if (outcome === "queued") result.queued.push(attendee.id);
+    else result.skipped.push({ attendeeId: attendee.id, reason: outcome });
   }
   return result;
 }

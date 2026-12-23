@@ -5,7 +5,7 @@
  */
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "@admitto/db";
 import { createTestPrismaClient } from "@admitto/db/testing";
 import { hashPassword } from "@admitto/auth";
@@ -13,11 +13,18 @@ import { setMailSettings } from "@admitto/mailer-config";
 import { setMailTemplate } from "@admitto/mail-templates";
 import { eraseAttendees, generateToken } from "@admitto/tickets";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
+import * as mailDelivery from "@admitto/mail-delivery";
 import { createApp } from "../../src/app.js";
 import { createRateLimitStore } from "../../src/rate-limit/index.js";
 import { sessionCookieFor } from "../helpers/session-cookie.js";
 import { seedOrgAndEvent, createAdminAndOp } from "../helpers/seed-org-and-event.js";
 import { enrollConfirmedTotp } from "../helpers/enroll-confirmed-totp.js";
+
+// The real queue, unless a test says what it answers: one test needs a delivery that failed for one attendee.
+vi.mock("@admitto/mail-delivery", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@admitto/mail-delivery")>();
+  return { ...actual, queueRevokedPassNotices: vi.fn(actual.queueRevokedPassNotices) };
+});
 
 const adminDistRoot = join(dirname(fileURLToPath(import.meta.url)), "../fixtures/admin-dist");
 const sameOrigin = { Origin: "http://localhost" };
@@ -246,6 +253,24 @@ describe("POST /attendees/bulk-revoke-pass with notify", () => {
     for (const id of [first.id, second.id]) {
       expect((await prisma.attendee.findUniqueOrThrow({ where: { id } })).status).toBe("revoked");
     }
+  });
+
+  it("counts the notices that were queued and records the one that failed, when one attendee's delivery fails", async () => {
+    const first = await createAttendee(EVENT);
+    const second = await createAttendee(EVENT);
+    vi.mocked(mailDelivery.queueRevokedPassNotices).mockResolvedValueOnce({
+      queued: [first.id],
+      skipped: [{ attendeeId: second.id, reason: "failed" }],
+    });
+
+    const res = await bulkRevoke(EVENT, { attendeeIds: [first.id, second.id], notify: true });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ revoked: 2, skipped: 0, errored: 0, notified: 1, notice_failed: 1 });
+    const entries = querySystemLogs({ source: "admin", search: "revoked_pass_notice_failed" });
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ fields: { eventId: EVENT, attendeeCount: 1, errorKind: "unexpected" } });
+    expect(JSON.stringify(querySystemLogs({ source: "admin" }))).not.toContain(second.email);
   });
 
   it("asks for no mail, and fails nothing, when no pass was revoked", async () => {

@@ -287,14 +287,20 @@ export async function claimInitialDelivery(
 }
 
 /** Create a resend delivery row (no partial unique — each resend is a new row). Null when the
- * attendee has been erased: nothing is created (see claimInitialDelivery for why it is locked). */
+ * attendee has been erased or removed: nothing is created (see claimInitialDelivery for why it is locked).
+ * `requireStatus` is for a mail that is meant only while the attendee has that status (the notice that a
+ * pass was revoked): the status is read again under the same lock, so a change that came in since the caller
+ * looked is respected, and a different status creates nothing either. */
 export async function createResendDelivery(
   input: ClaimInitialInput,
   prisma: PrismaClient,
+  requireStatus?: string,
 ): Promise<{ deliveryId: string; queuedAt: Date; message: FrozenMessage } | null> {
   const now = new Date();
   const created = await prisma.$transaction(async (tx) => {
-    if ((await lockAttendeeRow(tx, input.attendeeId))?.erased) return null;
+    const locked = await lockAttendeeRow(tx, input.attendeeId);
+    if (locked === null || locked.erased) return null;
+    if (requireStatus !== undefined && locked.status !== requireStatus) return null;
     return tx.emailDelivery.create({ data: deliveryCreateData(input, "resend", now) });
   });
   if (!created) return null;

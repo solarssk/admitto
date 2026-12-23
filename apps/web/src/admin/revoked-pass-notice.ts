@@ -10,16 +10,25 @@ export type GuestNoticeOutcome = "queued" | "not_queued";
 
 export interface GuestNoticeCounts {
   queued: number;
-  /** Asked for and not queued: the attendee was erased meanwhile, or the event's mail could not be set up (below). */
+  /** Asked for and not queued: erased or restored meanwhile, a delivery that failed, or the event's mail could not be set up (below). */
   notQueued: number;
+}
+
+/** A failure is recorded as a fixed category with ids and counts only. The error is not logged: its text can carry an address or a name. */
+function recordNoticeFailure(eventId: string, attendeeCount: number, actorUserId: string | undefined): void {
+  recordSystemLog({
+    level: "error",
+    source: "admin",
+    message: "revoked_pass_notice_failed",
+    fields: { eventId, attendeeCount, errorKind: "unexpected", actorUserId },
+  });
 }
 
 /**
  * Queues the notice that a pass was revoked for each attendee whose pass the request has just revoked, when the staff member chose to tell
  * the guest ("Tell the guest by email", off by default, D-B8). It never throws: the revoke is done and stands, and the caller says how many
- * notices were not queued. A notice that is queued is sent by the worker, so "queued" is all this can say.
- *
- * A failure is recorded as a fixed category with ids and counts only. The error is not logged: its text can carry an address or a name.
+ * notices were not queued. A notice that is queued is sent by the worker, so "queued" is all this can say. When one attendee's own delivery
+ * fails the others are still queued and counted, and the failure is recorded.
  */
 export async function queueGuestRevokedNotices(
   c: Context,
@@ -36,14 +45,11 @@ export async function queueGuestRevokedNotices(
       { attendeeIds, baseUrl, timezone: audit.timezone, actorUserId: audit.operator, sessionId: audit.sessionId },
       db,
     );
+    const failed = result.skipped.filter((entry) => entry.reason === "failed").length;
+    if (failed > 0) recordNoticeFailure(eventId, failed, audit.operator);
     return { queued: result.queued.length, notQueued: attendeeIds.length - result.queued.length };
   } catch {
-    recordSystemLog({
-      level: "error",
-      source: "admin",
-      message: "revoked_pass_notice_failed",
-      fields: { eventId, attendeeCount: attendeeIds.length, errorKind: "unexpected", actorUserId: audit.operator },
-    });
+    recordNoticeFailure(eventId, attendeeIds.length, audit.operator);
     return { queued: 0, notQueued: attendeeIds.length };
   }
 }
