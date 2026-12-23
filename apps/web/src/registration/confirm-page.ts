@@ -9,7 +9,9 @@
  * What a page may say is limited. The link is the credential of an address, so a page can say where the registration
  * stands, but it holds no name, no address and no answer of the guest: the model has none to give. A registration that
  * the organisers turned down is told as "already confirmed" too: by default they send no mail about a rejection (D-B8),
- * and this page must not say what that mail would not.
+ * and this page must not say what that mail would not, so the text promises a mail only for the good news (an
+ * acceptance, a place on offer). The screen of a registration that is placed shows four steps under the text, so the guest
+ * sees what has been done and what comes next.
  */
 import type { BrandingTheme } from "@admitto/auth";
 import type { PlacedStatus } from "@admitto/tickets";
@@ -45,12 +47,18 @@ type Badge = "info" | "ok" | "warn" | "muted";
 /** The button under the text: a form that posts to this page again, or the link back to the registration form. */
 type Action = { kind: "post"; label: string; icon: GuestIcon } | { kind: "register"; label: string };
 
+/** One step of the strip under the text: done, the one the registration is at, or still to come. */
+type StepState = "done" | "now" | "todo";
+type Steps = ReadonlyArray<readonly [StepState, string]>;
+
 interface ScreenContent {
   badge: Badge;
   icon: GuestIcon;
   title: string;
   /** Trusted markup: fixed sentences, with the event's title escaped in the one place it is used. */
   body: (event: FormEvent) => string;
+  /** Where the registration stands, for a screen that says it; the four steps of a registration that is placed. */
+  steps?: Steps;
   /** Whether the date and the venue of the event are shown. */
   facts: boolean;
   action: Action | null;
@@ -65,15 +73,17 @@ const PLACED: Readonly<Record<PlacedStatus, ScreenContent>> = {
     badge: "ok",
     icon: "check",
     title: "You are registered",
-    body: text("Thank you. Your address is confirmed. Your ticket is on its way to your inbox."),
+    body: text("Your address is confirmed. Your ticket is on its way to your inbox."),
+    steps: [["done", "Form sent"], ["done", "Address confirmed"], ["done", "Accepted"], ["now", "Ticket by email"]],
     facts: true,
     action: null,
   },
   pending: {
     badge: "ok",
     icon: "check",
-    title: "Registration received",
-    body: text("Thank you. Your address is confirmed. The organisers will review your registration and email you as soon as there is a decision."),
+    title: "Address confirmed",
+    body: text("Your registration is now with the organisers. We will email you when it is accepted."),
+    steps: [["done", "Form sent"], ["done", "Address confirmed"], ["now", "Organisers decide"], ["todo", "Ticket by email"]],
     facts: true,
     action: null,
   },
@@ -81,7 +91,8 @@ const PLACED: Readonly<Record<PlacedStatus, ScreenContent>> = {
     badge: "warn",
     icon: "hourglass",
     title: "You are on the waiting list",
-    body: text("All places are taken right now. If one becomes free, the organisers can offer it to you, and we will email you."),
+    body: text("All places are taken right now. If one becomes free, we will email you."),
+    steps: [["done", "Form sent"], ["done", "Address confirmed"], ["now", "Waiting for a place"], ["todo", "Ticket by email"]],
     facts: true,
     action: null,
   },
@@ -155,6 +166,18 @@ function renderFacts(event: FormEvent): string {
   return `<div class="reg-facts"><span>${icon("calendar")}${esc(event.when)}</span>${venue}</div>`;
 }
 
+/** The strip of steps: an ordered list, so a screen reader reads them in order, with the one the registration is at marked. */
+function renderSteps(steps: Steps): string {
+  const items = steps.map(([state, label]) => {
+    const dot = state === "done" ? icon("check") : "";
+    const done = state === "done" ? `<span class="reg-sr">Done: </span>` : "";
+    // A step to come is the plain item: only the two that carry a look have a class.
+    const mark = state === "todo" ? "" : ` class="is-${state}"`;
+    return `<li${mark}${state === "now" ? ' aria-current="step"' : ""}><span class="reg-steps__dot" aria-hidden="true">${dot}</span><span>${done}${esc(label)}</span></li>`;
+  });
+  return `<ol class="reg-steps" aria-label="Where your registration stands">${items.join("")}</ol>`;
+}
+
 function renderAction(action: Action, event: FormEvent): string {
   if (action.kind === "register") {
     return `<a class="at-btn at-btn--primary at-btn--lg" href="/r/${esc(event.slug)}">${icon("refresh", "ic reg-btn-icon")}${esc(action.label)}</a>`;
@@ -171,10 +194,11 @@ export function renderConfirmPage(screen: ConfirmScreen, model: ConfirmPageModel
       <div class="reg-badge${content.badge === "info" ? "" : ` reg-badge--${content.badge}`}">${icon(content.icon)}</div>
       <h1>${esc(content.title)}</h1>
       <p>${content.body(event)}</p>
+      ${content.steps ? renderSteps(content.steps) : ""}
       ${content.facts ? renderFacts(event) : ""}
       ${content.action ? renderAction(content.action, event) : ""}
       ${content.fine ? `<p class="reg-fine">${esc(content.fine)}</p>` : ""}
     </div>`;
   const body = [renderHeader(event), center, renderFoot(model.contact)].join("\n    ");
-  return renderDocument(`${content.title} - ${event.title}`, body, "", theme);
+  return renderDocument(`${content.title} - ${event.title}`, body, "", theme, null, false, content.steps !== undefined);
 }

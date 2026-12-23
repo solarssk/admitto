@@ -644,9 +644,54 @@ describe("placeRegistration: the owner of an address that is registered already 
     expect(await noticesOf(known.id)).toHaveLength(0);
     expect(asked).not.toHaveBeenCalled();
 
+    // The ticket went out meanwhile: a mail that has not settled holds the notice back whatever the cooldown says (below).
+    await db.registrationMail.update({ where: { id: ticket.id }, data: { status: "sent", sent_at: ticket.queued_at } });
     expect(await again(eventId, known.email, options(queuedAt + CONFIRMATION_RESEND_COOLDOWN_MS))).toEqual(RECEIVED);
     expect(await noticesOf(known.id)).toHaveLength(1);
     expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, boolean | null]>([
+    ["queued", null],
+    ["failed", false],
+    ["failed", true],
+    ["bounced", null],
+    ["rejected", null],
+  ])(
+    "queues no notice while an earlier mail is %s (retryable: %s), so it never hides a failure that staff can send again",
+    async (status, retryable) => {
+      const eventId = await make.event({ verify: false });
+      const known = await registered(eventId, "pending");
+      const earlier = await db.registrationMail.create({
+        data: {
+          registration_id: known.id,
+          event_id: eventId,
+          template_name: "registration-received",
+          status,
+          retryable,
+          queued_at: new Date(Date.now() - 3_600_000),
+        },
+      });
+      const asked = vi.fn(async () => true);
+
+      expect(await again(eventId, known.email, { mail: { addressAllowed: asked } })).toEqual(RECEIVED);
+
+      expect(await noticesOf(known.id)).toHaveLength(0);
+      expect(asked).not.toHaveBeenCalled();
+      expect(await db.registrationMail.findUniqueOrThrow({ where: { id: earlier.id } })).toMatchObject({ status, retryable });
+    },
+  );
+
+  it.each([["sent"], ["accepted"], ["delivered"], ["cancelled"]])("queues the notice once the earlier mail is %s", async (status) => {
+    const eventId = await make.event({ verify: false });
+    const known = await registered(eventId, "pending");
+    await db.registrationMail.create({
+      data: { registration_id: known.id, event_id: eventId, template_name: "registration-received", status, queued_at: new Date(Date.now() - 3_600_000) },
+    });
+
+    expect(await again(eventId, known.email)).toEqual(RECEIVED);
+
+    expect(await noticesOf(known.id)).toHaveLength(1);
   });
 
   it("puts the same notice back in the queue as a new revision after the cooldown, and adds no second row", async () => {

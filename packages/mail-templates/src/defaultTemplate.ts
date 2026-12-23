@@ -131,7 +131,7 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
       subject: "We received your registration for {{event_name}}",
       body: registrationMjml({
         paragraphs: [
-          "Thank you for registering for {{event_name}}. The organizers review every registration, and we will email you as soon as there is a decision.",
+          "Thank you for registering for {{event_name}}. The organizers review every registration, and we will email you when you are accepted.",
           IGNORE_IF_NOT_YOU,
         ],
       }),
@@ -174,7 +174,7 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
       body: registrationMjml({
         paragraphs: [
           "Someone sent the registration form for {{event_name}} with this address. This address is registered already, so there is nothing more to do.",
-          "If the organizers have not decided yet, we will email you as soon as they do. If they accepted you, your ticket is in the email we sent you then.",
+          "This email is only a notice. Your ticket, if you have one, is sent in a separate email.",
           "If you did not send the form, you can ignore this email. Nothing was changed.",
         ],
       }),
