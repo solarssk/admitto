@@ -4145,6 +4145,15 @@ export async function handleCreateEventAttendee(c: Context, db: PrismaClient): P
   }
 }
 
+/**
+ * The template that a single resend names, when it names one (the Delivery log's row-level "Resend" sends the template that bounced). A delivery
+ * of a system mail, the notice that a pass was revoked, is in the log, so its row can be asked to be sent again: refused like a bulk send of
+ * one, because it would send the ticket or the notice to a guest it was never meant for. Null when there is nothing to refuse.
+ */
+function refusedResendTemplate(db: PrismaClient, eventId: string, templateId: string | undefined): Promise<Response | null> {
+  return templateId ? assertTemplateForEvent(db, eventId, templateId) : Promise.resolve(null);
+}
+
 /** POST /api/admin/events/:eventId/attendees/:id/resend */
 export async function handleResendEventAttendeeTicket(
   c: Context,
@@ -4166,12 +4175,8 @@ export async function handleResendEventAttendeeTicket(
     return c.json({ error: "validation_failed" }, 400);
   }
 
-  // A delivery of a system mail (the notice that a pass was revoked) is in the log, so its row can be asked to be sent again: refused like
-  // a bulk send of one, because it would send the ticket or the notice to a guest it was never meant for.
-  if (parsed.data.templateId) {
-    const refused = await assertTemplateForEvent(db, eventId, parsed.data.templateId);
-    if (refused) return refused;
-  }
+  const refusedTemplate = await refusedResendTemplate(db, eventId, parsed.data.templateId);
+  if (refusedTemplate) return refusedTemplate;
 
   const to = parsed.data.to;
   const alternate = Boolean(to && to !== existing.email);

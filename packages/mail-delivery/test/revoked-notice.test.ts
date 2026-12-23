@@ -4,6 +4,7 @@
  * issued a ticket.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { PrismaClient } from "@admitto/db";
 import { createTestPrismaClient } from "@admitto/db/testing";
 import { setMailTemplate } from "@admitto/mail-templates";
 import { eraseAttendees, generateToken } from "@admitto/tickets";
@@ -151,6 +152,32 @@ describe("queueRevokedPassNotices", () => {
       where: { attendee_id: { in: [active.id, cancelled.id, erased.id] } },
     });
     expect(rows).toEqual([]);
+  });
+
+  it("queues nothing for an attendee who is erased after their pass was read, and says so", async () => {
+    const attendee = await createAttendee();
+    let erase: (() => Promise<void>) | null = async () => {
+      await prisma.$transaction((tx) => eraseAttendees(tx, { eventId: EVENT_ID, attendeeIds: [attendee.id] }));
+    };
+    // The erasure commits right after the notice has read the attendee, as a request that raced it would.
+    const racing = prisma.$extends({
+      query: {
+        attendee: {
+          async findMany({ args, query }) {
+            const rows = await query(args);
+            const run = erase;
+            erase = null;
+            if (run) await run();
+            return rows;
+          },
+        },
+      },
+    }) as PrismaClient;
+
+    const result = await queueRevokedPassNotices(EVENT_ID, { attendeeIds: [attendee.id] }, racing, ENV);
+
+    expect(result).toEqual({ queued: [], skipped: [{ attendeeId: attendee.id, reason: "erased" }] });
+    expect(await prisma.emailDelivery.count({ where: { attendee_id: attendee.id } })).toBe(0);
   });
 
   it("leaves out an id that is not of this event, without reporting it", async () => {

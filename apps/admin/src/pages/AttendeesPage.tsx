@@ -209,11 +209,11 @@ function notifyBulkRevokeItemsResult(
 /** What a bulk revoke-pass says about the emails to the guests, when the staff member asked for them: the passes are revoked either way, so
  * emails that could not be queued are said next to the ones that were. Empty when they were not asked for. */
 function guestNoticeSentence({ notified, notice_failed: failed }: { notified?: number; notice_failed?: number }): string {
-  if (notified === undefined) return "";
-  const parts: string[] = [];
-  if (notified > 0) parts.push(`${notified} ${notified === 1 ? "guest" : "guests"} will get an email.`);
-  if ((failed ?? 0) > 0) parts.push(`${failed} ${failed === 1 ? "email" : "emails"} could not be queued.`);
-  return parts.length > 0 ? ` ${parts.join(" ")}` : "";
+  // The server sends both counts or neither.
+  if (notified === undefined || failed === undefined) return "";
+  const told = notified > 0 ? ` ${notified} ${notified === 1 ? "guest" : "guests"} will get an email.` : "";
+  const missed = failed > 0 ? ` ${failed} ${failed === 1 ? "email" : "emails"} could not be queued.` : "";
+  return told + missed;
 }
 
 /** Standard "N passes revoked (M already revoked or cancelled)" toast for a bulk revoke-pass
