@@ -131,7 +131,7 @@ const BUILTIN_SOURCES: ReadonlyMap<string, BuiltinTemplateSource> = new Map<
       subject: "We received your registration for {{event_name}}",
       body: registrationMjml({
         paragraphs: [
-          "Thank you for registering for {{event_name}}. The organizers review every registration, and we will email you as soon as there is a decision.",
+          "Thank you for registering for {{event_name}}. The organizers review every registration, and we will email you when you are accepted.",
           IGNORE_IF_NOT_YOU,
         ],
       }),

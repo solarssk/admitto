@@ -152,6 +152,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show what the guest wrote first in the request window: the company, the department and the answers, then the companion and the request's own details ([#2001](https://github.com/solarssk/admitto/pull/2001))
 - Show the Wallet push history in the standard boxed table, with the three counts under the scope below 1180 px and cards below 1024 px ([#2002](https://github.com/solarssk/admitto/pull/2002))
 - Show the registration Requests list as one table that scrolls sideways on a phone, instead of a separate list of cards ([#2110](https://github.com/solarssk/admitto/pull/2110))
+- Show four steps on the screen after a guest confirms the address, and promise an email only for good news ([#2166](https://github.com/solarssk/admitto/pull/2166))
 
 ### Fixed
 - Show the Live signal of Overview and Reports like the Live button of the logs: the same breathing antenna and colour ([#2092](https://github.com/solarssk/admitto/pull/2092))
