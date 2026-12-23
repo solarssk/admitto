@@ -54,8 +54,8 @@ export const clockButton = (page: ScriptPage, id = "f-q0"): Dom => page.doc.getE
 export const clockPanel = (page: ScriptPage, id = "f-q0"): Dom => page.doc.getElementById(`${id}-clockpanel`);
 export const timeField = (page: ScriptPage, id = "f-q0"): Dom => page.doc.getElementById(`${id}-time`);
 /** Every day cell of the month on show, in order. A blank cell is one with no date. */
-export const days = (page: ScriptPage, id = "f-q0"): Dom[] => [...calendar(page, id).querySelectorAll("tbody td")];
-export const dayOf = (page: ScriptPage, iso: string, id = "f-q0"): Dom => calendar(page, id).querySelector(`td[data-iso="${iso}"]`);
+export const days = (page: ScriptPage, id = "f-q0"): Dom[] => [...calendar(page, id).querySelectorAll("[role=gridcell]")];
+export const dayOf = (page: ScriptPage, iso: string, id = "f-q0"): Dom => calendar(page, id).querySelector(`[role=gridcell][data-iso="${iso}"]`);
 export const focused = (page: ScriptPage): Dom => page.doc.activeElement;
 
 export function click(page: ScriptPage, el: Dom): void {

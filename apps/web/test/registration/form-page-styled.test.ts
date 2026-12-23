@@ -132,12 +132,13 @@ const STYLED_PHONE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFor
  * changes on purpose, the PR that does it records the new value, and the reviewer sees the page it changed. (The stylesheet changed on
  * purpose twice: the box of a field with an icon wraps, so a control that a browser extension adds beside the input goes below it; and a text area
  * lost its monospace default, which the form had overridden anyway. A third time: the entrance of a screen keeps no fill once it has run, so a form that
- * came back is not the frame of the lists above it. The script of the page changed with the form staying busy until it has faded out.)
+ * came back is not the frame of the lists above it. The script of the page changed with the form staying busy until it has faded out. The product part of the stylesheet
+ * grew with the staff app's calendar rules, which the month of the date box is drawn with.)
  */
 const STYLED_HASH = {
   script: "986ac263a9189cf9-18907",
   css: "9036c763940f6130-1469",
-  styleSheet: "35492f5f9874af6f-64360",
+  styleSheet: "490a0f327efa3c41-67329",
   phoneKit: "d72fe234ef011226-13580",
   phone: "97e9259b74419528-79432",
   phoneRequired: "49957848d231a2a9-79504",
@@ -377,7 +378,7 @@ describe("the kits of the date and the time", () => {
     expect(calendar.querySelector("[data-date-panel]").hasAttribute("hidden")).toBe(true);
     expect(calendar.querySelector("[data-date-trigger]").getAttribute("aria-haspopup")).toBe("dialog");
     expect(calendar.querySelector("[data-date-trigger]").getAttribute("aria-expanded")).toBe("false");
-    expect(calendar.querySelector("table").getAttribute("role")).toBe("grid");
+    expect(calendar.querySelector("[data-date-grid]").getAttribute("role")).toBe("grid");
     expect(calendar.querySelector("[data-date-month]").getAttribute("aria-live")).toBe("polite");
     expect(calendar.querySelector("use").getAttribute("href")).toBe("#i-calendar");
     const clock = doc.getElementById("reg-time-kit").content.firstElementChild;
@@ -671,14 +672,18 @@ describe("the styles of the date and the time boxes", () => {
 
   it("use only custom properties that the page defines, so that a misspelt token is caught", () => {
     const used = new Set([...css.matchAll(/var\((--[a-z0-9-]+)/g)].map((match) => match[1]!));
-    expect(used.size).toBeGreaterThan(15);
+    expect(used.size).toBeGreaterThan(3);
     for (const name of used) expect(everything, name).toMatch(new RegExp(String.raw`${name}\s*:`));
   });
 
-  it("float the panel over the form as a fixed layer at the stacking token of the staff app, never wider than the screen, with its look of a list of the staff app", () => {
+  it("float the panel over the form as a fixed layer at the stacking token of the staff app, never wider than the screen, with the look of the staff app's calendar", () => {
     expect(css).toContain(
-      ".reg-dt__panel { position: fixed; left: 0; top: 0; z-index: var(--z-dropdown); margin: 0; box-sizing: border-box; width: 19rem; max-width: calc(100vw - 16px); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-card); box-shadow: var(--shadow-md); }",
+      ".reg-dt__panel { position: fixed; left: 0; top: 0; z-index: var(--z-dropdown); margin: 0; box-sizing: border-box; width: 18.5rem; max-width: calc(100vw - 16px); }",
     );
+    // The panel's border, corners, ground, shadow and padding are the staff calendar's own rules, which the generator copied.
+    expect(everything).toMatch(/\.date-picker__panel \{[^}]*padding: 0\.75rem; border: 1px solid var\(--border\);[^}]*box-shadow: var\(--shadow-md/);
+    // The staff app narrows its panel on a phone; the form's rule comes after that one, so the panel keeps its width there.
+    expect(everything.indexOf(".reg-dt__panel { position: fixed")).toBeGreaterThan(everything.lastIndexOf(".date-picker__panel { width: 14rem; }"));
     // The panel is the only thing the date and the time put out of the flow, and nothing is placed by a grid row any more.
     expect(css).not.toMatch(/\.reg-(?:date|time)[\w_-]*[^{]*\{[^}]*position: (?:absolute|fixed)/);
     expect(css).not.toContain("grid-column: 1 / -1");
@@ -709,11 +714,16 @@ describe("the styles of the date and the time boxes", () => {
     expect(css).not.toContain("max-width: 480px");
   });
 
-  it("make the cells of the month, the options of the lists and the arrows 36 px on every screen, as compact as the staff app", () => {
-    expect(css).toContain(".reg-date__day { height: 2.25rem;");
-    expect(css).toContain(".reg-date__nav { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 2.25rem; height: 2.25rem;");
+  it("draw the month with the staff app's own rules: the form has none for the arrows, the days or the foot, only the row that takes no room", () => {
+    expect(css).not.toMatch(/\.reg-date(?!__row)/);
+    expect(css).toContain(".reg-date__row { display: contents; }");
+    // A question that must be answered has no Clear button: Today stays at the right of the foot.
+    expect(css).toContain(".reg-dt__panel .date-picker__footer-btn--primary { margin-left: auto; }");
+    expect(everything).toContain("/* apps/admin/src/components/date-picker-calendar.css: the rules of the classes the guest pages use */");
+    expect(everything).toMatch(/\.date-picker__day \{[^}]*min-height: 2rem;/);
+    expect(everything).toMatch(/\.date-picker__nav \{[^}]*width: 2rem;[^}]*height: 2rem;/);
+    expect(everything).toMatch(/\.date-picker__grid \{[^}]*grid-template-columns: repeat\(7, 1fr\);/);
     expect(everything).toMatch(/\.time-input__picker-option \{[^}]*min-height: 2rem;/);
-    expect(css).toContain(".reg-date__action { min-height: 2.25rem;");
     expect(css).not.toContain("pointer: fine");
     expect(css).toContain(".reg-dt__panel { animation: reg-dt-in 0.15s ease-out; }");
     expect(css).toContain(".reg-dt__panel, .reg-time-panel { animation: none; }");
@@ -729,14 +739,15 @@ describe("the styles of the date and the time boxes", () => {
     expect(buildRegistrationPageStyles(undefined, WITH_DATE_AND_TIME)).toContain(".at-control > .at-input, .at-control > .at-select { flex: none; font-size: 16px;");
   });
 
-  it("stop their transitions and the fade of the panel for a guest who asks for less motion", () => {
-    expect(css).toContain("@media (prefers-reduced-motion: reduce) {\n  .reg-date__nav, .reg-date__day { transition: none; }\n  .reg-dt__panel, .reg-time-panel { animation: none; }\n}");
-    expect(css.match(/transition:/g)?.length).toBeGreaterThan(0);
+  it("stop the fade of the panel for a guest who asks for less motion", () => {
+    expect(css).toContain("@media (prefers-reduced-motion: reduce) {\n  .reg-dt__panel, .reg-time-panel { animation: none; }\n}");
+    expect(css).not.toContain("transition:");
     expect(css.match(/animation:/g)).toHaveLength(3);
   });
 
   it("show the picked day and the chosen option with the primary colour, and the text on it in the colour the page keeps readable", () => {
-    expect(css).toContain('.reg-date__day[aria-selected="true"] { background: var(--primary); color: var(--text-on-primary);');
+    expect(everything).toContain(".date-picker__day--selected { background: var(--primary, #066fd1); color: var(--text-on-primary, #ffffff); }");
+    expect(everything).toContain(".date-picker__day--today { box-shadow: inset 0 0 0 1px var(--primary, #066fd1); }");
     // The chosen time is marked as the staff app marks it (its own blue), the same in the form and in the panel.
     expect(everything).toMatch(/\.time-input__picker-option--selected \{[^}]*background: var\(--at-blue-100/);
     const light = buildRegistrationPageStyles({ primary: "#f5c400" }, WITH_DATE_AND_TIME);
