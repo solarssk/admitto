@@ -16,10 +16,19 @@ Write, publish and copy the texts that guests read before they register for an e
 
 **Write the privacy notice or the event terms**
 
+<p align="center">
+  <img src="assets/legal-texts-and-consents-1-legal-tab.png" width="896" alt="The Legal tab of the Registration page. The privacy notice is published, the event terms are a draft, and the Extra consents card holds one consent. Badge 1 marks the Legal tab and badge 2 marks the Edit buttons of the two required texts.">
+</p>
+
 1. Open the event, then **Registration**, then the **Legal** tab.
 2. Select **Edit** next to **Privacy notice** or **Event terms**, whether the text is written yet or not.
-3. Check the title. It is the heading of the page that guests read.
-4. Write the text. The toolbar has a heading, a subheading, bold, a bulleted list, a numbered list and a link.
+
+<p align="center">
+  <img src="assets/legal-texts-and-consents-2-editor.png" width="896" alt="The editor of the event terms, a draft. Badge 3 marks the Title, 4 the Text and its toolbar, 5 the link button, 6 the Save button and 7 the Publish button.">
+</p>
+
+3. Check the title. It is the heading of the page that guests read. The **Page address** beside it cannot be changed.
+4. Write the text. The toolbar has undo and redo, three heading levels (**Heading**, **Subheading** and **Small heading**), bold, italic, a bulleted list, a numbered list, a quote, a divider, a table and a link. The **Editor** and **HTML** switch above it shows the same text as HTML.
 5. To add a link, select the words, choose the link button, type the address and select **Apply**. A link can be a web address (`https://example.com`) or an email address.
 6. Select **Save**.
 7. Select **Publish** when the text is ready. Select **View as a guest** to see what guests see.
@@ -39,11 +48,14 @@ The editor keeps your unsaved changes on the server, two seconds after you stop 
 
 **Add an extra consent**
 
-1. Select **Add consent**.
-2. Enter a key, such as `photo-consent`. It is part of the page address and cannot be changed later.
-3. Enter the checkbox label. Guests read it next to the checkbox.
-4. Write the text, select **Save**, then **Publish**.
-5. To make the form ask for the consent, switch on **Asked** in its row in the **Extra consents** card. The switch is off until the consent is published. See [Registration Access](14-Registration-Access).
+<p align="center">
+  <img src="assets/legal-texts-and-consents-3-extra-consent.png" width="896" alt="The Extra consents card with one published consent, Photo consent. Badge 1 marks the Add button and badge 4 marks the Asked switch of the consent.">
+</p>
+
+1. Select **Add** in the **Extra consents** card.
+2. Enter the **Name**, for example `Photo consent`. Guests read it next to the checkbox, and it is the title of the page the checkbox links to. Admitto makes the **Page address** (here `photo-consent`) from the name, and it cannot be changed later.
+3. Write the text, select **Save**, then **Publish**.
+4. To make the form ask for the consent, switch on **Asked** in its row in the **Extra consents** card. The switch is off until the consent is published. See [Registration Access](14-Registration-Access).
 
 **Copy the texts of another event**
 
