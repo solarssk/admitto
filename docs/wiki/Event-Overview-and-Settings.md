@@ -214,7 +214,7 @@ The data is being read from the server. Wait a moment and check your connection.
 
 ## Related pages
 
-- [Create an Event](Create-an-Event)
+- [Create an Event](05-Create-an-Event)
 - [First Event Checklist](First-Event-Checklist)
 - [Ticket Types](Ticket-Types)
 - [Event items and Fulfilment](Requirements-and-Fulfilment)

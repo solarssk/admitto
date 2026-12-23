@@ -47,5 +47,5 @@ New types become available for attendee assignment and event filters. Label and 
 
 - [Custom Attendee Fields](Custom-Attendee-Fields)
 - [Import File Reference](Import-File-Reference)
-- [Importing Attendees](Importing-Attendees)
+- [Importing Attendees](09-Importing-Attendees)
 - [Sending Messages and Delivery](Sending-Tickets-and-Delivery)

@@ -8,7 +8,7 @@ Start with the page for the failed workflow:
 |---|---|
 | Your own sign-in or MFA | [My Account](My-Account) |
 | Missing access, or an access-scope or provider problem that an admin must fix | [Users and Roles Administration](Users-and-Roles-Administration) or [Identity and SSO](Identity-and-SSO) |
-| Invalid, warning, or skipped import rows | [Importing Attendees](Importing-Attendees) and [Import File Reference](Import-File-Reference) |
+| Invalid, warning, or skipped import rows | [Importing Attendees](09-Importing-Attendees) and [Import File Reference](Import-File-Reference) |
 | Template preview or test failure | [Email Templates](Email-Templates) and [Advanced Email Templates](Advanced-Email-Templates) |
 | Failed, bounced, or rejected delivery | [Email Delivery Statuses](Email-Delivery-Statuses) |
 | Wallet pass not created, not updating, or wallet badge link empty | [Wallet Passes Overview](Wallet-Passes-Overview) |

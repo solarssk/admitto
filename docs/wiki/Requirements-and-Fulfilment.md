@@ -26,6 +26,6 @@ Changes in this area can affect imports, attendee forms, check-in, and reports. 
 ## Related pages
 
 - [First Event Checklist](First-Event-Checklist)
-- [Importing Attendees](Importing-Attendees)
+- [Importing Attendees](09-Importing-Attendees)
 - [Operator Quick Start](Operator-Quick-Start)
 - [Reports and Archiving](Reports-and-Archiving)

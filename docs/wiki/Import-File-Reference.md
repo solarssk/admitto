@@ -89,6 +89,6 @@ If a file that looks shorter is refused for too many rows:
 
 ## Related pages
 
-- [Importing Attendees](Importing-Attendees)
+- [Importing Attendees](09-Importing-Attendees)
 - [Ticket Types](Ticket-Types)
 - [Custom Attendee Fields](Custom-Attendee-Fields)

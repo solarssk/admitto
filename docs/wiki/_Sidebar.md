@@ -4,85 +4,85 @@
 
 **Start Here**
 
-- [About Admitto](About-Admitto)
-- [My Account](My-Account)
-- [Roles and Permissions](Roles-and-Permissions)
-- [First Event Checklist](First-Event-Checklist)
+- [01 · About Admitto](About-Admitto)
+- [02 · My Account](My-Account)
+- [03 · Roles and Permissions](Roles-and-Permissions)
+- [04 · First Event Checklist](First-Event-Checklist)
 
 **Event Management**
 
-- [Create an Event](Create-an-Event)
-- [Event Overview and Settings](Event-Overview-and-Settings)
-- [Reports and Archiving](Reports-and-Archiving)
+- [05 · Create an Event](05-Create-an-Event)
+- [06 · Event Overview and Settings](Event-Overview-and-Settings)
+- [07 · Reports and Archiving](Reports-and-Archiving)
 
 **Registration and Attendees**
 
-- [Managing Attendees](Managing-Attendees)
-- [Importing Attendees](Importing-Attendees)
-- [Ticket Types](Ticket-Types)
-- [Custom Attendee Fields](Custom-Attendee-Fields)
-- [Legal Texts and Consents](Legal-Texts-and-Consents)
-- [Registration Form Fields](Registration-Form-Fields)
-- [Registration Access](Registration-Access)
-- [Registration Requests](Registration-Requests)
+- [08 · Managing Attendees](Managing-Attendees)
+- [09 · Importing Attendees](09-Importing-Attendees)
+- [10 · Ticket Types](Ticket-Types)
+- [11 · Custom Attendee Fields](Custom-Attendee-Fields)
+- [12 · Legal Texts and Consents](Legal-Texts-and-Consents)
+- [13 · Registration Form Fields](Registration-Form-Fields)
+- [14 · Registration Access](Registration-Access)
+- [15 · Registration Requests](Registration-Requests)
 
 **Event items and Fulfilment**
 
-- [Event items and Fulfilment](Requirements-and-Fulfilment)
-- [Event Items and Check-in Behaviour](Event-Items-and-Check-in-Behaviour)
+- [16 · Event items and Fulfilment](Requirements-and-Fulfilment)
+- [17 · Event Items and Check-in Behaviour](Event-Items-and-Check-in-Behaviour)
 
 **Tickets and Passes**
 
-- [QR Tickets](QR-Tickets)
-- [Pass Statuses](Pass-Statuses)
-- [Wallet Passes - PassCreator Template Setup](Wallet-Passes-PassCreator-Setup)
+- [18 · QR Tickets](QR-Tickets)
+- [19 · Pass Statuses](Pass-Statuses)
+- [20 · Wallet Passes - PassCreator Template Setup](Wallet-Passes-PassCreator-Setup)
 
 **Communication**
 
-- [Email Templates](Email-Templates)
-- [Advanced Email Templates](Advanced-Email-Templates)
-- [Template Variables](Template-Variables)
-- [Sending Messages and Delivery](Sending-Tickets-and-Delivery)
-- [Sending Wallet Messages](Sending-Wallet-Messages)
-- [Email Delivery Statuses](Email-Delivery-Statuses)
+- [21 · Email Templates](Email-Templates)
+- [22 · Advanced Email Templates](Advanced-Email-Templates)
+- [23 · Template Variables](Template-Variables)
+- [24 · Sending Messages and Delivery](Sending-Tickets-and-Delivery)
+- [25 · Sending Wallet Messages](Sending-Wallet-Messages)
+- [26 · Email Delivery Statuses](Email-Delivery-Statuses)
 
 **Check-in Operations**
 
-- [Operator Quick Start](Operator-Quick-Start)
-- [Scanning Tickets and Results](Scanning-Tickets-and-Results)
-- [Manual Lookup and Corrections](Manual-Lookup-and-Corrections)
-- [Connection Problems](Check-in-Connection-Problems)
+- [27 · Operator Quick Start](Operator-Quick-Start)
+- [28 · Scanning Tickets and Results](Scanning-Tickets-and-Results)
+- [29 · Manual Lookup and Corrections](Manual-Lookup-and-Corrections)
+- [30 · Connection Problems](Check-in-Connection-Problems)
 
 **Organisation Administration**
 
-- [Organisation Administration](Organisation-Administration)
-- [Users and Roles](Users-and-Roles-Administration)
+- [31 · Organisation Administration](Organisation-Administration)
+- [32 · Users and Roles](Users-and-Roles-Administration)
 
 **System Administration**
 
-- [Superadmin Quick Start](Superadmin-Quick-Start)
-- [Organisation Settings](Organisation-Settings)
-- [Logs and Audit](Logs-and-Audit)
+- [33 · Superadmin Quick Start](Superadmin-Quick-Start)
+- [34 · Organisation Settings](Organisation-Settings)
+- [35 · Logs and Audit](Logs-and-Audit)
 
 **Integrations**
 
-- [Mail Delivery Administration](Mail-Delivery-Administration)
-- [Identity and SSO](Identity-and-SSO)
-- [Cloudflare Access - Identity Linking](Cloudflare-Access-Identity-Linking)
-- [Wallet Passes Overview](Wallet-Passes-Overview)
+- [36 · Mail Delivery Administration](Mail-Delivery-Administration)
+- [37 · Identity and SSO](Identity-and-SSO)
+- [38 · Cloudflare Access - Identity Linking](Cloudflare-Access-Identity-Linking)
+- [39 · Wallet Passes Overview](Wallet-Passes-Overview)
 
 **Reference**
 
-- [Reference Hub](Reference-and-Troubleshooting)
-- [Glossary](Glossary)
-- [Import File Reference](Import-File-Reference)
-- [Validation Reference](Validation-Reference)
-- [Notifications and Messages Reference](Notifications-and-Messages-Reference)
+- [40 · Reference Hub](Reference-and-Troubleshooting)
+- [41 · Glossary](Glossary)
+- [42 · Import File Reference](Import-File-Reference)
+- [43 · Validation Reference](Validation-Reference)
+- [44 · Notifications and Messages Reference](Notifications-and-Messages-Reference)
 
 **Help**
 
-- [Help and Troubleshooting](Help-and-Troubleshooting)
+- [45 · Help and Troubleshooting](Help-and-Troubleshooting)
 
 **Technical Documentation**
 
-- [Repository Documentation](Technical-Documentation)
+- [46 · Repository Documentation](Technical-Documentation)

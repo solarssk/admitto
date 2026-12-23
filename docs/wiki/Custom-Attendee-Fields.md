@@ -255,6 +255,6 @@ When you edit a Select field, Admitto reads how many attendees use each option, 
 - [Registration Form Fields](Registration-Form-Fields)
 - [Validation Reference](Validation-Reference)
 - [Import File Reference](Import-File-Reference)
-- [Importing Attendees](Importing-Attendees)
+- [Importing Attendees](09-Importing-Attendees)
 - [Event Items and Check-in Behaviour](Event-Items-and-Check-in-Behaviour)
 - [Managing Attendees](Managing-Attendees)

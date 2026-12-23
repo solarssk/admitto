@@ -6,7 +6,7 @@ Use this checklist before an event. It is a practical starting point, not a repl
 
 ## Plan the event
 
-- [ ] [Create the event](Create-an-Event) with the correct title, date, time zone, and optional location.
+- [ ] [Create the event](05-Create-an-Event) with the correct title, date, time zone, and optional location.
 - [ ] Open [Event Overview and Settings](Event-Overview-and-Settings) and set capacity if the event has a limit.
 - [ ] Add the [ticket types](Ticket-Types) and [custom attendee fields](Custom-Attendee-Fields) that attendee data needs.
 - [ ] Configure [event items and check-in behaviour](Event-Items-and-Check-in-Behaviour) for operators.
@@ -15,7 +15,7 @@ Use this checklist before an event. It is a practical starting point, not a repl
 ## Prepare attendees and tickets
 
 - [ ] Prepare a clean attendee file using the [Import File Reference](Import-File-Reference).
-- [ ] Validate it with [Importing Attendees](Importing-Attendees) and resolve invalid, skipped, and unexpected warning rows before committing.
+- [ ] Validate it with [Importing Attendees](09-Importing-Attendees) and resolve invalid, skipped, and unexpected warning rows before committing.
 - [ ] Review the attendee list and correct important records.
 - [ ] Create or review the [ticket email template](Email-Templates), including its required ticket variables.
 - [ ] Send a test message to a synthetic or approved test address.

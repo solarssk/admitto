@@ -146,7 +146,7 @@ Good to know:
 - Each of the two dialogs links to the other (**A privacy request? Use Erase personal data** and **A duplicate or a mistake? Use Remove from event**), so you can switch when you picked the wrong one.
 - On an archived event, **Remove from event** is turned off, because its numbers are final. Hover it to read why. **Erase personal data** still works there, and its dialog has no link to Remove.
 
-Use [Importing Attendees](Importing-Attendees) for a prepared list rather than adding many records one by one.
+Use [Importing Attendees](09-Importing-Attendees) for a prepared list rather than adding many records one by one.
 
 ## Expected result
 
@@ -261,7 +261,7 @@ These are in the Attendees header **More actions**. Each appears once the event 
 
 ## Related pages
 
-- [Importing Attendees](Importing-Attendees)
+- [Importing Attendees](09-Importing-Attendees)
 - [Event items and Fulfilment](Requirements-and-Fulfilment)
 - [Sending Messages and Delivery](Sending-Tickets-and-Delivery)
 - [Manual Lookup and Corrections](Manual-Lookup-and-Corrections)
