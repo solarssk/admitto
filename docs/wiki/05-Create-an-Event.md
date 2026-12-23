@@ -11,7 +11,7 @@ Create the event workspace before adding attendees, messages, event items, or op
 Prepare the event title, calendar date, timezone, and optional location.
 
 > [!NOTE]
-> Admitto creates a short, permanent ID from the title. You do not choose it in the New event form.
+> Admitto creates a short, permanent ID from the title automatically. You do not choose it in the New event form.
 > - Agency ticket links use it, for example `/t/summer-summit/a/…`. Ordinary tickets use a private token only (`/t/…`).
 > - A title without Latin letters or digits (for example Cyrillic only) still gets a unique `event-…` ID, so **Create event** stays available.
 
