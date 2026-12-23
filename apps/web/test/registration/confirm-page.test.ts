@@ -128,6 +128,17 @@ describe("what a page says about the registration", () => {
     expect(sentences({ kind: "placed", status: "waitlist" })).toBe("All places are taken right now. If one becomes free, we will email you.");
   });
 
+  it("does not promise a ticket that is on its way when the event sends it later: it says it comes closer to the event", () => {
+    expect(sentences({ kind: "placed", status: "accepted", ticketLater: true })).toBe(
+      "Your address is confirmed. We will email your ticket closer to the event.",
+    );
+    // The flag means nothing for a state that has no ticket to wait for.
+    expect(sentences({ kind: "placed", status: "pending", ticketLater: true })).toBe(
+      "Your registration is now with the organisers. We will email you when it is accepted.",
+    );
+    expect(sentences({ kind: "placed", status: "accepted", ticketLater: false })).toBe("Your address is confirmed. Your ticket is on its way to your inbox.");
+  });
+
   it("promises a mail only for good news: nothing says a mail comes for every decision, because a refusal sends none by default (D-B8)", () => {
     for (const status of ["accepted", "pending", "waitlist"] as const) {
       expect(sentences({ kind: "placed", status }).toLowerCase()).not.toMatch(/decision|every|declin|reject/);
@@ -220,6 +231,17 @@ describe("the four steps under the text of a registration that is placed", () =>
       ["is-now", "Waiting for a place"],
       ["", "Ticket by email"],
     ]);
+  });
+
+  it("end with a ticket that comes later, and mark no step as the current one, when the event sends the ticket later", () => {
+    expect(stepsOf({ kind: "placed", status: "accepted", ticketLater: true })).toEqual([
+      ["is-done", "Form sent"],
+      ["is-done", "Address confirmed"],
+      ["is-done", "Accepted"],
+      ["", "Ticket comes later"],
+    ]);
+    const doc = documentOf(renderConfirmPage({ kind: "placed", status: "accepted", ticketLater: true }, model()));
+    expect(doc.querySelectorAll('.reg-steps [aria-current="step"]')).toHaveLength(0);
   });
 
   it("are an ordered list a screen reader reads in order, with the current step marked and the finished ones said to be done", () => {

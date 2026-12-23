@@ -893,7 +893,8 @@ describe("confirmRegistrationAddress (D-C5, D-D2)", () => {
   it("mails the acceptance, and not the ticket, when the event sends the ticket later", async () => {
     const { eventId, row } = await awaiting({ ticketWithAcceptance: false });
 
-    expect(await confirm(eventId, row.id)).toEqual({ outcome: "placed", status: "accepted" });
+    // The result says so, so the page does not promise a ticket that is on its way.
+    expect(await confirm(eventId, row.id)).toEqual({ outcome: "placed", status: "accepted", ticketLater: true });
 
     expect(await make.templatesOf(row.id)).toEqual(["registration-accepted", "registration-confirm"]);
     expect((await db.registration.findUniqueOrThrow({ where: { id: row.id } })).attendee_id).not.toBeNull();

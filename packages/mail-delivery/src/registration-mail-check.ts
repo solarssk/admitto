@@ -49,12 +49,22 @@ const FRESH_SELECT = {
       email_verified_at: true,
       decided_by: true,
       attendee_id: true,
-      attendee: { select: { erased_at: true, status: true } },
+      attendee: { select: { erased_at: true, status: true, email: true } },
     },
   },
 } as const satisfies Prisma.RegistrationMailSelect;
 
 type FreshRegistration = Prisma.RegistrationMailGetPayload<{ select: typeof FRESH_SELECT }>["registration"];
+
+/**
+ * The address a mail goes to. The acceptance notice stands in for the ticket of an event that sends it later, and the ticket goes to the
+ * attendee's address as it is now: staff may have corrected a mistyped one since the guest was accepted, and the notice must not
+ * reach the old mailbox. Every other mail goes to the address the guest sent the form with.
+ */
+function addressOf(template: string, registration: FreshRegistration): string {
+  const attendeeAddress = registration.attendee?.email;
+  return template === "registration-accepted" && attendeeAddress ? attendeeAddress : registration.email;
+}
 
 /** Why a mail must not go out for this registration now, or null when it can. */
 function whyNotSendable(template: string, registration: FreshRegistration, nowMs: number): RegistrationMailReason | null {
@@ -123,7 +133,7 @@ export function checkRegistrationMailBeforeSend(
       attendeeId: registration.attendee_id,
       registration: {
         id: registration.id,
-        email: registration.email,
+        email: addressOf(row.template_name, registration),
         first_name: registration.first_name,
         last_name: registration.last_name,
         name: registration.name,

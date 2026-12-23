@@ -55,7 +55,11 @@ When the event is full, a new request goes on the waiting list. You accept peopl
 
 **Send the ticket with the acceptance**
 
-The switch is on when an event is made, so a guest who is accepted gets the ticket in the email that accepts them. Any administrator of the event can turn it off, in the **Handling requests** card. While it is off, a guest who is accepted gets the short email *Registration: accepted* at once, which says so and that the ticket comes closer to the event. You send the tickets later from **Communication**, and the **Attendees** list shows these guests as "Not sent" until you do. The switch changes only guests who are accepted after it, and the change is recorded in the audit log.
+The switch is on when an event is made, so a guest who is accepted gets the ticket in the email that accepts them. Any administrator of the event can turn it off, in the **Handling requests** card.
+
+While it is off, a guest who is accepted gets the short email *Registration: accepted* at once. It says that the ticket comes closer to the event, and the page the guest sees after confirming the address says the same. The email goes to the address on the attendee, so a correction you make there is used.
+
+You send the tickets later from **Communication**, and the **Attendees** list shows these guests as "Not sent" until you do. The switch changes only guests who are accepted after it, and the change is recorded in the audit log.
 
 **Keep where a request came from**
 

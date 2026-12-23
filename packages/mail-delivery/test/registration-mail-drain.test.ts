@@ -291,6 +291,62 @@ describe("the notice to the owner of an address that is registered already", () 
   });
 });
 
+describe("the acceptance notice of an event that sends the ticket later", () => {
+  async function acceptedGuest(attendeeStatus = "registered") {
+    const attendee = await prisma.attendee.create({
+      data: { event_id: EVENT_ID, email: uniqueEmail("attendee"), name: "Ada Attendee", public_ref: generateToken(), status: attendeeStatus },
+    });
+    const registration = await createRegistration(prisma, EVENT_ID, "accepted", { attendeeId: attendee.id, email: attendee.email });
+    return { attendee, registration, mail: await queueMail(prisma, registration, "registration-accepted") };
+  }
+
+  it("tells the guest they are in and that the ticket comes later, with no ticket and no link", async () => {
+    const { registration, mail } = await acceptedGuest();
+    const { messages, deps } = collectMail();
+
+    expect(await drain(deps)).toMatchObject({ claimed: 1, sent: 1 });
+
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ to: registration.email, subject: "You are in for Registration Event" });
+    expect(messages[0]!.html).toContain("We will email your ticket closer to the event.");
+    expect(messages[0]!.html).not.toMatch(/\/confirm\/|\/t\/|href="https?:\/\/tickets/);
+    expect(await mailRow(mail.id)).toMatchObject({ status: "accepted", attempts: 1 });
+  });
+
+  it("goes to the address of the attendee as it is now, when staff corrected it after the guest was accepted", async () => {
+    const { attendee, registration } = await acceptedGuest();
+    const corrected = uniqueEmail("corrected");
+    await prisma.attendee.update({ where: { id: attendee.id }, data: { email: corrected } });
+    const { messages, deps } = collectMail();
+
+    expect(await drain(deps)).toMatchObject({ claimed: 1, sent: 1 });
+
+    expect(messages.map((message) => message.to)).toEqual([corrected]);
+    expect(corrected).not.toBe(registration.email);
+  });
+
+  it("is not sent when the place was taken back before the tick, and the row says why", async () => {
+    const { mail } = await acceptedGuest("cancelled");
+    const { messages, deps } = collectMail();
+
+    expect(await drain(deps)).toMatchObject({ claimed: 1, sent: 0, cancelled: 1 });
+
+    expect(messages).toHaveLength(0);
+    expect(await mailRow(mail.id)).toMatchObject({ status: "cancelled", retryable: false, error_code: "registration_changed" });
+  });
+
+  it("is not sent to a guest who is still waiting for a decision: the registration no longer fits the mail", async () => {
+    const waiting = await createRegistration(prisma, EVENT_ID, "pending");
+    const mail = await queueMail(prisma, waiting, "registration-accepted");
+    const { messages, deps } = collectMail();
+
+    expect(await drain(deps)).toMatchObject({ claimed: 1, sent: 0, cancelled: 1 });
+
+    expect(messages).toHaveLength(0);
+    expect(await mailRow(mail.id)).toMatchObject({ status: "cancelled", error_code: "registration_changed" });
+  });
+});
+
 describe("the guest's own words in a registration mail", () => {
   const WITH_NAMES = {
     subject: "Hello {{first_name}} {{last_name}} about {{event_name}}",

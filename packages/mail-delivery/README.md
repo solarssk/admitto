@@ -72,7 +72,7 @@ The row holds no address and no text, only the template name, the status and a f
 | `registration-received` | `pending` | |
 | `registration-waitlist` | `waitlist` | |
 | `registration-rejected` | `rejected` | Queued only when staff asked to inform the guest |
-| `registration-accepted` | `accepted`, with an attendee whose place is held | Queued instead of the `ticket` row when the event's switch `ticket_with_acceptance` is off: says the guest is accepted and the ticket comes later |
+| `registration-accepted` | `accepted`, with an attendee whose place is held | Queued instead of the `ticket` row when the event's switch `ticket_with_acceptance` is off: says the guest is accepted and the ticket comes later. It goes to the attendee's address as it is now (the ticket does too), so a correction by staff is used |
 | `registration-known` | `pending`, `waitlist`, or `accepted` with an attendee whose place is held | Queued when the form is sent again for the address. One text for every state, with no link, ticket or name |
 | `ticket` | `accepted` | No mail of its own: see [The ticket row](#the-ticket-row) |
 

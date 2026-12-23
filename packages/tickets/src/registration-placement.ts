@@ -633,7 +633,7 @@ export type ConfirmRegistrationInput = { eventId: string; registrationId: string
 /**
  * What the confirmation of an address came to. The link is the credential of the address, so unlike a submission
  * this may say where the guest stands.
- * - `placed`: the registration left `awaiting_email` now, for `status`;
+ * - `placed`: the registration left `awaiting_email` now, for `status` (`ticketLater` when it was accepted and the event sends the ticket later);
  * - `already_placed`: it had left it before (a second click, or a decision of the organiser since), now in `status`;
  * - `expired`: the link is older than 24 hours; the row waits for the clean-up;
  * - `gone`: no such registration (cleaned up, deleted or erased);
@@ -643,7 +643,7 @@ export type ConfirmRegistrationInput = { eventId: string; registrationId: string
  * - `busy`: as for a submission; nothing changed, the link stays valid.
  */
 export type ConfirmRegistrationResult =
-  | { outcome: "placed"; status: PlacedStatus }
+  | { outcome: "placed"; status: PlacedStatus; ticketLater?: true }
   | { outcome: "already_placed"; status: Exclude<RegistrationStatus, "awaiting_email"> }
   | { outcome: "expired" }
   | { outcome: "gone" }
@@ -678,7 +678,7 @@ async function placeConfirmed(
   });
   await enqueueMailsForMoment(tx, eventId, [row.id], { to: "accepted", ticketNow });
   await writeAcceptanceLog(tx, eventId, [{ registrationId: row.id, attendeeId }], {}, true);
-  return { outcome: "placed", status: "accepted" };
+  return ticketNow ? { outcome: "placed", status: "accepted" } : { outcome: "placed", status: "accepted", ticketLater: true };
 }
 
 async function confirmInTransaction(
