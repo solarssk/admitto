@@ -66,6 +66,8 @@ export type EventOptions = {
   archived?: boolean;
   /** `max_companions` of the settings: how many companions a guest may bring. Default 0. */
   maxCompanions?: number;
+  /** `ticket_with_acceptance` of the settings: the ticket goes with the acceptance (the default), or an acceptance mail now and the ticket later. */
+  ticketWithAcceptance?: boolean;
   /** Event day; the default is a month from now. */
   date?: Date;
 };
@@ -98,6 +100,7 @@ export function fixtures(db: PrismaClient) {
           waitlist_enabled: options.waitlist ?? true,
           verify_email: options.verify ?? true,
           max_companions: options.maxCompanions ?? 0,
+          ticket_with_acceptance: options.ticketWithAcceptance ?? true,
         },
       });
     }

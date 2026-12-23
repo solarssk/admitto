@@ -60,6 +60,7 @@ export function settings(overrides: Partial<RegistrationSettingsDto> = {}): Regi
     consent_keys: [],
     bot_protection_enabled: true,
     keep_origin: true,
+    ticket_with_acceptance: true,
     sso_claim_name: null,
     sso_claim_values: [],
     sso_provider_id: null,

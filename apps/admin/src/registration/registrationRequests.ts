@@ -137,13 +137,14 @@ export function requestCompanionsLabel(count: number): string | null {
   return count > 0 ? `+${count}` : null;
 }
 
-/** What the guest was sent, in the words of a staff member: the six mails the queue holds (D-D1). */
+/** What the guest was sent, in the words of a staff member: the seven mails the queue holds (D-D1). */
 const MAIL_KIND_LABELS: Record<RegistrationMailTemplateName, string> = {
   "registration-confirm": "Address confirmation",
   "registration-received": "Request received",
   "registration-waitlist": "Waiting list notice",
   "registration-rejected": "Decline notice",
   "registration-known": "Already registered notice",
+  "registration-accepted": "Acceptance notice",
   ticket: "Ticket",
 };
 

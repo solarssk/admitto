@@ -13,7 +13,9 @@ describe("registrationMailFor (D-D2)", () => {
     // Single sign-on, or confirmation switched off: "received" is the first mail of an event with approval.
     [{ to: "pending", afterConfirmation: false }, "registration-received"],
     [{ to: "waitlist" }, "registration-waitlist"],
-    [{ to: "accepted" }, "ticket"],
+    [{ to: "accepted", ticketNow: true }, "ticket"],
+    // An event that sends the ticket later (the switch "Send the ticket with the acceptance" is off): a mail that says so, now.
+    [{ to: "accepted", ticketNow: false }, "registration-accepted"],
     [{ to: "rejected", notify: true }, "registration-rejected"],
     // A rejection is mailed only when the organiser asked to inform the guest (D-B8).
     [{ to: "rejected", notify: false }, null],
@@ -24,7 +26,7 @@ describe("registrationMailFor (D-D2)", () => {
     expect(registrationMailFor(moment)).toBe(template);
   });
 
-  it("reaches each of the six templates of D-D1 and no other (the database holds the same list)", () => {
+  it("reaches each of the seven templates of D-D1 and no other (the database holds the same list)", () => {
     const queued = new Set(cases.flatMap(([moment]) => registrationMailFor(moment) ?? []));
     expect([...queued].sort()).toEqual([...REGISTRATION_MAIL_TEMPLATE_NAME].sort());
   });
@@ -39,21 +41,41 @@ describe("registrationMailMisfit (D-D2)", () => {
     [{ to: "awaiting_email" }, "awaiting_email"],
     [{ to: "pending", afterConfirmation: false }, "pending"],
     [{ to: "waitlist" }, "waitlist"],
-    [{ to: "accepted" }, "accepted"],
+    [{ to: "accepted", ticketNow: true }, "accepted"],
+    [{ to: "accepted", ticketNow: false }, "accepted"],
     [{ to: "rejected", notify: true }, "rejected"],
   ];
   it.each(reached)("%j: the mail fits a registration that is %s, and one in any other status does not", (moment, status) => {
     const template = registrationMailFor(moment);
     expect(template).not.toBeNull();
-    expect(registrationMailMisfit(template!, { status, confirm_expires_at: LATER }, NOW)).toBeNull();
+    const attendee = { status: "registered" };
+    expect(registrationMailMisfit(template!, { status, confirm_expires_at: LATER, attendee }, NOW)).toBeNull();
     for (const other of REGISTRATION_STATUS.filter((candidate) => candidate !== status)) {
-      expect(registrationMailMisfit(template!, { status: other, confirm_expires_at: null }, NOW)).toBe("registration_changed");
+      expect(registrationMailMisfit(template!, { status: other, confirm_expires_at: null, attendee }, NOW)).toBe("registration_changed");
     }
   });
 
-  it("covers the six templates the database holds, and no other", () => {
+  it("covers the seven templates the database holds, and no other", () => {
     const covered = [...reached.flatMap(([moment]) => registrationMailFor(moment) ?? []), "registration-known"];
     expect(covered.sort()).toEqual([...REGISTRATION_MAIL_TEMPLATE_NAME].sort());
+  });
+
+  describe("the acceptance mail of an event that sends the ticket later", () => {
+    const fits = (status: string, attendee?: { status: string } | null) =>
+      registrationMailMisfit("registration-accepted", { status, confirm_expires_at: null, ...(attendee === undefined ? {} : { attendee }) }, NOW);
+
+    it("fits an accepted guest whose place is held, and no other state", () => {
+      for (const status of ["registered", "confirmed"]) expect(fits("accepted", { status }), status).toBeNull();
+      for (const status of REGISTRATION_STATUS.filter((candidate) => candidate !== "accepted")) {
+        expect(fits(status, { status: "registered" }), status).toBe("registration_changed");
+      }
+    });
+
+    it("tells a guest whose place was taken back, or who has no attendee, nothing", () => {
+      for (const status of ["revoked", "cancelled"]) expect(fits("accepted", { status }), status).toBe("registration_changed");
+      expect(fits("accepted", null)).toBe("registration_changed");
+      expect(fits("accepted")).toBe("registration_changed");
+    });
   });
 
   describe("the notice to a known address", () => {

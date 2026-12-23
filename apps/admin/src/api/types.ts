@@ -1708,6 +1708,8 @@ export interface RegistrationSettingsDto {
   bot_protection_enabled: boolean;
   /** A new request keeps where it came from: the guest's time zone, the approximate place of the IP address and the address itself. */
   keep_origin: boolean;
+  /** An accepted guest gets the ticket in the mail that accepts them (on), or an acceptance mail now and the ticket later (off). */
+  ticket_with_acceptance: boolean;
   /** The company SSO only: the one claim of the identity provider's token that a guest must hold (for example `tid`), or
    * null for no restriction. Sent and saved together with `sso_claim_values`. */
   sso_claim_name: string | null;
@@ -1775,6 +1777,7 @@ export interface SaveRegistrationSettingsBody {
   /** A superadmin only (403 `bot_protection_superadmin_only`). */
   bot_protection_enabled?: boolean;
   keep_origin?: boolean;
+  ticket_with_acceptance?: boolean;
   /** Sent together with `sso_claim_values`: both set, or `null` and `[]` to remove the restriction. A restriction for an event
    * whose way in is not the company SSO is refused (422 `sso_claim_needs_sso`). Only a superadmin may change it (403
    * `sso_claim_superadmin_only`). */

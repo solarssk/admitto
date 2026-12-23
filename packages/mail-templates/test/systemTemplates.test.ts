@@ -50,13 +50,14 @@ function fakePrisma(rows: Record<string, { name: string }> = {}) {
 }
 
 describe("system template names", () => {
-  it("are the five registration mails, and ticket is not one of them", () => {
+  it("are the six registration mails, and ticket is not one of them", () => {
     expect([...SYSTEM_TEMPLATE_NAMES]).toEqual([
       "registration-confirm",
       "registration-received",
       "registration-waitlist",
       "registration-rejected",
       "registration-known",
+      "registration-accepted",
     ]);
     expect(isSystemTemplateName("registration-received")).toBe(true);
     expect(isSystemTemplateName(DEFAULT_TEMPLATE_NAME)).toBe(false);
@@ -72,6 +73,7 @@ describe("system template names", () => {
       "Registration: waiting list",
       "Registration: declined",
       "Registration: already registered",
+      "Registration: accepted",
     ]);
     for (const name of SYSTEM_TEMPLATE_NAMES) {
       expect(getBuiltinTemplateSource(name).label, name).toBe(systemTemplateLabel(name));
@@ -169,11 +171,21 @@ describe("built-in registry", () => {
     }
   });
 
-  it("tells whoever did not register to ignore the four mails that can reach an unconfirmed address", () => {
-    for (const name of ["registration-confirm", "registration-received", "registration-waitlist", "registration-known"] as const) {
+  it("tells whoever did not register to ignore the five mails that can reach an unconfirmed address", () => {
+    for (const name of ["registration-confirm", "registration-received", "registration-waitlist", "registration-known", "registration-accepted"] as const) {
       expect(getBuiltinTemplateSource(name).body).toContain("you can ignore this email");
     }
     expect(getBuiltinTemplateSource("registration-rejected").body).not.toContain("you can ignore this email");
+  });
+
+  it("tells an accepted guest that the ticket comes later, and holds no ticket, link or name", () => {
+    const { subject, body } = getBuiltinTemplateSource("registration-accepted");
+    expect(subject).toBe("You are in for {{event_name}}");
+    expect(body).toContain("accepted your registration");
+    expect(body).toContain("We will email your ticket closer to the event.");
+    const tokens = new Set([...extractPlaceholderTokens(subject), ...extractPlaceholderTokens(body)]);
+    expect([...tokens].filter((token) => !["event_name", "event_date", "event_location", "contact_line"].includes(token))).toEqual([]);
+    expect(body).not.toContain("href=");
   });
 
   it("tells the owner of a known address that it is registered, and holds no ticket, link, name or state", () => {
@@ -193,7 +205,7 @@ describe("built-in registry", () => {
 
   it("requires the confirmation link in the confirmation mail only, and every built-in mail meets its own requirement", () => {
     expect([...requiredPlaceholdersForTemplate("registration-confirm")]).toEqual(["confirm_url"]);
-    for (const name of ["registration-received", "registration-waitlist", "registration-rejected", "registration-known", "ticket", "reminder"]) {
+    for (const name of ["registration-received", "registration-waitlist", "registration-rejected", "registration-known", "registration-accepted", "ticket", "reminder"]) {
       expect(requiredPlaceholdersForTemplate(name).size, name).toBe(0);
     }
     for (const name of SYSTEM_TEMPLATE_NAMES) {

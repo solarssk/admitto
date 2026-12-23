@@ -203,6 +203,7 @@ describe("the registration mails in the picker", () => {
       "Registration: waiting list",
       "Registration: declined",
       "Registration: already registered",
+      "Registration: accepted",
     ]);
   });
 
@@ -210,7 +211,7 @@ describe("the registration mails in the picker", () => {
     fetchEventTemplates.mockResolvedValue([reminderRow, confirmRow]);
     await openTemplatesTab();
     fireEvent.click(pickerTrigger());
-    // The saved row of the confirmation mail is among the five, not a sixth entry beside the entry for its default.
+    // The saved row of the confirmation mail is among the six, not a seventh entry beside the entry for its default.
     expect(await pickerOptions()).toEqual([
       "Ticket email",
       "Reminder",
@@ -219,6 +220,7 @@ describe("the registration mails in the picker", () => {
       "Registration: waiting list",
       "Registration: declined",
       "Registration: already registered",
+      "Registration: accepted",
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Registration: confirm email", exact: true }));
     await waitFor(() => expect(fetchEventTemplateById).toHaveBeenCalledWith("evt-comm", "tpl-confirm"));
@@ -226,7 +228,7 @@ describe("the registration mails in the picker", () => {
 
   it("are not counted in the Templates tab, saved or not", async () => {
     await openTemplatesTab();
-    // The ticket's entry and the Reminder: the five registration mails are the product's, and are always there.
+    // The ticket's entry and the Reminder: the six registration mails are the product's, and are always there.
     expect(screen.getByRole("tab", { name: /^Templates/ }).textContent).toBe("Templates2");
     cleanup();
 

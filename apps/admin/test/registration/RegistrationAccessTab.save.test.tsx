@@ -89,6 +89,23 @@ describe("RegistrationAccessTab: what a save sends", () => {
     expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { keep_origin: false });
   });
 
+  it("sends the switch that sends the ticket with the acceptance, and shows what that means while it is off", async () => {
+    await renderLoaded();
+    savedAs({ ticket_with_acceptance: false });
+
+    expect(toggle("Send the ticket with the acceptance").checked).toBe(true);
+    expect(screen.queryByText(/Accepted guests have no ticket until you send it/)).toBeNull();
+    fireEvent.click(toggle("Send the ticket with the acceptance"));
+
+    // Off: the sentence of the row and a notice under the card say that an acceptance email goes now and the ticket later, from Communication.
+    const row = toggle("Send the ticket with the acceptance").closest(".settings-row") as HTMLElement;
+    expect(row.querySelector("p")?.textContent).toBe("Off: guests get an acceptance email now. You send the tickets later from Communication.");
+    expect(screen.getByText("Accepted guests have no ticket until you send it. The Attendees list shows them as “Not sent”.")).toBeTruthy();
+    await save();
+
+    expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { ticket_with_acceptance: false });
+  });
+
   it("sends two settings when two were changed, and says nothing of the rest", async () => {
     await renderLoaded();
     savedAs({ ask_company: true, ask_department: true });

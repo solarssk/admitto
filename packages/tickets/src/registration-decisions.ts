@@ -43,10 +43,13 @@ const DECISION_TRANSACTION_OPTIONS = { timeout: 60_000, maxWait: 10_000 } as con
 
 const noPrepare = (): Promise<void> => Promise.resolve();
 
-type EventState = { archived_at: Date | null; capacity: number | null };
+type EventState = { archived_at: Date | null; capacity: number | null; registration_settings: { ticket_with_acceptance: boolean } | null };
 
 function readEventState(tx: Prisma.TransactionClient, eventId: string): Promise<EventState | null> {
-  return tx.event.findUnique({ where: { id: eventId }, select: { archived_at: true, capacity: true } });
+  return tx.event.findUnique({
+    where: { id: eventId },
+    select: { archived_at: true, capacity: true, registration_settings: { select: { ticket_with_acceptance: true } } },
+  });
 }
 
 export type AdmitRegistrationsParams = {
@@ -130,7 +133,7 @@ async function deleteHeldRegistrations(
 /** Creates the attendees of the candidates and links their registrations; the ones whose address was taken meanwhile are `held`. */
 async function acceptCandidates(
   tx: Prisma.TransactionClient,
-  { eventId, actor, now }: { eventId: string; actor: StaffActor; now: Date },
+  { eventId, actor, now, ticketNow }: { eventId: string; actor: StaffActor; now: Date; ticketNow: boolean },
   sorted: Sorted,
 ): Promise<{ registrationId: string; attendeeId: string }[]> {
   const fields = await loadAdmissionFields(tx, eventId);
@@ -163,7 +166,7 @@ async function acceptCandidates(
       }),
     ),
   );
-  await enqueueMailsForMoment(tx, eventId, accepted.map((row) => row.registrationId), { to: "accepted" });
+  await enqueueMailsForMoment(tx, eventId, accepted.map((row) => row.registrationId), { to: "accepted", ticketNow });
   return accepted;
 }
 
@@ -185,7 +188,9 @@ async function admitInTransaction(
   // Counted after the capacity lock and before anything is written: a request that does not fit changes nothing.
   const free = await readFreeSeats(tx, eventId, event.capacity);
   if (needed > free) return { status: "not_enough_seats", free, needed };
-  const accepted = await acceptCandidates(tx, { eventId, actor, now }, sorted);
+  // The switch is read under the registration queue, as the decision happens: what the event says now is what this guest is mailed.
+  const ticketNow = event.registration_settings?.ticket_with_acceptance ?? true;
+  const accepted = await acceptCandidates(tx, { eventId, actor, now, ticketNow }, sorted);
   if (accepted.length > 0) {
     await writeAcceptanceLog(tx, eventId, accepted, actor, false);
     await writeStaffRegistrationAudit(tx, {

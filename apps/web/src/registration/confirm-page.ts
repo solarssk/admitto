@@ -24,8 +24,8 @@ import type { FormContact, FormEvent } from "./form-model.js";
 export type ConfirmScreen =
   /** The page the link opens: a button, and nothing is confirmed by opening it. */
   | { kind: "ask" }
-  /** The button was used and the registration left `awaiting_email` now, for this state. */
-  | { kind: "placed"; status: PlacedStatus }
+  /** The button was used and the registration left `awaiting_email` now, for this state. `ticketLater`: accepted, and the event sends the ticket later. */
+  | { kind: "placed"; status: PlacedStatus; ticketLater?: boolean }
   /** The registration had left `awaiting_email` before (a second click, or a decision of the organisers since). */
   | { kind: "already" }
   /** The link ran out, or its registration is gone (cleaned up, deleted or erased): the guest registers again. */
@@ -152,8 +152,16 @@ const OTHER: Readonly<Record<Exclude<ConfirmScreen["kind"], "placed">, ScreenCon
   },
 };
 
+/** An accepted guest of an event that sends the ticket later: the acceptance mail has said so, and no ticket is on its way yet. */
+const ACCEPTED_TICKET_LATER: ScreenContent = {
+  ...PLACED.accepted,
+  body: text("Your address is confirmed. We will email your ticket closer to the event."),
+  steps: [["done", "Form sent"], ["done", "Address confirmed"], ["done", "Accepted"], ["todo", "Ticket comes later"]],
+};
+
 function contentOf(screen: ConfirmScreen): ScreenContent {
-  return screen.kind === "placed" ? PLACED[screen.status] : OTHER[screen.kind];
+  if (screen.kind !== "placed") return OTHER[screen.kind];
+  return screen.status === "accepted" && screen.ticketLater ? ACCEPTED_TICKET_LATER : PLACED[screen.status];
 }
 
 /** The title of the page, which is the heading of its screen. */

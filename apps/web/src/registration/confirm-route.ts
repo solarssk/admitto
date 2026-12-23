@@ -125,7 +125,7 @@ function answer(
 ): Response {
   switch (result.outcome) {
     case "placed":
-      return respondScreen(c, { kind: "placed", status: result.status }, target, theme);
+      return respondScreen(c, { kind: "placed", status: result.status, ticketLater: result.ticketLater === true }, target, theme);
     case "already_placed":
       return respondScreen(c, { kind: "already" }, target, theme);
     case "expired":

@@ -77,6 +77,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Add a switch "Keep where a request came from" to Event settings > Registration, which saves the guest's time zone, approximate location and IP address with a new request and shows them in the request window; it is on by default for existing events after the upgrade, so review the setting and your privacy notice ([#1967](https://github.com/solarssk/admitto/pull/1967))
 - Edit a mail template in a Write view: type the text, add a button, an image or a divider, or switch the card to MJML ([#2075](https://github.com/solarssk/admitto/pull/2075))
 - Mail the owner of an address that is registered already when someone sends the guest form again, with the same limits as the confirmation link ([#2165](https://github.com/solarssk/admitto/pull/2165))
+- Add the switch "Send the ticket with the acceptance" to Event settings > Registration: off, a guest who is accepted gets an acceptance email now and the ticket when you send it ([#2167](https://github.com/solarssk/admitto/pull/2167))
 
 ### Changed
 - Read the times of the attendee page and the Delivery log on the event's clock, with UTC and the sender's clock in the tooltip ([#2169](https://github.com/solarssk/admitto/pull/2169))

@@ -43,6 +43,7 @@ describe("draftFromSettings", () => {
       ask_department: true,
       companion: true,
       keep_origin: true,
+      ticket_with_acceptance: true,
       bot_protection_enabled: true,
       sso_claim_name: "",
       sso_claim_values: "",
@@ -60,6 +61,11 @@ describe("draftFromSettings", () => {
     expect(draft.method).toBe("sso");
     expect(draft.sso_claim_name).toBe("tid");
     expect(draft.sso_claim_values).toBe("aaa\nbbb");
+  });
+
+  it("holds the switch that sends the ticket with the acceptance as it is saved", () => {
+    expect(draftFromSettings(settings({ ticket_with_acceptance: false })).ticket_with_acceptance).toBe(false);
+    expect(draftFromSettings(settings({ ticket_with_acceptance: true })).ticket_with_acceptance).toBe(true);
   });
 
   it("holds the switch that keeps where a request came from as it is saved", () => {
@@ -87,6 +93,7 @@ describe("settingsPatch", () => {
     ["the department", { ask_department: true }, { ask_department: true }],
     ["a person to bring", { companion: true }, { max_companions: 1 }],
     ["keeping where a request came from", { keep_origin: false }, { keep_origin: false }],
+    ["sending the ticket later", { ticket_with_acceptance: false }, { ticket_with_acceptance: false }],
   ])("holds only %s when that is all that changed", (_name, change, patch) => {
     const from = base({ mode: change.mode === null ? "approval" : null });
     expect(settingsPatch({ ...from, ...change }, from)).toEqual(patch);

@@ -191,10 +191,19 @@ const EVENT_SELECT = {
   event_hours_start: true,
   event_hours_end: true,
   timezone: true,
-  registration_settings: { select: { mode: true, waitlist_enabled: true, verify_email: true, max_companions: true } },
+  registration_settings: {
+    select: { mode: true, waitlist_enabled: true, verify_email: true, max_companions: true, ticket_with_acceptance: true },
+  },
 } satisfies Prisma.EventSelect;
 
-type OpenSettings = { mode: RegistrationMode; waitlist_enabled: boolean; verify_email: boolean; max_companions: number };
+type OpenSettings = {
+  mode: RegistrationMode;
+  waitlist_enabled: boolean;
+  verify_email: boolean;
+  max_companions: number;
+  /** Whether a guest who is accepted gets the ticket with the acceptance (the event's switch), or an acceptance mail and the ticket later. */
+  ticket_with_acceptance: boolean;
+};
 type OpenEvent = { capacity: number | null; settings: OpenSettings };
 
 function asMode(value: string | null | undefined): RegistrationMode | null {
@@ -216,8 +225,8 @@ async function readOpenEvent(tx: Prisma.TransactionClient, eventId: string, now:
     timezone: event.timezone,
   });
   if (now.getTime() >= end.getTime()) return null;
-  const { waitlist_enabled, verify_email, max_companions } = event.registration_settings;
-  return { capacity: event.capacity, settings: { mode, waitlist_enabled, verify_email, max_companions } };
+  const { waitlist_enabled, verify_email, max_companions, ticket_with_acceptance } = event.registration_settings;
+  return { capacity: event.capacity, settings: { mode, waitlist_enabled, verify_email, max_companions, ticket_with_acceptance } };
 }
 
 /**
@@ -255,6 +264,8 @@ type SubmissionContext = {
   /** The companions that are stored and whose seats were counted: the registrant's, as readRegistrationCompanions reads them. */
   companions: readonly RegistrationCompanion[];
   verifiedByProvider: boolean;
+  /** The event's switch "Send the ticket with the acceptance", read under the locks: what a guest who is accepted now is mailed. */
+  ticketNow: boolean;
   /** Who signed in, for the company sign-in; null for the other ways in. */
   sso: SsoIdentity | null;
   /** Whether the event has budget left for one more mail (see SubmissionMailLimits). */
@@ -335,7 +346,7 @@ async function insertPlaced(context: SubmissionContext, status: PlacedStatus): P
     data: { ...columns, attendee_id: attendeeId, decided_at: now },
     select: { id: true },
   });
-  await queueMailFor(context, row.id, { to: "accepted" });
+  await queueMailFor(context, row.id, { to: "accepted", ticketNow: context.ticketNow });
   await writeAcceptanceLog(tx, eventId, [{ registrationId: row.id, attendeeId }], {}, true);
 }
 
@@ -536,6 +547,7 @@ async function submitInTransaction(
     registrant: stored,
     companions,
     verifiedByProvider: input.method === "sso",
+    ticketNow: event.settings.ticket_with_acceptance,
     sso,
     eventBudgetLeft: await eventBudgetLeft(tx, eventId, event.capacity, now, mail?.event),
     mailCap: mail?.event ? eventMailCap(mail.event.base, event.capacity) : null,
@@ -621,7 +633,7 @@ export type ConfirmRegistrationInput = { eventId: string; registrationId: string
 /**
  * What the confirmation of an address came to. The link is the credential of the address, so unlike a submission
  * this may say where the guest stands.
- * - `placed`: the registration left `awaiting_email` now, for `status`;
+ * - `placed`: the registration left `awaiting_email` now, for `status` (`ticketLater` when it was accepted and the event sends the ticket later);
  * - `already_placed`: it had left it before (a second click, or a decision of the organiser since), now in `status`;
  * - `expired`: the link is older than 24 hours; the row waits for the clean-up;
  * - `gone`: no such registration (cleaned up, deleted or erased);
@@ -631,7 +643,7 @@ export type ConfirmRegistrationInput = { eventId: string; registrationId: string
  * - `busy`: as for a submission; nothing changed, the link stays valid.
  */
 export type ConfirmRegistrationResult =
-  | { outcome: "placed"; status: PlacedStatus }
+  | { outcome: "placed"; status: PlacedStatus; ticketLater?: true }
   | { outcome: "already_placed"; status: Exclude<RegistrationStatus, "awaiting_email"> }
   | { outcome: "expired" }
   | { outcome: "gone" }
@@ -647,6 +659,7 @@ async function placeConfirmed(
   row: { id: string } & RegistrationAttendeeSource,
   placement: PlacedStatus,
   now: Date,
+  ticketNow: boolean,
 ): Promise<Exclude<ConfirmRegistrationResult, { outcome: "busy" }>> {
   const confirmed = { confirm_expires_at: null, email_verified_at: now };
   if (placement !== "accepted") {
@@ -663,9 +676,9 @@ async function placeConfirmed(
     where: { id: row.id },
     data: { ...confirmed, status: "accepted", attendee_id: attendeeId, decided_at: now },
   });
-  await enqueueMailsForMoment(tx, eventId, [row.id], { to: "accepted" });
+  await enqueueMailsForMoment(tx, eventId, [row.id], { to: "accepted", ticketNow });
   await writeAcceptanceLog(tx, eventId, [{ registrationId: row.id, attendeeId }], {}, true);
-  return { outcome: "placed", status: "accepted" };
+  return ticketNow ? { outcome: "placed", status: "accepted" } : { outcome: "placed", status: "accepted", ticketLater: true };
 }
 
 async function confirmInTransaction(
@@ -694,7 +707,7 @@ async function confirmInTransaction(
   const seats = await readSeatState(tx, eventId, event.capacity);
   const placement = decidePlacement(event.settings, seats, seatsNeeded(row.companions));
   if (placement === "full") return { outcome: "full" };
-  return placeConfirmed(tx, eventId, row, placement, now);
+  return placeConfirmed(tx, eventId, row, placement, now, event.settings.ticket_with_acceptance);
 }
 
 /**

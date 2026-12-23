@@ -298,6 +298,20 @@ describe("the button", () => {
     for (const secret of [row.email, "Ada", "Example"]) expect(page.html).not.toContain(secret);
   });
 
+  it("tells the guest of an event that sends the ticket later that it comes closer to the event, and queues the acceptance mail, not the ticket", async () => {
+    const { eventId, row, res, page } = await confirmed({ capacity: 10, settings: { ticket_with_acceptance: false } });
+
+    expect(res.status).toBe(200);
+    expect(page.heading).toBe("You are registered");
+    expect(page.lead).toBe("Your address is confirmed. We will email your ticket closer to the event.");
+    expect(page.html).not.toContain("on its way");
+    const after = await reload(row.id);
+    expect(after).toMatchObject({ status: "accepted", confirm_expires_at: null });
+    // Sorted by name: the mails are the acceptance notice and the confirmation link, and no ticket.
+    expect(after.mails.map((mail) => mail.template_name)).toEqual(["registration-accepted", "registration-confirm"]);
+    expect(await prisma.attendee.count({ where: { event_id: eventId } })).toBe(1);
+  });
+
   it("holds the guest of an event with approval for the organisers, and queues no 'received' mail: the confirmation took its place", async () => {
     const { row, page, eventId } = await confirmed({ settings: { mode: "approval" } });
 
