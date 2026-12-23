@@ -335,7 +335,8 @@ describe("createApp global error handler", () => {
       logHttpRequests: false,
     });
     app.get("/__test/fallback/:attendeeId", (c) => {
-      Object.defineProperty(c.req, "routePath", { value: "" });
+      // An index past the matched routes is how routePath() ends up with nothing to report.
+      Object.defineProperty(c.req, "routeIndex", { value: Number.MAX_SAFE_INTEGER });
       throw new Error("handler failed");
     });
 
