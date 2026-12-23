@@ -26,15 +26,21 @@ Open the correct organisation and event. If another manager may be editing the s
 
 ### Overview
 
+<p align="center">
+  <img src="assets/event-overview-and-settings-1-overview.png" width="896" alt="The Overview page of an event with seven attendees, three of them checked in. Badge 2 marks the four tiles, 3 the Check-in progress card, 4 Recent activity, 5 the Setup checklist and 6 the Notes &amp; contacts card.">
+</p>
+
 1. Open **Overview**.
-2. Review the **Setup checklist**.
+2. Read the four tiles: **Attendees**, **Tickets sent**, the countdown and **Failed delivery**. The countdown reads **Days to event**, then **Event countdown** in the last week, and **Event ended** or **Days since event** once the event is over.
+3. Check **Check-in progress**. The section below says what it shows.
+4. Follow **Recent activity**. It covers check-ins, attendees added, item issue, return and revoke, mail failures, and imports. Its days ("Today", "Yesterday") and its times are on the event's clock, the same for everyone; hold the pointer over a time to see it in UTC.
+5. Review the **Setup checklist**.
    - Its bar and the **N of M done** count show progress.
    - The bar turns amber or red when a check needs attention.
    - Problems are listed first, and each row opens the page where you fix it.
    - When registration is on for the event, the checklist also has a **Registrations** row. It counts the requests that wait for a decision and the guests on the waiting list, and says when the event holds more seats than its limit. It opens the requests that wait for a decision. See [Registration Requests](15-Registration-Requests).
-3. Review the KPI tiles (including attendees and **Failed delivery**), the **Check-in progress** card, and **Recent activity**. Recent activity covers check-ins, attendees added, item issue, return and revoke, mail failures, and imports. Its days ("Today", "Yesterday") and its times are on the event's clock, the same for everyone; hold the pointer over a time to see it in UTC.
-4. Use **Pinned note**, **Key contacts** and **Important links & files** when your event keeps that operational context on Overview.
-5. Follow a readiness prompt when it points to unfinished setup.
+6. Use the **Notes & contacts** card, with its **Pinned note**, **Key contacts** and **Links & files**, when your event keeps that operational context on Overview.
+7. Follow a readiness prompt when it points to unfinished setup.
 
 A key contact is checked when you save it:
 
@@ -52,7 +58,7 @@ A key contact is checked when you save it:
 
 ### Event settings tabs
 
-Each card that needs saving (Basic information, Location, Ticket types, Images, Mail transport) has its own **Save** and **Reset**. There is no single page-level Save.
+Each tab has its own **Reset** and **Save** at the bottom, except Danger zone. Both stay inactive until you change something on that tab. There is no single Save for the whole page.
 
 | Tab | Who | Purpose |
 |-----|-----|---------|
@@ -74,12 +80,18 @@ Each card that needs saving (Basic information, Location, Ticket types, Images, 
 
 #### General
 
+<p align="center">
+  <img src="assets/event-overview-and-settings-2-general.png" width="896" alt="The General tab of Event settings. Badge 1 marks the General tab. Badges 2 to 7 mark the Event title, Date, Capacity, Event type, Event hours and Event timezone fields, and badge 8 marks the Save button.">
+</p>
+
 1. Open **Event settings**, then **General**.
-2. Review the title, event date, time zone and capacity.
-3. Optionally set **Event hours (start/end)** between the date and time zone fields, in your account's selected 12-hour (AM/PM) or 24-hour format. Set either value alone, or both for a time-of-day range. The range is shown on tickets, separately from the calendar date. Leave both blank to omit event hours.
-4. Optionally choose an **Event type** (Conference, Workshop, Social gathering and similar). It reaches a wallet pass only once it is mapped in **Wallet**'s Field mapping. For Siri Suggestions, Maps and Calendar smart data (Apple's Semantic Tags), the mapped value must also be bound inside PassCreator's own Semantic Tags panel. See [Wallet Passes - PassCreator Template Setup](20-Wallet-Passes-PassCreator-Setup).
-5. Leave capacity empty for an unlimited event, or enter the maximum number of attendees that may be added.
-6. Save the General card.
+2. Review the **Event title**. It is shown to attendees, on tickets and in emails.
+3. Check the **Date** of the event.
+4. Leave **Capacity** empty for an unlimited event, or enter the maximum number of attendees that may be added.
+5. Optionally choose an **Event type** (Conference, Workshop, Social gathering and similar). It reaches a wallet pass only once it is mapped in **Wallet**'s Field mapping. For Siri Suggestions, Maps and Calendar smart data (Apple's Semantic Tags), the mapped value must also be bound inside PassCreator's own Semantic Tags panel. See [Wallet Passes - PassCreator Template Setup](20-Wallet-Passes-PassCreator-Setup).
+6. Optionally set **Event hours (start)** and **Event hours (end)**, in your account's selected 12-hour (AM/PM) or 24-hour format. Set either value alone, or both for a time-of-day range. The range is shown on tickets, separately from the calendar date. Leave both blank to omit event hours.
+7. Check the **Event timezone**. Check-in times and reports use it.
+8. Select **Save** at the bottom of the tab.
 
 #### Location
 
