@@ -12,18 +12,27 @@ Decide which information is necessary for this event. Choose a stable field name
 
 ## 🪜 Steps
 
+<p align="center">
+  <img src="assets/custom-attendee-fields-1-fields-tab.png" width="896" alt="The Fields tab of the Registration page, with six attendee fields in the list. Badge 1 marks the Fields tab and badge 2 marks the Add button.">
+</p>
+
 1. Open the event's **Registration** page, then the **Fields** tab. The **Attendee fields** card lists the fields.
-2. Select **Add field**.
+2. Select **Add** (its tooltip reads **Add field**). The **Add custom field** window opens.
+
+<p align="center">
+  <img src="assets/custom-attendee-fields-2-add-field.png" width="736" alt="The Add custom field window, filled in for a Single choice question called Dietary requirements. Badge 3 marks the Display label, 4 the Required button, 5 the Description, 6 the Applies to choice, 7 the Field type and its options, 8 the Sensitive switch, 9 the Registration form section, and 10 the column name in an import file and the Create field button.">
+</p>
+
 3. Enter a clear **Display label**.
-4. At the bottom of the window, left of **Cancel** and **Save**, check the **column name in an import file**. It is the field ID, Admitto makes it from the label, and it cannot be changed later.
-5. Add an optional description when operators need context.
-6. Under **Applies to**, choose **Guest** for a question about the guest, or **Companion** for a question about the person the guest brings. See [Questions about a companion](#questions-about-a-companion).
-7. Choose the type of answer: **Text**, **Long text**, **Date**, **Date and time**, **Phone**, **Single choice** or **Yes / No**. See [Types of answer](#types-of-answer).
-8. For a Single choice field, select **+ Add option** for each value attendees can choose, and drag a row's handle (or, with it focused, use the up/down arrow keys) to reorder the list.
-9. For a Text, Long text or Phone field, you can limit the answer under **Format rules**. See [Format rules](#format-rules).
-10. Under **Registration form**, you can give the question an icon, show it only for a certain answer to another question, and, for a Text field, offer suggestions. See [Icon, condition and suggestions](#icon-condition-and-suggestions).
-11. Mark the field **Required** only when everyone who is asked the question must have a valid value. A question about a companion is asked only when the guest brings one.
-12. Create the field and test it with a synthetic attendee or dry-run import.
+4. Mark the question **Required**, with the asterisk button beside the label, only when everyone who is asked the question must have a valid value. A question about a companion is asked only when the guest brings one.
+5. Add an optional **Description** when operators need context.
+6. Under **Applies to**, choose **Guest** for a question about the guest, **Companion** for a question about the person the guest brings, or **Both** for a question that is asked of each. See [Questions about a companion](#questions-about-a-companion).
+7. Under **Field type**, choose **Text**, **Long text**, **Date**, **Date and time**, **Phone**, **Single choice** or **Yes / No**. See [Types of answer](#types-of-answer).
+   - For a Single choice field, select **+ Add option** for each value attendees can choose, and drag a row's handle (or, with it focused, use the up/down arrow keys) to reorder the list.
+   - For a Text, Long text or Phone field, you can limit the answer under **Format rules**. See [Format rules](#format-rules).
+8. Switch on **Sensitive** when the answers should not be seen by everyone. See [Sensitive questions](#sensitive-questions).
+9. Under **Registration form**, you can give the question an icon, show it only for a certain answer to another question, and, for a Text field, offer suggestions. See [Icon, condition and suggestions](#icon-condition-and-suggestions).
+10. At the bottom of the window, left of **Cancel** and **Create field** (**Save** when you edit a field), check the **column name in an import file**. It is the field ID, Admitto makes it from the label, and it cannot be changed later. Select **Create field**, then test it with a synthetic attendee or dry-run import.
 
 ## 🎉 Expected result
 
@@ -74,7 +83,7 @@ Text, long text and phone fields can limit what an answer looks like. Open **For
 
 **Add suggested questions** gives an event a ready set of questions about travel, parking, accommodation and accessibility needs. You press it yourself. Admitto never adds these questions on its own: a new event has no custom fields until you add them.
 
-The button is on the **Fields** tab of the event's **Registration** page, next to **Add field**. The page is in the event menu.
+The button is on the **Fields** tab of the event's **Registration** page, next to **Add**. The page is in the event menu.
 
 | Question | The guest answers | Notes |
 |---|---|---|
@@ -85,6 +94,10 @@ The button is on the **Fields** tab of the event's **Registration** page, next t
 | Do you need accommodation? | Yes / No | |
 | Do you have any accessibility needs we should know about? | Long text | Optional, and created **sensitive** (see below). The window warns that answers about accessibility can be health data |
 
+<p align="center">
+  <img src="assets/custom-attendee-fields-3-suggested-questions.png" width="616" alt="The Add suggested questions window, with the six questions, each marked Will be added. Badge 2 marks the status of a question and badge 3 marks the Add 6 questions button.">
+</p>
+
 1. Open the **Fields** tab and select **Add suggested questions**.
 2. Read the list. Each question says what will happen to it: **Will be added**, **Already in your list** or **Not added**.
 3. Select **Add** and the number of questions, for example **Add 6 questions**.
@@ -93,7 +106,7 @@ The button is on the **Fields** tab of the event's **Registration** page, next t
 - The questions go to the end of the list, in the order above.
 - Press the button again whenever you like. A question that is in the list stays exactly as you left it. Only a question you deleted comes back.
 - The accessibility question can hold health data, which is special-category personal data. Your organisation decides whether it may ask for it and on what basis; Admitto adds no consent of its own. That is why the question is created sensitive: its answers are hidden in lists and exports and shown only to an Administrator on request. You can delete the question, or turn **Sensitive** off, like any other field.
-- The button is off for an archived event, like **Add field**.
+- The button is off for an archived event, like **Add**.
 
 What the window does when something is in the way:
 
@@ -101,11 +114,11 @@ What the window does when something is in the way:
 |---|---|---|
 | The event has a field with the same ID as a suggested question | **Already in your list** | That field is left as it is |
 | The event's own **parking** field is not a Yes / No question on the registration form | **Not added** on the registration number, with the reason | The other questions are added. Fix the field and press the button again |
-| The questions would take the event over 20 fields | **Would be added** on each question, and a warning that says how many fields to delete | Nothing is added. Delete fields, or add the questions you want one at a time with **Add field** |
+| The questions would take the event over 20 fields | **Would be added** on each question, and a warning that says how many fields to delete | Nothing is added. Delete fields, or add the questions you want one at a time with **Add** |
 
 ### Sensitive questions
 
-Turn on **Sensitive** in the field editor for a question whose answers should not be seen by everyone, for example one about health or accessibility. It is off by default, and the list of fields marks a sensitive question with a **Sensitive** badge. The info icon next to **Sensitive** in the editor lists the places where the answers are hidden.
+Turn on **Sensitive** in the field editor for a question whose answers should not be seen by everyone, for example one about health or accessibility. It is off by default, and the list of fields marks a sensitive question with a lock icon, whose tooltip reads **Sensitive**. The info icon next to **Sensitive** in the editor lists the places where the answers are hidden.
 
 - The answers are hidden in lists, search, filters, exports, reports, wallet passes, emails and on the operator card. The guest still answers the question on the registration form.
 - Only an Administrator of the organisation or a Superadmin can see the answers, by selecting **Show** on the attendee's page or in the request window. Every click is recorded in the audit log: who, when and which questions, never the answers. See [Roles and Permissions](03-Roles-and-Permissions#sensitive-answers).
@@ -117,7 +130,7 @@ Turn on **Sensitive** in the field editor for a question whose answers should no
 
 ### Questions about a companion
 
-When an event lets a guest bring a companion (the setting on the **Registration** tab of **Event settings**), you can ask questions about that person. Under **Applies to**, choose **Companion** instead of **Guest**. The field list marks such a question with a **Companion** badge under its name.
+When an event lets a guest bring a companion (the setting on the **Registration** tab of **Event settings**), you can ask questions about that person. Under **Applies to**, choose **Companion** instead of **Guest**. The **For** column of the field list says **Companion** for such a question.
 
 | | A question about the guest | A question about the companion |
 |---|---|---|
@@ -127,6 +140,7 @@ When an event lets a guest bring a companion (the setting on the **Registration*
 | Can wait for | A Yes / No or Single choice question about the guest | A Yes / No or Single choice question about the companion |
 
 - A question never waits for a question about the other person. The list under **Show only when** holds only the questions about the same person.
+- **Both** is offered in the **Add custom field** window only. It makes two separate questions with the same label, type, options and rules: one about the guest, and a copy about the companion whose field ID ends in `_companion`. A condition is not copied. After you save, each question is edited on its own.
 - A question about the companion follows the other rules of a field: a **Required** one must be on the registration form, and it counts toward the limit of 20 fields. A **Required** question about the companion has to be answered only by a guest who brings a companion; a guest who comes alone is not asked it.
 - You can move an existing question to the other person. Answers already given are not moved: they stay with the person who gave them, and the question is not asked of the other any more. Use this only before guests have answered.
 - You cannot move a question that other questions are shown for, or a question that is shown for an answer to a question about the other person. The editor says why and keeps **Save** off.
@@ -139,7 +153,7 @@ Under **Registration form** in the field editor, every field can have an icon an
 
 | Setting | What it does | Fits |
 |---|---|---|
-| **Icon** | A small picture drawn next to the question on the registration form. Choose one of 16, or **No icon**. The field list shows it before the field's name | Every type |
+| **Icon** | A small picture drawn next to the question on the registration form. Choose one of 16, or **No icon** | Every type |
 | **Show only when** | The question is asked only when a guest gives a certain answer to another question. Leave it at **No condition** to ask everyone | Every type |
 | **Suggestions** | Texts offered while a guest types. A guest can still type any text | Text |
 
@@ -153,7 +167,7 @@ To set **Show only when**:
 - The registration form draws an icon next to an optional Yes / No question and next to a one-line answer (Text, Date, Date and time, Phone). A Single choice, a Long text and a Required Yes / No question show none. You can still save an icon for them, and the editor says so under the icons.
 - A question that is not shown is not required, and a guest's answer to it is never saved.
 - On the registration form, a question with a condition appears in a panel under the question it depends on, as soon as a guest gives the answer.
-- The field list says "Shown only when “Parking” is Yes" under a question that has a condition.
+- The field list says "Shown only when “Parking” is Yes" under a question that has a condition. A question that hangs under the one it waits for says "Shown only if the answer above is Yes".
 - A question with a condition can be on the registration form only together with the question it depends on. If you add or edit a question that is on the form, the list marks a question that is not on the form with "(not on the form)". The editor holds back the save until you choose another question, or put that question on the form first.
 - A question that other questions are shown for cannot have a condition itself. Its **Show only when** control is off, and the line under it names those questions.
 
@@ -191,10 +205,12 @@ A Yes / No or Single choice question can have other questions that wait for one 
 
 - An event's fields have one order. It is the same in the field list, the attendee forms, imports and exports, the Reports tab and the registration form.
 - A new field goes to the end of the list.
+- To change the order, drag a row's handle in the field list, or with the handle focused use the up and down arrow keys. A question that is shown for another one stays under it.
 
 **Registration form**
 
 - The registration form asks a guest only for the fields that are set to appear on it. A field that was created before the registration form is not on it.
+- In the field list, the **On the form** switch of a row puts the question on the registration form or takes it off.
 - A guest cannot answer a field that is not on the form. For that reason, once an event accepts registrations, a field cannot be **Required** and also left off the form. Admitto refuses to save that combination. Put the field on the form, or clear **Required**.
 - An event that does not accept registrations is not affected.
 - The label is the question the guest reads, so write it as a question. The description is shown under the field as a hint.
@@ -234,7 +250,7 @@ A phone number is saved as a + and its digits. A number saved earlier in another
 | **The editor says a change can't be saved because other questions are shown for an answer to this field** | Open each of those questions and set **Show only when** to **No condition**, or undo the change. The same applies to deleting the field |
 | **The editor says a question shows no icon** | The registration form draws an icon only next to an optional Yes / No question and next to a one-line answer. For a Single choice, a Long text or a Required Yes / No question the icon stays saved and is not drawn. Choose **No icon**, or change the type or **Required** |
 | **Add suggested questions says a question is not added** | The registration number waits for a Yes / No question with the ID `parking` that is on the registration form. The event has a field with that ID that is something else, or is off the form. Change that field, or add the question by hand |
-| **Add suggested questions would take the event over the limit** | An event can have 20 fields. Delete the number of fields the warning names, or add the questions you want one at a time with **Add field** |
+| **Add suggested questions would take the event over the limit** | An event can have 20 fields. Delete the number of fields the warning names, or add the questions you want one at a time with **Add** |
 | **Add suggested questions is off** | The event is archived. A Superadmin can restore it |
 | **Show only when is off** | The field is one that other questions are shown for, or the event has no Yes / No or Single choice question without a condition. The line under the control says which |
 | **A suggestion is refused** | Read the line under the list. A suggestion is 1 to 100 characters on one plain line, and the same text twice is refused whatever its capital letters |
