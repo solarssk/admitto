@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import type { RegistrationListDto } from "../../src/api/types.js";
 import { reportApiError } from "../../src/connection/ConnectionStateProvider.js";
-import { formatUtcDateTime, formatZonedClockTime } from "../../src/utils/event-dates.js";
+import { formatEventDateTime, formatUtcDateTime, formatZonedClockTime } from "../../src/utils/event-dates.js";
 import { LOAD_TIMEOUT_MESSAGE, SLOW_NOTICE_TEXT } from "../../src/utils/loading-timing.js";
 import { advanceTimers, deferred, hangUntilAborted, isOff, mockMatchMedia } from "../test-utils.js";
 import { answer, bodyRows, counts, guestNames, renderTab, request, requestsPanel, table } from "./requestsFixtures.js";
@@ -228,37 +228,39 @@ describe("RegistrationRequestsTab: the requests", () => {
     expect(within(third!).getByText("-")).toBeTruthy();
   });
 
-  it("shows the time of a request in UTC, in the look of every time, with its machine-readable form", async () => {
+  it("shows the time of a request on the event's clock, in the look of every time, with its machine-readable form", async () => {
     renderTab();
     await listLoaded();
 
     const row = bodyRows()[0]!;
     const time = row.querySelector("time")!;
     expect(time.getAttribute("datetime")).toBe("2026-10-23T10:14:00.000Z");
-    expect(time.textContent).toContain("2026");
-    expect(time.textContent).toMatch(/ UTC$/);
-    // The zone is its own element, quiet as in every other time (time-stack.css), and the time is the primary line of a time stack.
-    expect(time.querySelector(".time-stack__zone")?.textContent).toBe(" UTC");
-    // The request kept no zone of the guest's browser: it is UTC, and the viewer's own zone is never put in its place.
-    expect(time.getAttribute("title")).toBeNull();
+    // The fixture event is in Warsaw: the clock is its own, with the offset it has on that day.
+    expect(time.textContent).toBe(formatEventDateTime("2026-10-23T10:14:00.000Z", "Europe/Warsaw"));
+    expect(time.textContent).toMatch(/ UTC\+2$/);
+    // The zone is its own element, quiet as in every other time (time-stack.css).
+    expect(time.querySelector(".time-stack__zone")?.textContent).toBe(" UTC+2");
+    // The request kept no zone of the guest's browser: the tooltip names UTC only, and the viewer's own zone is never put in its place.
+    expect(time.getAttribute("title")).toBe(formatUtcDateTime("2026-10-23T10:14:00.000Z"));
   });
 
-  it("shows the time of a request in UTC, and under it the guest's own clock when the zone of the guest's browser was kept", async () => {
+  it("shows the time of every request on the event's clock, and names the guest's own clock in the tooltip when the zone of the guest's browser was kept", async () => {
     fetchRegistrations.mockResolvedValue(
       answer([request("r1", { time_zone: "Asia/Tokyo" }), request("r2", { time_zone: null }), request("r3", { time_zone: "America/New_York", created_at: "2026-10-23T22:30:00.000Z" })]),
     );
     renderTab();
     await listLoaded();
 
-    const [tokyo, none, newYork] = bodyRows().map((row) => row.querySelector("time"));
-    // The time of a row is the same UTC text for every guest; the guest's own clock is the line under it, and a request that kept no zone has none.
-    expect(tokyo?.textContent).toBe(formatUtcDateTime("2026-10-23T10:14:00.000Z"));
-    expect(none?.textContent).toBe(formatUtcDateTime("2026-10-23T10:14:00.000Z"));
-    expect(newYork?.textContent).toBe(formatUtcDateTime("2026-10-23T22:30:00.000Z"));
-    const [tokyoRow, noneRow, newYorkRow] = bodyRows();
-    expect(tokyoRow!.querySelector(".time-stack__local")?.textContent).toContain(formatZonedClockTime("2026-10-23T10:14:00.000Z", "Asia/Tokyo"));
-    expect(noneRow!.querySelector(".time-stack__local")).toBeNull();
-    expect(newYorkRow!.querySelector(".time-stack__local")?.textContent).toContain(formatZonedClockTime("2026-10-23T22:30:00.000Z", "America/New_York"));
+    const [tokyo, none, newYork] = bodyRows().map((row) => row.querySelector("time")!);
+    expect(tokyo.textContent).toBe(formatEventDateTime("2026-10-23T10:14:00.000Z", "Europe/Warsaw"));
+    expect(none.textContent).toBe(formatEventDateTime("2026-10-23T10:14:00.000Z", "Europe/Warsaw"));
+    expect(newYork.textContent).toBe(formatEventDateTime("2026-10-23T22:30:00.000Z", "Europe/Warsaw"));
+    // UTC first, then the guest's clock; a request that kept no zone has UTC only.
+    expect(tokyo.getAttribute("title")).toBe(`${formatUtcDateTime("2026-10-23T10:14:00.000Z")}\nGuest's zone: ${formatZonedClockTime("2026-10-23T10:14:00.000Z", "Asia/Tokyo")}`);
+    expect(none.getAttribute("title")).toBe(formatUtcDateTime("2026-10-23T10:14:00.000Z"));
+    expect(newYork.getAttribute("title")).toBe(`${formatUtcDateTime("2026-10-23T22:30:00.000Z")}\nGuest's zone: ${formatZonedClockTime("2026-10-23T22:30:00.000Z", "America/New_York")}`);
+    // No second line under the time any more.
+    expect(bodyRows().every((row) => row.querySelector(".time-stack__local") === null)).toBe(true);
   });
 
   it("marks a guest who brings someone, and says so to a screen reader", async () => {
@@ -282,8 +284,8 @@ describe("RegistrationRequestsTab: the requests", () => {
     const row = bodyRows()[0]!;
     expect(within(row).getByText(`${longName} Nowak-Jeziorańska`)).toBeTruthy();
     expect(within(row).getByText(longAddress)).toBeTruthy();
-    // Nothing carries a title that stands in for the text: the text is all there.
-    expect(row.querySelector("[title]")).toBeNull();
+    // Nothing carries a title that stands in for the text: the text is all there. Only the time has a tooltip, and it adds other clocks.
+    expect([...row.querySelectorAll("[title]")].every((element) => element.tagName === "TIME")).toBe(true);
   });
 
   it("lets an address wrap after its @ and its dots, and the text stays the same to copy and to search", async () => {

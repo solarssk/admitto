@@ -80,6 +80,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Add the switch "Send the ticket with the acceptance" to Event settings > Registration: off, a guest who is accepted gets an acceptance email now and the ticket when you send it ([#2167](https://github.com/solarssk/admitto/pull/2167))
 
 ### Changed
+- Read the times of the attendee page and the Delivery log on the event's clock, with UTC and the sender's clock in the tooltip ([#2169](https://github.com/solarssk/admitto/pull/2169))
 - Show audit log actions that had no name yet (own 2FA changes, SSO unlink, voided wallet pass) as plain words, and reword "probed" and "PII" in action names ([#2129](https://github.com/solarssk/admitto/pull/2129))
 - Give every dialog the same header: one icon style, one description style, the same spacing, and no panel border ([#2087](https://github.com/solarssk/admitto/pull/2087))
 - Make the mail Write view smoother: blocks slide into place, block fields sit behind a gear with plain picture names, dropdowns follow a scroll, and the preview gets a phone width ([#2079](https://github.com/solarssk/admitto/pull/2079))

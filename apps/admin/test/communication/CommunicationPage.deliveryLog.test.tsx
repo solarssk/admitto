@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { CommunicationPage } from "../../src/pages/CommunicationPage.js";
-import { formatUtcDateTime } from "../../src/utils/event-dates.js";
+import { formatEventDateTime } from "../../src/utils/event-dates.js";
 import { advanceTimers, isOff, mockMatchMedia, renderWithToast, timeText } from "../test-utils.js";
 import { reportApiError } from "../../src/connection/ConnectionStateProvider.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
@@ -256,12 +256,12 @@ describe("CommunicationPage delivery log - table", () => {
     expect(table.getAllByText("Default ticket")).toHaveLength(2);
     expect(table.getByText("Resend")).toBeTruthy();
     expect(table.getByText("Initial")).toBeTruthy();
-    // Accepted row: green "Sent" badge (ADR 0007), timestamp falls back to accepted_at.
+    // Accepted row: green "Sent" badge (ADR 0007), timestamp falls back to accepted_at. The times read on the event's clock (the fixture event is in Warsaw).
     expect(table.getByText("Sent")).toBeTruthy();
-    expect(table.getByText(timeText(formatUtcDateTime(acceptedRow.accepted_at!)))).toBeTruthy();
+    expect(table.getByText(timeText(formatEventDateTime(acceptedRow.accepted_at!, "Europe/Warsaw")))).toBeTruthy();
     // Failed row keeps failed_at and the raw error code shows only in the details modal, not the table.
     expect(table.getByText("Failed")).toBeTruthy();
-    expect(table.getByText(timeText(formatUtcDateTime(failedRow.failed_at!)))).toBeTruthy();
+    expect(table.getByText(timeText(formatEventDateTime(failedRow.failed_at!, "Europe/Warsaw")))).toBeTruthy();
   });
 
   it("keeps its placeholder, held for the first 200ms, until delivery data resolves", async () => {
@@ -1042,17 +1042,22 @@ describe("CommunicationPage delivery log - narrow screen", () => {
     expect(screen.getByRole("menuitem", { name: "View delivery details" })).toBeTruthy();
   });
 
-  it("shows a local-time line for a row with a known client timezone, a placeholder email for one without", async () => {
+  it("names the clock of the browser that triggered the send in the tooltip of a row that stored one, a placeholder email for one without", async () => {
     mockMatchMedia(false);
     const noEmailRow = { ...acceptedRow, id: "dlv-3", attendee_name: "Guest Three", recipient_email: null };
-    fetchEventDeliveries.mockResolvedValue({ items: [failedRow, noEmailRow], total: 2 });
+    // The event is in Warsaw; this send came from a browser in Kolkata.
+    const otherZoneRow = { ...failedRow, client_timezone: "Asia/Kolkata" };
+    fetchEventDeliveries.mockResolvedValue({ items: [otherZoneRow, noEmailRow], total: 2 });
 
     renderPage();
     await goToDeliveryLogTab();
     await screen.findByText("Guest Two");
 
-    // failedRow carries client_timezone: "Europe/Warsaw" - the row's local-time secondary line.
-    expect(screen.getByText(/Europe\/Warsaw/)).toBeTruthy();
+    const title = screen.getByText("Guest Two").closest("tr")?.querySelector("time")?.getAttribute("title");
+    expect(title).toContain("Sender's zone: ");
+    expect(title).toContain("Asia/Kolkata, UTC+5:30");
+    // There is no second line under the time any more: the zone is only in the tooltip.
+    expect(screen.queryByText(/Asia\/Kolkata/)).toBeNull();
     // noEmailRow has no recipient_email - the row falls back to a bare "-" instead of blank.
     const noEmailRow2 = screen.getByText("Guest Three").closest("tr");
     expect(noEmailRow2?.textContent).toContain("-");

@@ -316,10 +316,9 @@ describe("the Requests tab of the Registration page", () => {
     }
   });
 
-  it("leaves the colours of a time of a request to the look of every time (time-stack.css), with no colour of its own on a time in the table or the cards", () => {
-    const ofATime = requests.filter((rule) => /(?:^|[\s.])time\b|time-stack/.test(rule.selector));
-    expect(ofATime.length).toBeGreaterThan(0);
-    for (const rule of ofATime) expect(declares(rule.body, "color"), rule.selector).toBe(false);
+  it("leaves the look of a time of a request, its colours and its wrapping, to every time (time-stack.css): no rule of its own about a time in this stylesheet", () => {
+    const ofATime = requests.filter((rule) => /(?:^|[\s.])time\b|time-stack|event-time/.test(rule.selector));
+    expect(ofATime.map((rule) => rule.selector)).toEqual([]);
   });
 
   it("insets the banner of the waiting requests and the boxed table by the card's own spacing, so neither touches its edge", () => {
@@ -795,6 +794,8 @@ describe("the Admission log table of the Reports page", () => {
   });
 });
 
+const timeStackCss = parse(read("apps/admin/src/components/time-stack.css"));
+
 describe("the table of the Requests tab", () => {
   const box = ".item-table.registration-requests__box";
   const width = (column: number) => rem(bodyOf(requests, `${box} .table :is(th, td):nth-child(${column})`), "width");
@@ -847,8 +848,9 @@ describe("the table of the Requests tab", () => {
 
   it("wraps a long word in any cell, and balances a time that does not fit on one line", () => {
     expect(sets(bodyOf(requests, `${box} .table td`), "overflow-wrap", "anywhere")).toBe(true);
-    // "Oct 23, 2026, 10:14 AM UTC": balanced, it breaks after the date, not between 10:14 and AM.
-    expect(sets(bodyOf(requests, `${box} .time-stack__utc`), "text-wrap", "balance")).toBe(true);
+    // "Oct 23, 2026, 10:14 AM UTC+2": balanced, it breaks after the date, not between 10:14 and AM. The rule is the one of every time in a cell (time-stack.css).
+    expect(sets(bodyOf(timeStackCss, "td > .event-time"), "text-wrap", "balance")).toBe(true);
+    expect(sets(bodyOf(timeStackCss, "td > .event-time"), "display", "block")).toBe(true);
   });
 });
 

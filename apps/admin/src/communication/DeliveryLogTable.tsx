@@ -10,9 +10,9 @@ import { PaginationFooter } from "../components/PaginationFooter.js";
 import { RefetchRegion } from "../components/RefetchRegion.js";
 import { RetryEmptyState } from "../components/RetryEmptyState.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
-import { LocalTimeLine, TimeStack } from "../components/TimeStack.js";
+import { EventTime } from "../components/EventTime.js";
 import { useCardLoad } from "../hooks/useCardLoad.js";
-import { deliveryLocalTime, deliveryStatusBadgeKey, formatDateTime, purposeLabel, rowTimestamp, templateLabel } from "./delivery-format.js";
+import { SENDER_CLOCK, deliveryStatusBadgeKey, purposeLabel, rowTimestamp, templateLabel } from "./delivery-format.js";
 import { DeliveryDetailsModal } from "./DeliveryDetailsModal.js";
 import { DeliveryLogSkeleton } from "./DeliveryLogSkeleton.js";
 import { DeliveryRowMenu } from "./DeliveryRowMenu.js";
@@ -25,15 +25,12 @@ import "./delivery-log-table.css";
 
 const NO_ROWS: DeliveryDto[] = [];
 
-/** The time of a delivery, in the look of every other time: when it was sent or queued and, when the client that triggered it stored its zone, the time there. */
-function DeliveryTime({ row }: Readonly<{ row: DeliveryDto }>) {
+/** The time of a delivery, in the look of every other time: when it was sent or queued, on the event's clock. The tooltip adds UTC and, when the client that
+ * triggered it stored its zone, the time there. */
+function DeliveryTime({ row, timezone }: Readonly<{ row: DeliveryDto; timezone: string }>) {
   const timestamp = rowTimestamp(row);
-  const local = deliveryLocalTime(row, timestamp);
-  return (
-    <TimeStack primary={formatDateTime(timestamp)}>
-      {local && <LocalTimeLine title="Sender's local time">{local}</LocalTimeLine>}
-    </TimeStack>
-  );
+  if (!timestamp) return <>-</>;
+  return <EventTime iso={timestamp} eventZone={timezone} actor={{ zone: row.client_timezone, label: SENDER_CLOCK }} />;
 }
 
 /** The template and the purpose of a delivery as one line, for the screen that has no room for their two columns. */
@@ -42,7 +39,7 @@ function templateAndPurpose(row: DeliveryDto): string {
 }
 
 const SENT_QUEUED_TIME_HINT =
-  "Top: when this happened, in UTC. Below: the same moment in the local time of whoever's browser triggered the send, when known.";
+  "When this happened, on the event's clock. Hold the pointer over a time to see it in UTC and in the local time of whoever's browser triggered the send, when known.";
 
 interface DeliveryToolbarProps {
   searchInput: string;
@@ -163,6 +160,8 @@ function DeliveryToolbar({
 
 interface DeliveryListContentProps {
   eventId: string;
+  /** The event's zone: the clock the times of the log are read on. */
+  timezone: string;
   deliveries: DeliveryDto[];
   /** Whether the answer on screen was asked with a filter or a search: it says which empty state is true. */
   filtersActive: boolean;
@@ -185,6 +184,7 @@ interface DeliveryListContentProps {
  * (`DeliveryLogTab`), since they replace the list. */
 function DeliveryListContent({
   eventId,
+  timezone,
   deliveries,
   filtersActive,
   onViewSentMessage,
@@ -253,7 +253,7 @@ function DeliveryListContent({
                   <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
                 </td>
                 <td className="muted">
-                  <DeliveryTime row={row} />
+                  <DeliveryTime row={row} timezone={timezone} />
                 </td>
                 <td className="communication-row-menu-cell">
                   <DeliveryRowMenu
@@ -278,6 +278,8 @@ function DeliveryListContent({
 
 export interface DeliveryLogTabProps {
   eventId: string;
+  /** The event's zone: the clock every time of the log and of its details window is read on. */
+  timezone: string;
   /** The query, the list that follows the loading standard and what keeps it live (`useDeliveryLog`). */
   log: DeliveryLog;
   templates: MailTemplateListItem[];
@@ -310,6 +312,7 @@ const DELIVERY_LOG_HINT =
  * `RefetchRegion` (the live refresh does not even dim them). */
 export function DeliveryLogTab({
   eventId,
+  timezone,
   log,
   templates,
   resolvedBounceRowIds,
@@ -413,6 +416,7 @@ export function DeliveryLogTab({
       <RefetchRegion refreshing={list.refreshing} label="Refreshing the delivery log">
         <DeliveryListContent
           eventId={eventId}
+          timezone={timezone}
           deliveries={rows}
           filtersActive={Boolean(answer?.filtersActive)}
           onViewSentMessage={setSentMessageRow}
@@ -511,6 +515,7 @@ export function DeliveryLogTab({
       {detailsRow && (
         <DeliveryDetailsModal
           eventId={eventId}
+          timezone={timezone}
           row={detailsRow}
           onClose={() => setDetailsRow(null)}
           onViewSentMessage={(row) => {

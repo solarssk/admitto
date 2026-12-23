@@ -3,9 +3,10 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import type { RegistrationCountsDto, RegistrationListDto } from "../../src/api/types.js";
-import { formatUtcDateTime } from "../../src/utils/event-dates.js";
+import { formatEventDateTime } from "../../src/utils/event-dates.js";
 import { deferred, mockMatchMedia } from "../test-utils.js";
 import { api, resetApi } from "./requestsApi.js";
+import { EVENT } from "./requestsData.js";
 import { OLDEST_WAITING, answer, cardPanel, counts, openIds, renderTab, request, requestsPanel } from "./requestsFixtures.js";
 
 vi.mock("../../src/api/client.js", async () => (await import("./requestsApi.js")).mockedClient());
@@ -154,16 +155,16 @@ describe("the banner over the table", () => {
     api.fetchRegistrations.mockResolvedValue(answer([request("r1")]));
   });
 
-  it("says how many wait and when the oldest came in, in UTC, the same text for every viewer", async () => {
+  it("says how many wait and when the oldest came in, on the event's clock, the same text for every viewer", async () => {
     renderTab();
     await screen.findByRole("table", { name: "Requests" });
 
-    expect(banner()?.textContent).toBe(`4 requests wait for your decision. The oldest came in on ${formatUtcDateTime(OLDEST_WAITING)}.`);
+    expect(banner()?.textContent).toBe(`4 requests wait for your decision. The oldest came in on ${formatEventDateTime(OLDEST_WAITING, EVENT.timezone)}.`);
     const time = banner()?.querySelector("time");
     expect(time?.getAttribute("datetime")).toBe(OLDEST_WAITING);
-    expect(time?.textContent).toMatch(/ UTC$/);
-    // In the look of every time: the zone is quiet, in an element of its own.
-    expect(time?.querySelector(".time-stack__zone")?.textContent).toBe(" UTC");
+    // The fixture event is in Warsaw. In the look of every time: the zone is quiet, in an element of its own.
+    expect(time?.textContent).toMatch(/ UTC\+[12]$/);
+    expect(time?.querySelector(".time-stack__zone")?.textContent).toMatch(/^ UTC\+[12]$/);
     // The banner is a notice, and a zone inside a notice takes the colour and the size of its sentence (time-stack.css).
     expect(banner()?.querySelector(".at-notice")?.contains(time?.querySelector(".time-stack__zone") ?? null)).toBe(true);
   });

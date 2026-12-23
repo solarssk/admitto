@@ -46,13 +46,14 @@ async function openWith(clientTimezone: string | null) {
   mockDetail.mockResolvedValue(detail);
   render(
     <MemoryRouter>
-      <DeliveryDetailsModal eventId="evt-1" row={row} onClose={vi.fn()} onViewSentMessage={vi.fn()} />
+      <DeliveryDetailsModal eventId="evt-1" timezone="Europe/Warsaw" row={row} onClose={vi.fn()} onViewSentMessage={vi.fn()} />
     </MemoryRouter>,
   );
   await screen.findByText("Provider message ID");
 }
 
 const valueOf = (label: string) => screen.getByText(label).closest("div")?.querySelector("dd")?.textContent;
+const titleOf = (label: string) => screen.getByText(label).closest("div")?.querySelector("dd time")?.getAttribute("title");
 
 afterEach(() => {
   cleanup();
@@ -61,19 +62,24 @@ afterEach(() => {
 });
 
 describe("DeliveryDetailsModal: the times of a delivery", () => {
-  it("shows them in the zone of the browser that triggered the send, with its offset", async () => {
+  // The event is in Warsaw, UTC+2 in June: 13:00 UTC is 15:00 there, whatever zone the sending browser was in.
+  it("shows them on the event's clock, and names the clock of the browser that triggered the send in the tooltip", async () => {
     setPreferredLocale("en-GB");
     await openWith("Asia/Kolkata");
 
-    expect(valueOf("Queued at")).toBe("28 Jun 2026, 18:30 UTC+5:30");
-    expect(valueOf("Accepted at")).toBe("28 Jun 2026, 18:30 UTC+5:30");
+    expect(valueOf("Queued at")).toBe("28 Jun 2026, 15:00 UTC+2");
+    expect(valueOf("Accepted at")).toBe("28 Jun 2026, 15:00 UTC+2");
     expect(valueOf("Sent at")).toBe("-");
+    expect(titleOf("Queued at")).toContain("28 Jun 2026, 13:00 UTC");
+    expect(titleOf("Queued at")).toContain("Sender's zone: ");
+    expect(titleOf("Queued at")).toContain("Asia/Kolkata, UTC+5:30");
   });
 
-  it("shows them in UTC when the send stored no zone", async () => {
+  it("shows them on the event's clock, with UTC only in the tooltip, when the send stored no zone", async () => {
     setPreferredLocale("en-GB");
     await openWith(null);
 
-    expect(valueOf("Queued at")).toBe("28 Jun 2026, 13:00 UTC");
+    expect(valueOf("Queued at")).toBe("28 Jun 2026, 15:00 UTC+2");
+    expect(titleOf("Queued at")).toBe("28 Jun 2026, 13:00 UTC");
   });
 });

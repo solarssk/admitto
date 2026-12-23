@@ -19,7 +19,7 @@
    their content it was 59px wide at 1024px, and the table scrolled sideways). Checkbox, Guest, Company, Status, Last email, Registered: 60.5rem, which the box has from 1360px
    (60.9rem with the classic scrollbar). Below it Company folds into a line under the guest and 49.25rem are left (49.6rem at 1180px); below 1180px Last email folds into a line
    under the Status and 39rem are left (39.9rem at 1024px). The Status is 10.5rem for its longest badge ("Waiting for a decision"), the last email 10.25rem for the longest
-   name of a mail ("Address confirmation") on one line. The time is text that wraps ("Oct 23, 2026, 10:14 AM UTC" is one line from a 13rem column, two below it), so the column
+   name of a mail ("Address confirmation") on one line. The time is text that wraps (one line when the column has the room, two balanced lines below it), so the column
    needs no width for the longest form. Below 1024px nothing folds: the table keeps its columns, is 60.5rem wide and scrolls sideways. */
 .registration-requests__box {
   margin: var(--space-4);
@@ -209,12 +209,6 @@
 
 .registration-requests__none {
   color: var(--text-muted);
-}
-
-/* The time of a row is one line when its column has the room and two balanced lines when it has not ("Oct 23, 2026," over "10:14 AM UTC"), never a time that
-   touches the edge of the box. Its colours are those of every time (time-stack.css): the digits dark and the zone quiet. */
-.item-table.registration-requests__box .time-stack__utc {
-  text-wrap: balance;
 }
 
 /* PaginationFooter assumes a padded card body; this card has none, so the table can reach its edges. */

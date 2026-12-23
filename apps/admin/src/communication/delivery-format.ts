@@ -1,18 +1,12 @@
-import { formatActorTime, formatEventDate, formatEventTime, formatUtcDateTime, formatZonedClockTime } from "../utils/event-dates.js";
+import { formatEventDate, formatEventDateTime, formatEventTime } from "../utils/event-dates.js";
 import type { DeliveryDto } from "../api/types.js";
 
-/** Format an ISO timestamp for the delivery log, or "-" when absent. */
-export function formatDateTime(iso: string | null): string {
-  if (!iso) return "-";
-  return formatUtcDateTime(iso);
-}
+/** Names the clock of whoever's browser triggered the send, in the tooltip of the time of a delivery (components/EventTime.tsx). */
+export const SENDER_CLOCK = "Sender's zone";
 
-/** Single-line time for Attendee Detail's Delivery history card: the zone of the browser that
- * triggered the send when known, else UTC (same rule as Registered on / Activity). Not the
- * Communication log's UTC-primary + local-secondary pair. */
-export function formatDeliveryHistoryTime(iso: string | null, clientTimezone: string | null | undefined): string {
-  if (!iso) return "-";
-  return formatActorTime(iso, clientTimezone);
+/** A time of a delivery on the event's clock as plain text, or "-" when it has not happened: for the text file of its details. */
+export function formatDeliveryTimeText(iso: string | null, eventZone: string): string {
+  return iso ? formatEventDateTime(iso, eventZone) : "-";
 }
 
 export interface DeliveryHistoryTimeParts {
@@ -20,26 +14,11 @@ export interface DeliveryHistoryTimeParts {
   time: string;
 }
 
-/** Two-line variant of {@link formatDeliveryHistoryTime} for Attendee Detail's Delivery history
- * row, which stacks date above time so a long subject/recipient pair on the same line isn't
- * squeezed by one wide combined string. */
-export function formatDeliveryHistoryTimeParts(
-  iso: string | null,
-  clientTimezone: string | null | undefined,
-): DeliveryHistoryTimeParts | null {
+/** The date and the clock of a delivery on the event's clock, for the two lines of a row of Attendee Detail's Delivery history, which
+ * stacks the date above the time so a long subject/recipient pair on the same line isn't squeezed by one wide combined string. */
+export function deliveryHistoryTimeParts(iso: string | null, eventZone: string): DeliveryHistoryTimeParts | null {
   if (!iso) return null;
-  const timezone = clientTimezone || undefined;
-  return { date: formatEventDate(iso, timezone), time: formatEventTime(iso, timezone) };
-}
-
-/** The row's client-local time ("HH:MM (IANA, UTC±offset)"), when the send/resend that produced
- * it carried a known browser timezone - same "UTC primary, local secondary" pattern and
- * composition as Audit/Security log's own userLocalTimeText, using client_timezone (the browser
- * that triggered the send) instead of an actor's. Null when absent, so callers only render a
- * second line when there's something to show. */
-export function deliveryLocalTime(row: Pick<DeliveryDto, "client_timezone">, iso: string | null): string | null {
-  if (!iso || !row.client_timezone) return null;
-  return formatZonedClockTime(iso, row.client_timezone);
+  return { date: formatEventDate(iso, eventZone), time: formatEventTime(iso, eventZone) };
 }
 
 /** StatusBadge (packages/ui) resolves its tone from one flat, cross-domain string map keyed by
