@@ -1,6 +1,6 @@
 # Legal Texts and Consents
 
-**Audience:** Event Managers · **Required role:** Administrator · **Feature status:** 🗺️ Planned · **Last verified:** Admitto 0.7.7
+**Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.8.0
 
 ## What this page helps you do
 
@@ -32,7 +32,10 @@ The editor keeps your unsaved changes on the server, two seconds after you stop 
 2. Select **Restore it** to put it back in the editor, or **Discard it** to delete it.
 3. Select **Save** to make it the text. Saving removes the autosaved version.
 
-An autosaved version is removed when you save or delete the text, when you give up the changes with **Back** and **Discard**, and after 30 days without a change. It is shared by everyone who manages the event. If someone else autosaves a different version while you are writing, a warning names them and says when, and autosaving pauses so neither version is lost. Select **Use their version** to take theirs into the editor, or **Keep mine** to write yours over it. If you close the tab in the first two seconds, the browser still sends the last change. A very long text is the exception: it is not sent, and the copy keeps what the last autosave wrote. A new extra consent has no autosave until it is saved once.
+- An autosaved version is removed when you save or delete the text, when you give up the changes with **Back** and **Discard**, and after 30 days without a change.
+- It is shared by everyone who manages the event. If someone else autosaves a different version while you are writing, a warning names them and says when, and autosaving pauses so neither version is lost. Select **Use their version** to take theirs into the editor, or **Keep mine** to write yours over it.
+- If you close the tab in the first two seconds, the browser still sends the last change. A very long text is the exception: it is not sent, and the copy keeps what the last autosave wrote.
+- A new extra consent has no autosave until it is saved once.
 
 **Add an extra consent**
 
@@ -51,7 +54,12 @@ An autosaved version is removed when you save or delete the text, when you give 
 
 ## Expected result
 
-The tab has two cards. **Required texts** holds the privacy notice and the event terms, which the form always shows. **Extra consents** holds your own checkboxes. Each row shows whether the text is **Published**, a **Draft** or **Not written**, with **Edit** and a menu (⋮). The menu has **Publish** or **Unpublish**, **View as a guest** (published texts only) and **Delete**; for a text that is not written yet, **Publish** and **Delete** are grey. In the editor, **Back** is in the footer next to **Save**, and **View as a guest** is in the card header.
+The tab has two cards:
+
+- **Required texts** holds the privacy notice and the event terms, which the form always shows.
+- **Extra consents** holds your own checkboxes.
+
+Each row shows whether the text is **Published**, a **Draft** or **Not written**, with **Edit** and a menu (⋮). The menu has **Publish** or **Unpublish**, **View as a guest** (published texts only) and **Delete**; for a text that is not written yet, **Publish** and **Delete** are grey. In the editor, **Back** is in the footer next to **Save**, and **View as a guest** is in the card header.
 
 ## Important decisions
 

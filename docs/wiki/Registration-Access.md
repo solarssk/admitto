@@ -1,10 +1,18 @@
 # Registration Access
 
-**Audience:** Event Managers · **Required role:** Administrator · **Feature status:** 🗺️ Planned · **Last verified:** Admitto 0.7.7
+**Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.8.0
 
 ## What this page helps you do
 
-Turn guest registration on or off for an event, copy the link you give to guests, and set what the form asks. You turn registration on and off, and copy the link, with the buttons in the header of the event's **Registration** page, which is in the event menu after **Overview**. The same header is on every tab, with a badge next to the title that says **Open**, **Closed** or **Not ready**. What the form asks is on the **Registration** tab of the event's **Event settings**, in four cards, in the order of a guest's way: **Access method**, **Company SSO**, **Form** (the questions and the look of the boxes; the extra consents are chosen on the **Legal** tab) and **Handling requests** (**Confirm email addresses**, **Approve requests by hand**, **Waiting list** and **Keep where a request came from**). **Guests can bring one person** is in the **Form** card, because it adds a part to the form. What registration still needs is on the **Checklist** tab of the **Registration** page.
+Turn guest registration on or off for an event, copy the link you give to guests, and set what the form asks.
+
+- **Turn on or off, and copy the link:** the buttons in the header of the event's **Registration** page, which is in the event menu after **Overview**. The same header is on every tab. A badge next to the title says **Open**, **Closed** or **Not ready**.
+- **What the form asks:** the **Registration** tab of the event's **Event settings**, in four cards, in the order of a guest's way:
+  - **Access method**
+  - **Company SSO**
+  - **Form**: **Ask for the company**, **Ask for the department**, **Guests can bring one person** (it adds a part to the form) and the way to your own questions on the **Fields** tab. The extra consents are chosen on the **Legal** tab.
+  - **Handling requests**: **Confirm email addresses**, **Approve requests by hand**, **Send the ticket with the acceptance**, **Waiting list** and **Keep where a request came from**.
+- **What registration still needs:** the **Checklist** tab of the **Registration** page.
 
 Registration is off for every event until you turn it on. Until then, the address of the form answers "not found".
 
@@ -12,7 +20,9 @@ Registration is off for every event until you turn it on. Until then, the addres
 
 - You must be the Administrator of the event's organisation, or a Superadmin. An Operator cannot open this page.
 - Some things are set up for the whole instance, by a Superadmin: bot protection, the list of identity providers for Company SSO (under **Identity**), email sending and the address of the instance. You cannot change them here, and the **Checklist** tab tells you when one is missing.
-- Only a Superadmin sets the access method (with the event password and the identity provider), the bot protection of the event and the restriction to one company, on the **Registration** tab of **Event settings**, and the address of the event for guests, on its **General** tab (see **Set the access method**, **Give the event an address of its own** and **Restrict Company SSO to one company** below). An Administrator sees the same cards, with the controls grey and the line "Only a superadmin can change this." The address card shows how the address stands. Every Administrator of the event is warned on the **Registration** tab when the address stops working.
+- Only a Superadmin sets the access method, the bot protection of the event, the restriction to one company and the address of the event for guests. An Administrator sees the same cards, with the controls grey and the line "Only a superadmin can change this."
+  - The access method (with the event password and the identity provider), the bot protection and the restriction are on the **Registration** tab of **Event settings**. See **Link, password or company SSO** and **Company SSO** below.
+  - The address of the event for guests is on its **General** tab. The address card shows how the address stands, and every Administrator of the event is warned on the **Registration** tab when the address stops working. See **The address for guests: what the check can find** below.
 - You write the legal texts and the questions yourself. See [Legal Texts and Consents](Legal-Texts-and-Consents) and [Registration Form Fields](Registration-Form-Fields).
 - An archived event keeps its settings. You can read them and copy the link, but you cannot change anything.
 
@@ -21,7 +31,8 @@ Registration is off for every event until you turn it on. Until then, the addres
 **Check what registration needs**
 
 1. Open the event, then **Registration**, then the **Checklist** tab. The tab has the number of steps that are still open next to its name. The number is the same for everybody.
-2. Read the card **Registration checklist** at the top. The bar and the pill "N of M done" at the right of the header say how far you are. Every card on the tab shows its status as a pill at the right of its header. The message under the bar says what state registration is in: "Ready. Registration can be turned on." (with a **Turn registration on** button), "Registration is open." (with a **Turn off** button), or what is still missing.
+2. Read the card **Registration checklist** at the top. The bar and the pill "N of M done" at the right of the header say how far you are. Every card on the tab shows its status as a pill at the right of its header.
+3. Read the message under the bar. It says what state registration is in: "Ready. Registration can be turned on." (with a **Turn registration on** button), "Registration is open." (with a **Turn off** button), or what is still missing.
 
 **Turn registration on**
 
@@ -63,7 +74,12 @@ You send the tickets later from **Communication**, and the **Attendees** list sh
 
 **Keep where a request came from**
 
-The switch is on when an event is made, and any administrator of the event can change it, on the **Registration** tab of **Event settings**, in the **Handling requests** card. While it is on, each new request keeps three things next to the guest's answers, so staff can see them in the request: the time zone of the guest's browser, the approximate location of the guest's IP address (the country, and the region when the instance's location data has one, never a city), and the IP address itself. Without a location database on the instance, the location stays empty and nothing fails. Turn the switch off, and a new request keeps none of the three. A request that was saved earlier keeps what it has until it is deleted. The language the guest's browser asks for is kept in either case.
+The switch is on when an event is made, and any administrator of the event can change it, on the **Registration** tab of **Event settings**, in the **Handling requests** card.
+
+- While it is on, each new request keeps three things next to the guest's answers, so staff can see them in the request: the time zone of the guest's browser, the approximate location of the guest's IP address (the country, and the region when the instance's location data has one, never a city), and the IP address itself.
+- Without a location database on the instance, the location stays empty and nothing fails.
+- Turn the switch off, and a new request keeps none of the three. A request that was saved earlier keeps what it has until it is deleted.
+- The language the guest's browser asks for is kept in either case.
 
 These are personal data. Mention them in the privacy notice of the event. They are shown only to staff who can open requests, they are not written to any log, and they are erased together with the request.
 
@@ -76,7 +92,11 @@ These are personal data. Mention them in the privacy notice of the event. They a
 | **Company SSO** | Anyone who has the link and signs in with the identity provider chosen for the event |
 
 - The link and the password are protected by a bot check, unless a Superadmin turned bot protection **Off** for your organisation. Then the **Checklist** tab shows **Bot protection** in grey, as information, and a script can send the form or guess an event password within the usual limits. Use the company SSO or a strong password for an event that matters. The company SSO needs no bot check, because the form opens only after the sign-in.
-- A Superadmin can switch the bot check off for one event, in **Event settings → Registration**, as the **Bot protection** row at the bottom of the **Access method** card. While the check is **Off** for the organisation, the switch shows **Off**, is greyed and says so in its tooltip, and nothing is saved for it. Turning it **Off** asks first, and it is saved with the **Save** of the tab. That event's link and password forms then need no Turnstile keys and have no check, and the limits stay the same. The switch is greyed for an event that uses Company SSO, which never has the check. An Administrator cannot change it; the checklist row says "Off for this event" or "Off for this organisation". Turning it on again for an event that has registration on needs the keys to be saved.
+- A Superadmin can switch the bot check off for one event, in **Event settings → Registration**, as the **Bot protection** row at the bottom of the **Access method** card.
+  - Turning it **Off** asks first, and it is saved with the **Save** of the tab. That event's link and password forms then need no Turnstile keys and have no check, and the limits stay the same.
+  - Turning it on again for an event that has registration on needs the keys to be saved.
+  - While the check is **Off** for the organisation, the switch shows **Off**, is greyed and says so in its tooltip, and nothing is saved for it. It is also greyed for an event that uses Company SSO, which never has the check.
+  - An Administrator cannot change it. The checklist row says "Off for this event" or "Off for this organisation".
 - You cannot read the password again after you save it. Keep a copy where you share it with guests.
 - A new password does not change the requests that guests already sent.
 - Choosing another method while a password is set asks "Remove the event password?" first. Cancel keeps the password; Remove changes the choice, and the password is removed when a Superadmin selects **Save** at the bottom of **Event settings → Registration**.
@@ -95,20 +115,7 @@ These are personal data. Mention them in the privacy notice of the event. They a
 
 **The boxes of the form**
 
-Every form draws its own boxes, in the style of Admitto, for a phone, a date and a time. There is no switch. If the guest's browser does not run the page's script, the browser's own boxes work instead.
-
-| Question | What the guest gets |
-|---|---|
-| Phone | A button with a flag and a country code, a list of countries with a search box, and the number beside it |
-| Date | A text box with a calendar icon at its left inside. The icon opens the calendar, which floats over the form |
-| Date and time | A date box and a time box side by side, one under the other on a phone. Each has its icon at its left inside, a calendar and a clock, which open a calendar and a list of times |
-
-- A guest picks a country from the list, or types the number with a `+` and the country code. The answer is saved as the code and the digits, for example `+48500100200`.
-- A phone question that asks for digits only, or sets a shortest or longest length, keeps the browser's box. A country code would break its rule. This suits a desk extension.
-- A guest picks a day in the calendar, or types it as `2026-11-04` or as day, month and year in the order of their browser, for example `04.11.2026`.
-- The list of times offers the hours and, for the minutes, a quarter of an hour apart: 00, 15, 30 and 45. It shows AM and PM where the guest's region uses a 12-hour clock. A guest can still type any time, for example `18:07`, `1800` or `6:30 PM`, and it is kept as typed.
-- A date, or a date and time, is saved as `2026-11-04`, or `2026-11-04T18:30`, the clock at the event. A date without a time, a time without a date, or a text that is no day of the calendar (31 April) is not an answer. The guest sees `Enter a valid date.` or `Enter a valid date and time.` under the box.
-- No rule of a date or a date and time question changes what the calendar can pick, so every such question gets the boxes.
+Every form draws its own boxes for a phone, a date and a time, and there is no switch. What a guest sees and can type is on [Registration Form Fields](Registration-Form-Fields#boxes-for-phone-date-and-time).
 
 **What each row of the checklist needs, and who does it**
 

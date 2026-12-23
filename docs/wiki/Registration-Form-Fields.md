@@ -1,6 +1,6 @@
 # Registration Form Fields
 
-**Audience:** Event Managers · **Required role:** Administrator · **Feature status:** 🗺️ Planned · **Last verified:** Admitto 0.7.7
+**Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.8.0
 
 ## What this page helps you do
 
@@ -11,7 +11,7 @@ The form opens for an event only when registration is turned on for it, with the
 ## Before you start
 
 - Create the fields on the **Fields** tab of the event's **Registration** page, and switch **On the form** on for each question a guest should answer. See [Custom Attendee Fields](Custom-Attendee-Fields).
-- First name, last name and email are always asked. Company and department are asked only when the event is set up to ask for them.
+- First name, last name and email are always asked. Company and department are asked only when you switch on **Ask for the company** or **Ask for the department** in the **Form** card, on the **Registration** tab of **Event settings**.
 - When the event takes a companion, the form also asks for the companion's name and for your questions about a companion. See [A guest's companion](#a-guests-companion).
 - The limits and the format rules of every type are in the [Validation Reference](Validation-Reference). This page shows what a guest meets.
 
@@ -87,17 +87,25 @@ The rules on the form are hints. The form does not stop a guest from sending bec
 
 ## Boxes for phone, date and time
 
-Every form draws its own boxes for these questions, and there is nothing to switch on:
+Every form draws its own boxes for these questions, in the style of Admitto, and there is nothing to switch on. If the guest's browser does not run the page's script, the browser's own boxes work instead.
 
-- A phone question shows the button of a country beside the number. The guest opens the list, searches by the name or the code of a country, and picks one with the mouse, a tap or the keys. The answer is the code and the digits of the number.
-- A date question shows a text box with a calendar icon at its left. The icon, or the Down key in the box, opens the calendar. The calendar opens under the box, with the month, the days and the buttons for the previous and the next month, for today and for clearing the date (not offered for a required question). The guest picks a day, or types it. The keys work as in any calendar: the arrows move by a day and a week, Home and End go to the start and the end of the week, Page Up and Page Down by a month, and with Shift by a year.
-- A date and time question shows the date box and, beside it, a time box with a clock icon at its left that opens the lists of hours and minutes. The minutes are offered a quarter of an hour apart (00, 15, 30, 45), and the guest can still type any time, such as `18:07`.
+- A phone question shows the button of a country beside the number. The guest opens the list, searches by the name or the code of a country, and picks one with the mouse, a tap or the keys. The guest can also type the number with a `+` and the country code. The answer is saved as the code and the digits, for example `+48500100200`.
+- A date question shows a text box with a calendar icon at its left. The icon, or the Down key in the box, opens the calendar under the box, and the calendar floats over the form. The guest picks a day, or types it as `2026-11-04` or as day, month and year in the order of their browser, for example `04.11.2026`.
+  - The calendar has the month, the days, and buttons for the previous and the next month, for today and for clearing the date (not offered for a required question).
+  - The keys work as in any calendar: the arrows move by a day and a week, Home and End go to the start and the end of the week, Page Up and Page Down by a month, and with Shift by a year.
+- A date and time question shows the date box and, beside it, a time box with a clock icon at its left that opens the lists of hours and minutes. On a phone the two boxes are one under the other.
+  - The minutes are offered a quarter of an hour apart (00, 15, 30, 45). The list shows AM and PM where the guest's region uses a 12-hour clock.
+  - A guest can still type any time, for example `18:07`, `1800` or `6:30 PM`, and it is kept as typed.
 
-A phone question with a digits-only rule or a length rule keeps the browser's box, because a country code would break the rule. A date or a date and time question has no such rule, so it always gets the boxes. The guest's browser decides the order of day, month and year, the first day of the week and the 12 or 24-hour clock, as the browser's own boxes do. The names of the months and days are in English, like the rest of the form.
+A phone question with a digits-only rule or a length rule keeps the browser's box, because a country code would break the rule. A date or a date and time question has no such rule, so it always gets the boxes.
+
+The guest's browser decides the order of day, month and year, the first day of the week and the 12 or 24-hour clock, as the browser's own boxes do. The names of the months and days are in English, like the rest of the form.
 
 ## Date and time
 
-A guest's time is read as the clock at the event, in the time zone saved for the event. The hint says so, in one sentence after your own hint text: `Use the event's local time (Warsaw).` It names the place of the time zone (`Los Angeles` for America/Los_Angeles) and never the technical name. Admitto saves no time zone with the answer. When the event has no time zone saved, the hint names UTC.
+A guest's time is read as the clock at the event, in the time zone saved for the event. A date is saved as `2026-11-04` and a date and time as `2026-11-04T18:30`. Admitto saves no time zone with the answer.
+
+The hint says so, in one sentence after your own hint text: `Use the event's local time (Warsaw).` It names the place of the time zone (`Los Angeles` for America/Los_Angeles) and never the technical name. When the event has no time zone saved, the hint names UTC.
 
 The form does not send a date or a time that is only half filled. The guest sees `Enter a valid date.` or `Enter a valid date and time.` under the box, also when the question is optional.
 
