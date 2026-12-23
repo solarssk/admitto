@@ -45,6 +45,8 @@ test("GitHub makes the anchor of a plain heading from its lower case words", () 
   assert.equal(githubAnchor("Step 2: send it (now), or `later`"), "step-2-send-it-now-or-later");
   assert.equal(githubAnchor("The [Import File Reference](42-Import-File-Reference) page"), "the-import-file-reference-page");
   assert.equal(githubAnchor("my_name and non-stop"), "my_name-and-non-stop");
+  assert.equal(githubAnchor("An open [bracket and a [link](42-Page) and [two](a) [more](b)"), "an-open-bracket-and-a-link-and-two-more");
+  assert.equal(githubAnchor("Unfinished [link](address"), "unfinished-linkaddress");
 });
 
 test("an icon in front of a heading leaves a hyphen in front of its anchor", () => {

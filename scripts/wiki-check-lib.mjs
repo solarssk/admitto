@@ -41,8 +41,7 @@ export function missingStageHeadings(text) {
  * "\uFE0F-common-problems", and a link to it writes that character as %EF%B8%8F.
  */
 export function githubAnchor(heading) {
-  return heading
-    .replaceAll(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+  return withoutLinkAddresses(heading)
     .replaceAll(/[`*~]/g, "")
     .trim()
     .toLowerCase()
@@ -77,4 +76,24 @@ export function decodedFragment(fragment) {
   } catch {
     return fragment.toLowerCase();
   }
+}
+
+/** The text with each Markdown link "[label](address)" reduced to its label. No regular expression: a pattern for this backtracks. */
+function withoutLinkAddresses(text) {
+  let result = "";
+  let index = 0;
+  while (index < text.length) {
+    if (text[index] === "[") {
+      const labelEnd = text.indexOf("]", index + 1);
+      const addressEnd = labelEnd !== -1 && text[labelEnd + 1] === "(" ? text.indexOf(")", labelEnd + 2) : -1;
+      if (addressEnd !== -1) {
+        result += text.slice(index + 1, labelEnd);
+        index = addressEnd + 1;
+        continue;
+      }
+    }
+    result += text[index];
+    index += 1;
+  }
+  return result;
 }
