@@ -21,6 +21,9 @@ Have a PassCreator account with a pass template already created for the event. K
    - Nothing beyond the QR code is sent to PassCreator until it is mapped here. There is no default to fall back on.
    - "Event date" ("24 September 2026") and "Event date (short)" ("24 Sep 2026") are two separate values for the same calendar day. Map whichever fits the card field's width.
    - "Event hours" is the start-end time range. It reads the same as on the attendee's public ticket page.
+
+<p align="center"><img src="assets/wallet-passes-passcreator-setup-1-mapping.png" width="896" alt="The Field mapping card on the Wallet tab of Event settings with five rows. Each row pairs a value, such as Attendee full name, with the property name that the PassCreator template expects, such as attendeeName. Badge 4 marks the card."></p>
+
 5. Back in PassCreator, save each new property. PassCreator generates a placeholder token for it, shown next to the field (for example `{eventDate}`).
 6. Open **Design & Content → Frontfields** (or Secondary or Auxiliary fields, depending on where the value should appear on the card).
 7. For each field on the card, set its **Value** to the generated placeholder token from step 5 (for example `{eventDate}`). Do not type the plain field name as text.
@@ -29,7 +32,11 @@ Have a PassCreator account with a pass template already created for the event. K
    - Add an Additional Property (step 3) named to match a **Ticket/QR value** entry in Event Settings → Wallet's Field mapping.
    - Uncheck **Insert unique pass ID as value**.
    - Set **Value** to that property's placeholder token instead.
-10. In Admitto, open the event's **Event settings → Wallet** tab and use **Test connection** to confirm the API key and Template ID are still correct. Then ask a real attendee's ticket page (or your own test attendee) to add the pass, and check that the card shows real values.
+10. In Admitto, open the event's **Event settings → Wallet** tab and use **Test connection** to confirm the API key and Template ID are still correct. The button is greyed out until a Template ID is filled in. Then ask a real attendee's ticket page (or your own test attendee) to add the pass, and check that the card shows real values.
+
+<p align="center"><img src="assets/wallet-passes-passcreator-setup-2-connection.png" width="896" alt="The Wallet tab of Event settings with PassCreator as the provider, an API key that is set, a Template ID, and one switch each for Apple Wallet, Google Wallet and Samsung Wallet. Badge 10 marks the Test connection button."></p>
+
+The tab also has a Samsung Wallet switch. [Wallet Passes Overview](39-Wallet-Passes-Overview) says what it does today.
 
 ## 🎉 Expected result
 
