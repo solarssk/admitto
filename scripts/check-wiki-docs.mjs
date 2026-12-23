@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, relative } from "node:path";
-import { decodedFragment, missingStageHeadings, pageAnchors } from "./wiki-check-lib.mjs";
+import { decodedFragment, htmlImages, missingStageHeadings, pageAnchors } from "./wiki-check-lib.mjs";
 
 const repositoryRoot = resolve(import.meta.dirname, "..");
 const wikiRoot = resolve(repositoryRoot, "docs/wiki");
@@ -219,8 +219,9 @@ if (!existsSync(wikiRoot) || !statSync(wikiRoot).isDirectory()) {
       }
     }
 
-    for (const { target, isImage, alternativeText } of markdownLinks(text)) {
+    for (const { target, isImage, alternativeText } of [...markdownLinks(text), ...htmlImages(text)]) {
       const localTarget = localTargetForLink(target, isImage);
+      if (isImage && !target) fail(`${relativePath} has an image without a source.`);
       if (isImage && !alternativeText) fail(`${relativePath} has an image without alternative text.`);
       const fragmentStart = target.indexOf("#");
       const anchorPage = target.startsWith("#") ? filePath : localTarget;

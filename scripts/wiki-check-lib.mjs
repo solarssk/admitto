@@ -97,3 +97,41 @@ function withoutLinkAddresses(text) {
   }
   return result;
 }
+
+/** The page text without fenced code and inline code, so a sample `<img>` in a code span is not read as a picture. */
+export function withoutCode(text) {
+  let fenced = false;
+  const kept = [];
+  for (const line of text.split("\n")) {
+    if (line.trimStart().startsWith("```")) {
+      fenced = !fenced;
+    } else if (!fenced) {
+      kept.push(line.split("`").filter((_, index) => index % 2 === 0).join(" "));
+    }
+  }
+  return kept.join("\n");
+}
+
+/** The `<img>` tags of a page, for pictures that set their own width: `{ target, isImage, alternativeText }`, like a Markdown image. */
+export function* htmlImages(prose) {
+  const text = withoutCode(prose);
+  let searchFrom = 0;
+  while (searchFrom < text.length) {
+    const tagStart = text.indexOf("<img", searchFrom);
+    if (tagStart === -1) return;
+    const tagEnd = text.indexOf(">", tagStart);
+    if (tagEnd === -1) return;
+    const tag = text.slice(tagStart, tagEnd + 1);
+    yield { target: tagAttribute(tag, "src"), isImage: true, alternativeText: tagAttribute(tag, "alt") };
+    searchFrom = tagEnd + 1;
+  }
+}
+
+function tagAttribute(tag, name) {
+  const marker = ` ${name}="`;
+  const markerStart = tag.indexOf(marker);
+  if (markerStart === -1) return "";
+  const valueStart = markerStart + marker.length;
+  const valueEnd = tag.indexOf('"', valueStart);
+  return valueEnd === -1 ? "" : tag.slice(valueStart, valueEnd);
+}

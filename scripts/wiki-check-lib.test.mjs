@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { STAGE_HEADINGS, decodedFragment, githubAnchor, missingStageHeadings, pageAnchors, secondLevelHeadings } from "./wiki-check-lib.mjs";
+import { STAGE_HEADINGS, decodedFragment, githubAnchor, htmlImages, missingStageHeadings, pageAnchors, secondLevelHeadings, withoutCode } from "./wiki-check-lib.mjs";
 
 const fullPage = `# Page\n\n${STAGE_HEADINGS.map(({ icon, title }) => `## ${icon} ${title}\n\ntext\n`).join("\n")}`;
 
@@ -69,6 +69,22 @@ test("a page has one anchor for each heading, outside code, and a repeated headi
   assert.deepEqual([...pageAnchors(page)], ["title", "steps", "steps-1", "steps-2"]);
 });
 
+test("an img tag gives its source and its alternative text", () => {
+  const page = 'Text\n\n<p align="center">\n  <img src="assets/a.png" width="592" alt="The dialog.">\n</p>\n';
+  assert.deepEqual([...htmlImages(page)], [{ target: "assets/a.png", isImage: true, alternativeText: "The dialog." }]);
+});
+
+test("an img tag without alternative text or without a source gives an empty value", () => {
+  const page = '<img src="assets/a.png" width="10">\n<img alt="Only text">';
+  assert.deepEqual([...htmlImages(page)].map((image) => [image.target, image.alternativeText]), [["assets/a.png", ""], ["", "Only text"]]);
+});
+
+test("a sample img tag in a code span or a code block is not a picture", () => {
+  const page = 'Use `<img src="{{qr_image_url}}">` in a mail.\n\n```html\n<img src="x.png">\n```\n';
+  assert.deepEqual([...htmlImages(page)], []);
+  assert.equal(withoutCode("a `b` c\n```\nd\n```\ne"), "a   c\ne");
+});
+
 // The checks below run the real script on a copy of the Wiki, with one change each.
 const roots = [];
 function checkWithChange(change) {
@@ -116,4 +132,26 @@ test("the Wiki check fails a workflow page whose stage heading has lost its icon
   });
   assert.equal(result.ok, false);
   assert.ok(result.output.includes(`${firstWorkflowPage} is missing the "${stage.icon} ${stage.title}" section`), result.output);
+});
+
+const pageWithPicture = (wiki) => readdirSync(wiki).filter((name) => name.endsWith(".md")).sort().find((name) => readFileSync(join(wiki, name), "utf8").includes("<img "));
+
+test("the Wiki check fails a picture that has no alternative text", () => {
+  let page;
+  const result = checkWithChange((wiki) => {
+    page = pageWithPicture(wiki);
+    writeFileSync(join(wiki, page), readFileSync(join(wiki, page), "utf8").replace(/ alt="[^"]*"/, ""));
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.output.includes(`${page} has an image without alternative text`), result.output);
+});
+
+test("the Wiki check fails a picture whose file is missing", () => {
+  let page;
+  const result = checkWithChange((wiki) => {
+    page = pageWithPicture(wiki);
+    writeFileSync(join(wiki, page), readFileSync(join(wiki, page), "utf8").replace(/<img src="assets\/[^"]+"/, '<img src="assets/no-such-picture.png"'));
+  });
+  assert.equal(result.ok, false);
+  assert.ok(result.output.includes(`${page} links to missing file: assets/no-such-picture.png`), result.output);
 });
