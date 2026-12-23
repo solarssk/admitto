@@ -161,6 +161,57 @@ function parseMetadataByline(text) {
   return rows;
 }
 
+/** The page text without fenced code and inline code, so a sample `<img>` in a code span is not read as a picture. */
+function withoutCode(text) {
+  let fenced = false;
+  const kept = [];
+  for (const line of text.split("\n")) {
+    if (line.trimStart().startsWith("```")) {
+      fenced = !fenced;
+    } else if (!fenced) {
+      kept.push(line.split("`").filter((_, index) => index % 2 === 0).join(" "));
+    }
+  }
+  return kept.join("\n");
+}
+
+/** The `<img>` tags of a page, for pictures that set their own width. Markdown images are read by markdownLinks. */
+function* htmlImages(prose) {
+  const text = withoutCode(prose);
+  let searchFrom = 0;
+  while (searchFrom < text.length) {
+    const tagStart = text.indexOf("<img", searchFrom);
+    if (tagStart === -1) return;
+    const tagEnd = text.indexOf(">", tagStart);
+    if (tagEnd === -1) return;
+    const tag = text.slice(tagStart, tagEnd + 1);
+    yield { target: tagAttribute(tag, "src"), isImage: true, alternativeText: tagAttribute(tag, "alt") };
+    searchFrom = tagEnd + 1;
+  }
+}
+
+function tagAttribute(tag, name) {
+  const marker = ` ${name}="`;
+  const markerStart = tag.indexOf(marker);
+  if (markerStart === -1) return "";
+  const valueStart = markerStart + marker.length;
+  const valueEnd = tag.indexOf('"', valueStart);
+  return valueEnd === -1 ? "" : tag.slice(valueStart, valueEnd);
+}
+
+/** The titles of a page's "## " headings. A stage heading may start with an icon (an emoji and a space), which is not part of its title. */
+function sectionTitles(text) {
+  return text
+    .split("\n")
+    .filter((line) => line.startsWith("## "))
+    .map((line) => withoutIcon(line.slice(3).trim()));
+}
+
+function withoutIcon(title) {
+  const space = title.indexOf(" ");
+  return space !== -1 && /^\p{Extended_Pictographic}/u.test(title) ? title.slice(space + 1).trim() : title;
+}
+
 function isEmailCharacter(character) {
   return (character >= "a" && character <= "z")
     || (character >= "A" && character <= "Z")
@@ -216,14 +267,16 @@ if (!existsSync(wikiRoot) || !statSync(wikiRoot).isDirectory()) {
         fail(`${relativePath} has an invalid feature status.`);
       }
       if (workflowPages.has(fileName)) {
+        const titles = new Set(sectionTitles(text));
         for (const heading of workflowHeadings) {
-          if (!text.includes(`## ${heading}`)) fail(`${relativePath} is missing the ${heading} section.`);
+          if (!titles.has(heading)) fail(`${relativePath} is missing the ${heading} section.`);
         }
       }
     }
 
-    for (const { target, isImage, alternativeText } of markdownLinks(text)) {
+    for (const { target, isImage, alternativeText } of [...markdownLinks(text), ...htmlImages(text)]) {
       const localTarget = localTargetForLink(target, isImage);
+      if (isImage && !target) fail(`${relativePath} has an image without a source.`);
       if (isImage && !alternativeText) fail(`${relativePath} has an image without alternative text.`);
       if (!localTarget) continue;
       if (!localTarget.startsWith(wikiRoot)) {
