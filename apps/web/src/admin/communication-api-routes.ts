@@ -183,7 +183,7 @@ function disallowedWalletPlaceholders(event: EventWalletToggles): Set<string> {
  * placeholder for a platform this event doesn't offer reports the same "Unknown placeholder" error
  * as a genuinely unrecognized token - any save (a first insertion or a re-save of already-stored
  * content) is blocked until it's removed or the platform is turned back on, not just a new
- * insertion going forward. The two preview endpoints pass false: Template-Variables.md's own Wallet
+ * insertion going forward. The two preview endpoints pass false: 23-Template-Variables.md's own Wallet
  * row promises Preview and Send test always show a placeholder link regardless of Wallet
  * configuration (CodeRabbit) - that promise predates and is independent of this save-time
  * restriction, so preview must keep resolving the placeholder normally even when a save of the
@@ -492,7 +492,7 @@ async function previewTemplateDraft(
   injectedBaseUrl: string | undefined,
 ): Promise<Response> {
   // checkWalletAvailability: false - preview doesn't persist anything, and must keep resolving a
-  // wallet placeholder normally even for a platform this event has off (Template-Variables.md's
+  // wallet placeholder normally even for a platform this event has off (23-Template-Variables.md's
   // own promise, CodeRabbit).
   const sourceErrors = await collectTemplateSourceErrors(db, eventId, draft.subject, draft.body, {
     checkWalletAvailability: false,

@@ -81,6 +81,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Add "Tell the guest by email" to Revoke pass, for one attendee or a selection, with a new editable email Ticket: revoked ([#2171](https://github.com/solarssk/admitto/pull/2171))
 
 ### Changed
+- Number the Wiki pages in the order of the sidebar, so the guides can be read one after another ([#2176](https://github.com/solarssk/admitto/pull/2176))
 - Read the times of the Overview feed, Imports, Wallet push history, bounce checks and Event settings on the event's clock, with UTC in the tooltip ([#2170](https://github.com/solarssk/admitto/pull/2170))
 - Read the times of the attendee page and the Delivery log on the event's clock, with UTC and the sender's clock in the tooltip ([#2169](https://github.com/solarssk/admitto/pull/2169))
 - Show audit log actions that had no name yet (own 2FA changes, SSO unlink, voided wallet pass) as plain words, and reword "probed" and "PII" in action names ([#2129](https://github.com/solarssk/admitto/pull/2129))

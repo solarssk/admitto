@@ -13,7 +13,7 @@ function isAdminStaffPath(path: string): boolean {
 /**
  * A local-password or direct-OIDC login only ever produces a session cookie - never a Cloudflare
  * Access JWT. If /admin is one of the paths Cloudflare Access itself protects at the edge, that
- * session cannot actually reach it (see docs/wiki/Cloudflare-Access-Identity-Linking.md). Land
+ * session cannot actually reach it (see docs/wiki/38-Cloudflare-Access-Identity-Linking.md). Land
  * on /operator instead when this account can use it - which, per canAccessCheckInPanel, is every
  * admin and superadmin as long as at least one event exists, not just accounts with an explicit
  * operator assignment. Only fall back to /account (no admin/operator surface reachable at all) in

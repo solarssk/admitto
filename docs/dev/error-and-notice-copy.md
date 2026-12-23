@@ -29,7 +29,7 @@ A route that isn't behind a role-specific guard has no single reader, so it can'
 - **Shared staff surface:** `/account` under `AuthenticatedGuard` (the `/account` route in `apps/admin/src/App.tsx`). `AuthenticatedGuard` in `apps/admin/src/auth/RoleRouter.tsx` is a no-op guard, not a role check.
 - **Public attendee:** `apps/web` (`ticket-page.ts`, served at `/t/:token`).
 
-`docs/wiki/Roles-and-Permissions.md` is the canonical name source for the first three. Call the
+`docs/wiki/03-Roles-and-Permissions.md` is the canonical name source for the first three. Call the
 org-admin persona **Administrator** in code and comments, not "event manager", since that's the
 plain-English description of the role, not the product's name for it.
 

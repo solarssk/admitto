@@ -48,7 +48,7 @@ export const EMERGENCY_RECOVERY_LABEL = "emergency";
  * only ever a suggestion shown in Admitto's own settings; it does not configure Cloudflare
  * itself. An operator must still add the same paths to the Cloudflare Access application's own
  * path match for Cloudflare to actually forward a token for them - see
- * docs/wiki/Cloudflare-Access-Identity-Linking.md. */
+ * docs/wiki/38-Cloudflare-Access-Identity-Linking.md. */
 export const CF_ACCESS_DEFAULT_PROTECTED_PREFIXES = ["/admin", "/api/admin", "/api/checkin"];
 
 /** Throttle interval for updating last_seen_at on validate. */

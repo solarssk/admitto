@@ -120,7 +120,7 @@ All of the above is supported today.
 
 ## Features
 
-Unfamiliar term below (TOTP, OIDC, …)? Check the [Glossary](docs/wiki/Glossary.md).
+Unfamiliar term below (TOTP, OIDC, …)? Check the [Glossary](docs/wiki/41-Glossary.md).
 
 | | Area | What it does |
 |---|------|--------------|
