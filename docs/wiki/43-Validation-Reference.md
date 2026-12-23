@@ -21,7 +21,7 @@ Most tables have two columns: the rule, and what you see when you break it. Text
 - [Check-in and the public ticket page](#check-in-and-the-public-ticket-page)
 - [Wallet actions (Attendee Detail and bulk)](#wallet-actions-attendee-detail-and-bulk)
 - [Organisation settings (Superadmin)](#organisation-settings-superadmin)
-- [Related pages](#related-pages)
+- [Related pages](#-related-pages)
 
 ## Sign-in and account security
 

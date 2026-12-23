@@ -8,7 +8,7 @@ If you expected a message that is not listed here, it does not exist yet. Exampl
 
 - [Attendee-facing messages](#attendee-facing-messages)
 - [Staff-facing and system messages](#staff-facing-and-system-messages)
-- [Related pages](#related-pages)
+- [Related pages](#-related-pages)
 
 ## Attendee-facing messages
 

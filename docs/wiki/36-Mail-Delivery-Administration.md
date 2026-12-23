@@ -2,14 +2,14 @@
 
 **Audience:** Superadmins · **Required role:** Superadmin for organisation transport; Superadmin for event Mailing settings · **Feature status:** ✅ Available · **Last verified:** Admitto 0.5.1
 
-- [What this page helps you do](#what-this-page-helps-you-do)
-- [Before you start](#before-you-start)
+- [What this page helps you do](#-what-this-page-helps-you-do)
+- [Before you start](#-before-you-start)
 - [How Admitto chooses a transport](#how-admitto-chooses-a-transport)
-- [Steps](#steps)
-- [Expected result](#expected-result)
-- [Important decisions](#important-decisions)
-- [What changes after this action](#what-changes-after-this-action)
-- [Common problems](#common-problems)
+- [Steps](#-steps)
+- [Expected result](#-expected-result)
+- [Important decisions](#%EF%B8%8F-important-decisions)
+- [What changes after this action](#-what-changes-after-this-action)
+- [Common problems](#%EF%B8%8F-common-problems)
 - [Bounce detection (delivery failures)](#bounce-detection-delivery-failures)
   - [What you need](#what-you-need)
   - [Set it up](#set-it-up)
@@ -17,7 +17,7 @@
   - [Good to know](#good-to-know)
   - [Bounce detection problems](#bounce-detection-problems)
 - [Concurrent retry and cancellation](#concurrent-retry-and-cancellation)
-- [Related pages](#related-pages)
+- [Related pages](#-related-pages)
 
 ## 🎯 What this page helps you do
 

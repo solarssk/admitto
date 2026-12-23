@@ -2,21 +2,21 @@
 
 **Audience:** Superadmins · **Required role:** Superadmin · **Feature status:** ✅ Available · **Last verified:** Admitto 0.5.2
 
-- [What this page helps you do](#what-this-page-helps-you-do)
+- [What this page helps you do](#-what-this-page-helps-you-do)
   - [Login methods at a glance](#login-methods-at-a-glance)
-- [Before you start](#before-you-start)
-- [Steps](#steps)
+- [Before you start](#-before-you-start)
+- [Steps](#-steps)
   - [Setting up OIDC (SSO)](#setting-up-oidc-sso)
   - [Setting up Cloudflare Access (ZTNA)](#setting-up-cloudflare-access-ztna)
-- [Expected result](#expected-result)
-- [Important decisions](#important-decisions)
-- [What changes after this action](#what-changes-after-this-action)
-- [Common problems](#common-problems)
+- [Expected result](#-expected-result)
+- [Important decisions](#%EF%B8%8F-important-decisions)
+- [What changes after this action](#-what-changes-after-this-action)
+- [Common problems](#%EF%B8%8F-common-problems)
   - [Provider setup](#provider-setup)
   - [SSO sign-in](#sso-sign-in)
   - [Cloudflare Access](#cloudflare-access)
   - [The Identity tab and its editors](#the-identity-tab-and-its-editors)
-- [Related pages](#related-pages)
+- [Related pages](#-related-pages)
 
 ## 🎯 What this page helps you do
 

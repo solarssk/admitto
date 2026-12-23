@@ -90,7 +90,7 @@ Enter your current password and a new one (at least 12 characters).
 
 **The options menu** (three-dot icon in the card's header) has two more actions:
 
-- **Reset everything:** clears every confirmed two-factor method at once. See [Important decisions](#important-decisions).
+- **Reset everything:** clears every confirmed two-factor method at once. See [Important decisions](#%EF%B8%8F-important-decisions).
 - **Forget all trusted devices:** ends every "Remember this device" trust for this account at once, without waiting for each to expire. It is available whenever you have a confirmed two-factor method, even without a local password (unlike Reset everything). It is disabled when there is nothing to forget.
 
 If your role requires two-factor authentication and you have a confirmed method, both **Remove** and the full reset ask you to confirm first. Use a code from your authenticator app, a backup code, or a passkey or security key.

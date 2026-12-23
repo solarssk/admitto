@@ -33,3 +33,48 @@ export function missingStageHeadings(text) {
   const present = new Set(secondLevelHeadings(text));
   return STAGE_HEADINGS.filter(({ icon, title }) => !present.has(`${icon} ${title}`));
 }
+
+/**
+ * The anchor that GitHub makes from a heading: the plain text in lower case, with nothing left but letters, marks, digits,
+ * underscores, hyphens and spaces, and a hyphen for each space. An icon is dropped and leaves a hyphen in front, so
+ * "🪜 Steps" is "-steps". An icon that ends in the invisible variation selector keeps it: "🛠️ Common problems" is
+ * "\uFE0F-common-problems", and a link to it writes that character as %EF%B8%8F.
+ */
+export function githubAnchor(heading) {
+  return heading
+    .replaceAll(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replaceAll(/[`*~]/g, "")
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "")
+    .replaceAll(" ", "-");
+}
+
+/** The anchors of a page, outside fenced code. A heading that repeats an earlier one gets -1, -2 and so on, as on GitHub. */
+export function pageAnchors(text) {
+  const seen = new Map();
+  const anchors = new Set();
+  let fenced = false;
+  for (const line of text.split("\n")) {
+    if (line.trimStart().startsWith("```")) {
+      fenced = !fenced;
+      continue;
+    }
+    const level = line.length - line.replace(/^#+/, "").length;
+    if (fenced || level < 1 || level > 6 || line[level] !== " ") continue;
+    const base = githubAnchor(line.slice(level + 1));
+    const earlier = seen.get(base) ?? 0;
+    seen.set(base, earlier + 1);
+    anchors.add(earlier === 0 ? base : `${base}-${earlier}`);
+  }
+  return anchors;
+}
+
+/** The text of a link fragment as GitHub compares it: percent signs decoded, in lower case. */
+export function decodedFragment(fragment) {
+  try {
+    return decodeURIComponent(fragment).toLowerCase();
+  } catch {
+    return fragment.toLowerCase();
+  }
+}

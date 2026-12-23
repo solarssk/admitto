@@ -11,7 +11,7 @@ Most tables have two columns: the rule, and what you see when you break it. Text
 - [Custom attendee fields (Registration page)](#custom-attendee-fields-registration-page)
 - [Event items (Event items page)](#event-items-event-items-page)
 - [Bulk attendee operations](#bulk-attendee-operations)
-- [Related pages](#related-pages)
+- [Related pages](#-related-pages)
 
 ## Adding or editing an attendee
 
