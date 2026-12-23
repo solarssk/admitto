@@ -2326,6 +2326,7 @@ function CommunicationPageBody({
         {tab === "log" && (
           <DeliveryLogTab
             eventId={eventId}
+            timezone={event.timezone}
             log={deliveryLog}
             // A registration mail is never in the Delivery log, so it is not a template to filter it by.
             templates={ownTemplates}

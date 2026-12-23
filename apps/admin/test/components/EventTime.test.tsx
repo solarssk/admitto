@@ -41,6 +41,13 @@ describe("EventTime", () => {
     expect(second.container.querySelector("time")!.outerHTML).toBe(inAuckland);
   });
 
+  it("keeps the class of a time that has a look of its own where it stands, beside its own", () => {
+    const { container } = render(<EventTime iso={ISO} eventZone="UTC" className="at-tl-time" />);
+
+    expect(container.querySelector("time")!.className).toBe("event-time at-tl-time");
+    expect(render(<EventTime iso={ISO} eventZone="UTC" />).container.querySelector("time")!.className).toBe("event-time");
+  });
+
   it("names UTC and the clock of whoever acted in the tooltip, one to a line", () => {
     const { container } = render(<EventTime iso={ISO} eventZone="Europe/Warsaw" actor={{ zone: "America/New_York", label: "Guest's zone" }} />);
 
