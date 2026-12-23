@@ -14,7 +14,7 @@ import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventDto, LegalDocumentDraftDto, LegalDocumentLimitsDto, LegalDocumentWithContentDto } from "../api/types.js";
 import { isEventArchived } from "../components/ArchivedGuard.js";
 import { ConfirmDialog } from "../components/ConfirmDialog.js";
-import { TimeText } from "../components/TimeStack.js";
+import { EventTime } from "../components/EventTime.js";
 import { RetryEmptyState } from "../components/RetryEmptyState.js";
 import { RowsSkeleton } from "../components/RowsSkeleton.js";
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
@@ -25,7 +25,7 @@ import { DiscardUnsavedChangesDialogs } from "../identity/DiscardUnsavedChangesD
 import { orLoginRedirect } from "../identity/loginRedirect.js";
 import { SettingsPanelSkeleton } from "../settings/SettingsPanelSkeleton.js";
 import { assertPresent } from "../utils/assert-present.js";
-import { formatActorTime, formatRelativeTime } from "../utils/event-dates.js";
+import { formatRelativeTime } from "../utils/event-dates.js";
 import { SLOW_NOTICE_MS } from "../utils/loading-timing.js";
 import { normalizeLegalHtml } from "./legalHtml.js";
 import {
@@ -221,8 +221,13 @@ function draftHint(status: LegalDraftStatus, onServer: boolean): string | null {
   return null;
 }
 
+/** The tooltip of the time of a draft names the clock of the person who wrote it, when their zone was stored. */
+const AUTHOR_CLOCK = (zone: string | null | undefined) => ({ zone, label: "Author's zone" });
+
 interface DraftOfferProps {
   draft: LegalDocumentDraftDto;
+  /** The event's zone: the clock the time of the draft is read on. */
+  eventZone: string;
   /** The saved text changed after the copy was written. */
   outdated: boolean;
   onRestore: () => void;
@@ -230,7 +235,7 @@ interface DraftOfferProps {
 }
 
 /** An autosaved copy is waiting: take it into the editor, or throw it away. Nothing is written over it until the person answers. */
-function DraftOffer({ draft, outdated, onRestore, onDiscard }: Readonly<DraftOfferProps>) {
+function DraftOffer({ draft, eventZone, outdated, onRestore, onDiscard }: Readonly<DraftOfferProps>) {
   return (
     <Notice
       variant="info"
@@ -245,7 +250,7 @@ function DraftOffer({ draft, outdated, onRestore, onDiscard }: Readonly<DraftOff
         </>
       }
     >
-      An autosaved version of this text is waiting, written {formatRelativeTime(draft.updated_at).toLowerCase()} (<TimeText>{formatActorTime(draft.updated_at, draft.time_zone)}</TimeText>) by{" "}
+      An autosaved version of this text is waiting, written {formatRelativeTime(draft.updated_at).toLowerCase()} (<EventTime iso={draft.updated_at} eventZone={eventZone} actor={AUTHOR_CLOCK(draft.time_zone)} />) by{" "}
       {draft.by_me ? "you" : (draft.by_name ?? "someone else on your team")}.
       {outdated && " The saved text has changed since."}
     </Notice>
@@ -254,6 +259,8 @@ function DraftOffer({ draft, outdated, onRestore, onDiscard }: Readonly<DraftOff
 
 interface DraftConflictProps {
   draft: LegalDocumentDraftDto;
+  /** The event's zone: the clock the time of the draft is read on. */
+  eventZone: string;
   /** A save, a publish or a delete is running: the choices would change the text under it. */
   busy: boolean;
   onKeepMine: () => void;
@@ -261,7 +268,7 @@ interface DraftConflictProps {
 }
 
 /** Someone else autosaved this text after the copy this editor saw: nothing is written until the person chooses. */
-function DraftConflict({ draft, busy, onKeepMine, onTakeTheirs }: Readonly<DraftConflictProps>) {
+function DraftConflict({ draft, eventZone, busy, onKeepMine, onTakeTheirs }: Readonly<DraftConflictProps>) {
   return (
     <Notice
       variant="warning"
@@ -277,7 +284,7 @@ function DraftConflict({ draft, busy, onKeepMine, onTakeTheirs }: Readonly<Draft
       }
     >
       {draft.by_me ? "Another tab of yours" : (draft.by_name ?? "Someone else on your team")} autosaved a different version of this text{" "}
-      {formatRelativeTime(draft.updated_at).toLowerCase()} (<TimeText>{formatActorTime(draft.updated_at, draft.time_zone)}</TimeText>). Autosaving is paused so
+      {formatRelativeTime(draft.updated_at).toLowerCase()} (<EventTime iso={draft.updated_at} eventZone={eventZone} actor={AUTHOR_CLOCK(draft.time_zone)} />). Autosaving is paused so
       neither version is lost. Keeping yours replaces theirs.
     </Notice>
   );
@@ -499,13 +506,14 @@ function LegalTextForm({ eventId, event, target, initial, newConsent, usedKeys, 
           {draft.offer !== null && baseline !== null && (
             <DraftOffer
               draft={draft.offer}
+              eventZone={event.timezone}
               outdated={draft.offer.base_content_at !== (saved?.content_updated_at ?? null)}
               onRestore={() => restoreDraft(draft.offer!)}
               onDiscard={() => draft.answerOffer(draft.offer!, false)}
             />
           )}
           {draft.conflict !== null && (
-            <DraftConflict draft={draft.conflict} busy={busy} onKeepMine={() => draft.keepMine(draft.conflict!)} onTakeTheirs={() => takeTheirs(draft.conflict!)} />
+            <DraftConflict draft={draft.conflict} eventZone={event.timezone} busy={busy} onKeepMine={() => draft.keepMine(draft.conflict!)} onTakeTheirs={() => takeTheirs(draft.conflict!)} />
           )}
           <FormFields
             kind={target.kind}

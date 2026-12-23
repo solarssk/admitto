@@ -14,6 +14,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* A time of an event screen (components/EventTime.tsx) in a table cell is one line when its column has the room and two balanced lines when it has not
+   ("Oct 23, 2026," over "10:14 AM UTC+2"), never a time that touches the edge of the box. In a sentence it stays inline. */
+td > .event-time {
+  display: block;
+  text-wrap: balance;
+}
+
 /* The zone at the end of a time ("UTC", "UTC+5:30") is the quiet part: smaller and grey, where the digits are dark. It says which clock the digits are on and
    nothing a reader looks for first; as loud as the digits, three capital letters were what caught the eye in a row of a log. */
 .time-stack__zone {

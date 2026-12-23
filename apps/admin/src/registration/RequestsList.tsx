@@ -9,7 +9,7 @@ import {
   requestMailTone,
 } from "./registrationRequests.js";
 import type { RequestSelection } from "./useRequestSelection.js";
-import { RequestListTime } from "./RequestTime.js";
+import { RequestTime } from "./RequestTime.js";
 import "../components/item-table.css";
 import "../components/scroll-table.css";
 import "./registration-requests.css";
@@ -116,12 +116,14 @@ function RequestStatus({ status }: Readonly<{ status: RegistrationListItemDto["s
 
 interface RowProps {
   row: RegistrationListItemDto;
+  /** The event's zone: the clock the time of the request is read on. */
+  timezone: string;
   selected: boolean;
   onToggle: () => void;
   onOpen: OpenRequest;
 }
 
-function RequestTableRow({ row, selected, onToggle, onOpen }: Readonly<RowProps>) {
+function RequestTableRow({ row, timezone, selected, onToggle, onOpen }: Readonly<RowProps>) {
   const affiliation = affiliationOf(row);
   return (
     <tr className={selected ? "attendees-table-v2__row attendees-table-v2__row--selected" : "attendees-table-v2__row"}>
@@ -144,7 +146,7 @@ function RequestTableRow({ row, selected, onToggle, onOpen }: Readonly<RowProps>
         <RequestMail mail={row.last_mail} />
       </td>
       <td>
-        <RequestListTime iso={row.created_at} timeZone={row.time_zone} />
+        <RequestTime iso={row.created_at} eventZone={timezone} guestZone={row.time_zone} />
       </td>
     </tr>
   );
@@ -177,11 +179,13 @@ function ColumnHeads({ selectAll }: Readonly<{ selectAll?: ReactNode }>) {
 /** The requests of one page: one table at every width (it scrolls sideways on a narrow screen), each row with a checkbox for the bulk bar and a button that opens it. */
 export function RequestsRows({
   items,
+  timezone,
   selection,
   onOpen,
-}: Readonly<{ items: readonly RegistrationListItemDto[]; selection: RequestSelection; onOpen: OpenRequest }>) {
+}: Readonly<{ items: readonly RegistrationListItemDto[]; timezone: string; selection: RequestSelection; onOpen: OpenRequest }>) {
   const rowProps = (row: RegistrationListItemDto): RowProps => ({
     row,
+    timezone,
     selected: selection.isSelected(row.id),
     onToggle: () => selection.toggle(row.id),
     onOpen,

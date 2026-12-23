@@ -37,7 +37,7 @@ vi.mock("../../src/auth/login-navigation.js", () => ({ goToLogin: vi.fn() }));
 vi.mock("../../src/connection/ConnectionStateProvider.js");
 vi.mock("@admitto/ui", async (importOriginal) => ({ ...(await importOriginal<typeof import("@admitto/ui")>()), useToast: () => ({ addToast: vi.fn() }) }));
 
-const event = { id: "evt-1", title: "Demo", slug: "demo", archived_at: null } as EventDto;
+const event = { id: "evt-1", title: "Demo", slug: "demo", archived_at: null, timezone: "Europe/Warsaw" } as EventDto;
 const archivedEvent = { ...event, archived_at: "2026-10-01T10:00:00.000Z" } as EventDto;
 const limits: LegalDocumentLimitsDto = { title_chars: 200, content_chars: 100_000, consents: 10 };
 const SAVED_AT = "2026-10-20T09:00:00.000Z";
@@ -252,13 +252,18 @@ describe("a copy that is waiting", () => {
     expect(screen.getByText(/The saved text has changed since\./)).toBeTruthy();
   });
 
-  it("says someone else on the team when the writer's account is gone, and shows the time in the writer's zone", async () => {
-    fetchLegalDraft.mockResolvedValue(copy({ by_me: false, by_name: null, time_zone: "Europe/Warsaw" }));
+  it("says someone else on the team when the writer's account is gone, and shows the time on the event's clock with the writer's clock in the tooltip", async () => {
+    fetchLegalDraft.mockResolvedValue(copy({ by_me: false, by_name: null, time_zone: "Asia/Tokyo" }));
     await openEditor();
     await advanceTimers(0);
 
     expect(screen.getByText(/by someone else on your team/)).toBeTruthy();
     expect(screen.getByText(timeText("Dec 04, 2026, 11:42 AM UTC+1"))).toBeTruthy();
+    // The writer sat in Tokyo: the tooltip names UTC and that clock, and the text stays the same for every viewer.
+    const title = screen.getByText(timeText("Dec 04, 2026, 11:42 AM UTC+1")).closest("time")?.getAttribute("title");
+    expect(title).toContain("Dec 04, 2026, 10:42 AM UTC");
+    expect(title).toContain("Author's zone: ");
+    expect(title).toContain("Asia/Tokyo, UTC+9");
   });
 
   it("puts the title and the text of the copy into the editor when it is restored, and they count as unsaved", async () => {
