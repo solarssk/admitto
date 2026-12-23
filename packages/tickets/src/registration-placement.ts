@@ -1,5 +1,11 @@
 import type { Prisma, PrismaClient } from "@admitto/db";
-import { REGISTRATION_MODE, type RegistrationAccessMethod, type RegistrationMode, type RegistrationStatus } from "@admitto/db/status";
+import {
+  EMAIL_DELIVERY_SUCCESS_STATUSES,
+  REGISTRATION_MODE,
+  type RegistrationAccessMethod,
+  type RegistrationMode,
+  type RegistrationStatus,
+} from "@admitto/db/status";
 import { eventEndsAtUtc } from "@admitto/shared";
 import { allowedCompanions, readRegistrationCompanions, type RegistrationCompanion } from "./attendee-companion.js";
 import {
@@ -411,6 +417,22 @@ function findRegistrationOfSubject({ tx, eventId, sso }: SubmissionContext): Pro
   });
 }
 
+/** A mail that needs nothing more from anyone: it went out, or it was cancelled because its registration changed. */
+const SETTLED_MAIL_STATUSES: readonly string[] = [...EMAIL_DELIVERY_SUCCESS_STATUSES, "cancelled"];
+
+/**
+ * Whether a mail of the registration other than the notice still waits to go out, or went wrong (failed, bounced, refused). The
+ * list of requests shows, and the staff's retry sends again, the newest mail of a registration, so a notice that a stranger
+ * caused must not go on top of such a mail: it would hide a failure that staff can still put right.
+ */
+async function hasUnsettledMail(tx: Prisma.TransactionClient, registrationId: string): Promise<boolean> {
+  const open = await tx.registrationMail.findFirst({
+    where: { registration_id: registrationId, template_name: { not: "registration-known" }, status: { notIn: [...SETTLED_MAIL_STATUSES] } },
+    select: { id: true },
+  });
+  return open !== null;
+}
+
 /**
  * Someone sent the form again for an address that has a registration (D-C5, D-B14). The answer is the same for every address; the
  * owner of the address may be mailed, and only the owner, because the mail goes to the address on the registration and carries
@@ -425,9 +447,10 @@ function findRegistrationOfSubject({ tx, eventId, sso }: SubmissionContext): Pro
  * the mail still fits). Nothing of the registration changes, and nothing of the submission is stored. The mail is withheld, and
  * the guest is told the same either way, when any mail of the registration was queued less than `CONFIRMATION_RESEND_COOLDOWN_MS`
  * ago (a guest who sends twice in a row, or someone who sends again and again, mails no one twice at once, and a guest who has just
- * been mailed the ticket is not mailed a notice a second later), or when the event's or the address's budget is spent (the same
- * budgets as a new registration's mail: the address's, three mails a day across the instance, is asked last and spent only by a
- * mail that is queued).
+ * been mailed the ticket is not mailed a notice a second later), or when another mail of the registration has not settled (the
+ * notice never goes on top of a failure that staff can still send again), or when the event's or the address's budget is spent
+ * (the same budgets as a new registration's mail: the address's, three mails a day across the instance, is asked last and spent
+ * only by a mail that is queued).
  */
 async function mailKnownAddress(
   context: SubmissionContext,
@@ -445,6 +468,7 @@ async function mailKnownAddress(
       select: { queued_at: true },
     });
     if (newest && now.getTime() - newest.queued_at.getTime() < CONFIRMATION_RESEND_COOLDOWN_MS) return false;
+    if (moment.to === "known" && (await hasUnsettledMail(tx, registration.id))) return false;
     return mailBudgetAllows(context, true);
   });
 }

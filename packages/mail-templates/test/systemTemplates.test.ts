@@ -185,6 +185,10 @@ describe("built-in registry", () => {
     expect(body).toContain("registered already");
     expect(body).not.toContain("href=");
     expect(body).not.toMatch(/waiting list|declined|rejected|cancelled|ticket_url|qr_image_url/i);
+    // It promises neither a ticket that was sent nor an email about a decision: a ticket mail can fail, and staff may turn a guest down
+    // without an email.
+    expect(body).toContain("Your ticket, if you have one, is sent in a separate email.");
+    expect(body).not.toMatch(/we will email|as soon as|we sent you|was sent|has been sent/i);
   });
 
   it("requires the confirmation link in the confirmation mail only, and every built-in mail meets its own requirement", () => {
