@@ -805,6 +805,14 @@ describe("EventSettingsPage tabs", () => {
     expect(time?.getAttribute("title")).toContain("Asia/Kolkata, UTC+5:30");
   });
 
+  it("shows a dash in place of the created date when the event has none", async () => {
+    vi.mocked(fetchEventSettings).mockResolvedValueOnce({ ...activeEvent, created_at: undefined });
+    renderSettings();
+    const line = await screen.findByText("Created:");
+    expect(line.textContent).toBe("Created: -");
+    expect(line.querySelector("time")).toBeNull();
+  });
+
   it("updates date, capacity, and timezone on the General tab", async () => {
     vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
     renderSettings();
