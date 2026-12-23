@@ -1,6 +1,6 @@
 # Registration Requests
 
-**Audience:** Event Managers · **Required role:** Administrator · **Feature status:** 🗺️ Planned · **Last verified:** Admitto 0.7.7
+**Audience:** Event Managers · **Required role:** Administrator · **Feature status:** ✅ Available · **Last verified:** Admitto 0.8.0
 
 ## What this page helps you do
 
@@ -28,7 +28,14 @@ The list runs from the oldest request to the newest. A request does not move whe
 **Work through the requests that wait**
 
 1. Open the **Requests** tab. When staff decide by hand and some requests wait, the list opens on **Waiting for a decision**. A note above the list says how many requests wait and when the oldest one came in, on the event's clock. It is gone when none waits. To see all requests, or only one state, use **Filters**.
-2. Select a guest's name to open the request. The window starts with what the guest wrote: the company and the department they typed and their answers to the event's questions. Under it come the person the guest brings, the request itself (its state, when it was sent, the address check, the terms and the decision), where it came from, the consents and the emails the guest was sent. When the event kept where the request came from (see [Registration Access](Registration-Access)), a part called **Where it came from** shows the guest's time zone, the approximate location and the IP address. It also shows the language whenever the browser sent one, whatever the event keeps. A part that was not kept, or is not known, is left out. Every time in the window is on the event's clock; hold the pointer over a time to see it in UTC and, when the event kept the guest's time zone, on the guest's own clock. It is read-only: it shows the person as the guest sent them. To correct or remove the companion of a guest who is accepted, use the attendee's page (see [Managing Attendees](Managing-Attendees#correct-or-remove-a-guests-companion)).
+2. Select a guest's name to open the request. The window shows, in this order:
+   - What the guest wrote: the company and the department they typed and their answers to the event's questions.
+   - The person the guest brings. This part is read-only and shows the person as the guest sent them. To correct or remove the companion of a guest who is accepted, use the attendee's page (see [Managing Attendees](Managing-Attendees#correct-or-remove-a-guests-companion)).
+   - The request itself: its state, when it was sent, the address check, the terms and the decision.
+   - **Where it came from**, when the event kept it (see [Registration Access](Registration-Access)): the guest's time zone, the approximate location and the IP address. The language is shown whenever the browser sent one, whatever the event keeps. A part that was not kept, or is not known, is left out.
+   - The consents and the emails the guest was sent.
+
+   Every time in the window is on the event's clock. Hold the pointer over a time to see it in UTC and, when the event kept the guest's time zone, on the guest's own clock.
 3. Select **Accept** or **Reject**, and confirm.
 4. The request leaves the list, and the keyboard focus moves to the next one. Press Enter to open it.
 
@@ -146,12 +153,13 @@ The column shows the email the guest was sent last, and what happened to it.
 | **None** | No email was queued. A request that was rejected without telling the guest has none. |
 
 - A failed email does not change the request or free its seat.
-- The name under the badge says which email it is: **Address confirmation**, **Request received**, **Waiting list notice**, **Decline notice** or **Ticket**.
+- The name under the badge says which email it is: **Address confirmation**, **Request received**, **Waiting list notice**, **Decline notice**, **Already registered notice**, **Acceptance notice** or **Ticket**.
+- **Already registered notice** goes to the owner of an address that registers again. **Acceptance notice** is the short email that says the ticket comes closer to the event.
 
 **Other things on a row**
 
 - **+1** after a name means the guest brings someone, who takes a seat too.
-- The time under **Registered** is on the event's clock, with the offset in grey after the time, for example "24 Nov 2026, 07:57 UTC+1". Every staff member reads the same time, and it is the clock of the guest form and of the check-in. Hold the pointer over it to see the time in UTC and, when the event kept the guest's time zone, on the guest's own clock. The same holds for every time in the window of a request.
+- The time under **Registered** is on the event's clock, with the offset in grey after the time, for example "24 Nov 2026, 07:57 UTC+1". Every staff member reads the same time, and it is the clock of the guest form and of the check-in. The hover and the other clocks work as in the window of a request.
 - An address or a name that is long wraps. It is never cut.
 
 ## What changes after this action
@@ -161,7 +169,7 @@ The column shows the email the guest was sent last, and what happened to it.
 | Open the tab, search, filter, change the page | Admitto reads the list again. Nothing is changed. |
 | Open a request | Admitto reads the request. Nothing is changed. |
 | **Clear filters** | The state, the age and the search are all turned off. |
-| **Accept** | Each guest becomes an attendee, and the ticket email is queued. The seats are taken. |
+| **Accept** | Each guest becomes an attendee, and the seats are taken. The ticket email is queued, or the short **Acceptance notice** when the event sends the ticket later (see [Registration Access](Registration-Access)). |
 | **Reject** | The request becomes **Rejected**. The decline email is queued only if you chose to send it. |
 | **Send again** | The last email goes back to the queue, as if it had never been tried. The request keeps its state. |
 | **Delete** | The request and its queued emails are removed. An accepted request also erases its attendee and frees the seat. |
