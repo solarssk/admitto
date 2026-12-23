@@ -124,7 +124,7 @@ gh attestation verify oci://ghcr.io/solarssk/admitto:X.Y.Z --repo solarssk/admit
 
 Git tags are created by the release workflow and are not GPG/SSH-signed.
 
-### DAST scope (2026-08-29)
+### DAST scope
 
 - **Scope:** the ZAP baseline scan runs against the same docker-compose stack that `deploy-smoke.yml` builds. It runs four scans.
   - Two are unauthenticated: `/` (plus whatever its spider finds from there) and `/healthz`.
@@ -133,7 +133,7 @@ Git tags are created by the release workflow and are not GPG/SSH-signed.
     - `/operator` signs in as a synthetic operator, created by `scripts/dast-seed-operator.mjs`. It starts from the check-in page of a seeded event.
   - The accounts exist only in that run's disposable stack. The logout URLs are excluded, so the spider cannot end its own session.
 - **Limitation:** scanning is passive plus spidering only, with no active attack payloads.
-- **Reporting status:** report-only for now. Results are a workflow artifact, not a Security-tab SARIF upload (ZAP's baseline scanner has no native SARIF output), and they do not block any pipeline.
+- **Reporting status:** report-only. Results are a workflow artifact, not a Security-tab SARIF upload (ZAP's baseline scanner has no native SARIF output), and they do not block any pipeline.
 
 ### What runs where
 
@@ -173,7 +173,6 @@ GitHub branch protection requires these eight checks. All eight must pass before
 - **CRITICAL** with an available fix blocks the next release until patched.
 - **HIGH** with an available fix: remediate within **30 days** (tracked in backlog).
 - **HIGH** with no upstream fix: accepted risk, documented in the Security tab.
-- A blocking CI gate on HIGH+fixable (`--ignore-unfixed`) is planned.
 
 ### Build provenance
 

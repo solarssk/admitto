@@ -246,7 +246,11 @@ We have not tested or documented Synology ARM vs Intel paths separately - pick t
 
 ### Image size
 
-Two sizes are quoted for the image, and they are not the same thing. **On disk** (`docker image inspect`, the unpacked size) is what the image takes on the host. **Pulled** (compressed) is what a `docker pull` transfers, and Docker does not pull a layer the host already has, so an upgrade usually transfers far less than the full image. The two platforms (`linux/amd64`, `linux/arm64`) are measured on their own and are never compared with each other. Each release build prints both sizes of both platforms in the job summary of `publish-container.yml`, and refuses an image that still holds the GeoIP download files.
+Two sizes are quoted for the image, and they are not the same thing. **On disk** (`docker image inspect`, the unpacked size) is what the image takes on the host.
+
+**Pulled** (compressed) is what a `docker pull` transfers, and Docker does not pull a layer the host already has, so an upgrade usually transfers far less than the full image. The two platforms (`linux/amd64`, `linux/arm64`) are measured on their own and are never compared with each other.
+
+Each release build prints both sizes of both platforms in the job summary of `publish-container.yml`, and refuses an image that still holds the GeoIP download files.
 
 ### Why the Prisma tooling stays in the one image
 
@@ -360,7 +364,9 @@ Migrations apply in the `app` container, before it starts the web server. `docke
 - `app` and `worker` are the only application containers. The image and the database schema always move together: a new `app` never serves on a schema its own migrations have not reached.
 - The migration step runs again on every start of `app`. When nothing is pending it does nothing, and it ends with `migrate: startup tasks complete`. A long upgrade can keep `app` in `starting` for a few minutes (`start_period` is 300 s).
 - There is **no** automatic pre-migration dump anymore; the nightly `db-backup` service is the automated baseline only, not a substitute for the manual backup above.
-- **Guest registration and a rollback.** The quick way to stop taking registrations is to turn the registration mode of each event off: the guest form then answers the one 404 and nothing is lost. A roll back to an older image is Case A of the [Rollback runbook](#rollback-runbook): the old app runs on the newer schema, but it has no guest form and does not read the registrations already taken. Going back to a backup (Case B) loses the registrations taken after it. Backups hold registrations, also of guests who were never accepted, like any other attendee data.
+- **Guest registration and a rollback.** The quick way to stop taking registrations is to turn the registration mode of each event off: the guest form then answers the one 404 and nothing is lost.
+  - A roll back to an older image is Case A of the [Rollback runbook](#rollback-runbook): the old app runs on the newer schema, but it has no guest form and does not read the registrations already taken. Going back to a backup (Case B) loses the registrations taken after it.
+  - Backups hold registrations, also of guests who were never accepted, like any other attendee data.
 - If the log says `failed migrations detected`, a migration stopped halfway. See [After a P3009 error](#after-a-p3009-error).
 
 `validate-env.sh` checks:
@@ -527,7 +533,11 @@ In a lab test on a fresh database, running the migration step several times at o
 
 This comes from one lab test. The automated tests do not cover it. If it happens to you, see [After a P3009 error](#after-a-p3009-error).
 
-**Why the migrations run in `app`.** The image and the schema are one unit: a new `app` cannot start on a schema its own migrations have not reached, even when something replaces only the `app` container (an updater, a Portainer redeploy). The price is that `app` needs the database rights to change the schema, and that the stack supports one `app` replica. A setup that needs a separate, restricted database role for the web server, or several replicas, should run `docker compose run --rm --no-deps app migrate` as its own step before the rollout.
+**Why the migrations run in `app`.** The image and the schema are one unit: a new `app` cannot start on a schema its own migrations have not reached, even when something replaces only the `app` container (an updater, a Portainer redeploy).
+
+The price is that `app` needs the database rights to change the schema, and that the stack supports one `app` replica.
+
+A setup that needs a separate, restricted database role for the web server, or several replicas, should run `docker compose run --rm --no-deps app migrate` as its own step before the rollout.
 
 **Every service runs as the unprivileged `node` user** (UID 1000 in the official Node image).
 
@@ -606,7 +616,9 @@ services:
 - It was reproduced by running the entrypoint's own function in a read-only container: `mkdir: can't create directory '/app/data/geoip-custom.staging': Read-only file system`, exit code 1.
 - Choose one:
   - Leave `read_only: true` out.
-  - Put the live and the staging directory under one writable mount. Replace the `./geoip-data:/app/data/geoip-custom` line of the `app` service with `./geoip-data:/app/geoip`, and set `MAXMIND_DATA_DIR=/app/geoip/live`. The staging directory is always `$MAXMIND_DATA_DIR.staging`, so it becomes `/app/geoip/live.staging`, inside the same mount. The files the download unpacks to (`$MAXMIND_DATA_DIR.download`, about 400 MB while a fetch runs) sit there too, so keep that much room on the mount. In the same test, `mkdir` then worked in a read-only container. A real download with a key was not tried.
+  - Put the live and the staging directory under one writable mount. Replace the `./geoip-data:/app/data/geoip-custom` line of the `app` service with `./geoip-data:/app/geoip`, and set `MAXMIND_DATA_DIR=/app/geoip/live`.
+    - The staging directory is always `$MAXMIND_DATA_DIR.staging`, so it becomes `/app/geoip/live.staging`, inside the same mount. The files the download unpacks to (`$MAXMIND_DATA_DIR.download`, about 400 MB while a fetch runs) sit there too, so keep that much room on the mount. In the same test, `mkdir` then worked in a read-only container.
+    - A real download with a key was not tried.
 
 Test it on a stack that is not in production first. After the first start, read `docker compose logs app`.
 
@@ -813,17 +825,26 @@ A superadmin can give an event an address on the organisation's own domain, such
 
    Everything else on the guest address, apart from the paths above, answers the same public 404: the panel, `/login` and `/api/*` are not served there. On the main address of the instance, `/r/*` and `/sso/callback` must be public too, because older links and the sign-in of events without an own address use them.
 4. **Company sign-in (identity provider).** List `https://<instance host>/sso/callback` and one `https://<event address>/sso/callback` for each event address that uses the company sign-in among the provider's allowed redirects. It is one entry per address, never one per event, and never `/r/<slug>/sso/callback`. The superadmin's sign-in settings screen shows the full list (`redirect_uris`), addresses that are not verified yet included. A sign-in begun before the change fails closed and the guest starts again (state lives 10 minutes).
-5. **Turnstile.** Add the event address to the hostnames of the Turnstile widget. Without it guests on that address fail the challenge. This applies to events whose way in is the link or the password, and not when a Superadmin switched the bot check off in Organisation settings (then there is no widget and no call to Cloudflare, and this step and the egress rule below do not apply). The `app` container also needs outbound HTTPS to `challenges.cloudflare.com` (the server-side check of every submit): where a firewall filters egress, allow that host, or the form answers 503.
+5. **Turnstile.** Add the event address to the hostnames of the Turnstile widget. Without it guests on that address fail the challenge.
+   - This applies to events whose way in is the link or the password, and not when a Superadmin switched the bot check off in Organisation settings (then there is no widget and no call to Cloudflare, and this step and the egress rule below do not apply).
+   - The `app` container also needs outbound HTTPS to `challenges.cloudflare.com` (the server-side check of every submit): where a firewall filters egress, allow that host, or the form answers 503.
 6. **Check.** The check reaches `https://<event address>/.well-known/admitto-domain-check` from the server. Its result is one of `ok`, `dns_failed`, `tls_failed`, `wrong_target`, `unreachable` or `not_verifiable_from_server`; what each means and what to do is in [Registration access](../docs/wiki/Registration-Access.md). Admitto repeats the check every day. The first `ok` turns guest links on the address on. A later failure only warns (a warning on **Event settings → Registration** and the Health row **Event addresses**); guests are not sent back to the main address.
-7. **HSTS.** The application is the only owner of `Strict-Transport-Security`: the nginx of the compose stack adds none. On the instance's address the application sends `max-age=31536000; includeSubDomains`; on a guest address it sends `max-age=31536000` without `includeSubDomains`, because the name belongs to your domain tree and a page of ours must not pin HTTPS for all of it. Do not add an HSTS header with `includeSubDomains` in a proxy or CDN for guest addresses. An answer the proxy makes itself (for example a 502 while the app restarts) carries no HSTS. Before you turn a verified address on, read the response headers (an error too) of the guest address and of the instance: `curl -sI https://<event address>/r/<slug>` and `curl -sI https://<event address>/nothing-here` must show `Strict-Transport-Security: max-age=31536000` once, and the same on the instance's address must end in `; includeSubDomains`.
+7. **HSTS.** The application is the only owner of `Strict-Transport-Security`: the nginx of the compose stack adds none. On the instance's address the application sends `max-age=31536000; includeSubDomains`; on a guest address it sends `max-age=31536000` without `includeSubDomains`, because the name belongs to your domain tree and a page of ours must not pin HTTPS for all of it.
+   - Do not add an HSTS header with `includeSubDomains` in a proxy or CDN for guest addresses. An answer the proxy makes itself (for example a 502 while the app restarts) carries no HSTS.
+   - Before you turn a verified address on, read the response headers (an error too) of the guest address and of the instance: `curl -sI https://<event address>/r/<slug>` and `curl -sI https://<event address>/nothing-here` must show `Strict-Transport-Security: max-age=31536000` once, and the same on the instance's address must end in `; includeSubDomains`.
 
 8. **Place the address on a domain you control end to end.** Guest cookies are host-only, but a taken-over sibling subdomain can set a cookie for the parent domain ("cookie tossing") and so get around the login CSRF protection of the company sign-in. Put the event address on a domain whose sibling subdomains you trust.
-9. **Company sign-in: map `claim_email` to an attribute the directory administrator controls.** If it maps to an attribute users can edit themselves (not verified), someone can give another person's address as their contact address, take that address's place in the event and receive the ticket. Admitto refuses `email_verified: false` and accepts a missing `email_verified` claim (Microsoft Entra ID does not send it). Map the claim to a managed attribute and limit who may sign in to an event with an event claim, for example `tid` or a group.
+9. **Company sign-in: map `claim_email` to an attribute the directory administrator controls.** If it maps to an attribute users can edit themselves (not verified), someone can give another person's address as their contact address, take that address's place in the event and receive the ticket.
+   - Admitto refuses `email_verified: false` and accepts a missing `email_verified` claim (Microsoft Entra ID does not send it). Map the claim to a managed attribute and limit who may sign in to an event with an event claim, for example `tid` or a group.
 10. **Sensitive answers are not encrypted by the application.** Answers to sensitive questions (for example health) are stored in the database as they are. Require disk and database encryption and restrict access to backups.
 11. **Path rules and backslashes.** Admitto 0.8 with `@hono/node-server` 2.1.6 or newer answers 400 to a request with a raw backslash in the path. Older versions read `\` as `/`, so a path rule on a proxy that passes the backslash on unchanged (nginx does) could be bypassed. Do not downgrade this version.
-12. **Let the proxy accept only your own host names.** Admitto does not reject an unknown `Host`: a request for a name it does not know is answered like a request for the instance's own address. Nothing in the answer repeats the host and links in mail never take it from the request, but the panel's sign-in page would then be reachable under any name that points at your proxy. List the instance host and the event addresses in the `server_name` of the edge or proxy (or in its allow list) and refuse the rest.
+12. **Let the proxy accept only your own host names.** Admitto does not reject an unknown `Host`: a request for a name it does not know is answered like a request for the instance's own address.
+    - Nothing in the answer repeats the host and links in mail never take it from the request, but the panel's sign-in page would then be reachable under any name that points at your proxy.
+    - List the instance host and the event addresses in the `server_name` of the edge or proxy (or in its allow list) and refuse the rest.
 13. **Raise the sign-up limits if many guests share one address.** One internet address may send 120 sign-ups a minute, and one event takes 600 a minute in all (`registration:submit` and `registration:event`). A company that sends its people out through one address, or an event that opens at a fixed minute, can reach them. Retune them with `RATE_LIMIT_OVERRIDES` (see [ENV.md](ENV.md)) and recreate the container.
-14. **Keep the database close to the application.** An event takes sign-ups one at a time, and each one holds the event for several database round trips. With the database on the same machine, 500 guests in a minute are all accepted. At a round trip of about 10 ms, the same minute can answer about half of the guests "try again" (nothing is saved for them and nobody is registered twice). Place the database in the same network as the application, not across a slow link.
+14. **Keep the database close to the application.** An event takes sign-ups one at a time, and each one holds the event for several database round trips.
+    - With the database on the same machine, 500 guests in a minute are all accepted. At a round trip of about 10 ms, the same minute can answer about half of the guests "try again" (nothing is saved for them and nobody is registered twice).
+    - Place the database in the same network as the application, not across a slow link.
 
 Do not attach a certificate, DNS change or bypass to an address the superadmin has not entered: only a superadmin sets or changes it.
 
@@ -904,7 +925,7 @@ docker compose exec db-backup sh -c 'gzip -t /backups/nightly-*.sql.gz'
   worker** row (DB heartbeat), not a bounce-only container HEALTHCHECK.
 
 Nightly dumps on the host volume are **not** a full disaster-recovery strategy - copy offsite per
-ADR 0023 (S3, rsync, or your backup tool). TODO: document operator-specific offsite copy.
+ADR 0023 (S3, rsync, or your backup tool). The offsite copy is yours to set up.
 
 **Manual (ops milestones):** run from the `deploy/` directory. Postgres credentials come from the **db container env** (compose `.env`), not your host shell - use `sh -c` so `$POSTGRES_USER` / `$POSTGRES_DB` expand inside the container:
 
