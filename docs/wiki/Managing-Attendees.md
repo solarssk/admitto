@@ -33,7 +33,10 @@ Open the correct event. Check its ticket types and custom attendee fields before
 1. Open **Attendees**.
 2. Select **Add attendee**.
 3. Enter the required first name, last name, and email. Last name is required even for a single-name attendee.
-4. Select a ticket type and complete any event-specific fields when needed. The event's own fields are under the heading **Custom fields**. A line under a field says what it asks for. A date has a date picker. A date and time has a date picker and a time field, and names the event's time zone under them. A long text has a box with a count of the characters, and a phone number has a telephone field. A question that is shown only for a certain answer to another question appears right after that question once the answer is chosen. Until then it is hidden, not required and not saved.
+4. Select a ticket type and complete any event-specific fields when needed. The event's own fields are under the heading **Custom fields**. A line under a field says what it asks for.
+   - A date has a date picker. A date and time has a date picker and a time field, and names the event's time zone under them.
+   - A long text has a box with a count of the characters, and a phone number has a telephone field.
+   - A question that is shown only for a certain answer to another question appears right after that question once the answer is chosen. Until then it is hidden, not required and not saved.
 5. Save the attendee. A field that breaks its type or rules is named in a message, and nothing is saved until you fix it.
 6. Open the new record and check the displayed details.
 

@@ -71,7 +71,10 @@ A guest gets these emails only when registration is turned on for the event. See
 - After the button, the guest sees where the registration stands: registered, waiting for your decision, or on the waiting list. When the event sends the ticket later, the registered page says that the ticket comes closer to the event. A second click shows "Your address is already confirmed" and sends no second email.
 - The link works for 24 hours after the guest sent the form. After that, the guest sees "This link has expired" and a button to register again.
 - A guest who sends the form again with the same address while the link still works gets the same link in a new email. This happens at most once in 10 minutes. An address also gets at most 3 emails of this kind in 24 hours, across all events.
-- When the address is registered already, the page says the same as for a new address, and the owner of the address gets the short email *Registration: already registered*. Anyone can send the form with any address, so the email names no status and holds no ticket, link or name from the new form. It follows the same limits as the link above, and it waits while an earlier email to the guest is queued or failed, so it never hides a failure that you can still send again. A declined guest, a guest whose ticket was revoked and an address that only an imported attendee holds get nothing.
+- When the address is registered already, the page says the same as for a new address, and the owner of the address gets the short email *Registration: already registered*.
+  - Anyone can send the form with any address, so the email names no status and holds no ticket, link or name from the new form.
+  - It follows the same limits as the link above, and it waits while an earlier email to the guest is queued or failed, so it never hides a failure that you can still send again.
+  - A declined guest, a guest whose ticket was revoked and an address that only an imported attendee holds get nothing.
 - The link keeps working while registration is on for the event. It stops when you turn registration off, archive the event, or the event is over.
 
 **Change one**

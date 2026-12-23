@@ -38,7 +38,7 @@ Edit the fields, then click **Save**. Save stays disabled until something has ch
 | **Display name** | The name other staff see: in role assignments, audit logs and delivery history |
 | **Regional format** | How dates are shown to you, for example `28 Jun 2026` or `06/28/2026`. The interface language stays English |
 | **Time format** | 24-hour time, or 12-hour time with AM/PM. **System default (browser)** uses your browser's setting. It does not change the date format |
-| **Language** | Read-only for now: **English (US)**. Admitto is English-only today. The field is disabled, with a "More languages are coming soon" note, to show where a language choice will live |
+| **Language** | **English (US)**, read-only. Admitto is English-only. The field is disabled and carries the note "More languages are coming soon" |
 | **Email** | For reference only. You cannot change it here. Ask your administrator |
 | **Phone number** | Optional, for internal staff contact only. Pick the country code, then enter the number. It is never shown on tickets or to attendees |
 | **Role** | Read-only. Your current role (Operator, Organisation Admin or Superadmin) and, for Operator and Organisation Admin, the events or organisations it applies to. Only your administrator can change it. See [Roles and Permissions](Roles-and-Permissions) |

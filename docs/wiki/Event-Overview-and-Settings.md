@@ -59,13 +59,18 @@ Each card that needs saving (Basic information, Location, Ticket types, Images, 
 | General | Organisation Admin | Title, date, time zone, capacity, event type, and the address for guests (set by a Superadmin, shown to everybody else) |
 | Location | Organisation Admin | Venue, map pin, directions, accessibility, access points |
 | Ticket types | Organisation Admin | Event ticket-type catalog |
-| Registration | Organisation Admin | What the registration form asks, whether requests wait for approval, in four cards that follow a guest's way: Access method, Company SSO, Form (what guests fill in), and Handling requests (confirming the email address, approving requests, the waiting list, and whether a request keeps where it came from). Registration is switched on and off in the header of the Registration page. A Superadmin also sets the access method of the form (with the event password and the identity provider for Company SSO), the bot protection of the event (a row of the Access method card, greyed while the organisation has it off) and the limit of Company SSO to one company; everybody else sees these, greyed out |
+| Registration | Organisation Admin | What the registration form asks and how requests are handled. See the notes under the table |
 | Mailing | Superadmin | Event mail transport and bounce detection |
 | Wallet | Superadmin | Per-event PassCreator API key, template, and Apple and Google toggles |
 | Images | Organisation Admin | Logo, header, mail image assets |
 | Check-in | Organisation Admin | Scan, manual lookup and item behaviour. See [Event Items and Check-in Behaviour](Event-Items-and-Check-in-Behaviour) |
-| Integrations | Superadmin | Not yet built. A placeholder for future inbound API connections |
 | Danger zone | Superadmin (an Organisation Admin can open the tab, but its actions are disabled) | Export personal data, bulk revoke, archive or restore, and delete |
+
+**The Registration tab**
+
+- It has four cards that follow a guest's way: **Access method**, **Company SSO**, **Form** (what guests fill in) and **Handling requests** (confirming the email address, approving requests, sending the ticket with the acceptance, the waiting list, and whether a request keeps where it came from). See [Registration Access](Registration-Access).
+- Registration is switched on and off in the header of the **Registration** page.
+- A Superadmin also sets the access method of the form (with the event password and the identity provider for Company SSO), the bot protection of the event (a row of the **Access method** card, greyed while the organisation has it off) and the limit of Company SSO to one company. Everybody else sees these, greyed out.
 
 #### General
 

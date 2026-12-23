@@ -62,14 +62,14 @@ flowchart TD
 
 ## Expected result
 
-A staff member already linked to the selected direct provider signs in through Cloudflare Access and enters the admin panel directly. Anyone Cloudflare authenticates who has never signed in through that direct provider is denied, with no account created and no link guessed from their e-mail address.
+A staff member already linked to the selected direct provider signs in through Cloudflare Access and enters the admin panel directly. Anyone Cloudflare authenticates who has never signed in through that direct provider is denied, with no account created and no link guessed from their email address.
 
 ## Important decisions
 
 **What Cloudflare Access does and does not decide**
 
 - Cloudflare Access only decides whether a request reaches Admitto at all. It never decides which local account or role a person gets. That always comes from an existing, explicit link to the selected direct provider, created the normal way by a real sign-in through that provider.
-- There is no automatic account creation and no linking by e-mail on this path.
+- There is no automatic account creation and no linking by email on this path.
 - Role grants for a Cloudflare sign-in come only from the group claim configured in steps 4-5, never from any group data Cloudflare provides natively.
 
 **Which paths it covers**
@@ -107,7 +107,7 @@ The page says, for example, "You signed in through Cloudflare Access, but this a
 
 | Reason | What it means and what to do |
 |--------|------------------------------|
-| `missing_canonical_identity` or `invalid_canonical_identity` | Cloudflare is not sending a usable claim at all. Most often it was added under OIDC Scopes instead of OIDC Claims (step 5), or the value looks like an e-mail address, which is rejected on purpose. Re-check step 5 and Cloudflare's own Test result |
+| `missing_canonical_identity` or `invalid_canonical_identity` | Cloudflare is not sending a usable claim at all. Most often it was added under OIDC Scopes instead of OIDC Claims (step 5), or the value looks like an email address, which is rejected on purpose. Re-check step 5 and Cloudflare's own Test result |
 | `source_identity_not_linked` | The value Cloudflare sent does not match any existing link to the direct provider. Either the account has never signed in through that direct provider yet (step 7), or the two applications at your identity provider compute different identifiers for the same person (step 3) |
 | `source_provider_not_configured` or `source_provider_unavailable` | No Direct identity provider is selected in Admitto's Cloudflare Access settings, or the one selected is currently disabled |
 | `source_groups_unavailable` | The direct provider has group-to-role mappings configured, but this sign-in did not carry a usable group claim. Add or fix the group claim the same way as the identity claim (steps 4-5) |

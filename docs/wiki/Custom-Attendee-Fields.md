@@ -201,13 +201,15 @@ A Yes / No or Single choice question can have other questions that wait for one 
 - A **Text** field is a box for a short answer of up to 100 characters. A **Select** field is a list, and the guest picks one option.
 - An optional **Yes/No** field is a checkbox. A guest who leaves it unticked sends no answer, so Admitto does not record a "No". A **Required** Yes/No field is a list of Yes and No instead, because the guest has to answer.
 - A guest cannot send the form until every **Required** field is answered.
-- A question can be shown only when another yes/no or select question has a certain answer. A question that is not shown is not required, and a guest's answer to it is never saved. Admitto keeps an answer that was saved while the question was shown. Set it under **Registration form** in the field editor, see [Icon, condition and suggestions](#icon-condition-and-suggestions). The rules are in the [Validation Reference](Validation-Reference#custom-attendee-fields-registration-page).
+- A question can be shown only when another yes/no or select question has a certain answer. A question that is not shown is not required, and a guest's answer to it is never saved. Admitto keeps an answer that was saved while the question was shown. Set it under **Registration form** in the field editor, see [Icon, condition and suggestions](#icon-condition-and-suggestions). The rules are in the [Validation Reference](Validation-Reference-Attendees#custom-attendee-fields-registration-page).
 
 ## What changes after this action
 
 The field becomes part of the event's attendee data. Editing its label, description, type, required state, or options affects later data entry and validation. Existing values are not rewritten automatically.
 
-**Changing the type or the rules of a field that already has answers.** Saved answers are not converted. They are checked against the new type and rules the next time someone edits that attendee. An attendee whose saved answer no longer fits cannot be edited until that answer is replaced or cleared. For example, a Text field that held "next week" and became a Date field leaves that attendee uneditable until the date is entered again. The field editor shows a warning when you change the type or a rule of a field that exists.
+**Changing the type or the rules of a field that already has answers.** Saved answers are not converted. They are checked against the new type and rules the next time someone edits that attendee. The field editor shows a warning when you change the type or a rule of a field that exists.
+
+An attendee whose saved answer no longer fits cannot be edited until that answer is replaced or cleared. For example, a Text field that held "next week" and became a Date field leaves that attendee uneditable until the date is entered again.
 
 A phone number is saved as a + and its digits. A number saved earlier in another form, such as "+1 555 0100" in a field that was a Text field, must be entered again after the field becomes a Phone field.
 

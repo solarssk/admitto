@@ -68,7 +68,7 @@ New and reissued wallet passes for this event's attendees show real data. Passes
 
 | Problem | What it means and what to do |
 |---------|------------------------------|
-| **A wallet operation fails** | Logs contain the operation and a safe failure category, without provider reply text or attendee details. Check the event's API key, template and field mapping, then retry. Rate-limit and connection failures keep their existing retry behavior. A failed remote removal remains pending for cleanup |
+| **A wallet operation fails** | Logs contain the operation and a safe failure category, without provider reply text or attendee details. Check the event's API key, template and field mapping, then retry. Rate-limit and connection failures keep their existing retry behaviour. A failed remote removal remains pending for cleanup |
 | **PassCreator shows a "Non-existent placeholders" warning when saving** | The placeholder token used in a Value box does not match any registered Additional Property on this template. Add the missing property (steps 3 and 5) or fix the token's spelling |
 | **A field is registered in PassCreator and shows a real value on other passes, but this one field stays blank or shows "no value given"** | The Field mapping row for it is missing in Admitto (step 4). A property existing in PassCreator does nothing on its own. Admitto only sends a value for a property once it is mapped. Check Event Settings → Wallet's Field mapping list for a row with that exact key |
 | **The card still shows a literal field name like `eventPlace` after adding the property** | The Value box still has the plain field name typed as text. Replace it with the generated placeholder token (step 7). Do not leave both |
@@ -100,7 +100,7 @@ Whenever Apple Wallet is enabled for an event and the event has a start time set
 
 - It works independently of the semantic tags setup above and needs no configuration of its own.
 - It has no effect on Google Wallet passes.
-- An event with no start time set gets no Lock Screen surfacing behavior. Nothing else about the pass changes.
+- An event with no start time set gets no Lock Screen surfacing behaviour. Nothing else about the pass changes.
 
 ## Pass expiration (event_end mode)
 

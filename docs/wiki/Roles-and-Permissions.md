@@ -25,7 +25,7 @@ Your role decides which organisations, events, and actions are available. If a c
 
 ## Administrator
 
-An Administrator prepares and runs events belonging to an assigned organisation. This includes event settings, attendees, communication, check-in, reports, and supported organisation administration. Event-level Mailing, Wallet, and Integrations tabs and event archive actions remain Superadmin-only. This Wiki sometimes calls this role **Organisation Admin** to make clear it is scoped to one organisation, not the whole instance - it is the same role the app shows as Administrator.
+An Administrator prepares and runs events belonging to an assigned organisation. This includes event settings, attendees, communication, check-in, reports, and supported organisation administration. Event-level Mailing and Wallet tabs and event archive actions remain Superadmin-only. This Wiki sometimes calls this role **Organisation Admin** to make clear it is scoped to one organisation, not the whole instance - it is the same role the app shows as Administrator.
 
 ### Sensitive answers
 
