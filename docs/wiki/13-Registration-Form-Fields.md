@@ -17,6 +17,10 @@ The form opens for an event only when registration is turned on for it, with the
 
 ## What a guest sees
 
+<p align="center">
+  <img src="assets/registration-form-fields-1-form.png" width="600" alt="The registration form of an event, filled in with an invented guest: the name, email and company boxes, a list, a date and a time box, a tick box with a question that waits for it open under it, and a long text box.">
+</p>
+
 | Type | What the guest gets | What the guest can enter |
 |---|---|---|
 | Text | A one-line box. A list of suggestions opens under it when the field has some | A short answer, up to 100 characters |
@@ -29,6 +33,8 @@ The form opens for an event only when registration is turned on for it, with the
 
 - The label is the question, so write it as a question. A star marks a required one.
 - A guest cannot send the form until every required question is answered. A box that holds only spaces or empty lines counts as empty.
+- The line under **Email** says "We send a confirmation link to this address." when **Confirm email addresses** is on, and "We send our messages to this address." when it is off. See [Registration Access](14-Registration-Access).
+- The foot of the form says "Questions? Contact ..." with the first key contact of the event that has an email address, or else the support contact of the organisation. When neither exists, there is no such line.
 
 ## Icons
 
@@ -97,6 +103,10 @@ Every form draws its own boxes for these questions, in the style of Admitto, and
   - The minutes are offered a quarter of an hour apart (00, 15, 30, 45). The list shows AM and PM where the guest's region uses a 12-hour clock.
   - A guest can still type any time, for example `18:07`, `1800` or `6:30 PM`, and it is kept as typed.
 
+<p align="center">
+  <img src="assets/registration-form-fields-3-calendar.png" width="600" alt="A date question with its calendar open under the box: the month, the days, the buttons for the previous and the next month, and Clear and Today.">
+</p>
+
 A phone question with a digits-only rule or a length rule keeps the browser's box, because a country code would break the rule. A date or a date and time question has no such rule, so it always gets the boxes.
 
 The guest's browser decides the order of day, month and year, the first day of the week and the 12 or 24-hour clock, as the browser's own boxes do. The names of the months and days are in English, like the rest of the form.
@@ -127,6 +137,10 @@ What the guest typed stays in the form, so the guest can correct it.
 
 ## A guest's companion
 
+<p align="center">
+  <img src="assets/registration-form-fields-2-form-end.png" width="600" alt="The end of the registration form: a phone box with a country button, a date box, a list, the Your guest part with I am bringing a guest ticked and its panel open, the event terms and the Send registration button.">
+</p>
+
 When the event takes a companion, the form has one more part after the questions, called **Your guest**. A guest who ticks **I am bringing a guest** opens a panel with:
 
 | What | What the guest can enter |
@@ -152,6 +166,12 @@ What the guest reads when something about the companion is not accepted:
 ## When a guest sends the form
 
 The guest sees `Check your inbox` with the address they typed. The page says the same whether the address is new or already registered, so nobody can use the form to find out who is on the list. A second form for an address that is registered changes nothing: the answers already saved are not replaced. The owner of that address may get a short email that says so ([Registration emails](21-Email-Templates#registration-emails)).
+
+Under the heading, the page says what the message is for. With **Confirm email addresses** on, it says to open the link in the message and that the link works for 24 hours. With it off, it says that the message tells the guest what happens next.
+
+<p align="center">
+  <img src="assets/registration-form-fields-4-sent.png" width="600" alt="The page a guest sees after sending the form: Check your inbox, the address the message went to, and a line that says to open the link in it.">
+</p>
 
 What Admitto does, in this order:
 

@@ -19,6 +19,10 @@ The form opens for an event only when registration is turned on for it. See [Reg
 
 **Read the list**
 
+<p align="center">
+  <img src="assets/registration-requests-1-list.png" width="896" alt="The Requests tab with seven requests in the states Accepted, Waiting list, Rejected, Waiting for a decision and Awaiting email. Badge 1 marks the Requests tab, 2 a request and 3 the paging at the bottom.">
+</p>
+
 1. Open the event, then **Registration**. **Requests** is the first tab.
 2. Read one request per row. On a narrow screen each request is a card.
 3. Select **Next** and **Previous** to move between pages. **Rows per page** sets 10, 25, 50 or 100.
@@ -36,6 +40,11 @@ The list runs from the oldest request to the newest. A request does not move whe
    - The consents and the emails the guest was sent.
 
    Every time in the window is on the event's clock. Hold the pointer over a time to see it in UTC and, when the event kept the guest's time zone, on the guest's own clock.
+
+<p align="center">
+  <img src="assets/registration-requests-2-request.png" width="772" alt="The window of a request on the waiting list. Badge 2 marks the guest's name at the top and badge 3 marks the Accept button. The window shows what the guest wrote, the companion, the request, where it came from and the emails.">
+</p>
+
 3. Select **Accept** or **Reject**, and confirm.
 4. The request leaves the list, and the keyboard focus moves to the next one. Press Enter to open it.
 
@@ -71,6 +80,10 @@ Only the last email of a request is sent again, and only when it failed for good
 The item is in the menu only on the **Requests** tab, and only when the filter selects 500 requests or fewer.
 
 **Find a request**
+
+<p align="center">
+  <img src="assets/registration-requests-3-filters.png" width="896" alt="The Requests tab with the Filters panel open. Badge 1 marks the Name or email box, 2 the Filters button, 3 the Filter by status choice and 4 the Registered more than choice.">
+</p>
 
 1. Type in **Name or email**. The list narrows when you stop typing.
 2. To narrow it more, select **Filters**.
