@@ -1251,7 +1251,7 @@ export async function handlePostResetUserMfa(
   // on it for that local path. Resetting it here would silently drop that account's local sign-in
   // from password+TOTP to password-only, the same unmonitored weakening the reset-password guard
   // below exists to prevent. See handleAdminAssistedReset for the shared SSO-managed check.
-  const body = (await c.req.json().catch(() => null)) as unknown;
+  const body: unknown = await c.req.json().catch(() => null);
   const parsedStepUpBody = z.object(stepUpProofFields).strict().safeParse(body ?? {});
   if (!parsedStepUpBody.success) return c.json({ error: "invalid body" }, 400);
   const stepUpBody = parsedStepUpBody.data;
@@ -1485,7 +1485,7 @@ export async function handlePostRevokeUserSessions(
   const user = await db.user.findUnique({ where: { id }, select: { id: true, email: true } });
   if (!user) return c.json({ error: "not_found" }, 404);
 
-  const body = (await c.req.json().catch(() => null)) as unknown;
+  const body: unknown = await c.req.json().catch(() => null);
   const parsedStepUpBody = z.object(stepUpProofFields).strict().safeParse(body ?? {});
   if (!parsedStepUpBody.success) return c.json({ error: "invalid body" }, 400);
   const stepUpBody = parsedStepUpBody.data;
