@@ -288,7 +288,7 @@ describe("the button", () => {
 
     expect(res.status).toBe(200);
     expect(page.heading).toBe("You are registered");
-    expect(page.lead).toBe("Thank you. Your address is confirmed. Your ticket is on its way to your inbox.");
+    expect(page.lead).toBe("Your address is confirmed. Your ticket is on its way to your inbox.");
     const after = await reload(row.id);
     expect(after).toMatchObject({ status: "accepted", confirm_expires_at: null });
     expect(after.email_verified_at).not.toBeNull();
@@ -301,7 +301,7 @@ describe("the button", () => {
   it("holds the guest of an event with approval for the organisers, and queues no 'received' mail: the confirmation took its place", async () => {
     const { row, page, eventId } = await confirmed({ settings: { mode: "approval" } });
 
-    expect(page.heading).toBe("Registration received");
+    expect(page.heading).toBe("Address confirmed");
     const after = await reload(row.id);
     expect(after.status).toBe("pending");
     expect(after.mails.map((mail) => mail.template_name)).toEqual(["registration-confirm"]);

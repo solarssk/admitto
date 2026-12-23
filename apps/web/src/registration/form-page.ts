@@ -60,6 +60,7 @@ export function renderDocument(
   theme?: BrandingTheme | null,
   styled: StyledNeeds | null = null,
   companySignIn = false,
+  withSteps = false,
 ): string {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -69,7 +70,7 @@ export function renderDocument(
   <meta name="format-detection" content="telephone=no">
   <title>${esc(title)}</title>
   ${renderAdmittoFaviconLink()}
-  <style>${buildRegistrationPageStyles(theme, styled, companySignIn)}</style>
+  <style>${buildRegistrationPageStyles(theme, styled, companySignIn, withSteps)}</style>
 </head>
 <body class="ticket-page">
   ${renderIconSprite()}
