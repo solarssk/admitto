@@ -425,7 +425,7 @@ function RequirementsPageBody({ eventId }: Readonly<{ eventId: string }>) {
         subtitle="Configure what this event issues to attendees and operational behaviour."
         actions={
           <a
-            href="https://github.com/solarssk/admitto/wiki/Requirements-and-Fulfilment"
+            href="https://github.com/solarssk/admitto/wiki/16-Requirements-and-Fulfilment"
             target="_blank"
             rel="noopener noreferrer"
             className="at-btn at-btn--secondary"

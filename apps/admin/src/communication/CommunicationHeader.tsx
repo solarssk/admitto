@@ -29,7 +29,7 @@ export function CommunicationHeader({
         subtitle="Email templates and delivery log"
         actions={
           <a
-            href="https://github.com/solarssk/admitto/wiki/Email-Templates"
+            href="https://github.com/solarssk/admitto/wiki/21-Email-Templates"
             target="_blank"
             rel="noopener noreferrer"
             className="at-btn at-btn--secondary"

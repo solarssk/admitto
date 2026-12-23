@@ -704,7 +704,7 @@ describe("POST /api/admin/events/:eventId/template/preview", () => {
   });
 
   it("still previews a wallet placeholder for a platform the event has turned off - unlike a save of the same content", async () => {
-    // Regression coverage (CodeRabbit): Template-Variables.md's own Wallet row promises Preview
+    // Regression coverage (CodeRabbit): 23-Template-Variables.md's own Wallet row promises Preview
     // always shows a placeholder link regardless of Wallet configuration - collectTemplateSourceErrors'
     // checkWalletAvailability: false here must keep that true even though PUT /template would
     // reject this exact body for EVENT_NO_APPLE_WALLET (see the PUT describe block's own test).

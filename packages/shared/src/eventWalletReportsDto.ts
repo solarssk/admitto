@@ -170,7 +170,7 @@ export interface EventWalletReportsResponse {
     failed: number;
   };
   /** Whether Admitto has permanently deleted every issued pass at the wallet provider (`removed`,
-   * via "Remove from provider" or "Remove inactive passes" - see Wallet-Passes-Overview.md) or not
+   * via "Remove from provider" or "Remove inactive passes" - see 39-Wallet-Passes-Overview.md) or not
    * (`managed`) - NOT a live check of whether the pass still genuinely exists at the provider.
    * `provider_removed_at` is only ever set by Admitto's own confirmed delete call - a pass deleted
    * directly at the provider, outside Admitto, is never detected as gone this way
