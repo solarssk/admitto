@@ -806,7 +806,7 @@ describe("by touch", { timeout: 30_000 }, () => {
   it("taps a blank cell and the Today button: nothing happens for the cell, and today is picked for the button", () => {
     const page = boot();
     tap(page, calendarButton(page));
-    const blank = [...calendar(page).querySelectorAll("tbody td")].find((cell: Dom) => !cell.hasAttribute("data-iso"));
+    const blank = [...calendar(page).querySelectorAll("[role=gridcell]")].find((cell: Dom) => !cell.hasAttribute("data-iso"));
     tap(page, blank);
     expect(calendar(page).hidden).toBe(false);
     tap(page, calendar(page).querySelector("[data-date-today]"));

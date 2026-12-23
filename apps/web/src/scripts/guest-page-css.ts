@@ -78,6 +78,22 @@ export const GUEST_PAGE_COMPONENT_CLASSES: readonly string[] = [
   "time-input__picker-scroll",
   "time-input__picker-option",
   "time-input__picker-option--selected",
+  // The popup of the staff app's date box (the month with its arrows, the days and the foot), which the calendar of the guest form is drawn with.
+  "date-picker__panel",
+  "date-picker__header",
+  "date-picker__nav",
+  "date-picker__month",
+  "date-picker__weekdays",
+  "date-picker__weekday",
+  "date-picker__grid",
+  "date-picker__day",
+  "date-picker__day--empty",
+  "date-picker__day--today",
+  "date-picker__day--selected",
+  "date-picker__day--highlighted",
+  "date-picker__footer",
+  "date-picker__footer-btn",
+  "date-picker__footer-btn--primary",
 ];
 
 /** Copied whole, in this order: tokens first, then the element rules that use them. */
@@ -97,6 +113,8 @@ const COMPONENT_FILES = [
   { path: "../../../../apps/admin/src/components/searchable-select.css", label: "apps/admin/src/components/searchable-select.css" },
   // The popup of the time box.
   { path: "../../../../apps/admin/src/components/time-input-picker.css", label: "apps/admin/src/components/time-input-picker.css" },
+  // The popup of the date box: the month.
+  { path: "../../../../apps/admin/src/components/date-picker-calendar.css", label: "apps/admin/src/components/date-picker-calendar.css" },
   // The motion of the same lists: the fade of an open panel (it rises when it opens upward) and the colour change of a row.
   { path: "../../../../apps/admin/src/components/searchable-select-motion.css", label: "apps/admin/src/components/searchable-select-motion.css" },
 ] as const;

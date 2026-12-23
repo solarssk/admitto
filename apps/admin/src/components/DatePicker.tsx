@@ -20,6 +20,7 @@ import {
 import { useModalFocusTrap } from "./useModalFocusTrap.js";
 import { useClickOutside, type OutsideInteraction } from "./useClickOutside.js";
 import { useFloatingPlacement } from "./useFloatingPlacement.js";
+import "./date-picker-calendar.css";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PANEL_GAP_PX = 6;

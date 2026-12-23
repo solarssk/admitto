@@ -10,7 +10,9 @@
  * focus and the keys of that pattern (arrows move by a day and a week, Home and End go to the start and the end of the week, Page
  * Up and Page Down by a month, with Shift by a year, Enter and Space pick, Escape closes and gives the focus back to the button).
  * The title of the month is a live region, so a screen reader hears the month change. The panel is fixed and placed by `setUpWindow`, so the
- * card of the page, which clips what sticks out of it, does not clip it, and nothing below the box moves.
+ * card of the page, which clips what sticks out of it, does not clip it, and nothing below the box moves. The month is drawn with the staff
+ * app's calendar rules (the classes of its `DatePicker.tsx`, copied by the generator of the page's stylesheet), and the script keeps the
+ * state classes of that calendar: the picked day, today, and the day with the cursor, which a pointer moving over the days lights as well.
  *
  * What it takes from the guest. Typing is for the formats the staff app's date box takes (`yyyy-mm-dd`, and day, month and year in
  * the order of the guest's browser, with a dot, a slash, a dash or a space between): the one rule of `parseFlexibleCalendarDate`,
@@ -109,7 +111,6 @@ export const DATE_BOX_SCRIPT = String.raw`
     var monthTitle = formatter(pageTag, { month: "long", year: "numeric", timeZone: "UTC" });
     var dayName = formatter(pageTag, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     var weekdayShort = formatter(pageTag, { weekday: "short", timeZone: "UTC" });
-    var weekdayLong = formatter(pageTag, { weekday: "long", timeZone: "UTC" });
     var first = firstDayOf(guestTag);
 
     // The order of the parts and the mark between them, as the guest's browser writes a numeric date. Only the order and the mark are
@@ -205,7 +206,6 @@ export const DATE_BOX_SCRIPT = String.raw`
       var monthText = pop.querySelector("[data-date-month]");
       var grid = pop.querySelector("[data-date-grid]");
       var weekdays = pop.querySelector("[data-date-weekdays]");
-      var body = pop.querySelector("[data-date-rows]");
       var prev = pop.querySelector("[data-date-prev]");
       var next = pop.querySelector("[data-date-next]");
       var clear = pop.querySelector("[data-date-clear]");
@@ -215,6 +215,7 @@ export const DATE_BOX_SCRIPT = String.raw`
       var view = { y: 1970, m: 1 };
       var cursor = 1;
       var cells = [];
+      var rows = [];
       var popup;
 
       trigger.id = base + "-cal";
@@ -243,28 +244,28 @@ export const DATE_BOX_SCRIPT = String.raw`
       }
 
       // The names of the days and the six rows of seven cells, made once, the first time the month opens. Six rows always, so that the
-      // panel does not change its height from one month to the next.
+      // panel does not change its height from one month to the next. The names are for the eye only (the staff calendar's way): each
+      // cell is named by its whole date, which holds the day of the week. A row is a layer of the grid's own and takes no room of its own.
       function build() {
         if (cells.length > 0) return;
         for (var column = 0; column < 7; column += 1) {
-          var head = document.createElement("th");
-          var named = utc(2024, 1, 7 + ((first + column) % 7));
-          head.className = "reg-date__wd";
-          head.setAttribute("scope", "col");
-          head.setAttribute("abbr", weekdayLong.format(named));
-          head.textContent = weekdayShort.format(named);
+          var head = document.createElement("span");
+          head.className = "date-picker__weekday";
+          head.textContent = weekdayShort.format(utc(2024, 1, 7 + ((first + column) % 7)));
           weekdays.appendChild(head);
         }
         for (var week = 0; week < 6; week += 1) {
-          var row = document.createElement("tr");
+          var row = document.createElement("div");
+          row.className = "reg-date__row";
+          row.setAttribute("role", "row");
           for (var weekday = 0; weekday < 7; weekday += 1) {
-            var cell = document.createElement("td");
-            cell.className = "reg-date__day";
+            var cell = document.createElement("div");
             cell.setAttribute("role", "gridcell");
             row.appendChild(cell);
             cells.push(cell);
           }
-          body.appendChild(row);
+          rows.push(row);
+          grid.appendChild(row);
         }
       }
 
@@ -288,14 +289,15 @@ export const DATE_BOX_SCRIPT = String.raw`
           var day = index - start + 1;
           if (day < 1 || day > count) {
             cell.textContent = "";
-            cell.classList.add("reg-date__day--blank");
+            cell.className = "date-picker__day date-picker__day--empty";
             cell.setAttribute("aria-hidden", "true");
             ["aria-label", "aria-selected", "aria-current", "tabindex", "data-iso"].forEach(function (attribute) { cell.removeAttribute(attribute); });
             return;
           }
           var dayIso = isoOf(view.y, view.m, day);
           cell.textContent = String(day);
-          cell.classList.remove("reg-date__day--blank");
+          cell.className = "date-picker__day" + (dayIso === iso ? " date-picker__day--selected" : "") +
+            (dayIso === current ? " date-picker__day--today" : "") + (day === cursor ? " date-picker__day--highlighted" : "");
           cell.removeAttribute("aria-hidden");
           cell.setAttribute("data-iso", dayIso);
           cell.setAttribute("aria-label", dayName.format(utc(view.y, view.m, day)));
@@ -304,6 +306,21 @@ export const DATE_BOX_SCRIPT = String.raw`
           else cell.removeAttribute("aria-current");
           cell.setAttribute("tabindex", day === cursor ? "0" : "-1");
         });
+        // A row of blanks only (the sixth row of a month that fits in five) holds no cell for a screen reader, so it is hidden from it too.
+        rows.forEach(function (row, week) {
+          var blank = start + count <= week * 7 || start > week * 7 + 6;
+          if (blank) row.setAttribute("aria-hidden", "true");
+          else row.removeAttribute("aria-hidden");
+        });
+      }
+
+      // The ring of the staff calendar's highlighted day: on the cell with the cursor, and on the one under the pointer while it moves
+      // over the days (the cursor, the focus and the order of the Tab key are not moved by a pointer).
+      function lightOnly(cell) {
+        var lit = grid.querySelector(".date-picker__day--highlighted");
+        if (lit === cell) return;
+        if (lit) lit.classList.remove("date-picker__day--highlighted");
+        if (cell) cell.classList.add("date-picker__day--highlighted");
       }
 
       // Shows the month of (y, m) with the cursor on day d, or the last day of that month when it is shorter. A year outside 1 to 9999 is
@@ -371,12 +388,20 @@ export const DATE_BOX_SCRIPT = String.raw`
         }
       });
 
-      body.addEventListener("keydown", onCellKey);
-      body.addEventListener("click", function (event) {
-        var cell = event.target && event.target.closest ? event.target.closest("td") : null;
-        var value = cell ? cell.getAttribute("data-iso") : null;
-        if (value) pick(value);
+      function dayUnder(event) {
+        return event.target && event.target.closest ? event.target.closest("[data-iso]") : null;
+      }
+
+      grid.addEventListener("keydown", onCellKey);
+      grid.addEventListener("click", function (event) {
+        var cell = dayUnder(event);
+        if (cell) pick(cell.getAttribute("data-iso"));
       });
+      grid.addEventListener("mouseover", function (event) {
+        var cell = dayUnder(event);
+        if (cell) lightOnly(cell);
+      });
+      grid.addEventListener("mouseleave", function () { lightOnly(cells.length > 0 ? cellOf(cursor) : null); });
       prev.addEventListener("click", function () { stepMonths(-1, false); });
       next.addEventListener("click", function () { stepMonths(1, false); });
       todayButton.addEventListener("click", function () {
