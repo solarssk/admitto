@@ -33,12 +33,16 @@ Sign in and open **My account** from the top-right account menu. No special perm
 
 Edit the fields, then click **Save**. Save stays disabled until something has changed.
 
+<p align="center">
+  <img src="assets/my-account-1-profile.png" width="896" alt="The Profile tab of My account with the fields Display name, Email, Regional format, Time format, Language, Phone number, Role and Account type, and the Save button. A display name is typed and not saved yet.">
+</p>
+
 | Field | What it does |
 |-------|--------------|
 | **Display name** | The name other staff see: in role assignments, audit logs and delivery history |
 | **Regional format** | How dates are shown to you, for example `28 Jun 2026` or `06/28/2026`. The interface language stays English |
 | **Time format** | 24-hour time, or 12-hour time with AM/PM. **System default (browser)** uses your browser's setting. It does not change the date format |
-| **Language** | **English (US)**, read-only. Admitto is English-only. The field is disabled and carries the note "More languages are coming soon" |
+| **Language** | **English (US)**, read-only. Admitto is English-only. The field is disabled and carries the note "Coming soon - Admitto is English-only for now." |
 | **Email** | For reference only. You cannot change it here. Ask your administrator |
 | **Phone number** | Optional, for internal staff contact only. Pick the country code, then enter the number. It is never shown on tickets or to attendees |
 | **Role** | Read-only. Your current role (Operator, Organisation Admin or Superadmin) and, for Operator and Organisation Admin, the events or organisations it applies to. Only your administrator can change it. See [Roles and Permissions](03-Roles-and-Permissions) |
@@ -71,6 +75,10 @@ To unlink SSO:
 If any of your roles was assigned automatically by an identity provider group (a small cloud icon sits next to the role's scope on this page), unlinking is blocked. Your administrator must remove that role first, or you must leave the group. This stops access managed by an SSO group from being quietly turned into access you control yourself.
 
 ### Password tab
+
+<p align="center">
+  <img src="assets/my-account-2-password.png" width="896" alt="The Password tab with the Password card (current password, new password, confirm new password and the Change password button) and the Two-factor authentication card with the rows Authenticator app, Passkey and Security key, each with a Set up or Add button.">
+</p>
 
 #### Change your password
 
@@ -109,7 +117,7 @@ Register one or more as extra two-factor methods, next to the authenticator app.
 
 To add one:
 
-1. Click **Add passkey** or **Add security key**.
+1. Click **Add** on the **Passkey** or the **Security key (YubiKey)** row.
 2. Give it a name in the popup. The name is required. It is how you tell several keys apart later, for example "Work laptop" and "Phone".
 3. Follow your browser's or device's prompt.
 
@@ -136,12 +144,20 @@ The row appears once you have at least one confirmed two-factor method: an authe
 
 ### Sessions tab
 
-See where your account is signed in: device, IP, sign-in method and last activity. Revoke any session that is not yours, or all other sessions at once.
+See where your account is signed in: device, IP, sign-in method and last activity. Revoke any session that is not yours, or all other sessions at once with **Revoke all other sessions**.
+
+<p align="center">
+  <img src="assets/my-account-3-sessions.png" width="896" alt="The Sessions tab with the Active sessions card. A table lists each session with its device, IP address, sign-in time in UTC and local time, last activity and sign-in method. The current session is marked Current, and the button Revoke all other sessions is above the table.">
+</p>
 
 - The list is paginated: 10 per page by default, or choose 25 or 50.
 - On a phone-width screen it shows as a stack of cards, one per session, instead of a table.
 
 ### Notifications tab
+
+<p align="center">
+  <img src="assets/my-account-4-notifications.png" width="896" alt="The Notifications tab with a grid of security alert types. Each row has a switch for Email and a switch for In-app.">
+</p>
 
 A grid of the security alert types your role can receive:
 

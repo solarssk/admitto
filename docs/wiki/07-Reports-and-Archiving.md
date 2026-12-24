@@ -18,13 +18,17 @@ Open **Reports**. It has these tabs: Event day, Wallets (only when the event off
 
 #### Event day
 
-1. Review the compact KPI tiles, the hourly admissions chart, **Attendance confirmation**, **Check-in method**, **By device**, the ticket-type breakdowns, **By operator**, and the admission log (newest admission first).
-2. **By operator** and the admission log show the authenticated operator who performed the check-in (a staff account), not only a self-declared device label.
+1. Review the compact KPI tiles (**Total attendees**, **Admitted**, **No-shows** and **Peak hour**), the **Hourly admissions** chart, **By ticket type**, **Attendance confirmation**, **Check-in method**, **By operator**, and the **Admission log** (newest admission first).
+2. **By operator** and the admission log show the authenticated operator who performed the check-in (a staff account), not only a self-declared device label. The admission log also shows the device label under the operator's name.
 3. The admission log and the CSV and PDF exports also show which event-day items were issued to each admitted attendee.
 4. Once a companion has been let in, one line under the KPI tiles gives **People on site**: the admitted attendees plus those companions. The tiles count attendees only.
 5. Apply filters when you need a narrower result.
 6. Check the displayed times against the event time zone.
 7. Use the export control only for an approved event purpose.
+
+<p align="center">
+  <img src="assets/reports-and-archiving-1-event-day.png" width="896" alt="The Event day tab of Reports with the tiles Total attendees, Admitted, No-shows and Peak hour, the Hourly admissions chart, By ticket type, the Check-in details cards and the start of the Admission log. Badge 1 marks the tiles, 5 the Filters button of the admission log and 7 the Export button.">
+</p>
 
 #### Wallets
 
@@ -72,6 +76,10 @@ A newly added custom field gets a chart here automatically, with no extra setup.
 
 Email delivery analytics:
 
+<p align="center">
+  <img src="assets/reports-and-archiving-2-mail.png" width="896" alt="The Mail tab of Reports. The Email delivery card shows a ring chart and a count for each delivery status, and Attendee reach shows how many attendees were reached, never sent or had every send fail. Cards for Initial vs resend and Delivery by template follow.">
+</p>
+
 - **Delivery-attempt status:** queued, accepted, failed, bounced and so on.
 - **Who email reached:** how many attendees email actually reached at least once, whether it took one attempt or a resend. This is split further into attendees who were never sent an email at all, and attendees who were sent one but every attempt failed to deliver.
 - **First tries and resends:** the split between them.
@@ -96,9 +104,13 @@ Email delivery analytics:
 
 1. Ask a Superadmin to open **Event settings** → **Danger zone**.
 2. Review the status and make sure no operator is still using check-in.
-3. Select **Archive event**.
+3. Select **Archive** in the **Archive event** row.
 4. Read the confirmation message and confirm.
 5. Check that the event is shown as archived and read-only. Its **Overview** page shows an amber archived notice.
+
+<p align="center">
+  <img src="assets/reports-and-archiving-3-danger-zone.png" width="896" alt="The Danger zone tab of Event settings with the rows Export personal data, Revoke all check-ins, Revoke all items issued, Archive event and Delete event, each with its button. Badge 1 marks the Danger zone tab and 3 the Archive button.">
+</p>
 
 Organisation settings → **Archiving** lists active and archived events (one toggle, paginated). It shows who created and who last archived each event, and when.
 
