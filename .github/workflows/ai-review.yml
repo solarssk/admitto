@@ -127,6 +127,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.target.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.target.outputs.head_sha }}
         run: |
           set -euo pipefail
           mkdir -p .ai-review
@@ -134,8 +135,9 @@ jobs:
           # GitHub sends no patch for a PNG either. A Wiki screenshot counts as readable when a script
           # finds that its bytes are a small, plain PNG: the path only picks the files to open, the
           # content decides (scripts/ai-review-images.mjs). Any other file without a patch stays unreadable.
-          # The same script compares a renamed file with the base commit checked out above: GitHub counts
-          # no changed lines for a binary file, so only a blob that is the old file's proves a plain rename.
+          # The same script compares a renamed file with the base commit checked out above and with the head
+          # commit (read through the API). GitHub counts no changed lines for a binary file and reports no
+          # file mode, so only the same mode and blob at the new path prove a plain rename.
           node scripts/ai-review-images.mjs .ai-review/files.json .ai-review/images.json
           ACCEPTED=$(jq -c '.accepted' .ai-review/images.json)
           UNCHANGED=$(jq -c '.unchanged' .ai-review/images.json)
