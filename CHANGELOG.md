@@ -179,6 +179,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Open a new mail template in Write, show each template's description in the picker, and keep the ticket email's name, icon and description fixed ([#2081](https://github.com/solarssk/admitto/pull/2081))
 - Keep the MJML search (Ctrl+F) open while the page updates, and let the preview widen from a phone back to desktop from the middle ([#2083](https://github.com/solarssk/admitto/pull/2083))
 - Keep the findings of the AI review when a changed file has no readable diff, and put the refusal to approve first ([#2190](https://github.com/solarssk/admitto/pull/2190))
+- Stop the AI review from treating a renamed binary file as unchanged when its content changed
 - Offer Turn registration on or off once, in the page header, and on a phone keep card header buttons in one row with icons only and the Checklist buttons at the right ([#2085](https://github.com/solarssk/admitto/pull/2085))
 - Show each question of the Fields list on two lines on a phone, so that its name stays readable ([#2085](https://github.com/solarssk/admitto/pull/2085))
 - Hide the drag handle of a question that has no other question to change places with ([#2085](https://github.com/solarssk/admitto/pull/2085))

@@ -95,14 +95,14 @@ reviewer ends with a failed run and a status comment instead of a silent timeout
 | Claude unavailable, a usage limit or no model response | Wait until the limit resets (a new token does not reset it), then comment `/ai-review`. |
 | Claude unavailable, a service problem | Comment `/ai-review` in a few minutes. |
 | Budget used up (policy approval) | Review the diff yourself, or comment `/ai-review` for a real review that bypasses the budget. |
-| The diff is too large, or a file has no readable diff | Split the pull request or review by hand; `/ai-review` does not help. For a refused screenshot, see [Wiki screenshots](#wiki-screenshots). |
+| The diff is too large, or a file has no readable diff | Split the pull request or review by hand; `/ai-review` does not help. For a refused screenshot, see [Wiki screenshots](#wiki-screenshots), and for a renamed file, [Renamed files](#renamed-files). |
 | Failed with a reason such as `missing_execution_file` | A CI problem, not a provider outage: comment `/ai-review`, and open the run log if it repeats. |
 
 ## Wiki screenshots
 
 GitHub sends no patch for a PNG, so the reviewer cannot read it, and a pull request that changes one is not approved. A Wiki screenshot is the exception: it counts as readable when `scripts/ai-review-images.mjs` accepts its bytes. The path only picks the files to open. The content decides.
 
-A file is opened when it is added or modified, GitHub sent no patch for it, and its path is `docs/wiki/assets/`, a lower case name (letters, digits and hyphens) and `.png`. It is accepted when all of this holds:
+A file is opened when it is added, modified or renamed with other content, GitHub sent no patch for it, and its path is `docs/wiki/assets/`, a lower case name (letters, digits and hyphens) and `.png`. It is accepted when all of this holds:
 
 - It is a well-formed PNG: the signature, a header first, correct checksums, an IEND chunk last and nothing after it.
 - It has only chunk types that a screenshot can have (header, palette, transparency, pixel size, colour space and image data), each of a plausible size and none twice. The image data comes last, in one run, and a picture with a palette has one. A text, EXIF or private chunk is refused.
@@ -110,7 +110,7 @@ A file is opened when it is added or modified, GitHub sent no patch for it, and 
 - It is at most 200 KB, 1800 px wide and 6000 px tall.
 - The pull request has at most 30 such files. The rest stay unreadable.
 
-A removed screenshot has nothing left to hide, so it is accepted without being opened. A renamed file is not opened: the diff builder shows it as a rename with no content change. Any other file without a patch stays unreadable.
+A removed screenshot has nothing left to hide, so it is accepted without being opened. A renamed screenshot that has the content of the old file is not opened either ([Renamed files](#renamed-files)). Any other file without a patch stays unreadable.
 
 **What the approval says**
 
@@ -119,6 +119,14 @@ A removed screenshot has nothing left to hide, so it is accepted without being o
 - The check closes the usual hiding places: bytes after the picture, metadata chunks and spare data in the image stream. It cannot see the pixels. A message in the pixel values, or personal data in a screenshot, is caught only by looking at the picture, so the rules for the content are in [docs-and-wiki.md](../../standards/docs-and-wiki.md#screenshots).
 
 When a screenshot is refused, the review says that a file has no readable diff. The step "Fetch the PR diff" of the run names the file and the reason.
+
+## Renamed files
+
+GitHub sends no patch for a renamed file whose content did not change, and none for a binary file either. It counts no changed lines for a binary file, so "renamed, 0 changes" does not say that the content is the same.
+
+The review compares the file with the base commit that it checked out (`scripts/ai-review-images.mjs`). A rename counts as unchanged when its blob is the one that the base commit has under the old name. The diff then shows a plain rename, so moving a Markdown page never makes a pull request unreadable.
+
+Any other rename without a patch is a changed file: a screenshot is opened like a new one, and anything else has no readable diff. The same happens when the base commit cannot be read.
 
 ## Credentials
 
