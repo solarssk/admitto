@@ -6,7 +6,11 @@ Use the variable chips in **Insert variable**, above the body of the template ca
 
 The chips are grouped as Attendee, Event, Ticket & QR, Wallet and Branding. A sixth group, Images, comes after them when the event has extra named images. A registration email adds the groups Confirmation (the confirmation email only) and Contact, and has no Ticket & QR or Wallet group.
 
-In the Write view, a variable goes where you worked last. In the body text, a text variable becomes a pill, an image variable a block of its own, and a wallet variable the badge button. In the Subject, the address of a link or a text field of a block, a variable is only its `{{name}}` token, so click in the body text first to add an image or a badge.
+<p align="center">
+  <img src="assets/template-variables-1-menu.png" width="540" alt="The Insert variable menu of the ticket template, open. It has a search box and the chips in the groups Attendee, Event, Ticket & QR, Wallet and Branding. The chips the template must contain are outlined in orange.">
+</p>
+
+In the Visual view, a variable goes where you worked last. In the body text, a text variable becomes a pill, an image variable a block of its own, and a wallet variable the badge button. In the Subject, the address of a link or a text field of a block, a variable is only its `{{name}}` token, so click in the body text first to add an image or a badge.
 
 ## Attendee
 

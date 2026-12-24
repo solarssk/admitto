@@ -13,18 +13,28 @@ Confirm the event title, date, timezone, location, attendee data, and effective 
 ## 🪜 Steps
 
 1. Open **Communication**, then the **Templates** tab.
-2. Select the ticket template or another named template from the picker at the top.
+2. Pick the ticket template or another named template in the picker at the top. To start a blank template of your own, select **New template**, give it a short label and select **Create**.
 3. Edit the **Subject**.
-4. Edit the body in **Write**, the view the card opens in. Type the text. The toolbar makes a title, a small text, bold, italic, a link, a bulleted list and centred text, and adds a button, an image or a divider.
-   - A selected block has a gear for its settings (the label and link of a button, the picture and its description for an image), arrows to move it and a bin to delete it. The blocks slide into their new places.
-   - The tiles under the text add a text, a button, an image or a divider.
-   - For a layout Write cannot make, switch to **MJML** at the top of the card; see [Advanced Email Templates](22-Advanced-Email-Templates).
+4. Write the body in **Visual**, the view the card opens in. Type the text. The toolbar makes a title, a small text, bold, italic, a link, a bulleted list and centred text, and adds a button, an image or a divider.
+   - A selected block shows its kind and has a gear for its settings (the label and link of a button, the picture and its description for an image), arrows to move it and a bin to delete it. The blocks slide into their new places.
+   - The tiles under **Add a block** add a text, a button, an image or a divider.
+   - For a layout Visual cannot make, switch to **MJML** at the top of the card; see [Advanced Email Templates](22-Advanced-Email-Templates).
 5. Select **Insert variable**, the button at the right end of the row above the body, search or scroll, and pick a chip. The chips are grouped as Attendee, Event, Ticket & QR, Wallet, and Branding, plus an Images group when the event has extra named images.
    - A chip goes where you worked last: the Subject, a text field of a button or image block, the address of a link, or the body text.
    - In the body text, an Image chip adds an image block and a Wallet chip adds a wallet badge button. Anywhere else a chip adds only its `{{name}}` token, so click in the body text first to add an image or a badge.
-6. Select **Preview** and resolve all validation messages. While a message is shown, the preview says it is not updated and shows the last version that worked.
-7. Save the template.
-8. In **Send test**, enter an approved address such as `docs.test@example.com` and select **Send test**.
+6. Check the **Preview** beside the editor. It follows what you type. When the template has an error, a message appears under the editor, and the preview says it is not updated and shows the last version that worked. Resolve every message before you save.
+
+<p align="center">
+  <img src="assets/email-templates-1-editor.png" width="896" alt="The Templates tab with the Welcome pack template open in the Visual view, next to its preview. Badge 2 marks the template picker, 3 the Subject, 4 the toolbar, 5 the Insert variable button and 6 the preview.">
+</p>
+
+7. Select **Save**. An asterisk (`*`) on the **Templates** tab and on the button marks changes that are not saved yet. The button reads **Saved** once everything is saved. The first save of the built-in **Ticket email** asks you to confirm with **Continue**, and the event then has a ticket email of its own.
+8. In **Send test**, enter a test address such as `docs.test@example.com` and select **Send test**.
+
+<p align="center">
+  <img src="assets/email-templates-2-save.png" width="896" alt="The Save button, which shows an asterisk while changes are not saved, and the Send test card with a test address filled in. Badge 7 marks the Save button and 8 the Send test button.">
+</p>
+
 9. Check the message in a normal email client, including event details and responsive layout.
    - The ticket button and QR image in a test message are placeholders. The button goes nowhere, and the QR is a sample picture.
    - So use the test to check layout only. The real link and QR appear in a message sent to an attendee.
@@ -35,14 +45,14 @@ The saved template previews without errors. The test message shows your layout a
 
 ## ⚖️ Important decisions
 
-- Changing the format button does not convert the source body. Switching a non-empty template asks for confirmation first.
-- A template opens in Write only when Write can write it back exactly as it is. Otherwise it opens as MJML, and a note says why, for example that it holds an element Write has no block for. Nothing is lost: the MJML stays as it was typed, and going to MJML and back changes nothing.
-- In Write a variable is a pill in the text. Pasted text is plain text, without the fonts and colours it came with.
+- **Visual** and **MJML** are two views of the same source. Switching between them changes nothing in the template and asks for no confirmation.
+- A template opens in Visual only when Visual can write it back exactly as it is. Otherwise it opens as MJML, and a note says why, for example that it holds an element Visual has no block for. Nothing is lost: the MJML stays as it was typed, and going to MJML and back changes nothing. While Visual cannot show the template, its button is off and a tooltip gives the reason.
+- In Visual a variable is a pill in the text. Pasted text is plain text, without the fonts and colours it came with.
 - Required variables are marked by the editor. Only the ticket template requires valid ticket and QR URLs; other named templates do not.
 - Image and Wallet chips insert ready-to-use markup, an image element or a wallet badge button linking to the placeholder, when you worked in the body text last. Anywhere else they add a bare token, which does not display a picture or a button by itself.
 - Select the pencil icon next to the template picker to rename the template, change its icon, or edit its description. This does not change the subject or body.
 - Preview uses safe sample values. A template test validates rendering and mail delivery but does not send to attendees.
-- Preview has a sun/moon switch to check how the message looks in a light or dark email client. Dark is a simulated rendering. It is not a guarantee of how any specific real email app's own dark mode will render the message. Different apps can render dark mode differently from this preview and from each other.
+- Preview has a desktop/phone switch for the width and a sun/moon switch to check how the message looks in a light or dark email client. Dark is a simulated rendering. It is not a guarantee of how any specific real email app's own dark mode will render the message. Different apps can render dark mode differently from this preview and from each other.
 
 ## 🔄 What changes after this action
 
@@ -53,6 +63,10 @@ Saving or reverting a registration email changes every one of its emails that is
 ## Registration emails
 
 A guest who registers through the event's form gets up to six emails of their own, besides the ticket. They are at the end of the template picker, under your own templates. Each one runs on the built-in English text until you save your own.
+
+<p align="center">
+  <img src="assets/email-templates-3-picker.png" width="896" alt="The template picker open on the Templates tab. It lists the ticket email, the template Welcome pack and then the registration emails, each with a short description.">
+</p>
 
 A guest gets these emails only when registration is turned on for the event. See [Registration Access](14-Registration-Access).
 
@@ -82,7 +96,7 @@ A guest gets these emails only when registration is turned on for the event. See
 1. Open **Communication**, then the **Templates** tab, and pick the email. The badge reads **Default template** while it runs on the built-in text.
 2. Edit the subject and the body as for any other template. The chips for the confirmation link and for the contact are in their own groups, **Confirmation** and **Contact**.
 3. Select **Save**, then **Continue**. The email now has a text of its own for this event, and the badge reads **Last edited**.
-4. In **Send test**, enter an approved address such as `docs.test@example.com` and select **Send test**. The button in a test email goes nowhere.
+4. In **Send test**, enter a test address such as `docs.test@example.com` and select **Send test**. The button in a test email goes nowhere.
 
 **Go back to the built-in text**
 

@@ -12,13 +12,23 @@ Save and test the selected template. Review attendee pass status, email addresse
 
 ## 🪜 Steps
 
-1. Open **Communication**, then the **Send** tab, and select the template. A selected-attendee send can also start from **Attendees**.
-2. Choose a recipient filter.
-3. Select **Count recipients** and compare the count with your expectation.
+1. Open **Communication**, then the **Email** tab, and pick the template in the **Template** picker. A selected-attendee send can also start from **Attendees**.
+2. In **Send to**, choose who gets the email. Some choices add a field, for example **Ticket type**.
+3. Select **Count recipients** and compare the count with your expectation. It reads, for example, "2 recipients matched".
 4. If the count is wrong, cancel and correct the filter or attendee data.
-5. Select **Send**.
-6. Watch **Sent**, **Failed**, and **Remaining** progress until the batch completes. If you spot a mistake mid-send (wrong template, a typo, the wrong audience), select **Stop** and confirm: attendees not yet emailed are skipped, but anyone already sent the message keeps it - a send in progress cannot be recalled.
-7. Open the delivery log; filter by status, purpose, or template, or search by recipient name or email. Use a row's **…** menu to view the sent message or the full delivery details for that attendee.
+5. Select **Send**. The send starts at once; there is no further confirmation.
+
+<p align="center">
+  <img src="assets/sending-tickets-and-delivery-1-send.png" width="896" alt="The Send to card on the Email tab with the option By ticket type chosen, the ticket type VIP selected and the result 2 recipients matched. Badge 2 marks the chosen option, 3 the Count recipients button and 5 the Send button.">
+</p>
+
+6. Watch **Sent**, **Failed**, and **Remaining** progress until the batch completes. If you spot a mistake mid-send (wrong template, a typo, the wrong audience), select **Stop** and confirm: attendees not yet emailed are skipped, but anyone already sent the message keeps it - a send in progress cannot be recalled. When the send ends, the card says **Send complete** or **Send stopped**, and **Send another** starts a new one.
+
+<p align="center">
+  <img src="assets/sending-tickets-and-delivery-2-progress.png" width="896" alt="A send in progress: Queued 2, sending in progress, with the tiles Sent 0, Failed 0 and Remaining 2, a progress line and the Stop button. Badge 6 marks the tiles and the Stop button.">
+</p>
+
+7. Open the **Delivery log** tab. Use **Filters** to narrow the log by status, purpose or template, or search by recipient name or email. A row's three-dot menu opens the sent message or the full delivery details for that attendee.
 
 ## 🎉 Expected result
 

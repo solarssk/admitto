@@ -15,11 +15,16 @@ Push a short custom message to attendees' already-installed Apple Wallet or Goog
 ## 🪜 Steps
 
 1. Open **Communication**, then the **Wallets** tab.
-2. Write the message in the **Message** field and check the live preview below it.
-3. Choose a recipient filter.
+2. Write the message in the **Message** field and check the live preview next to it. The field takes up to 500 characters, and a counter under it shows how many are left.
+3. In **Send to**, choose a recipient filter.
 4. Select **Count recipients** and compare the count with your expectation.
 5. If the count is wrong, cancel and correct the filter, or check whether the attendees you expected have actually added their pass.
 6. Select **Send**.
+
+<p align="center">
+  <img src="assets/sending-wallet-messages-1-message.png" width="896" alt="The Wallets tab with a message written. The preview shows it as a lock-screen notification. Badge 2 marks the message field and the preview, 3 the chosen recipient filter, 4 the Count recipients button and 6 the Send button.">
+</p>
+
 7. Watch the send complete, then review the reported sent/skipped/errored counts.
 
 ## 🎉 Expected result
@@ -36,6 +41,7 @@ Recipients whose pass is still installed see a lock-screen notification with the
 
 - A recipient count is a dry run. It sends nothing.
 - Sending always goes through the background worker, even for a single recipient. There is no way to send instantly from the browser tab.
+- Google Wallet accepts at most 3 messages per pass every 24 hours and rejects more until the count resets. Apple Wallet has no fixed limit, but throttles too many pushes. Space out repeat sends. The tab says the same in a note above **Send to**.
 
 ## 🔄 What changes after this action
 
