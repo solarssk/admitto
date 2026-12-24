@@ -13,7 +13,12 @@ Know who the Organisation Admin for this event is and which network the check-in
 ## 🪜 Steps
 
 1. Read the connection banner before trying another action.
-2. If the page says it is offline, pause scans and item changes.
+2. If the page says it is offline, pause scans and item changes. The banner reads **Offline. New check-ins are blocked until connection returns**.
+
+<p align="center">
+  <img src="assets/check-in-connection-problems-1-offline.png" width="896" alt="The Check-in screen with a red banner across the top that reads Offline. New check-ins are blocked until connection returns. Badge 1 marks the banner.">
+</p>
+
 3. Check the device network without leaving the assigned event.
 4. Wait for the connection indicator to recover.
 5. If only **Reconnecting live updates…** appears, do not assume another device's activity is current until the message clears.
@@ -41,9 +46,15 @@ No attendee state changes until a request succeeds. After reconnection, refresh 
 | **"Live updates unavailable. Check access"** | The live-update stream was refused, for example because you were signed out or lost access to this event. Sign in again and confirm you are assigned to the event |
 | **"Could not load the counts and recent scans"** (or "Count unavailable" on the phone camera view) | The admitted and expected counts and the recent-scans list could not be loaded when check-in opened, usually on a weak connection. Scanning and checking in still work. Press **Retry** next to the message. The counts and the list appear when it succeeds. They also reappear by themselves after the next successful check-in |
 | **"The server did not answer in time" on the event list** | The list of events waited 30 seconds without an answer. Check the device network and press **Retry** |
+| **"Connection error. Check network"** | The device is online, but the server did not answer. Wait for the banner to clear, and stop scanning if it stays |
+| **"Your session has ended. Redirecting to sign in…"** | You were signed out. Sign in again and confirm you are assigned to the event |
 | **The banner does not clear** | Reload only after noting the current attendee, then sign in again if asked |
 | **Only one device has the problem** | Compare its network and browser state with a working device |
 | **Several devices lose access** | Stop admissions and contact an Organisation Admin or Superadmin through the approved support channel |
+
+<p align="center">
+  <img src="assets/check-in-connection-problems-2-live-updates.png" width="896" alt="The Check-in screen with two warnings. A yellow bar at the top says Live updates unavailable. Check access. In place of the counts and recent scans, a red message says Could not load the counts and recent scans, with a Retry button.">
+</p>
 
 **About the "too many reconnects" message:**
 
