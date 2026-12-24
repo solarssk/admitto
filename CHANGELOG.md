@@ -82,6 +82,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 ### Changed
 - Show the real screens in the three registration guides, and correct how Registration Access describes the page header ([#2182](https://github.com/solarssk/admitto/pull/2182))
+- Show the real screens in the six Communication guides, and fix steps that did not match them ([#2184](https://github.com/solarssk/admitto/pull/2184))
 - Show the real screens, with numbered badges that match the steps, in the Custom Attendee Fields and Legal Texts and Consents guides ([#2181](https://github.com/solarssk/admitto/pull/2181))
 - Show the real screens, with numbered badges that match the steps, in the Event Overview and Settings, Managing Attendees and Ticket Types guides ([#2179](https://github.com/solarssk/admitto/pull/2179))
 - Show the real screens, with numbered badges that match the steps, in the Create an Event and Importing Attendees guides ([#2178](https://github.com/solarssk/admitto/pull/2178))
