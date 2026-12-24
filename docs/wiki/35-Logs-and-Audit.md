@@ -47,7 +47,7 @@ The selected view shows a bounded, relevant sequence of events without requiring
 - System logs are a recent operational view, not a permanent audit record. Their timestamps stay in **UTC** so every viewer sees the same instant and can match container or stdout logs.
 - Browser error reports in System logs show only a fixed category: render failure, uncaught error, unhandled rejection, resource load failure, or CSP violation. They do not include exception text, stacks or page URLs. Detailed browser diagnostics remain local in development.
 - Audit and Security logs have different actions and filters (Security's **Action** column and filter list sign-ins, two-factor checks and denied access). Security survives restarts; System does not.
-- On Audit and Security, Time shows **UTC on top** and the local time **on the line below**, marked with a **user** icon: the time zone of the person who acted when it is known, otherwise your browser's. Health check **Generated** is browser-local only.
+- On Audit and Security, Time shows **UTC on top**. The line below, marked with a **user** icon, is the local time in the time zone of the person who acted. When no zone was recorded (older entries, actions run from the command line), Security shows your browser's time zone instead, and Audit shows UTC only. Health check **Generated** is browser-local only.
 - A missing row does not prove an action never happened if it is outside retention or the selected filters.
 - Log exports can contain staff identifiers. Handle them as controlled operational data.
 
