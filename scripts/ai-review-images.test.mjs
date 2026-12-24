@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { crc32 as referenceCrc32, deflateSync } from 'node:zlib'
@@ -150,6 +151,31 @@ const blobs = (entries, calls = []) => async (id) => {
   if (!entries.has(id)) throw new Error('no such blob')
   return entries.get(id)
 }
+// The id git gives a blob, worked out here and not by git, so a base commit built by git is checked against it.
+const blobId = (bytes) => createHash('sha1').update(`blob ${Buffer.byteLength(bytes)}\0`).update(bytes).digest('hex')
+// What the base commit has: the blob id of each path.
+const baseOf = (entries, calls = []) => async () => {
+  calls.push('read')
+  return new Map(entries)
+}
+const renamed = (filename, id, previous, extra = {}) => file(filename, 'renamed', id, { previous_filename: previous, ...extra })
+
+// A git repository in `dir` with one commit of the given files (path to bytes): the base commit that renames are
+// compared with. Nothing of the user's git configuration is read, so no hook, signing key or ignore file gets in.
+function commitBase(dir, base) {
+  const git = (...args) => {
+    const done = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], {
+      cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', XDG_CONFIG_HOME: join(dir, 'no-config') } })
+    assert.equal(done.status, 0, done.stderr)
+  }
+  git('init', '-q')
+  for (const [path, bytes] of Object.entries(base)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), bytes)
+  }
+  git('add', '--force', '--all')
+  git('commit', '-q', '-m', 'base')
+}
 
 test('checkScreenshots accepts what the bytes allow and says why it refuses the rest', async () => {
   const calls = []
@@ -162,7 +188,6 @@ test('checkScreenshots accepts what the bytes allow and says why it refuses the 
     file('docs/wiki/assets/text-1.png', 'added', sha(4)),
     file('docs/wiki/assets/lost-1.png', 'added', sha(5)),
     file('docs/wiki/assets/nowhere-1.png', 'added', 'not-a-blob-id'),
-    file('docs/wiki/assets/moved-1.png', 'renamed', sha(1), { previous_filename: 'docs/wiki/assets/old-1.png' }),
     file('apps/web/src/assets/logo.png', 'added', sha(1)),
     file('docs/wiki/assets/sub/deep-1.png', 'added', sha(1)),
     file('docs/wiki/assets/odd-1.png', 'added', sha(1), { patch: '@@ -0,0 +1 @@\n+text' }),
@@ -183,7 +208,7 @@ test('checkScreenshots accepts what the bytes allow and says why it refuses the 
 test('a blob that is too big to read is refused, never cut and then judged', async () => {
   const tooBig = async () => { throw Object.assign(new Error('maxBuffer length exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }) }
   const result = await checkScreenshots([file('docs/wiki/assets/huge-1.png', 'added', sha(1))], tooBig)
-  assert.deepEqual(result, { accepted: [], checked: 0, removed: 0, refused: [{ filename: 'docs/wiki/assets/huge-1.png', reason: 'is larger than 204800 bytes' }] })
+  assert.deepEqual(result, { accepted: [], checked: 0, removed: 0, unchanged: [], refused: [{ filename: 'docs/wiki/assets/huge-1.png', reason: 'is larger than 204800 bytes' }] })
 })
 
 test('a pull request with more than 30 screenshots gets 30 of them opened', async () => {
@@ -196,19 +221,73 @@ test('a pull request with more than 30 screenshots gets 30 of them opened', asyn
   assert.deepEqual(result.refused.map(({ reason }) => reason), Array(2).fill('is one of more than 30 screenshots in this pull request'))
 })
 
-// The program, with `gh` replaced by a shell script that serves blobs from files named after their id.
-function runProgram(files, args = null, env = {}, { blobSizes = {} } = {}) {
+test('a renamed file counts as unchanged only when its blob is the one the base commit has under the old name', async () => {
+  const base = baseOf([['docs/old.md', sha(1)], ['assets/old.bin', sha(2)], ['assets/third.bin', sha(3)], ['odd.bin', 'not-a-blob-id']])
+  const result = await checkScreenshots([
+    renamed('docs/new.md', sha(1), 'docs/old.md'),
+    renamed('assets/new.bin', sha(2), 'assets/old.bin'),
+    renamed('assets/edited.bin', sha(9), 'assets/old.bin'),
+    renamed('assets/swapped.bin', sha(2), 'assets/third.bin'),
+    renamed('assets/lost.bin', sha(2), 'assets/not-in-base.bin'),
+    file('assets/no-old-name.bin', 'renamed', sha(2)),
+    renamed('assets/no-blob.bin', undefined, 'assets/old.bin'),
+    file('assets/nothing.bin', 'renamed', undefined),
+    renamed('assets/garbage.bin', 'not-a-blob-id', 'odd.bin'),
+    renamed('assets/patched.bin', sha(2), 'assets/old.bin', { patch: '@@ -1 +1 @@' }),
+    file('assets/modified.bin', 'modified', sha(2), { previous_filename: 'assets/old.bin' }),
+  ], blobs(new Map()), base)
+  assert.deepEqual(result.unchanged, ['docs/new.md', 'assets/new.bin'])
+})
+
+test('the base commit is read once, and only when a rename without a patch needs it', async () => {
+  const calls = []
+  const base = baseOf([['docs/a.md', sha(1)]], calls)
+  await checkScreenshots([file('docs/b.md', 'modified', sha(1), { patch: '@@' }), renamed('docs/c.md', sha(1), 'docs/a.md', { patch: '@@' }), file('docs/d.md', 'added', sha(1))], blobs(new Map()), base)
+  assert.deepEqual(calls, [], 'no rename without a patch')
+  const result = await checkScreenshots([renamed('docs/b.md', sha(1), 'docs/a.md'), renamed('docs/c.md', sha(1), 'docs/a.md')], blobs(new Map()), base)
+  assert.deepEqual(calls, ['read'], 'once for two renames')
+  assert.deepEqual(result.unchanged, ['docs/b.md', 'docs/c.md'])
+})
+
+test('a renamed screenshot is opened like a new one, unless it still has the content of the old file', async () => {
+  const fetched = []
+  const store = new Map([[sha(2), good], [sha(3), Buffer.from('not a picture')]])
+  const base = baseOf([['docs/wiki/assets/old-1.png', sha(1)]])
+  const result = await checkScreenshots([
+    renamed('docs/wiki/assets/moved-1.png', sha(1), 'docs/wiki/assets/old-1.png'),
+    renamed('docs/wiki/assets/redone-1.png', sha(2), 'docs/wiki/assets/old-1.png'),
+    renamed('docs/wiki/assets/fake-1.png', sha(3), 'docs/wiki/assets/old-1.png'),
+  ], blobs(store, fetched), base)
+  assert.deepEqual(result.unchanged, ['docs/wiki/assets/moved-1.png'])
+  assert.deepEqual(fetched, [sha(2), sha(3)], 'a rename with the old content is not opened')
+  assert.deepEqual(result.accepted, ['docs/wiki/assets/redone-1.png'])
+  assert.deepEqual(result.refused, [{ filename: 'docs/wiki/assets/fake-1.png', reason: 'is not a PNG file' }])
+  assert.equal(result.checked, 1)
+  const noBase = await checkScreenshots([renamed('docs/wiki/assets/moved-1.png', sha(2), 'docs/wiki/assets/old-1.png')], blobs(store))
+  assert.deepEqual(noBase.unchanged, [], 'with no base commit to compare with, a rename is a changed file')
+  assert.deepEqual(noBase.accepted, ['docs/wiki/assets/moved-1.png'], 'and a screenshot is opened')
+})
+
+// The program, with `gh` replaced by a shell script that serves blobs from files named after their id. It runs in
+// a folder of its own: with `base`, that folder is a git repository holding those files as its one commit, and with
+// `gitListing`, `git` is a script that logs its arguments and prints that listing.
+function runProgram(files, args = null, env = {}, { blobSizes = {}, base = null, gitListing = null } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ai-review-images-'))
   try {
+    if (base) commitBase(dir, base)
+    if (gitListing !== null) {
+      writeFileSync(join(dir, 'git'), '#!/bin/sh\necho "git $*" >> "$DIR/git.log"\ncat "$DIR/listing"\n', { mode: 0o755 })
+      writeFileSync(join(dir, 'listing'), gitListing)
+    }
     writeFileSync(join(dir, `${'a'.repeat(40)}.blob`), good)
     for (const [id, size] of Object.entries(blobSizes)) writeFileSync(join(dir, `${id}.blob`), Buffer.alloc(size, 1))
     writeFileSync(join(dir, 'gh'), '#!/bin/sh\necho "gh $*" >> "$DIR/log"\nblob="$DIR/${4##*/}.blob"\n[ -f "$blob" ] || exit 1\ncat "$blob"\n', { mode: 0o755 })
     writeFileSync(join(dir, 'files.json'), JSON.stringify(files))
     const script = fileURLToPath(new URL('./ai-review-images.mjs', import.meta.url))
     const result = spawnSync(process.execPath, [script, ...(args ?? [join(dir, 'files.json'), join(dir, 'result.json')])], {
-      encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, DIR: dir, GITHUB_REPOSITORY: 'maintainer/project', ...env } })
+      cwd: dir, encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, DIR: dir, GITHUB_REPOSITORY: 'maintainer/project', ...env } })
     const read = (name) => { try { return readFileSync(join(dir, name), 'utf8') } catch { return null } }
-    return { status: result.status, stdout: result.stdout, stderr: result.stderr, result: JSON.parse(read('result.json') ?? 'null'), log: read('log') }
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr, result: JSON.parse(read('result.json') ?? 'null'), log: read('log'), gitLog: read('git.log') }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -224,12 +303,53 @@ test('run as a program, it asks gh for the raw bytes of each blob and writes the
     file('docs/wiki/Home.md', 'modified', 'd'.repeat(40), { patch: '@@' }),
   ], null, {}, { blobSizes: { [big]: MAX_BYTES + 2 } })
   assert.equal(run.status, 0, run.stderr)
-  assert.deepEqual(run.result, { accepted: ['docs/wiki/assets/gone-1.png', 'docs/wiki/assets/ok-1.png'], checked: 1, removed: 1 })
+  assert.deepEqual(run.result, { accepted: ['docs/wiki/assets/gone-1.png', 'docs/wiki/assets/ok-1.png'], checked: 1, removed: 1, unchanged: [] })
   assert.match(run.stdout, /Screenshot docs\/wiki\/assets\/missing-1\.png is not accepted: it could not be fetched\./)
   assert.match(run.stdout, /Screenshot docs\/wiki\/assets\/big-1\.png is not accepted: it is larger than 204800 bytes\./)
   assert.match(run.stdout, /1 screenshot passed the format and size check\./)
   assert.match(run.log, new RegExp(`^gh api -H Accept: application/vnd\\.github\\.raw\\+json repos/maintainer/project/git/blobs/${'a'.repeat(40)}$`, 'm'))
   assert.equal(run.log.split('\n').filter(Boolean).length, 3, 'one call per screenshot, none for the Markdown file')
+})
+
+test('run as a program in a git repository, it compares each renamed file with the base commit', () => {
+  const bytes = Buffer.from([0, 1, 2, 3, 255])
+  const base = { 'docs/old.md': 'a page\n', 'assets/old.bin': bytes, 'assets/other.bin': 'other bytes', 'odd/tab\tand\nline.bin': bytes }
+  const run = runProgram([
+    renamed('docs/new.md', blobId('a page\n'), 'docs/old.md'),
+    renamed('assets/new.bin', blobId(bytes), 'assets/old.bin'),
+    renamed('odd/moved.bin', blobId(bytes), 'odd/tab\tand\nline.bin'),
+    renamed('assets/edited.bin', blobId('new bytes'), 'assets/other.bin'),
+    renamed('assets/swapped.bin', blobId(bytes), 'assets/other.bin'),
+    renamed('assets/lost.bin', blobId('other bytes'), 'assets/gone.bin'),
+  ], null, {}, { base })
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(run.result.unchanged, ['docs/new.md', 'assets/new.bin', 'odd/moved.bin'])
+  assert.equal(run.stdout, '')
+  assert.equal(run.log, null, 'gh is not called')
+})
+
+test('run as a program, no path of the pull request reaches git, and a line that git did not write counts for nothing', () => {
+  const id = blobId('x')
+  const names = ['../escape.bin', '-x.bin', 'HEAD:docs/a.md', '--help', 'a\nb.bin', './docs/a.md', ':/', 'x^{tree}', 'no-tab.bin']
+  const listing = Buffer.from([`100644 blob ${id}\t../escape.bin`, `100644 blob ${id}\t-x.bin`, `100644 blob ${id}no-tab.bin`, ''].join('\0'))
+  const run = runProgram(names.map((name, index) => renamed(`new-${index}.bin`, id, name)), null, {}, { gitListing: listing })
+  assert.equal(run.status, 0, run.stderr)
+  assert.equal(run.gitLog, 'git ls-tree -r -z --full-tree HEAD\n', 'one call, with nothing of the pull request in it')
+  assert.deepEqual(run.result.unchanged, ['new-0.bin', 'new-1.bin'], 'a path is only looked up in the listing, and a line with no tab is not a file')
+})
+
+test('run as a program, git is not asked when no rename needs it', () => {
+  const files = [file('apps/web/src/a.ts', 'modified', 'a'.repeat(40), { patch: '@@' }), renamed('docs/b.md', 'a'.repeat(40), 'docs/a.md', { patch: '@@' })]
+  const run = runProgram(files, null, {}, { gitListing: '' })
+  assert.equal(run.status, 0, run.stderr)
+  assert.equal(run.gitLog, null)
+})
+
+test('run as a program, when git cannot read the base commit, no rename counts as unchanged', () => {
+  const run = runProgram([renamed('docs/new.md', blobId('a page\n'), 'docs/old.md')], null, { GIT_DIR: '/nonexistent/git-dir' })
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(run.result, { accepted: [], checked: 0, removed: 0, unchanged: [] })
+  assert.equal(run.stdout, 'The files of the base commit could not be read, so a renamed file stays unreadable.\n')
 })
 
 // The "Fetch the PR diff" step of the live workflow, run for real under bash on copies of the repository's
@@ -240,9 +360,10 @@ const diffStep = workflow.split('      - name: Fetch the PR diff\n')[1].split(' 
   .text.join('\n')
 const hasJq = spawnSync('jq', ['--version']).status === 0
 
-function runDiffStep(files, blobs = {}) {
+function runDiffStep(files, blobs = {}, base = null) {
   const dir = mkdtempSync(join(tmpdir(), 'ai-review-diff-step-'))
   try {
+    if (base) commitBase(dir, base)
     for (const folder of ['bin', 'blobs', 'scripts', '.github/ai-review']) mkdirSync(join(dir, folder), { recursive: true })
     for (const path of ['scripts/ai-review-images.mjs', '.github/ai-review/docs-only.jq', '.github/ai-review/build-diff.jq']) cpSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), join(dir, path))
     for (const [id, bytes] of Object.entries(blobs)) writeFileSync(join(dir, 'blobs', id), bytes)
@@ -274,6 +395,49 @@ test('the diff step approves a Wiki change with checked screenshots by path, and
   assert.deepEqual(mixed.outputs, { images: '1', docs_only: 'false' }, 'code still goes to the model, and its screenshot is not unreadable')
 })
 
+test('the diff step shows a rename as a rename only when its content is the old file\'s', { skip: !hasJq }, () => {
+  const bytes = Buffer.from([0, 1, 2, 3, 255])
+  const base = { 'assets/old.bin': bytes, 'docs/wiki/Old.md': 'a page\n' }
+  const same = runDiffStep([text('apps/web/src/a.ts'), renamed('assets/new.bin', blobId(bytes), 'assets/old.bin'), renamed('docs/wiki/New.md', blobId('a page\n'), 'docs/wiki/Old.md')], {}, base)
+  assert.equal(same.status, 0, same.stderr)
+  assert.match(same.diff, /diff --git a\/assets\/old\.bin b\/assets\/new\.bin\n\(renamed without content changes\)\n/)
+  assert.match(same.diff, /diff --git a\/docs\/wiki\/Old\.md b\/docs\/wiki\/New\.md\n\(renamed without content changes\)\n/)
+  assert.doesNotMatch(same.diff, /UNAVAILABLE/)
+  assert.equal(same.outputs.unavailable, undefined)
+  // GitHub counts no changed lines for a binary file, so this entry looks the same as the one above.
+  const edited = runDiffStep([text('apps/web/src/a.ts'), renamed('assets/new.bin', blobId('other bytes'), 'assets/old.bin')], {}, base)
+  assert.equal(edited.status, 0, edited.stderr)
+  assert.match(edited.diff, /b\/assets\/new\.bin\nUNAVAILABLE:/)
+  assert.equal(edited.outputs.unavailable, 'true')
+  const noBase = runDiffStep([text('apps/web/src/a.ts'), renamed('assets/new.bin', blobId(bytes), 'assets/old.bin')])
+  assert.equal(noBase.outputs.unavailable, 'true', 'with no base commit to compare with, a rename is unreadable')
+  assert.match(noBase.stdout, /could not be read/)
+})
+
+test('the diff step opens a renamed screenshot whose content changed, and leaves one that did not alone', { skip: !hasJq }, () => {
+  const redone = png({ width: 7 })
+  const base = { 'docs/wiki/assets/old-1.png': good, 'docs/wiki/assets/old-2.png': good }
+  const run = runDiffStep([
+    text('docs/wiki/Home.md'),
+    renamed('docs/wiki/assets/moved-1.png', blobId(good), 'docs/wiki/assets/old-1.png'),
+    renamed('docs/wiki/assets/redone-2.png', blobId(redone), 'docs/wiki/assets/old-2.png'),
+  ], { [blobId(redone)]: redone }, base)
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(run.outputs, { images: '1', docs_only: 'false' }, 'the old name of a renamed screenshot is not an accepted screenshot')
+  assert.match(run.diff, /b\/docs\/wiki\/assets\/moved-1\.png\n\(renamed without content changes\)\n/)
+  assert.match(run.diff, /b\/docs\/wiki\/assets\/redone-2\.png\n\(screenshot PNG: a script checked its format and size/)
+  assert.doesNotMatch(run.stdout, /not accepted/)
+  const fake = runDiffStep([text('docs/wiki/Home.md'), renamed('docs/wiki/assets/redone-2.png', blobId('<script>'), 'docs/wiki/assets/old-2.png')], { [blobId('<script>')]: '<script>' }, base)
+  assert.match(fake.stdout, /Screenshot docs\/wiki\/assets\/redone-2\.png is not accepted: it is not a PNG file\./)
+  assert.equal(fake.outputs.unavailable, 'true')
+})
+
+test('the diff step still approves a Wiki page that is only renamed, by path', { skip: !hasJq }, () => {
+  const run = runDiffStep([text('CHANGELOG.md'), renamed('docs/wiki/05-Create.md', blobId('a page\n'), 'docs/wiki/Create.md')], {}, { 'docs/wiki/Create.md': 'a page\n' })
+  assert.equal(run.status, 0, run.stderr)
+  assert.deepEqual(run.outputs, { images: '0', docs_only: 'true' })
+})
+
 test('the diff step is stopped after ten minutes, so a hanging GitHub call fails the review instead of holding it', () => {
   assert.match(workflow, /- name: Fetch the PR diff\n {8}id: diff\n {8}timeout-minutes: 10\n/)
 })
@@ -300,7 +464,7 @@ test('the diff step keeps every screenshot the check does not accept unreadable'
 test('run as a program with nothing to look at, it writes an empty result and says nothing', () => {
   const run = runProgram([file('apps/web/src/a.ts', 'modified', 'a'.repeat(40), { patch: '@@' })])
   assert.equal(run.status, 0, run.stderr)
-  assert.deepEqual(run.result, { accepted: [], checked: 0, removed: 0 })
+  assert.deepEqual(run.result, { accepted: [], checked: 0, removed: 0, unchanged: [] })
   assert.equal(run.stdout, '')
   assert.equal(run.log, null, 'gh is not called')
 })

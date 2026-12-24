@@ -111,7 +111,7 @@ test('the live review waits and counts against one debounce number', () => {
 
 test('build-diff.jq leaves lockfiles out by name and marks a file without a patch', { skip: !hasJq }, () => {
   const filter = repoFile('.github/ai-review/build-diff.jq')
-  const out = jq(['-r', '-f', filter], [
+  const out = jq(['-r', '--argjson', 'unchanged', '["docs/new.md"]', '-f', filter], [
     { filename: 'package-lock.json', patch: '@@ x' },
     { filename: 'apps/a.ts', patch: '@@ -1 +1 @@\n-a\n+b' },
     { filename: 'img/x.png' },
@@ -123,6 +123,23 @@ test('build-diff.jq leaves lockfiles out by name and marks a file without a patc
   assert.match(out, /diff --git a\/img\/x\.png b\/img\/x\.png\nUNAVAILABLE:/)
   // A pure rename has no patch because nothing changed; it must not read as an unreviewable file.
   assert.match(out, /diff --git a\/docs\/old\.md b\/docs\/new\.md\n\(renamed without content changes\)/)
+})
+
+test('build-diff.jq shows a rename as unchanged only when the content check says so, whatever GitHub counts', { skip: !hasJq }, () => {
+  const filter = repoFile('.github/ai-review/build-diff.jq')
+  const files = [
+    { filename: 'docs/b.md', previous_filename: 'docs/a.md', status: 'renamed', additions: 0, deletions: 0, changes: 0 },
+    { filename: 'assets/b.bin', previous_filename: 'assets/a.bin', status: 'renamed', additions: 0, deletions: 0, changes: 0 },
+    { filename: 'assets/c.bin', previous_filename: 'assets/x.bin', status: 'modified', changes: 0 },
+    { filename: 'assets/d.bin', previous_filename: 'assets/y.bin', status: 'renamed', changes: 2, patch: '@@ -1 +1 @@\n-a\n+b' },
+  ]
+  const out = jq(['-r', '--argjson', 'unchanged', JSON.stringify(['docs/b.md', 'assets/c.bin', 'assets/d.bin']), '-f', filter], files)
+  assert.match(out, /diff --git a\/docs\/a\.md b\/docs\/b\.md\n\(renamed without content changes\)\n/)
+  assert.match(out, /diff --git a\/assets\/a\.bin b\/assets\/b\.bin\nUNAVAILABLE:/, 'GitHub counts no changed lines for a binary file, so "0 changes" proves nothing')
+  assert.match(out, /b\/assets\/c\.bin\nUNAVAILABLE:/, 'only a rename can be shown as unchanged')
+  assert.match(out, /b\/assets\/d\.bin\n@@ -1 \+1 @@\n/, 'a patch is shown as it is')
+  // Without the list, as in the backtest, no rename is trusted.
+  assert.match(jq(['-r', '-f', filter], files), /b\/docs\/b\.md\nUNAVAILABLE:/)
 })
 
 test('build-diff.jq notes a screenshot that was checked, and keeps every other file without a patch unreadable', { skip: !hasJq }, () => {

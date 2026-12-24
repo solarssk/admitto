@@ -134,13 +134,16 @@ jobs:
           # GitHub sends no patch for a PNG either. A Wiki screenshot counts as readable when a script
           # finds that its bytes are a small, plain PNG: the path only picks the files to open, the
           # content decides (scripts/ai-review-images.mjs). Any other file without a patch stays unreadable.
+          # The same script compares a renamed file with the base commit checked out above: GitHub counts
+          # no changed lines for a binary file, so only a blob that is the old file's proves a plain rename.
           node scripts/ai-review-images.mjs .ai-review/files.json .ai-review/images.json
           ACCEPTED=$(jq -c '.accepted' .ai-review/images.json)
+          UNCHANGED=$(jq -c '.unchanged' .ai-review/images.json)
           echo "images=$(jq '.checked + .removed' .ai-review/images.json)" >> "$GITHUB_OUTPUT"
           # What makes a change documentation-only is in .github/ai-review/docs-only.jq.
           DOCS_ONLY=$(jq -r --argjson images "$ACCEPTED" -f .github/ai-review/docs-only.jq .ai-review/files.json)
           echo "docs_only=${DOCS_ONLY}" >> "$GITHUB_OUTPUT"
-          jq -r --argjson images "$ACCEPTED" -f .github/ai-review/build-diff.jq .ai-review/files.json > .ai-review/pr.diff
+          jq -r --argjson images "$ACCEPTED" --argjson unchanged "$UNCHANGED" -f .github/ai-review/build-diff.jq .ai-review/files.json > .ai-review/pr.diff
           # The description as it is now, not as it was when the event fired, so an edit followed by
           # a re-run is seen. Capped: it is context, not review input.
           gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""' > .ai-review/pr-notes.full
