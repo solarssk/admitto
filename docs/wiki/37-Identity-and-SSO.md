@@ -63,7 +63,12 @@ A local password always keeps working as a fallback, unless the account has no l
 ### Setting up OIDC (SSO)
 
 1. Open **Organisation settings**, then **Identity**.
-2. Add a new OIDC provider.
+2. Select **Add provider**, and keep **OpenID Connect** selected (**SAML** is marked Soon).
+
+<p align="center">
+  <img src="assets/identity-and-sso-1-identity-tab.png" width="896" alt="The Identity tab of Organisation settings. The Identity providers card is empty and has an Add provider button. The Cloudflare Access card says Inactive and has a Manage button. Badge 1 marks the Identity tab and 2 the Add provider button.">
+</p>
+
 3. Fill in the form. Every field is something you copy from your identity provider's own admin console (Entra ID calls it an "App registration"; Okta and Authentik call it an "Application"):
 
    | Field in Admitto | What it is | Example |
@@ -78,6 +83,10 @@ A local password always keeps working as a fallback, unless the account has no l
    - **Issuer URL:** use the base URL, **not** the `/.well-known/openid-configuration` discovery document that some providers show you. Pasting that full URL is a common mistake. Admitto accepts and corrects it automatically, but the bare URL is what's actually stored.
    - **Given name and Family name** are only used if the provider doesn't send one combined name field.
    - **Phone** is optional and only takes effect if your provider actually sends one.
+
+<p align="center">
+  <img src="assets/identity-and-sso-2-provider.png" width="832" alt="The Add identity provider window with OpenID Connect selected. The Basics card has the Display name, Issuer URL, Client ID, Client secret and the read-only Redirect URI, which shows a pattern until the provider is saved. The Endpoints card has the Discover button. Badge 3 marks the Display name, 5 the Redirect URI and 7 the Discover button.">
+</p>
 
 4. **Save once**, so Admitto assigns a provider id. The Redirect URI is not shown until after this first save.
 5. On the edit form, copy the read-only **Redirect URI** from the Basics card. Register that exact value at your identity provider (Entra App registration, Okta or Authentik Application). It is the same URL Admitto sends to the identity provider. The pattern is:
@@ -118,7 +127,7 @@ Do this in Cloudflare's own dashboard first, then in Admitto:
    - See [Cloudflare Access - Identity Linking](38-Cloudflare-Access-Identity-Linking) for the exact custom claim Cloudflare must forward, the identity-provider-side mapping and stable-identifier requirement, and a full troubleshooting list.
    - The **Direct identity provider** field in step 4 below has no effect until this is done.
    - Every staff account that will sign in through Cloudflare must also sign in through the direct provider once first. That first sign-in creates the link Admitto trusts later.
-4. In Admitto, open **Organisation settings → Identity → Cloudflare Access** and fill in:
+4. In Admitto, open **Organisation settings → Identity**, select **Manage** on the **Cloudflare Access** card and fill in:
 
    | Field in Admitto | What it is | Example |
    |---|---|---|
@@ -126,6 +135,10 @@ Do this in Cloudflare's own dashboard first, then in Admitto:
    | Application token (AUD) | The Application Audience tag from Cloudflare | `a1b2c3d4-e5f6-7890-abcd-ef1234567890` |
    | Protected URL paths | Which paths this rule applies to, comma-separated | `/admin, /api/admin, /api/checkin` |
    | Direct identity provider | The enabled direct OIDC provider from step 1, linked per step 3 | `Corporate OIDC` |
+
+<p align="center">
+  <img src="assets/identity-and-sso-3-cloudflare.png" width="696" alt="The Cloudflare Access window with the Configuration switch, the Cloudflare team URL, the Application token (AUD), the Direct identity provider, the Protected URL paths and the buttons Cancel, Test connection and Save. Badge 4 marks the fields to fill in and 5 the Test connection button.">
+</p>
 
 5. Use **Test connection** and confirm it succeeds. Only then enable enforcement.
    - Test in a private browser window.
