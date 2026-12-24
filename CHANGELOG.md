@@ -85,6 +85,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the real screens in the three registration guides, and correct how Registration Access describes the page header ([#2182](https://github.com/solarssk/admitto/pull/2182))
 - Show the real screens, with numbered badges that match the steps, in the Custom Attendee Fields and Legal Texts and Consents guides ([#2181](https://github.com/solarssk/admitto/pull/2181))
 - Show the real screens, with numbered badges that match the steps, in the Event Overview and Settings, Managing Attendees and Ticket Types guides ([#2179](https://github.com/solarssk/admitto/pull/2179))
+- Show the real screens in the Organisation Administration, Users and Roles Administration and Superadmin Quick Start guides, and fix steps that did not match them ([#2186](https://github.com/solarssk/admitto/pull/2186))
 - Show the real screens, with numbered badges that match the steps, in the Create an Event and Importing Attendees guides ([#2178](https://github.com/solarssk/admitto/pull/2178))
 - Show the first Wiki screenshots as rounded images without a frame, like the newer ones ([#2180](https://github.com/solarssk/admitto/pull/2180))
 - Put an icon in front of each stage heading of the Wiki guides, so a stage is easy to find on a long page ([#2177](https://github.com/solarssk/admitto/pull/2177))
