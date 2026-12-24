@@ -55,12 +55,17 @@ An event uses its dedicated transport only when one is configured. Otherwise, it
 ## 🪜 Steps
 
 1. Open **Organisation settings**, then **Mail**.
-2. Select the supported transport: **SMTP**, **Microsoft Graph**, or **Power Automate**.
-3. Enter the fields required by the selected transport. Secret fields show only whether a value is configured.
+2. Select the supported transport: **SMTP**, **Microsoft Graph**, or **Power Automate**. The other two choices are **Not configured** and **Export only**.
+3. Enter the fields required by the selected transport, and the sender in the **Sender** card. Secret fields show only whether a value is configured.
 4. Save the transport.
 5. For SMTP, use **Test connection** on the SMTP connection card to verify host, port, and credentials without sending mail. Save first if the form has unsaved changes.
-6. Send a transport test to an approved test address (**Send test email**).
-7. For an event that must use a different transport, open **Event settings**, then **Mailing**, and choose a dedicated configuration. Dedicated SMTP also has **Test connection**.
+6. Send a transport test to a test address: enter it as **Recipient** in the **Send test email** card and select **Send test**. The test uses the saved settings, so save first.
+
+<p align="center">
+  <img src="assets/mail-delivery-administration-1-mail.png" width="896" alt="The Mail tab of Organisation settings with the transport cards, the Sender card, the SMTP connection card and the Send test email card. The host, port and username are typed and not saved yet, so Test connection and Send test are greyed out. Badge 2 marks the SMTP card, 3 the SMTP host field, 4 the Save button, 5 the Test connection button and 6 the Send test button.">
+</p>
+
+7. For an event that must use a different transport, open **Event settings**, then **Mailing**, and select **Dedicated** under **Mail transport**. Dedicated SMTP also has **Test connection**.
 8. Test the event transport before sending an event template.
 
 ## 🎉 Expected result
@@ -73,7 +78,7 @@ An event uses its dedicated transport only when one is configured. Otherwise, it
 - **Test connection** (SMTP only) checks reachability and login. It does not send a message. **Send test email** delivers a real test message to the address you enter.
 - Microsoft Graph uses application-only sending and a configured mailbox.
 - Power Automate uses a configured webhook. Its URL and key are secrets.
-- Returning an event to organisation settings removes its dedicated override.
+- Selecting **Organization** again under **Mail transport** returns an event to the organisation settings and removes its dedicated override.
 - A successful transport test does not validate an event template. Send a template test too.
 - **A self-hosted mail server on your own private network is blocked by default in production.** This stops Admitto from being tricked into reaching internal systems.
   - Ops can allow specific trusted hostnames through the `MAIL_PRIVATE_DESTINATION_ALLOWLIST` environment variable, set on both the app and the background worker.
@@ -107,7 +112,7 @@ Sending tickets and reading bounces are separate steps. The bounce mailbox can b
 ### Set it up
 
 1. Open the event → **Event settings** → **Mailing**.
-2. Scroll to **Bounce detection** (below Mail transport and Send test email).
+2. Scroll to **Bounce detection** (below **Mail transport**; **Last automatic check** and **Send test email** follow it).
 3. Enter **IMAP host** and **Port** (default 993). These stay separate from SMTP, because the IMAP hostname is often different even when the account is the same.
 4. Either enable **Use SMTP username & password** (only when this event's effective mail transport is SMTP), or enter a dedicated IMAP username and password.
 5. Adjust **Folders to check** if needed (default `INBOX, Junk Email`).
@@ -115,6 +120,10 @@ Sending tickets and reading bounces are separate steps. The bounce mailbox can b
 7. Complete the one-time mail-app setup described on the panel: the sub-address, plus a forward rule so failure replies land in that mailbox.
 8. Use **Run check now** when you want an immediate mailbox poll. **Last automatic check** and **Recent checks** show the run history for this event.
 9. Optional: under **Send test email**, turn on **Also verify bounce**. Enter an address that will hard-bounce (for example, a nonexistent local part on a domain that returns an NDR) and send. Admitto waits up to 90 seconds for a matching hard bounce to appear in the bounce mailbox. Like a plain Send test, this does not create an attendee or a delivery history row.
+
+<p align="center">
+  <img src="assets/mail-delivery-administration-2-event-mailing.png" width="896" alt="The Mailing tab of Event settings with the Mail transport card, the Bounce detection card with its master switch, IMAP host and port, the Use SMTP username and password switch and the folders to check, the Last automatic check card and the Send test email card with Also verify bounce. Badge 2 marks the Bounce detection card, 3 the IMAP host, 4 the switch that reuses the SMTP login, 5 the folders to check, 6 the master switch, 8 the Run check now button and 9 the Also verify bounce switch.">
+</p>
 
 ### What you should see
 
