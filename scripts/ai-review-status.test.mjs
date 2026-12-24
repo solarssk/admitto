@@ -393,10 +393,12 @@ test('a manual re-run is not counted, and a missing log shows no coverage', () =
 })
 
 test('screenshots are named in the changes row and in the documentation-only outcome, and only when there are some', () => {
-  const shots = (screenshots, over = {}) => facts({ files: { count: 16, additions: 640, deletions: 210, excluded: [], screenshots }, ...over })
+  const shots = (screenshots, over = {}, removedScreenshots = 0) => facts({ files: { count: 16, additions: 640, deletions: 210, excluded: [], screenshots, removedScreenshots }, ...over })
   assert.match(renderStatus(shots(3)), /\| \*\*Changes\*\* \| 16 files, \+640 -210; 3 screenshots checked for format and size only \|/)
   assert.match(renderStatus(shots(1)), /; 1 screenshot checked for format and size only \|/)
   assert.match(renderStatus(shots(2, { state: 'docs-only' })), /Every changed file is documentation \(Markdown under `docs\/` or `CHANGELOG\.md`\) or a Wiki screenshot, so no model reviewed it\./)
+  assert.match(renderStatus(shots(0, { state: 'docs-only' }, 2)), /\) or a Wiki screenshot, so no model reviewed it\./, 'a change that only removes screenshots')
+  assert.doesNotMatch(renderStatus(shots(0, { state: 'docs-only' }, 2)), /checked for format and size only/)
   for (const state of ['docs-only', 'approved']) {
     assert.doesNotMatch(renderStatus(shots(0, { state })), /screenshot/i)
     assert.doesNotMatch(renderStatus(facts({ state })), /screenshot/i, 'facts from before the image check existed')
@@ -564,7 +566,7 @@ test('the facts are read from the files the workflow leaves in the workspace', (
     ...read('1', { file_path: `${dir}/.ai-review/pr.diff` }, numbered(1, 50)), { type: 'result', num_turns: 2 }]))
   const result = buildFacts(runnerEnv(dir, { STATUS_STATE: 'findings', CLAUDE_EXECUTION_FILE: join(dir, 'log.json'),
     STRUCTURED: JSON.stringify({ blocking_findings: [{ file: 'a.ts', issue: 'x' }, { file: 'a.ts', issue: 'y' }, { file: 'b.ts', issue: 'z' }] }) }), 0)
-  assert.deepEqual(result.files, { count: 2, additions: 5, deletions: 1, excluded: ['package-lock.json'], screenshots: 0 })
+  assert.deepEqual(result.files, { count: 2, additions: 5, deletions: 1, excluded: ['package-lock.json'], screenshots: 0, removedScreenshots: 0 })
   assert.equal(result.log.model, 'm')
   assert.equal(result.coverage.covered, 41 + 6)
   assert.equal(result.findingCount, 3)
@@ -573,13 +575,13 @@ test('the facts are read from the files the workflow leaves in the workspace', (
   assert.equal(result.prRuns, 2)
 }))
 
-test('the number of screenshots checked comes from the result of the image check, and is 0 when that is missing or odd', () => withWorkspace((dir) => {
+test('the screenshots counted come from the result of the image check, and are 0 when that is missing or odd', () => withWorkspace((dir) => {
   writeFileSync(join(dir, '.ai-review/files.json'), JSON.stringify([{ filename: 'docs/wiki/assets/a-1.png' }]))
-  const screenshots = () => buildFacts(runnerEnv(dir, { STATUS_STATE: 'approved' }), 0).files.screenshots
-  assert.equal(screenshots(), 0, 'no result file')
-  for (const [content, expected] of [[{ accepted: ['docs/wiki/assets/a-1.png'], checked: 3 }, 3], [{ checked: '3' }, 0], [{ checked: -1.5 }, 0], ['not json{', 0]]) {
+  const counts = () => { const { screenshots, removedScreenshots } = buildFacts(runnerEnv(dir, { STATUS_STATE: 'approved' }), 0).files; return [screenshots, removedScreenshots] }
+  assert.deepEqual(counts(), [0, 0], 'no result file')
+  for (const [content, expected] of [[{ accepted: ['docs/wiki/assets/a-1.png'], checked: 3, removed: 2 }, [3, 2]], [{ checked: '3', removed: null }, [0, 0]], [{ checked: -1.5 }, [0, 0]], [{ removed: 4 }, [0, 4]], ['not json{', [0, 0]], ['null', [0, 0]]]) {
     writeFileSync(join(dir, '.ai-review/images.json'), typeof content === 'string' ? content : JSON.stringify(content))
-    assert.equal(screenshots(), expected, JSON.stringify(content))
+    assert.deepEqual(counts(), expected, JSON.stringify(content))
   }
 }))
 
@@ -786,10 +788,10 @@ test('submit: screenshots are named in a path-rule approval and in a model revie
   assert.match(submit({ DOCS_ONLY: 'true' }).review, /^\*\*Approved by a path rule, not by a model review\.\*\* Every file in this change is documentation \(Markdown under docs\/ or CHANGELOG\.md\), so no AI review was run\./)
   const path = submit({ DOCS_ONLY: 'true', IMAGES: '3' })
   assert.deepEqual(path.posted, ['APPROVE'])
-  assert.match(path.review, /is documentation \(Markdown under docs\/ or CHANGELOG\.md\) or a Wiki screenshot \(a PNG under docs\/wiki\/assets\/ that a script checked for format and size; nobody looked at what it shows\), so no AI review was run\./)
+  assert.match(path.review, /is documentation \(Markdown under docs\/ or CHANGELOG\.md\) or a Wiki screenshot \(a PNG under docs\/wiki\/assets\/ that a script checked for format and size, or that the change removes; nobody looked at what it shows\), so no AI review was run\./)
   const reviewed = submit({ CLAUDE_STATUS: 'reviewed', STRUCTURED: approve, IMAGES: '3' })
   assert.deepEqual(reviewed.posted, ['APPROVE'])
-  assert.match(reviewed.review, /^\*\*AI review\*\* of `aaaaaaa` [^\n]*\n\nWiki screenshots in this change: 3\. A script checked the format and size of each; nobody looked at what it shows\.\n\nLooks fine\./)
+  assert.match(reviewed.review, /^\*\*AI review\*\* of `aaaaaaa` [^\n]*\n\nWiki screenshots in this change: 3\. A script checked the format and size of each one that is added or changed; nobody looked at what they show\.\n\nLooks fine\./)
   assert.doesNotMatch(submit({ CLAUDE_STATUS: 'reviewed', STRUCTURED: approve, IMAGES: '0' }).review, /screenshot/i)
   assert.doesNotMatch(submit({ BUDGET_EXHAUSTED: 'true', BUDGET_REASON: 'spent', IMAGES: '3' }).review, /screenshot/i, 'a policy approval says no AI review ran')
 })
@@ -852,17 +854,18 @@ test('the live workflow reports the start, bounds the model step and keeps one t
   assert.match(workflow, /STATUS_STATE="\$1" STATUS_DETAIL="\$\{2:-\}" node scripts\/ai-review-status\.mjs final/)
   const limits = [...workflow.matchAll(/^\s+(?:timeout-minutes|REVIEW_TIMEOUT_MINUTES): (\d+)$/gm)].map((match) => match[1])
   assert.equal(limits.filter((limit) => limit === '15').length, 3, 'the model step and the two status steps')
-  assert.deepEqual(limits.filter((limit) => limit !== '15').sort(), ['2', '30'], 'the start step is bounded at 2 minutes, the job at 30')
+  assert.deepEqual(limits.filter((limit) => limit !== '15').sort(), ['10', '2', '30'], 'the diff step is bounded at 10 minutes, the start step at 2, the job at 30')
   assert.ok(workflow.indexOf('timeout-minutes: 15') > workflow.indexOf('name: Review the diff'))
   assert.match(workflow, /echo "pr_runs=\$\{PR_RUNS\}" >> "\$GITHUB_OUTPUT"/)
 })
 
-test('the status script is wired into script coverage', () => {
+test('the status, command and image scripts are wired into script coverage', () => {
   const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')
   assert.match(ci, /--test-coverage-include=scripts\/ai-review-status\.mjs/)
   assert.match(ci, /--test-coverage-include=scripts\/ai-review-command\.mjs/)
+  assert.match(ci, /--test-coverage-include=scripts\/ai-review-images\.mjs/)
   const sonar = readFileSync(new URL('../sonar-project.properties', import.meta.url), 'utf8')
-  for (const file of ['scripts/ai-review-status.test.mjs', 'scripts/ai-review-command.test.mjs']) {
+  for (const file of ['scripts/ai-review-status.test.mjs', 'scripts/ai-review-command.test.mjs', 'scripts/ai-review-images.test.mjs']) {
     assert.equal(sonar.split(file).length - 1, 2, `${file} is a Sonar test and a Sonar exclusion`)
   }
 })

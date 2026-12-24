@@ -123,6 +123,7 @@ jobs:
       # named at the top of the diff file, so the omission is visible.
       - name: Fetch the PR diff
         id: diff
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.target.outputs.pr_number }}
@@ -135,7 +136,7 @@ jobs:
           # content decides (scripts/ai-review-images.mjs). Any other file without a patch stays unreadable.
           node scripts/ai-review-images.mjs .ai-review/files.json .ai-review/images.json
           ACCEPTED=$(jq -c '.accepted' .ai-review/images.json)
-          echo "images=$(jq '.checked' .ai-review/images.json)" >> "$GITHUB_OUTPUT"
+          echo "images=$(jq '.checked + .removed' .ai-review/images.json)" >> "$GITHUB_OUTPUT"
           # What makes a change documentation-only is in .github/ai-review/docs-only.jq.
           DOCS_ONLY=$(jq -r --argjson images "$ACCEPTED" -f .github/ai-review/docs-only.jq .ai-review/files.json)
           echo "docs_only=${DOCS_ONLY}" >> "$GITHUB_OUTPUT"
@@ -389,7 +390,7 @@ jobs:
             STATE=docs-only
             WHAT='documentation (Markdown under docs/ or CHANGELOG.md)'
             if [ "${IMAGES:-0}" -gt 0 ]; then
-              WHAT="$WHAT or a Wiki screenshot (a PNG under docs/wiki/assets/ that a script checked for format and size; nobody looked at what it shows)"
+              WHAT="$WHAT or a Wiki screenshot (a PNG under docs/wiki/assets/ that a script checked for format and size, or that the change removes; nobody looked at what it shows)"
             fi
             printf '**Approved by a path rule, not by a model review.** Every file in this change is %s, so no AI review was run. The required checks still apply, and the maintainer merges.\n' "$WHAT" > "$BODY"
             APPROVE=true
@@ -435,7 +436,7 @@ jobs:
               echo "**AI review** of \`${HEAD_SHA:0:7}\` (automated, second identity; the maintainer merges). Model, coverage and run details are in the AI review status comment."
               if [ "${IMAGES:-0}" -gt 0 ]; then
                 echo
-                echo "Wiki screenshots in this change: ${IMAGES}. A script checked the format and size of each; nobody looked at what it shows."
+                echo "Wiki screenshots in this change: ${IMAGES}. A script checked the format and size of each one that is added or changed; nobody looked at what they show."
               fi
               echo
               jq -r '.summary' <<< "$STRUCTURED"

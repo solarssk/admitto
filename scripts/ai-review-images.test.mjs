@@ -22,20 +22,25 @@ function chunk(type, data = Buffer.alloc(0)) {
   return Buffer.concat([length, body, checksum])
 }
 
-function header(width, height, { depth = 8, color = 3, interlace = 0 } = {}) {
+function header(width, height, { depth = 8, color = 3, method = 0, filtering = 0, interlace = 0 } = {}) {
   const data = Buffer.alloc(13)
   data.writeUInt32BE(width, 0)
   data.writeUInt32BE(height, 4)
   data[8] = depth
   data[9] = color
+  data[10] = method
+  data[11] = filtering
   data[12] = interlace
   return chunk('IHDR', data)
 }
 
-// An 8 bit palette picture, like the screenshots. `before` goes in front of the image data and `after` behind the end.
+// Rows of a picture: a filter byte, then `bytes` of pixels. The filter bytes are taken in turn from `filters`.
+const rowsOf = (height, bytes, filters = [0]) => Buffer.concat(Array.from({ length: height }, (_, row) => Buffer.concat([Buffer.from([filters[row % filters.length]]), Buffer.alloc(bytes, 3)])))
+
+// An 8 bit palette picture, like the screenshots (`palette: null` leaves the palette out). `before` goes in front of the image data and `after` behind the end.
 function png({ width = 6, height = 4, head, palette = Buffer.alloc(9, 7), before = [], pixels, after = Buffer.alloc(0), end = true } = {}) {
-  const rows = pixels ?? Buffer.alloc(height * (width + 1), 2)
-  return Buffer.concat([SIGNATURE, header(width, height, head), chunk('PLTE', palette), ...before, chunk('IDAT', deflateSync(rows)), ...(end ? [chunk('IEND')] : []), after])
+  const rows = pixels ?? rowsOf(height, width, [2])
+  return Buffer.concat([SIGNATURE, header(width, height, head), ...(palette ? [chunk('PLTE', palette)] : []), ...before, chunk('IDAT', deflateSync(rows)), ...(end ? [chunk('IEND')] : []), after])
 }
 
 const good = png()
@@ -50,11 +55,20 @@ test('a PNG of the shape the Wiki screenshots have is accepted', () => {
   assert.equal(screenshotProblem(good), null)
   const extras = [chunk('tRNS', Buffer.from([0, 255])), chunk('pHYs', Buffer.alloc(9)), chunk('sRGB', Buffer.from([0])), chunk('gAMA', Buffer.alloc(4))]
   assert.equal(screenshotProblem(png({ before: extras })), null)
-  assert.equal(screenshotProblem(png({ head: { color: 6 }, pixels: Buffer.alloc(4 * (6 * 4 + 1)) })), null, 'a colour picture with an alpha channel')
-  assert.equal(screenshotProblem(png({ head: { depth: 4 }, pixels: Buffer.alloc(4 * (3 + 1)) })), null, 'a 4 bit palette: two pixels to a byte')
-  const stream = deflateSync(Buffer.alloc(4 * 7, 2))
+  assert.equal(screenshotProblem(png({ head: { color: 6 }, palette: null, pixels: rowsOf(4, 24) })), null, 'a colour picture with an alpha channel')
+  assert.equal(screenshotProblem(png({ head: { depth: 4 }, pixels: rowsOf(4, 3) })), null, 'a 4 bit palette: two pixels to a byte')
+  const stream = deflateSync(rowsOf(4, 6))
   const split = Buffer.concat([SIGNATURE, header(6, 4), chunk('PLTE', Buffer.alloc(9)), chunk('IDAT', stream.subarray(0, 5)), chunk('IDAT', stream.subarray(5)), chunk('IEND')])
   assert.equal(screenshotProblem(split), null, 'the image data may come in several chunks')
+})
+
+test('a picture of every colour type and bit depth that PNG defines is accepted, with the rows its header promises', () => {
+  for (const [color, channels, depths] of [[0, 1, [1, 2, 4, 8, 16]], [2, 3, [8, 16]], [3, 1, [1, 2, 4, 8]], [4, 2, [8, 16]], [6, 4, [8, 16]]]) {
+    for (const depth of depths) {
+      const bytes = png({ head: { color, depth }, palette: color === 3 ? Buffer.alloc(3) : null, pixels: rowsOf(4, Math.ceil((6 * channels * depth) / 8)) })
+      assert.equal(screenshotProblem(bytes), null, `colour type ${color}, bit depth ${depth}`)
+    }
+  }
 })
 
 const refusals = [
@@ -67,9 +81,10 @@ const refusals = [
   ['an EXIF chunk', png({ before: [chunk('eXIf', Buffer.alloc(8))] }), /chunk of type eXIf/],
   ['a private chunk', png({ before: [chunk('prVt', Buffer.alloc(8))] }), /chunk of type prVt/],
   ['a chunk whose type is not letters', png({ before: [chunk('\u0001\u0002\u0003\u0004')] }), /^has a chunk of type unknown, which/],
-  ['a pHYs chunk that carries more than its nine bytes', png({ before: [chunk('pHYs', Buffer.alloc(900))] }), /^has a pHYs chunk of the wrong size$/],
-  ['a palette that is not whole colours', png({ palette: Buffer.alloc(10) }), /^has a PLTE chunk of the wrong size$/],
-  ['a palette of 257 colours', png({ palette: Buffer.alloc(771) }), /PLTE chunk of the wrong size/],
+  ['a pHYs chunk that carries a tenth byte', png({ before: [chunk('pHYs', Buffer.alloc(10))] }), /^has a chunk of the wrong size \(pHYs\)$/],
+  ['a palette that is not whole colours', png({ palette: Buffer.alloc(10) }), /^has a chunk of the wrong size \(PLTE\)$/],
+  ['a palette of 257 colours', png({ palette: Buffer.alloc(771) }), /\(PLTE\)$/],
+  ['a palette with no colour', png({ palette: Buffer.alloc(0) }), /\(PLTE\)$/],
   ['two palettes', png({ before: [chunk('PLTE', Buffer.alloc(9))] }), /^has two PLTE chunks$/],
   ['no image data', Buffer.concat([SIGNATURE, header(6, 4), chunk('PLTE', Buffer.alloc(9)), chunk('IEND')]), /^has no image data$/],
   ['no IEND chunk', png({ end: false }), /^does not end with an IEND chunk$/],
@@ -79,12 +94,28 @@ const refusals = [
   ['a picture 1801 px wide', png({ width: 1801, pixels: Buffer.alloc(1) }), /^is wider than 1800 px$/],
   ['a picture 6001 px tall', png({ height: 6001, pixels: Buffer.alloc(1) }), /^is taller than 6000 px$/],
   ['a picture with no pixels', png({ width: 0, pixels: Buffer.alloc(1) }), /^has no pixels$/],
-  ['an interlaced picture', png({ head: { interlace: 1 } }), /interlaced or unusual/],
-  ['a colour type that does not exist', png({ head: { color: 5 } }), /interlaced or unusual/],
-  ['too few rows of pixels', png({ pixels: Buffer.alloc(4 * 7 - 1, 2) }), /^has image data that does not match the size of the picture$/],
-  ['too many rows of pixels', png({ pixels: Buffer.alloc(4 * 7 + 1, 2) }), /^has image data that does not match the size of the picture$/],
+  ['an interlaced picture', png({ head: { interlace: 1 } }), /^is interlaced or has a header that PNG does not define$/],
+  ['a colour type that does not exist', png({ head: { color: 5 } }), /^is interlaced or has a header that PNG does not define$/],
+  ['a bit depth that does not exist', png({ head: { depth: 3 } }), /header that PNG does not define/],
+  ['a bit depth that the colour type does not have (a palette at 16 bit)', png({ head: { depth: 16 } }), /header that PNG does not define/],
+  ['a bit depth that the colour type does not have (RGB at 4 bit)', png({ head: { color: 2, depth: 4 }, palette: null }), /header that PNG does not define/],
+  ['a compression method that does not exist', png({ head: { method: 1 } }), /header that PNG does not define/],
+  ['a filter method that does not exist', png({ head: { filtering: 1 } }), /header that PNG does not define/],
+  ['a header of 14 bytes', Buffer.concat([SIGNATURE, chunk('IHDR', Buffer.alloc(14)), chunk('PLTE', Buffer.alloc(9)), chunk('IDAT', deflateSync(rowsOf(4, 6))), chunk('IEND')]), /^has a chunk of the wrong size \(IHDR\)$/],
+  ['an IEND chunk with a payload', Buffer.concat([good.subarray(0, -12), chunk('IEND', Buffer.alloc(50))]), /^has a chunk of the wrong size \(IEND\)$/],
+  ['a gAMA chunk of five bytes', png({ before: [chunk('gAMA', Buffer.alloc(5))] }), /\(gAMA\)$/],
+  ['an sRGB chunk of two bytes', png({ before: [chunk('sRGB', Buffer.alloc(2))] }), /\(sRGB\)$/],
+  ['an empty tRNS chunk', png({ before: [chunk('tRNS')] }), /\(tRNS\)$/],
+  ['a tRNS chunk of 257 bytes', png({ before: [chunk('tRNS', Buffer.alloc(257))] }), /\(tRNS\)$/],
+  ['a palette picture with no palette', png({ palette: null }), /^has no palette$/],
+  ['a chunk after the image data', Buffer.concat([SIGNATURE, header(6, 4), chunk('PLTE', Buffer.alloc(9)), chunk('IDAT', deflateSync(rowsOf(4, 6))), chunk('pHYs', Buffer.alloc(9)), chunk('IEND')]), /^has a pHYs chunk after its image data$/],
+  ['image data in two parts with a chunk between them', (() => { const z = deflateSync(rowsOf(4, 6)); return Buffer.concat([SIGNATURE, header(6, 4), chunk('PLTE', Buffer.alloc(9)), chunk('IDAT', z.subarray(0, 5)), chunk('pHYs', Buffer.alloc(9)), chunk('IDAT', z.subarray(5)), chunk('IEND')]) })(), /after its image data$/],
+  ['a filter byte that the format does not define', png({ pixels: rowsOf(4, 6, [0, 0, 5, 0]) }), /^has image data that does not match the size of the picture$/],
+  ['filter bytes of 255 on every row', png({ pixels: rowsOf(4, 6, [255]) }), /does not match the size of the picture/],
+  ['too few rows of pixels', png({ pixels: rowsOf(4, 6).subarray(1) }), /^has image data that does not match the size of the picture$/],
+  ['too many rows of pixels', png({ pixels: Buffer.concat([rowsOf(4, 6), Buffer.from([0])]) }), /^has image data that does not match the size of the picture$/],
   ['image data that is not a zlib stream', Buffer.concat([SIGNATURE, header(6, 4), chunk('PLTE', Buffer.alloc(9)), chunk('IDAT', Buffer.from('any bytes at all')), chunk('IEND')]), /does not match the size of the picture/],
-  ['bytes after the end of the zlib stream', Buffer.concat([SIGNATURE, header(6, 4), chunk('PLTE', Buffer.alloc(9)), chunk('IDAT', Buffer.concat([deflateSync(Buffer.alloc(28, 2)), Buffer.from('smuggled')])), chunk('IEND')]), /does not match the size of the picture/],
+  ['bytes after the end of the zlib stream', Buffer.concat([SIGNATURE, header(6, 4), chunk('PLTE', Buffer.alloc(9)), chunk('IDAT', Buffer.concat([deflateSync(rowsOf(4, 6)), Buffer.from('smuggled')])), chunk('IEND')]), /does not match the size of the picture/],
 ]
 
 for (const [name, bytes, expected] of refusals) {
@@ -139,6 +170,7 @@ test('checkScreenshots accepts what the bytes allow and says why it refuses the 
   ], blobs(store, calls))
   assert.deepEqual(result.accepted.sort(), ['docs/wiki/assets/changed-1.png', 'docs/wiki/assets/gone-1.png', 'docs/wiki/assets/new-1.png'])
   assert.equal(result.checked, 2, 'a removed screenshot is accepted without being opened')
+  assert.equal(result.removed, 1)
   assert.deepEqual(calls, [sha(1), sha(2), sha(3), sha(4), sha(5)], 'only an added or modified screenshot with no patch is fetched')
   assert.deepEqual(result.refused, [
     { filename: 'docs/wiki/assets/fake-1.png', reason: 'is not a PNG file' },
@@ -151,7 +183,7 @@ test('checkScreenshots accepts what the bytes allow and says why it refuses the 
 test('a blob that is too big to read is refused, never cut and then judged', async () => {
   const tooBig = async () => { throw Object.assign(new Error('maxBuffer length exceeded'), { code: 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' }) }
   const result = await checkScreenshots([file('docs/wiki/assets/huge-1.png', 'added', sha(1))], tooBig)
-  assert.deepEqual(result, { accepted: [], checked: 0, refused: [{ filename: 'docs/wiki/assets/huge-1.png', reason: 'is larger than 204800 bytes' }] })
+  assert.deepEqual(result, { accepted: [], checked: 0, removed: 0, refused: [{ filename: 'docs/wiki/assets/huge-1.png', reason: 'is larger than 204800 bytes' }] })
 })
 
 test('a pull request with more than 30 screenshots gets 30 of them opened', async () => {
@@ -186,12 +218,13 @@ test('run as a program, it asks gh for the raw bytes of each blob and writes the
   const big = 'b'.repeat(40)
   const run = runProgram([
     file('docs/wiki/assets/ok-1.png', 'added', 'a'.repeat(40)),
+    file('docs/wiki/assets/gone-1.png', 'removed', 'e'.repeat(40)),
     file('docs/wiki/assets/missing-1.png', 'added', 'c'.repeat(40)),
     file('docs/wiki/assets/big-1.png', 'modified', big),
     file('docs/wiki/Home.md', 'modified', 'd'.repeat(40), { patch: '@@' }),
   ], null, {}, { blobSizes: { [big]: MAX_BYTES + 2 } })
   assert.equal(run.status, 0, run.stderr)
-  assert.deepEqual(run.result, { accepted: ['docs/wiki/assets/ok-1.png'], checked: 1 })
+  assert.deepEqual(run.result, { accepted: ['docs/wiki/assets/gone-1.png', 'docs/wiki/assets/ok-1.png'], checked: 1, removed: 1 })
   assert.match(run.stdout, /Screenshot docs\/wiki\/assets\/missing-1\.png is not accepted: it could not be fetched\./)
   assert.match(run.stdout, /Screenshot docs\/wiki\/assets\/big-1\.png is not accepted: it is larger than 204800 bytes\./)
   assert.match(run.stdout, /1 screenshot passed the format and size check\./)
@@ -228,14 +261,21 @@ const text = (filename, status = 'modified') => file(filename, status, sha(7), {
 const shot = (name, id = 'a'.repeat(40)) => file(`docs/wiki/assets/${name}.png`, 'added', id)
 
 test('the diff step approves a Wiki change with checked screenshots by path, and a change with code through the model', { skip: !hasJq }, () => {
-  const wiki = runDiffStep([text('docs/wiki/05-Create-an-Event.md'), text('CHANGELOG.md'), shot('create-an-event-1-dialog')], { ['a'.repeat(40)]: good })
+  const wiki = runDiffStep([text('docs/wiki/05-Create-an-Event.md'), text('CHANGELOG.md'), shot('create-an-event-1-dialog'), file('docs/wiki/assets/old-1.png', 'removed', sha(3))], { ['a'.repeat(40)]: good })
   assert.equal(wiki.status, 0, wiki.stderr)
   assert.match(wiki.stdout, /1 screenshot passed the format and size check\./)
-  assert.deepEqual(wiki.outputs, { images: '1', docs_only: 'true' })
+  assert.deepEqual(wiki.outputs, { images: '2', docs_only: 'true' }, 'the screenshots of the change: one checked and one removed')
+  assert.match(wiki.diff, /b\/docs\/wiki\/assets\/old-1\.png\n\(screenshot removed\)\n/)
   assert.match(wiki.diff, /b\/docs\/wiki\/assets\/create-an-event-1-dialog\.png\n\(screenshot PNG: a script checked its format and size/)
   assert.doesNotMatch(wiki.diff, /UNAVAILABLE/)
+  const removal = runDiffStep([text('docs/wiki/Home.md'), file('docs/wiki/assets/old-1.png', 'removed', sha(3))])
+  assert.deepEqual(removal.outputs, { images: '1', docs_only: 'true' }, 'a change that only removes a screenshot still names it')
   const mixed = runDiffStep([text('apps/web/src/a.ts'), shot('create-an-event-1-dialog')], { ['a'.repeat(40)]: good })
   assert.deepEqual(mixed.outputs, { images: '1', docs_only: 'false' }, 'code still goes to the model, and its screenshot is not unreadable')
+})
+
+test('the diff step is stopped after ten minutes, so a hanging GitHub call fails the review instead of holding it', () => {
+  assert.match(workflow, /- name: Fetch the PR diff\n {8}id: diff\n {8}timeout-minutes: 10\n/)
 })
 
 test('the diff step keeps every screenshot the check does not accept unreadable', { skip: !hasJq }, () => {
@@ -260,7 +300,7 @@ test('the diff step keeps every screenshot the check does not accept unreadable'
 test('run as a program with nothing to look at, it writes an empty result and says nothing', () => {
   const run = runProgram([file('apps/web/src/a.ts', 'modified', 'a'.repeat(40), { patch: '@@' })])
   assert.equal(run.status, 0, run.stderr)
-  assert.deepEqual(run.result, { accepted: [], checked: 0 })
+  assert.deepEqual(run.result, { accepted: [], checked: 0, removed: 0 })
   assert.equal(run.stdout, '')
   assert.equal(run.log, null, 'gh is not called')
 })

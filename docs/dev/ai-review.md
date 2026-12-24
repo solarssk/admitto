@@ -104,19 +104,19 @@ GitHub sends no patch for a PNG, so the reviewer cannot read it, and a pull requ
 
 A file is opened when it is added or modified, GitHub sent no patch for it, and its path is `docs/wiki/assets/`, a lower case name (letters, digits and hyphens) and `.png`. It is accepted when all of this holds:
 
-- It is a real PNG: the signature, a header first, correct checksums, an IEND chunk last and nothing after it.
-- It has only the chunks a screenshot needs (header, palette, transparency, pixel size, colour space and image data), each of a plausible size. A text, EXIF or private chunk is refused.
-- Its image data is one complete zlib stream that unpacks to exactly the rows the header promises, and the picture is not interlaced.
+- It is a well-formed PNG: the signature, a header first, correct checksums, an IEND chunk last and nothing after it.
+- It has only chunk types that a screenshot can have (header, palette, transparency, pixel size, colour space and image data), each of a plausible size and none twice. The image data comes last, in one run, and a picture with a palette has one. A text, EXIF or private chunk is refused.
+- Its image data is one complete zlib stream that unpacks to exactly the rows the header promises, each row with a filter byte that the format defines. The colour type and bit depth are a pair that PNG defines, and the picture is not interlaced.
 - It is at most 200 KB, 1800 px wide and 6000 px tall.
 - The pull request has at most 30 such files. The rest stay unreadable.
 
-A removed screenshot has nothing left to hide, so it is accepted without being opened. Any other file without a patch stays unreadable.
+A removed screenshot has nothing left to hide, so it is accepted without being opened. A renamed file is not opened: the diff builder shows it as a rename with no content change. Any other file without a patch stays unreadable.
 
 **What the approval says**
 
-- A pull request of Markdown under `docs/`, `CHANGELOG.md` and accepted screenshots is approved by the path rule, like a documentation-only one, and no model runs. The approval says that a script checked the screenshots for format and size and that nobody looked at what they show.
+- A pull request of Markdown under `docs/`, `CHANGELOG.md` and accepted screenshots is approved by the path rule, like a documentation-only one, and no model runs. The approval says that a script checked the screenshots for format and size (or that the change removes them) and that nobody looked at what they show.
 - A pull request that also changes code gets the model review of the text. The first lines of the review give the number of screenshots.
-- The check cannot see what a picture shows. Personal data in a screenshot is caught only by looking at it, so the rules for the content are in [docs-and-wiki.md](../../standards/docs-and-wiki.md#screenshots).
+- The check closes the usual hiding places: bytes after the picture, metadata chunks and spare data in the image stream. It cannot see the pixels. A message in the pixel values, or personal data in a screenshot, is caught only by looking at the picture, so the rules for the content are in [docs-and-wiki.md](../../standards/docs-and-wiki.md#screenshots).
 
 When a screenshot is refused, the review says that a file has no readable diff. The step "Fetch the PR diff" of the run names the file and the reason.
 

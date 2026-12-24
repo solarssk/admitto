@@ -25,8 +25,8 @@ const BLOB_TOO_BIG = 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
 const CHUNK_SIZES = new Map([
   ['IHDR', [13, 13]], ['PLTE', [3, 768]], ['tRNS', [1, 256]], ['pHYs', [9, 9]], ['sRGB', [1, 1]], ['gAMA', [4, 4]], ['IEND', [0, 0]],
 ])
-const CHANNELS = new Map([[0, 1], [2, 3], [3, 1], [4, 2], [6, 4]]) // by colour type
-const BIT_DEPTHS = new Set([1, 2, 4, 8, 16])
+// A colour type with its number of channels and the bit depths that the format allows for it.
+const COLOR_TYPES = new Map([[0, [1, [1, 2, 4, 8, 16]]], [2, [3, [8, 16]]], [3, [1, [1, 2, 4, 8]]], [4, [2, [8, 16]]], [6, [4, [8, 16]]]])
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
   let value = n
@@ -65,7 +65,16 @@ function chunkSizeProblem(type, data) {
   const sizes = CHUNK_SIZES.get(type)
   if (!sizes) return type === 'IDAT' ? null : `has a chunk of type ${nameOf(type)}, which a screenshot does not need`
   const whole = type !== 'PLTE' || data.length % 3 === 0 // a palette is made of whole colours
-  return whole && data.length >= sizes[0] && data.length <= sizes[1] ? null : `has a ${type} chunk of the wrong size`
+  return whole && data.length >= sizes[0] && data.length <= sizes[1] ? null : `has a chunk of the wrong size (${type})`
+}
+
+// After the first IDAT only more IDAT and the IEND may follow, and a picture with a palette needs its palette.
+function orderProblem(chunks) {
+  const first = chunks.findIndex(({ type }) => type === 'IDAT')
+  if (first === -1) return 'has no image data'
+  const late = chunks.slice(first).find(({ type }) => type !== 'IDAT' && type !== 'IEND')
+  if (late) return `has a ${late.type} chunk after its image data`
+  return chunks[0].data[9] === 3 && !chunks.some(({ type }) => type === 'PLTE') ? 'has no palette' : null
 }
 
 function chunksProblem(chunks) {
@@ -78,7 +87,7 @@ function chunksProblem(chunks) {
     if (type !== 'IDAT' && seen.has(type)) return `has two ${type} chunks`
     seen.add(type)
   }
-  return seen.has('IDAT') ? null : 'has no image data'
+  return orderProblem(chunks)
 }
 
 function readHeader(ihdr) {
@@ -89,20 +98,23 @@ function headerProblem({ width, height, depth, color, compression, filter, inter
   if (width < 1 || height < 1) return 'has no pixels'
   if (width > MAX_WIDTH) return `is wider than ${MAX_WIDTH} px`
   if (height > MAX_HEIGHT) return `is taller than ${MAX_HEIGHT} px`
-  const plain = CHANNELS.has(color) && BIT_DEPTHS.has(depth) && compression === 0 && filter === 0 && interlace === 0
-  return plain ? null : 'has a header that this check does not accept (an interlaced or unusual image)'
+  const plain = COLOR_TYPES.get(color)?.[1].includes(depth) && compression === 0 && filter === 0 && interlace === 0
+  return plain ? null : 'is interlaced or has a header that PNG does not define'
 }
 
-// The image data must be one complete zlib stream that unpacks to exactly the rows the header promises.
-// Otherwise a file could be a PNG in shape and carry any bytes in its image data. The cap on the output
-// keeps a hostile stream from filling the runner's memory; without it the answer is the same, only later.
+// The image data must be one complete zlib stream that unpacks to exactly the rows the header promises,
+// each row starting with a filter byte that the format defines (0 to 4). Otherwise a file could be a PNG
+// in shape and carry any bytes in its image data. The cap on the output keeps a hostile stream from
+// filling the runner's memory; without it the answer is the same, only later.
 function pixelsProblem({ width, height, depth, color }, chunks) {
-  const expected = height * (Math.ceil((width * CHANNELS.get(color) * depth) / 8) + 1)
+  const stride = Math.ceil((width * COLOR_TYPES.get(color)[0] * depth) / 8) + 1
+  const expected = height * stride
   const stream = Buffer.concat(chunks.filter(({ type }) => type === 'IDAT').map(({ data }) => data))
   const wrong = 'has image data that does not match the size of the picture'
   try {
     const { buffer, engine } = inflateSync(stream, { info: true, maxOutputLength: expected })
-    return buffer.length === expected && engine.bytesWritten === stream.length ? null : wrong
+    const filters = Array.from({ length: height }, (_, row) => buffer[row * stride])
+    return buffer.length === expected && engine.bytesWritten === stream.length && filters.every((kind) => kind <= 4) ? null : wrong
   } catch {
     return wrong
   }
@@ -132,13 +144,15 @@ async function blobProblem(sha, fetchBlob) {
 
 /**
  * `files` is the answer of the "list pull request files" API, `fetchBlob(sha)` resolves to the bytes of a
- * file. Returns the names that count as readable (`accepted`), how many of them were opened (`checked`; a
- * removed screenshot has nothing left to hide, so it is accepted unopened) and why the others were refused.
- * Only a file with no patch is looked at: one that has a patch is a text, and the reviewer reads it.
+ * file. Returns the names that count as readable (`accepted`), how many were opened (`checked`), how many
+ * were removed (`removed`: nothing is left to hide, so they are accepted unopened) and why the others were
+ * refused. Only a file with no patch is looked at: one that has a patch is a text, and the reviewer reads it.
+ * A renamed file is not opened.
  */
 export async function checkScreenshots(files, fetchBlob) {
   const screenshots = files.filter(({ filename, patch }) => patch === undefined && SCREENSHOT_PATH.test(filename))
-  const accepted = screenshots.filter(({ status }) => status === 'removed').map(({ filename }) => filename)
+  const removed = screenshots.filter(({ status }) => status === 'removed').map(({ filename }) => filename)
+  const accepted = [...removed]
   const opening = screenshots.filter(({ status }) => status === 'added' || status === 'modified')
   const refused = []
   for (const [index, { filename, sha }] of opening.entries()) {
@@ -146,7 +160,7 @@ export async function checkScreenshots(files, fetchBlob) {
     if (problem) refused.push({ filename, reason: problem })
     else accepted.push(filename)
   }
-  return { accepted, checked: opening.length - refused.length, refused }
+  return { accepted, checked: opening.length - refused.length, removed: removed.length, refused }
 }
 
 const run = promisify(execFile)
@@ -161,8 +175,8 @@ async function main(args, env) {
     console.error('Usage: GITHUB_REPOSITORY=owner/name node scripts/ai-review-images.mjs <files.json> <result.json>')
     return 1
   }
-  const { accepted, checked, refused } = await checkScreenshots(JSON.parse(readFileSync(filesPath, 'utf8')), fetchWithGh(env.GITHUB_REPOSITORY))
-  writeFileSync(resultPath, JSON.stringify({ accepted, checked }))
+  const { accepted, checked, removed, refused } = await checkScreenshots(JSON.parse(readFileSync(filesPath, 'utf8')), fetchWithGh(env.GITHUB_REPOSITORY))
+  writeFileSync(resultPath, JSON.stringify({ accepted, checked, removed }))
   for (const { filename, reason } of refused) console.log(`Screenshot ${filename} is not accepted: it ${reason}.`)
   if (checked > 0) console.log(`${checked} screenshot${checked === 1 ? '' : 's'} passed the format and size check.`)
   return 0

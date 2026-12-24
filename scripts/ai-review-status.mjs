@@ -493,7 +493,7 @@ function outcomeLines(f) {
       return [`${plural(f.findingCount ?? 0, 'blocking finding')}${where}. The details are in the review posted on this commit. Nothing is approved.`]
     }
     case 'docs-only':
-      return [`Every changed file is documentation (Markdown under \`docs/\` or \`CHANGELOG.md\`)${f.files?.screenshots > 0 ? ' or a Wiki screenshot' : ''}, so no model reviewed it. Required checks still apply.`]
+      return [`Every changed file is documentation (Markdown under \`docs/\` or \`CHANGELOG.md\`)${f.files?.screenshots > 0 || f.files?.removedScreenshots > 0 ? ' or a Wiki screenshot' : ''}, so no model reviewed it. Required checks still apply.`]
     case 'too-large':
       return ['The diff is larger than the automated reviewer accepts, so nothing was approved. Split the PR or review it by hand.']
     case 'unreadable':
@@ -638,13 +638,14 @@ function readFiles(workspace, diffText) {
   if (!Array.isArray(changed)) return null
   const first = diffText.split('\n', 1)[0]
   const excluded = /^EXCLUDED FROM THIS REVIEW \([^)]*\): (.*)$/.exec(first)?.[1]?.split(', ') ?? []
-  const checked = readJson(join(workspace, '.ai-review/images.json'), null)?.checked
+  const { checked, removed } = readJson(join(workspace, '.ai-review/images.json'), null) ?? {}
   return {
     count: changed.length,
     additions: changed.reduce((sum, file) => sum + (Number(file.additions) || 0), 0),
     deletions: changed.reduce((sum, file) => sum + (Number(file.deletions) || 0), 0),
     excluded,
     screenshots: Number.isInteger(checked) ? checked : 0,
+    removedScreenshots: Number.isInteger(removed) ? removed : 0,
   }
 }
 
