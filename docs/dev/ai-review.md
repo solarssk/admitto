@@ -95,8 +95,30 @@ reviewer ends with a failed run and a status comment instead of a silent timeout
 | Claude unavailable, a usage limit or no model response | Wait until the limit resets (a new token does not reset it), then comment `/ai-review`. |
 | Claude unavailable, a service problem | Comment `/ai-review` in a few minutes. |
 | Budget used up (policy approval) | Review the diff yourself, or comment `/ai-review` for a real review that bypasses the budget. |
-| The diff is too large, or a file has no readable diff | Split the pull request or review by hand; `/ai-review` does not help. |
+| The diff is too large, or a file has no readable diff | Split the pull request or review by hand; `/ai-review` does not help. For a refused screenshot, see [Wiki screenshots](#wiki-screenshots). |
 | Failed with a reason such as `missing_execution_file` | A CI problem, not a provider outage: comment `/ai-review`, and open the run log if it repeats. |
+
+## Wiki screenshots
+
+GitHub sends no patch for a PNG, so the reviewer cannot read it, and a pull request that changes one is not approved. A Wiki screenshot is the exception: it counts as readable when `scripts/ai-review-images.mjs` accepts its bytes. The path only picks the files to open. The content decides.
+
+A file is opened when it is added or modified, GitHub sent no patch for it, and its path is `docs/wiki/assets/`, a lower case name (letters, digits and hyphens) and `.png`. It is accepted when all of this holds:
+
+- It is a well-formed PNG: the signature, a header first, correct checksums, an IEND chunk last and nothing after it.
+- It has only chunk types that a screenshot can have (header, palette, transparency, pixel size, colour space and image data), each of a plausible size and none twice. The image data comes last, in one run, and a picture with a palette has one. A text, EXIF or private chunk is refused.
+- Its image data is one complete zlib stream that unpacks to exactly the rows the header promises, each row with a filter byte that the format defines. The colour type and bit depth are a pair that PNG defines, and the picture is not interlaced.
+- It is at most 200 KB, 1800 px wide and 6000 px tall.
+- The pull request has at most 30 such files. The rest stay unreadable.
+
+A removed screenshot has nothing left to hide, so it is accepted without being opened. A renamed file is not opened: the diff builder shows it as a rename with no content change. Any other file without a patch stays unreadable.
+
+**What the approval says**
+
+- A pull request of Markdown under `docs/`, `CHANGELOG.md` and accepted screenshots is approved by the path rule, like a documentation-only one, and no model runs. The approval says that a script checked the screenshots for format and size (or that the change removes them) and that nobody looked at what they show.
+- A pull request that also changes code gets the model review of the text. The first lines of the review give the number of screenshots.
+- The check closes the usual hiding places: bytes after the picture, metadata chunks and spare data in the image stream. It cannot see the pixels. A message in the pixel values, or personal data in a screenshot, is caught only by looking at the picture, so the rules for the content are in [docs-and-wiki.md](../../standards/docs-and-wiki.md#screenshots).
+
+When a screenshot is refused, the review says that a file has no readable diff. The step "Fetch the PR diff" of the run names the file and the reason.
 
 ## Credentials
 

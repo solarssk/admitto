@@ -80,6 +80,7 @@ People with a B1 to C1 level of English read these documents, and they have to w
 - Number the steps with badges in the ink colour `#1d273b` with a white ring, from `packages/ui/src/styles/tokens/colors.css`. Add no new hue. Do not use the brand blue `#066fd1` for badges: in the product it means an action.
 - A badge carries the number of the step it points to. A page with no screen to show has no picture.
 - Save a 2x PNG under about 200 KB as `docs/wiki/assets/<page>-<step>.png` (the page name without its number). Embed it as `<img src="assets/..." width="N" alt="...">`, where N is the width in pixels that the reader sees (at most 896). `npm run docs:check` fails a picture whose file is missing or that has no alt text.
+- The AI review approves a pull request with a screenshot only when the file is a plain PNG within its limits (at most 200 KB, 1800 px wide, 6000 px tall, a lower case name). The limits and the check are in [ai-review.md](../docs/dev/ai-review.md#wiki-screenshots). A file outside them leaves the pull request without an approval.
 
 ### Checking the PR body before handoff
 
