@@ -13,7 +13,7 @@ Sign in with your own Superadmin account and complete the security steps shown b
 ## 🪜 Steps
 
 1. Confirm the organisation and first administrator before handing over event work.
-2. Use **Organisations** for organisation details and limits.
+2. Organisation details such as the name, logo and colours are under **Organisation settings**, on the **General** and **Branding** tabs.
 3. Use **Users & roles** for staff users, role assignments, and **Active sessions**.
 4. Use **Organisation settings** for supported general, branding, mail, security, archiving, identity, log, and **Health check** settings.
    - **Health check** groups Core infrastructure and External integrations.
@@ -23,6 +23,12 @@ Sign in with your own Superadmin account and complete the security steps shown b
    - While the checks are still being read, System status says **Checking systems…**. It says **All systems normal** only once every check has answered.
    - If the checks do not answer within 30 seconds, the rows say **Unavailable** and the menu offers **Check again**. It also asks again by itself every 30 seconds.
    - A degraded or down row there points at the same **Health check** tab (step 4) for the full picture and the next step.
+   - The menu ends with **View health check** and **View system logs**.
+
+<p align="center">
+  <img src="assets/superadmin-quick-start-1-status.png" width="388" alt="The System status menu of the top bar, open, with All systems normal. It lists Database, Session storage, Data encryption, Background worker and Email sending, each with a green check mark, and the links View health check and View system logs. Badge 5 marks the menu.">
+</p>
+
 6. Use organisation settings for configuration that belongs to one organisation.
 7. Use event settings for event-specific overrides and lifecycle actions, including Event settings → Wallet, a Superadmin-only area for configuring Apple/Google Wallet passes (PassCreator).
 8. Verify every material change with a synthetic account or test event.
