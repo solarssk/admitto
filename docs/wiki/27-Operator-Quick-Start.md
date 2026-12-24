@@ -2,8 +2,6 @@
 
 **Audience:** Check-in Operators · **Required role:** Operator for the event · **Feature status:** ✅ Available · **Last verified:** Admitto 0.7.4
 
-![Check-in screen showing a fictional successful admission](assets/checkin.png)
-
 ## 🎯 What this page helps you do
 
 Prepare your device, scan an attendee ticket, and respond safely to the result shown by Admitto.
@@ -20,15 +18,24 @@ On the day of your event, Admitto keeps you signed in by itself (unless your ins
 
 ## 🪜 Steps
 
-1. Open **Check-in**.
-2. Scan the attendee's QR code with the camera or connected scanner.
-3. Check the attendee name and the result on screen.
-4. If confirmation is enabled, confirm only after checking the attendee.
-5. Issue each required item shown by Admitto.
+1. Sign in and open the event's **Check-in** screen. An operator who is assigned to one event lands on it at once. With several events, pick one from the list.
+2. Scan the attendee's QR code with the camera or a connected scanner. A name or email typed into the scan field works too, when the event has enabled manual lookup.
+3. Check the attendee name and the result on the card.
+4. If confirmation is enabled, the card reads **Ready to check in**. Select **Confirm check-in** only after checking the attendee.
+5. Issue each required item shown under **Items to hand out**: select **Mark issued** after you hand it over.
+
+<p align="center">
+  <img src="assets/operator-quick-start-1-lookup.png" width="896" alt="The operator's Check-in screen after a name was typed into the scan field. The guest's card reads Ready to check in and has the Confirm check-in button and the items to hand out. Badge 2 marks the scan field, 3 the guest's name and result, 4 the Confirm check-in button and 5 the Mark issued button of an item. The counts and the recent scans are on the right.">
+</p>
+
 6. Wait until the result is complete before scanning the next ticket.
 7. Use **Undo check-in** only to reverse the latest valid admission made on that device.
    - Admissions and undo requests on the same event and device are handled in order, including when they involve different guests.
    - If another request has already undone the selected admission, or a newer admission exists, Admitto refuses the outdated undo. Check the current state before trying again.
+
+<p align="center">
+  <img src="assets/operator-quick-start-2-valid.png" width="896" alt="The same card after the check-in. The result reads Valid, the Badge shows Issued, the Lunch box still has a Mark issued button and Undo check-in is offered. Badge 5 marks the Mark issued button and 7 the Undo check-in button. The guest is now first in Recent scans.">
+</p>
 
 Use manual lookup only when the event has enabled it and scanning is not possible.
 
