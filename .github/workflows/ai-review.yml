@@ -447,11 +447,20 @@ jobs:
             fi
           fi
 
-          # A file the reviewer could not see is never approved, whatever the model said.
+          # A file the reviewer could not see is never approved, whatever the model said. A model
+          # review stays in the text, behind the refusal, because its findings on the other files
+          # still matter. Every other text here (a policy approval, a path rule, a size notice) would
+          # contradict the refusal or say nothing about the code, so the refusal replaces it.
           if [ "${UNAVAILABLE:-}" = "true" ]; then
+            NO_APPROVAL='**No approval:** at least one changed file has no readable diff. The maintainer must review it manually.'
+            if [ "$STATE" = "approved" ] || [ "$STATE" = "findings" ]; then
+              { printf '%s The review below covers the readable files only.\n\n' "$NO_APPROVAL"; cat "$BODY"; } > "$BODY.unreadable"
+              mv "$BODY.unreadable" "$BODY"
+            else
+              printf '%s\n' "$NO_APPROVAL" > "$BODY"
+            fi
             APPROVE=false
             STATE=unreadable
-            printf '%s\n' '**No approval:** at least one changed file has no readable diff. The maintainer must review it manually.' > "$BODY"
           fi
 
           # Fail closed: this is a public repo and the reviewer process holds a credential, so a

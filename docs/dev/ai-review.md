@@ -115,6 +115,7 @@ issue, log, cache or artifact. Renewing a token does not reset a subscription us
 |---|---|---|
 | Valid review without blocking findings | Approval | Success |
 | Valid review with findings | Comment with findings; no approval | Success |
+| A changed file has no readable diff (a binary file, or a text diff GitHub does not send) | Comment that starts with the refusal, then the model's review of the other files; no approval | Success |
 | Recognized provider authentication, usage or service failure | Policy approval explaining that no review ran; manual review required | Success |
 | Empty error result before any model response, with explicit zero cost and no model usage | Policy approval stating `no_model_response`; manual review required | Success |
 | Automated review budget exhausted | Policy approval explaining the budget skip; manual review required | Success |

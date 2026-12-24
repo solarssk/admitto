@@ -751,6 +751,22 @@ test('submit: documentation, size, budget and unreadable files each report their
   assert.deepEqual(unreadable.posted, ['COMMENT'], 'a file nobody could read is never approved')
 })
 
+test('submit: next to an unreadable file the model review stays, behind the refusal', () => {
+  const refusal = '**No approval:** at least one changed file has no readable diff. The maintainer must review it manually.'
+  const kept = submit({ CLAUDE_STATUS: 'reviewed', STRUCTURED: withFindings, UNAVAILABLE: 'true' })
+  assert.deepEqual(kept.posted, ['COMMENT'])
+  assert.equal(kept.dismissed, true, 'an earlier approval is withdrawn')
+  assert.ok(kept.review.startsWith(`${refusal} The review below covers the readable files only.\n\n**AI review** of `), 'the refusal is read first')
+  assert.match(kept.review, /One problem\.\n\n\*\*Blocking findings\*\*\n- `a\.ts`: Broken\./, 'the findings are not thrown away')
+  assert.match(submit({ CLAUDE_STATUS: 'reviewed', STRUCTURED: approve, UNAVAILABLE: 'true' }).review, /Looks fine\./)
+  // These texts approve, or say nothing about the code, so beside a refusal they would only mislead.
+  for (const env of [{ BUDGET_EXHAUSTED: 'true', BUDGET_REASON: 'spent' }, { DOCS_ONLY: 'true' }, { TOO_LARGE: 'true' }, { CLAUDE_STATUS: 'unavailable' }]) {
+    const replaced = submit({ ...env, UNAVAILABLE: 'true' })
+    assert.equal(replaced.review, `${refusal}\n`)
+    assert.deepEqual(replaced.posted, ['COMMENT'])
+  }
+})
+
 test('submit: a provider outage reports no-provider, or the Codex result when there is one', () => {
   assert.deepEqual(submit({ CLAUDE_STATUS: 'unavailable', CLAUDE_REASON: 'usage_limit' }).statuses, ['no-provider|'])
   const clean = submit({ CLAUDE_STATUS: 'unavailable', CODEX_STATUS: 'clean', CODEX_RESULT_ID: '5', CODEX_RESULT_KIND: 'comment' })
