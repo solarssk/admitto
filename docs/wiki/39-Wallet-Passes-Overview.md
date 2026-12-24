@@ -143,6 +143,11 @@ Remove from provider exists to stop the provider counting a no-longer-valid pass
 
 **Whole event at once**
 
+<p align="center">
+  <img src="assets/wallet-passes-overview-1-menu.png" width="896" alt="The More actions menu in the header of the Attendees page. It lists Import, Send tickets, Push updates, Refresh status, Void active passes and Remove inactive passes.">
+</p>
+
+- **Push updates** and **Refresh status**, in the same menu, act on every installed or active pass of the event.
 - **Void active passes**, in the Attendees header menu, makes every active pass of the event show as invalid. It runs in the background and has no 100-attendee limit, unlike a selection. It follows the same rules as void on one attendee (it also works on an archived event and with the Wallet switch off). It leaves passes that are no longer active alone, and it can be run again to retry any that failed.
 - **Remove inactive passes**, right next to it, does the same for **Remove from provider**. It removes every voided or expired pass of the event that has been inactive for at least a day, and keeps each pass's local record and Reports history.
 
