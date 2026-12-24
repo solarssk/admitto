@@ -29,9 +29,19 @@ Open **Organisation settings**. Save one area at a time and verify the visible r
 | **Logs** | System, administration and security activity |
 | **Health check** | Core infrastructure and External integrations status |
 
+<p align="center">
+  <img src="assets/organisation-settings-1-general.png" width="896" alt="The Organisation settings page with the tabs General, Branding, Mail, External services, Notifications, Security, Archiving, Identity, Logs and Health check. The General tab is open.">
+</p>
+
 ### Branding
 
-One consolidated tab for organisation name, logo, colour palette, built-in fonts and custom font uploads, with one shared Save and Reset. The Theme card has no preview block: the Admin panel colour and font change this app while you edit, and the font tiles say which styles each font has.
+One consolidated tab for organisation name, logo, colour palette, built-in fonts and custom font uploads, with one shared Save and Reset.
+
+<p align="center">
+  <img src="assets/organisation-settings-2-branding.png" width="896" alt="The Branding tab with the organisation name, the logo upload and the Theme card, where the colour and font of the Admin panel, the Ticket page and the Registration form are chosen.">
+</p>
+
+The Theme card has no preview block: the Admin panel colour and font change this app while you edit, and the font tiles say which styles each font has.
 
 - **Theme by surface:** the Admin panel's colour and font pick are the instance's base.
   - The Ticket page can keep matching the Admin panel automatically (**Same as Admin panel**), or use its own colour and font, independently of each other.
@@ -44,6 +54,11 @@ One consolidated tab for organisation name, logo, colour palette, built-in fonts
 ### External services
 
 Shared outbound connections. They are configured in this tab, not through deploy-env toggles.
+
+<p align="center">
+  <img src="assets/organisation-settings-3-external.png" width="896" alt="The External services tab with three cards: Weather with a provider, Test connection and a note that the Support contact is missing, Maps with the tile address, attribution, maximum zoom and geocoding address, and Bot protection with the Cloudflare Turnstile Site key and Secret key.">
+</p>
+
 
 **Weather**
 
@@ -84,7 +99,13 @@ Shared outbound connections. They are configured in this tab, not through deploy
 
 ### Notifications
 
-Security alerts to admin staff, split across three cards. Every test action fires the same underlying check against the already-saved settings (not unsaved changes), and shows only the channels it owns.
+Security alerts to admin staff, split across three cards.
+
+<p align="center">
+  <img src="assets/organisation-settings-4-notifications.png" width="896" alt="The Notifications tab with the Webhook card, the Email card with its table of extra recipients and the Notification types grid. The grid has a row for each alert and a switch each for Webhook, Email and In-app.">
+</p>
+
+ Every test action fires the same underlying check against the already-saved settings (not unsaved changes), and shows only the channels it owns.
 
 - **Webhook:** the team destination (Discord, Slack, or generic JSON). There is one URL per organisation, shared by every admin, not per person. Its **Send test**, next to Payload format, reports the webhook and in-app results. The in-app result always goes to your own account, and shows in the bell in the top bar. There is no separate in-app card.
 - **Email:** a table of extra recipients who get every alert enabled for the email column below, regardless of their own personal opt-out. Each row shows an optional description, when it was added and by whom. Each row has its own **Send test** (it targets that recipient), **Edit** (a small dialog to correct the email or description) and **Remove** (with a confirmation step).
@@ -94,7 +115,12 @@ Security alerts to admin staff, split across three cards. Every test action fire
 
 ### Security
 
-MFA, session policy, passkey and security-key sign-in, and trusted third-party script origins (Content-Security-Policy).
+MFA (**Authenticator app required by role**), session policy, passkey and security-key sign-in, and trusted third-party script origins (Content-Security-Policy).
+
+<p align="center">
+  <img src="assets/organisation-settings-5-security.png" width="896" alt="The Security tab with the Sessions card (session lifetimes and timeouts, the switch Operators stay signed in on event day and Remember device duration), the Sign-in card (authenticator app by role and three passkey switches) and the Third-party scripts card with the Manage origins button.">
+</p>
+
 
 **Operators stay signed in on event day** (on by default)
 
@@ -108,13 +134,13 @@ MFA, session policy, passkey and security-key sign-in, and trusted third-party s
 
 There are three. Each is usable only while the one before it is on.
 
-1. Turns the whole feature on or off instance-wide: registration, the two-factor step, and step-up confirmation.
-2. Adds a **Sign in with a passkey** option to the sign-in screen itself. Anyone with a registered passkey can then skip typing their password. A security key cannot be used this way, only at the two-factor step and for step-up.
+1. **Passkey / security key sign-in** turns the whole feature on or off instance-wide: registration, the two-factor step, and step-up confirmation.
+2. **Passkey sign-in on the login page** adds a **Sign in with a passkey** option to the sign-in screen itself. Anyone with a registered passkey can then skip typing their password. A security key cannot be used this way, only at the two-factor step and for step-up.
 3. **Autofill passkey suggestions** offers a saved passkey directly in the sign-in page's email field autofill (a browser or password-manager suggestion), so signing in does not need a click on **Sign in with a passkey** first.
 
-**Trusted script origins**
+**Trusted third-party script origins**
 
-- Each `https://` origin you add is allowed to run script, to receive data (`connect-src`), and, on sign-in pages, to render an embedded widget (`frame-src`). Examples: an analytics or monitoring beacon like Cloudflare Web Analytics, or a login challenge widget like Cloudflare Turnstile.
+- Use **Manage origins** to add or remove them. Each `https://` origin you add is allowed to run script, to receive data (`connect-src`), and, on sign-in pages, to render an embedded widget (`frame-src`). Examples: an analytics or monitoring beacon like Cloudflare Web Analytics, or a login challenge widget like Cloudflare Turnstile.
 - This only affects the admin and operator SPA and the sign-in pages. It does not apply to the public ticket page.
 
 **Session policy**
@@ -127,6 +153,11 @@ There are three. Each is usable only while the one before it is on.
 ### Health check
 
 Review Core infrastructure and External integrations status.
+
+<p align="center">
+  <img src="assets/organisation-settings-6-health.png" width="896" alt="The Health check tab. A yellow verdict says 1 check is degraded. The Core infrastructure rows are healthy. In External integrations the Weather, MET Norway row is open and shows Why, What it affects and What to do, and the other rows are healthy or not configured.">
+</p>
+
 
 **Verdict.** A sentence above the groups summarizes any down or degraded checks, for example "No problems found." or "1 check is down and 2 are degraded."
 
@@ -167,7 +198,7 @@ Review Core infrastructure and External integrations status.
 
 - **Run live checks** is an on-demand probe. It covers address lookup, weather, mail transport (SMTP verify or Microsoft Graph token; Power Automate is listed as configured without a live probe), identity providers, Cloudflare Access and file storage. It can also probe the active weather provider when weather is enabled. Expand a row for diagnostics such as latency or endpoint host (no secrets).
 - For file storage, it creates a missing upload folder, then writes and removes a tiny probe file in it. It shows Down with "Cannot create the upload folder" if that fails.
-- **Copy for GitHub Issue** and **Export** produce a sanitized Markdown snapshot, with no secrets or instance URL in the dump.
+- **Copy for GitHub Issue** and **Export**, both in the **More actions** menu, produce a sanitized Markdown snapshot, with no secrets or instance URL in the dump.
 
 ## 🎉 Expected result
 
