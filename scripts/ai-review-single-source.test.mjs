@@ -24,6 +24,7 @@ test('the live review reads its prompt, schema and diff builder from .github/ai-
   assert.match(live, /\.github\/ai-review\/prompt-live\.md/)
   assert.match(live, /\.github\/ai-review\/schema-live\.json/)
   assert.match(live, /\.github\/ai-review\/build-diff\.jq/)
+  assert.match(live, /\.github\/ai-review\/docs-only\.jq/)
   assert.match(live, /\.github\/ai-review\/count-attempts\.jq/)
   assert.doesNotMatch(live, /prompt: \|/, 'the reviewer prompt must not be inlined in the workflow')
   assert.doesNotMatch(live, /--json-schema '\{/, 'the output schema must not be inlined in the workflow')
@@ -122,4 +123,42 @@ test('build-diff.jq leaves lockfiles out by name and marks a file without a patc
   assert.match(out, /diff --git a\/img\/x\.png b\/img\/x\.png\nUNAVAILABLE:/)
   // A pure rename has no patch because nothing changed; it must not read as an unreviewable file.
   assert.match(out, /diff --git a\/docs\/old\.md b\/docs\/new\.md\n\(renamed without content changes\)/)
+})
+
+test('build-diff.jq notes a screenshot that was checked, and keeps every other file without a patch unreadable', { skip: !hasJq }, () => {
+  const filter = repoFile('.github/ai-review/build-diff.jq')
+  const files = [
+    { filename: 'docs/wiki/assets/a-1.png', status: 'added' },
+    { filename: 'docs/wiki/assets/b-1.png', status: 'removed' },
+    { filename: 'docs/wiki/assets/c-1.png', status: 'added' },
+    { filename: 'docs/wiki/assets/d-1.png', status: 'modified', patch: '@@ -1 +1 @@\n-a\n+b' },
+  ]
+  const out = jq(['-r', '--argjson', 'images', JSON.stringify(['docs/wiki/assets/a-1.png', 'docs/wiki/assets/b-1.png']), '-f', filter], files)
+  assert.match(out, /b\/docs\/wiki\/assets\/a-1\.png\n\(screenshot PNG: a script checked its format and size, nobody looked at the picture\)\n/)
+  assert.match(out, /b\/docs\/wiki\/assets\/b-1\.png\n\(screenshot removed\)\n/)
+  assert.match(out, /b\/docs\/wiki\/assets\/c-1\.png\nUNAVAILABLE:/, 'a screenshot the check did not accept is still unreadable')
+  assert.match(out, /b\/docs\/wiki\/assets\/d-1\.png\n@@ -1 \+1 @@/, 'a patch is shown as it is')
+  // The backtest runs the same filter with no list at all.
+  assert.match(jq(['-r', '-f', filter], files), /b\/docs\/wiki\/assets\/a-1\.png\nUNAVAILABLE:/)
+})
+
+test('docs-only.jq lets documentation and checked screenshots through, and nothing else', { skip: !hasJq }, () => {
+  const filter = repoFile('.github/ai-review/docs-only.jq')
+  const shots = ['docs/wiki/assets/a-1.png', 'docs/wiki/assets/b-1.png']
+  const docsOnly = (names, images = shots) => JSON.parse(jq(['--argjson', 'images', JSON.stringify(images), '-f', filter],
+    names.map((name) => (typeof name === 'string' ? { filename: name } : name))))
+  assert.equal(docsOnly(['docs/wiki/Home.md', 'docs/dev/ai-review.md', 'CHANGELOG.md']), true)
+  assert.equal(docsOnly(['docs/wiki/Home.md', 'docs/wiki/assets/a-1.png']), true, 'documentation with a checked screenshot')
+  assert.equal(docsOnly(shots), true, 'screenshots alone')
+  assert.equal(docsOnly([]), false, 'a change with no file is not documentation')
+  assert.equal(docsOnly(['docs/wiki/Home.md', 'docs/wiki/assets/a-1.png'], []), false, 'a screenshot the check did not accept')
+  assert.equal(docsOnly(['docs/wiki/assets/c-1.png']), false, 'another screenshot than the accepted ones')
+  assert.equal(docsOnly(['docs/wiki/assets/a-1.png.exe', 'docs/wiki/assets/a-1.png ']), false, 'a name is matched whole')
+  for (const name of ['apps/web/src/a.ts', '.github/workflows/ai-review.yml', 'README.md', 'AGENTS.md', 'docs/dev/AGENTS.md', 'docs/CLAUDE.md', 'docs/wiki/page.mdx']) {
+    assert.equal(docsOnly(['docs/wiki/Home.md', name]), false, name)
+  }
+  const moved = { filename: 'docs/wiki/assets/a-1.png', previous_filename: 'docs/wiki/assets/old-1.png', status: 'renamed' }
+  assert.equal(docsOnly([moved]), false, 'the old name of a renamed file counts too')
+  assert.equal(docsOnly([moved], [...shots, 'docs/wiki/assets/old-1.png']), true)
+  assert.equal(docsOnly([{ filename: 'docs/new.md', previous_filename: 'src/old.ts', status: 'renamed' }]), false, 'a code file renamed into docs/')
 })

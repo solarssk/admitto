@@ -37,6 +37,8 @@ flowchart TD
 | Pipeline | `.github/workflows/ai-review.yml` | The flow above, one small step per job. |
 | Prompt and schema | `.github/ai-review/prompt-live.md`, `schema-live.json` | What the reviewer is told and the shape it must answer in. Read from the base branch, never from the pull request. |
 | Diff builder | `.github/ai-review/build-diff.jq` | Turns GitHub's per-file API output into the text the reviewer reads, and marks what it could not show. |
+| Documentation rule | `.github/ai-review/docs-only.jq` | Says whether every changed file is documentation or an accepted screenshot, so that a path rule approves it. |
+| Screenshot check | `scripts/ai-review-images.mjs` | Opens the PNG screenshots of a pull request and accepts the small, plain ones. See [Wiki screenshots](ai-review.md#wiki-screenshots). |
 | Budget counter | `.github/ai-review/count-attempts.jq` | Counts the attempts that may have cost model tokens. |
 | Outcome | `scripts/ai-review-outcome.mjs` | Tells a valid review from a provider outage and from a failure of our own CI. |
 | Fallback | `scripts/ai-review-codex.mjs` | Asks the Codex connector for a review when Claude is down, and checks what comes back. |
@@ -61,7 +63,8 @@ flowchart TD
 - A separate read-only job for the model would take the token away altogether. That is not done.
 - Who may command it is decided by the commenter's immutable user id, never by a login.
 - A model review approves only on a valid `approve` with no blocking finding. The other
-  approvals say what they rest on: a path rule for documentation-only changes, a policy approval
+  approvals say what they rest on: a path rule for documentation-only changes (Markdown and
+  checked Wiki screenshots), a policy approval
   that states no review ran, a clean Codex result. Anything else is a comment or a failed run.
 
 ## How the status comment knows what the reviewer saw

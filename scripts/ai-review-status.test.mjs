@@ -392,6 +392,17 @@ test('a manual re-run is not counted, and a missing log shows no coverage', () =
   assert.match(renderStatus(facts({ log: logOf(), coverage: 'unknown' })), /not available, the execution log has no tool results/)
 })
 
+test('screenshots are named in the changes row and in the documentation-only outcome, and only when there are some', () => {
+  const shots = (screenshots, over = {}) => facts({ files: { count: 16, additions: 640, deletions: 210, excluded: [], screenshots }, ...over })
+  assert.match(renderStatus(shots(3)), /\| \*\*Changes\*\* \| 16 files, \+640 -210; 3 screenshots checked for format and size only \|/)
+  assert.match(renderStatus(shots(1)), /; 1 screenshot checked for format and size only \|/)
+  assert.match(renderStatus(shots(2, { state: 'docs-only' })), /Every changed file is documentation \(Markdown under `docs\/` or `CHANGELOG\.md`\) or a Wiki screenshot, so no model reviewed it\./)
+  for (const state of ['docs-only', 'approved']) {
+    assert.doesNotMatch(renderStatus(shots(0, { state })), /screenshot/i)
+    assert.doesNotMatch(renderStatus(facts({ state })), /screenshot/i, 'facts from before the image check existed')
+  }
+})
+
 test('every failure says what happened and what to do about it', () => {
   const text = (over) => renderStatus(facts(over))
   assert.match(text({ state: 'failed', detail: 'timeout' }), /did not finish within 15 minutes and was stopped.*earlier approval of this commit was withdrawn.*comment `\/ai-review`/s)
@@ -553,13 +564,23 @@ test('the facts are read from the files the workflow leaves in the workspace', (
     ...read('1', { file_path: `${dir}/.ai-review/pr.diff` }, numbered(1, 50)), { type: 'result', num_turns: 2 }]))
   const result = buildFacts(runnerEnv(dir, { STATUS_STATE: 'findings', CLAUDE_EXECUTION_FILE: join(dir, 'log.json'),
     STRUCTURED: JSON.stringify({ blocking_findings: [{ file: 'a.ts', issue: 'x' }, { file: 'a.ts', issue: 'y' }, { file: 'b.ts', issue: 'z' }] }) }), 0)
-  assert.deepEqual(result.files, { count: 2, additions: 5, deletions: 1, excluded: ['package-lock.json'] })
+  assert.deepEqual(result.files, { count: 2, additions: 5, deletions: 1, excluded: ['package-lock.json'], screenshots: 0 })
   assert.equal(result.log.model, 'm')
   assert.equal(result.coverage.covered, 41 + 6)
   assert.equal(result.findingCount, 3)
   assert.deepEqual(result.findingFiles, ['a.ts', 'b.ts'])
   assert.equal(result.runId, 123)
   assert.equal(result.prRuns, 2)
+}))
+
+test('the number of screenshots checked comes from the result of the image check, and is 0 when that is missing or odd', () => withWorkspace((dir) => {
+  writeFileSync(join(dir, '.ai-review/files.json'), JSON.stringify([{ filename: 'docs/wiki/assets/a-1.png' }]))
+  const screenshots = () => buildFacts(runnerEnv(dir, { STATUS_STATE: 'approved' }), 0).files.screenshots
+  assert.equal(screenshots(), 0, 'no result file')
+  for (const [content, expected] of [[{ accepted: ['docs/wiki/assets/a-1.png'], checked: 3 }, 3], [{ checked: '3' }, 0], [{ checked: -1.5 }, 0], ['not json{', 0]]) {
+    writeFileSync(join(dir, '.ai-review/images.json'), typeof content === 'string' ? content : JSON.stringify(content))
+    assert.equal(screenshots(), expected, JSON.stringify(content))
+  }
 }))
 
 test('missing, unreadable or odd inputs give a smaller comment, never an error', () => withWorkspace((dir) => {
@@ -687,7 +708,7 @@ const submitScript = workflow.split('      - name: Submit the review\n')[1].spli
 
 // The workflow defines every one of these, empty when its step did not set it, and the script runs
 // under `set -u`, so the stand-in must define them all as well.
-const unset = Object.fromEntries(['TOO_LARGE', 'UNAVAILABLE', 'DOCS_ONLY', 'BUDGET_EXHAUSTED', 'BUDGET_REASON', 'CLAUDE_STATUS',
+const unset = Object.fromEntries(['TOO_LARGE', 'UNAVAILABLE', 'DOCS_ONLY', 'IMAGES', 'BUDGET_EXHAUSTED', 'BUDGET_REASON', 'CLAUDE_STATUS',
   'CLAUDE_REASON', 'CODEX_STATUS', 'CODEX_REASON', 'CODEX_RESULT_ID', 'CODEX_RESULT_KIND', 'CODEX_OUTCOME', 'STRUCTURED'].map((name) => [name, '']))
 
 function submit(env = {}, { live = head, postFails = false } = {}) {
@@ -759,6 +780,18 @@ test('submit: a provider outage reports no-provider, or the Codex result when th
   const findings = submit({ CLAUDE_STATUS: 'unavailable', CODEX_STATUS: 'findings', CODEX_RESULT_ID: '5', CODEX_RESULT_KIND: 'review' })
   assert.deepEqual(findings.statuses, ['codex-findings|'])
   assert.deepEqual(findings.posted, ['COMMENT'])
+})
+
+test('submit: screenshots are named in a path-rule approval and in a model review, and nowhere else', () => {
+  assert.match(submit({ DOCS_ONLY: 'true' }).review, /^\*\*Approved by a path rule, not by a model review\.\*\* Every file in this change is documentation \(Markdown under docs\/ or CHANGELOG\.md\), so no AI review was run\./)
+  const path = submit({ DOCS_ONLY: 'true', IMAGES: '3' })
+  assert.deepEqual(path.posted, ['APPROVE'])
+  assert.match(path.review, /is documentation \(Markdown under docs\/ or CHANGELOG\.md\) or a Wiki screenshot \(a PNG under docs\/wiki\/assets\/ that a script checked for format and size; nobody looked at what it shows\), so no AI review was run\./)
+  const reviewed = submit({ CLAUDE_STATUS: 'reviewed', STRUCTURED: approve, IMAGES: '3' })
+  assert.deepEqual(reviewed.posted, ['APPROVE'])
+  assert.match(reviewed.review, /^\*\*AI review\*\* of `aaaaaaa` [^\n]*\n\nWiki screenshots in this change: 3\. A script checked the format and size of each; nobody looked at what it shows\.\n\nLooks fine\./)
+  assert.doesNotMatch(submit({ CLAUDE_STATUS: 'reviewed', STRUCTURED: approve, IMAGES: '0' }).review, /screenshot/i)
+  assert.doesNotMatch(submit({ BUDGET_EXHAUSTED: 'true', BUDGET_REASON: 'spent', IMAGES: '3' }).review, /screenshot/i, 'a policy approval says no AI review ran')
 })
 
 test('submit: a failure reports its reason, withdraws the approval, posts nothing and fails the step', () => {

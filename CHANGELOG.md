@@ -86,6 +86,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the real screens in the six Communication guides, and fix steps that did not match them ([#2184](https://github.com/solarssk/admitto/pull/2184))
 - Show the real screens, with numbered badges that match the steps, in the Custom Attendee Fields and Legal Texts and Consents guides ([#2181](https://github.com/solarssk/admitto/pull/2181))
 - Show the real operator screens in the four Check-in operations guides, and fix steps that did not match them ([#2185](https://github.com/solarssk/admitto/pull/2185))
+- Approve a pull request that adds Wiki screenshots when each PNG passes a format and size check, instead of leaving it without an approval
 - Show the real screens, with numbered badges that match the steps, in the Event Overview and Settings, Managing Attendees and Ticket Types guides ([#2179](https://github.com/solarssk/admitto/pull/2179))
 - Show the real screens in the Organisation Administration, Users and Roles Administration and Superadmin Quick Start guides, and fix steps that did not match them ([#2186](https://github.com/solarssk/admitto/pull/2186))
 - Show the real screens, with numbered badges that match the steps, in the Create an Event and Importing Attendees guides ([#2178](https://github.com/solarssk/admitto/pull/2178))
