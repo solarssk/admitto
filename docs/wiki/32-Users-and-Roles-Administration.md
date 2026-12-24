@@ -12,23 +12,38 @@ Decide what the person must do, which organisation or event they need, and when 
 
 ## 🪜 Steps
 
-1. Open **Users & roles**. KPI tiles above the tabs summarise **Staff users**, **Via SSO**, **MFA coverage**, and **Active sessions**.
+1. Open **Users & roles**. KPI tiles above the tabs summarise **Staff users**, **Via identity provider**, **Two-factor coverage**, and **Active sessions**.
 2. Superadmins can use **Staff users** to invite, search, edit, enable, or disable staff accounts.
+   - **Invite user** opens a window that asks for an email address and a temporary password of at least 12 characters. The switch **Require password change on first login** is on by default.
+
+<p align="center">
+  <img src="assets/users-and-roles-administration-1-staff.png" width="896" alt="The Users and roles page with four tiles (Staff users, Via identity provider, Two-factor coverage, Active sessions), the three tabs and the list of staff users with their role, sign-in method, two-factor state, last login, sessions and status. Badge 1 marks the tiles and 2 the Invite user button.">
+</p>
+
 3. When inviting or editing a user, choose exactly one role type: **Superadmin**, **Administrator**, or **Operator**. Organisation and event scopes still stack within that role type.
 4. Optionally enter an internal staff **phone** (country code + number). It is never shown on tickets.
+
+<p align="center">
+  <img src="assets/users-and-roles-administration-2-invite.png" width="492" alt="The window Invite a new team member with the fields Email address, Display name, Phone number, Initial role and Temporary password, and the switch Require password change on first login. Badge 3 marks Initial role and 4 marks Phone number.">
+</p>
+
 5. Open **Role assignments** to add or review scoped roles. Superadmins and admins can filter assignments by event. **Granted** shows UTC and your local time.
 6. Superadmins can open **Active sessions** to see every signed-in staff session (device, IP with country and city when known, sign-in time, last activity), **Edit** a session's device label, end one session, or end every operator session for one event at once.
-7. In **Edit user**:
-   - **Profile:** fields (including email) save with **Save profile**.
-   - **Role & access:** role and scope changes save immediately.
-   - **Danger zone** (under **More actions**): a Superadmin can **Delete** the account or unlink SSO when applicable.
-   - **Sign-in security:** a Superadmin can **Reset two-factor** or **Reset password** for a staff account that lost access (this also revokes that account's sessions as part of the reset), or use the standalone **Revoke sessions** action to force-log-out a user without touching their password or two-factor setup.
+7. In **Edit user** (the pencil at the end of a row), **Profile** and **Role & access** are edited together and saved with **Save changes**. Adding or removing a scope is staged until you save.
+   - **Sign-in security** shows the sign-in method, the two-factor state, the active sessions and the recent logins.
+   - The **More actions** menu in the header holds **Reset two-factor**, **Reset password**, **Unlink identity provider**, **Revoke sessions**, **Disable account** (or **Enable account**) and **Delete account**.
+   - A Superadmin can reset two-factor or the password of a staff account that lost access (this also revokes that account's sessions as part of the reset), or use **Revoke sessions** alone to force-log-out a user without touching their password or two-factor setup. **Delete account** is permanent.
 
    Resetting a staff account's two-factor or password, or unlinking its SSO connection, always sends that account a security notification (email and in-app). This cannot be turned off, so the account owner always knows their sign-in credentials changed, even when they didn't make the change themselves.
 8. Pick the scope that matches the role type:
    - **Instance** scope: only for a Superadmin.
    - **Organisation** scope: for an Admin. Only a Superadmin can grant this.
    - **Event** scope: for an Operator.
+
+<p align="center">
+  <img src="assets/users-and-roles-administration-3-edit.png" width="730" alt="The Edit user window of an operator with the sections Profile, Role and access and Sign-in security. The More actions menu is in the header and Save changes at the bottom. Badge 3 marks the Role field, 7 the More actions menu and the Save changes button, and 8 the event scope field.">
+</p>
+
 9. Confirm the assignment by signing in with a synthetic test account, or by asking the user to verify their visible events.
 
 ## 🎉 Expected result
@@ -41,7 +56,7 @@ The user sees only the administration or check-in surfaces allowed by their curr
 
 - A person holds **exactly one role type** at a time. Switching role type applies after confirmation, and it cannot be mixed with unsaved scope edits for the previous type.
 - Within the current role type, more than one organisation or event scope can be active. Effective access is the combination of those scopes.
-- In the Edit user dialog, adding or removing a scope for the user's current role type is staged locally. It takes effect only when you save Role & access changes, as the UI describes.
+- In the Edit user dialog, adding or removing a scope for the user's current role type is staged locally. It takes effect only when you select **Save changes**, as the UI describes.
 - Local Admin and Superadmin accounts must follow the configured MFA policy. OIDC sessions follow the identity provider flow.
 
 **Disabling and deleting**
