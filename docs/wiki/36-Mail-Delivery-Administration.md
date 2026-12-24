@@ -122,7 +122,7 @@ Sending tickets and reading bounces are separate steps. The bounce mailbox can b
 9. Optional: under **Send test email**, turn on **Also verify bounce**. Enter an address that will hard-bounce (for example, a nonexistent local part on a domain that returns an NDR) and send. Admitto waits up to 90 seconds for a matching hard bounce to appear in the bounce mailbox. Like a plain Send test, this does not create an attendee or a delivery history row.
 
 <p align="center">
-  <img src="assets/mail-delivery-administration-2-event-mailing.png" width="896" alt="The Mailing tab of Event settings with the Mail transport card, the Bounce detection card with its master switch, IMAP host and port, the Use SMTP username and password switch and the folders to check, the Last automatic check card and the Send test email card with Also verify bounce. Badge 2 marks the Bounce detection card, 3 the IMAP host, 4 the switch that reuses the SMTP login, 5 the folders to check, 6 the master switch, 8 the Run check now button and 9 the Also verify bounce switch.">
+  <img src="assets/mail-delivery-administration-2-event-mailing.png" width="896" alt="The Mailing tab of Event settings with the Mail transport, Bounce detection and Send test email cards. Badge 2 marks the Bounce detection card, 3 the IMAP host, 4 the switch that reuses the SMTP login, 5 the folders to check, 6 the master switch, 8 the Run check now button and 9 the Also verify bounce switch.">
 </p>
 
 ### What you should see
