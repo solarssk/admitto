@@ -6,8 +6,9 @@
 // choosing its name. What a picture shows is not checked: the approval says so.
 //
 // GitHub sends no patch for a renamed file that did not change, and counts no changed lines for a binary
-// file that did, so "renamed, 0 changes" proves nothing. A rename counts as unchanged only when its blob is
-// the one the base commit has under the old name (`unchangedRenames`).
+// file that did, and it reports no file mode, so "renamed, 0 changes" proves nothing. A rename counts as
+// unchanged only when the head commit has, at the new path, the very entry (file mode and blob) that the
+// base commit has at the old one (`unchangedRenames`).
 import { execFile } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -24,7 +25,7 @@ const SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex')
 const BLOB_TOO_BIG = 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'
 const BLOB_ID = /^[0-9a-f]{40}$/
 // One record of `git ls-tree -z`: "<mode> <type> <blob id>", a tab, then the path (which may hold any character).
-const TREE_ENTRY = /^\d+ \w+ ([0-9a-f]{40})\t(.*)$/s
+const TREE_ENTRY = /^(\d+) \w+ ([0-9a-f]{40})\t(.*)$/s
 
 // The chunks a screenshot may have, each with the least and the most data it may carry. A text, EXIF or
 // private chunk, or a known chunk with extra data, could hold any bytes that a picture does not need.
@@ -150,28 +151,28 @@ async function blobProblem(sha, fetchBlob) {
 }
 
 /**
- * The renamed files that GitHub sent no patch for and that did not change: their blob is the one the base
- * commit has under the old name. `readBase()` resolves to a Map from each path of the base commit to its
- * blob id, and is called once, only when a rename needs it. A rename with no blob id, no old name or no
- * match counts as changed.
+ * The renamed files that GitHub sent no patch for and that did not change: the head commit has, at the new
+ * path, the very entry (file mode and blob id) that the base commit has at the old path. `readTrees()`
+ * resolves to `{ base, head }`, a Map from each path of the two commits to "<mode> <blob id>", and is called
+ * once, only when a rename needs it. A path that is missing on either side counts as changed.
  */
-async function unchangedRenames(files, readBase) {
+async function unchangedRenames(files, readTrees) {
   const renamed = files.filter(({ status, patch }) => status === 'renamed' && patch === undefined)
   if (renamed.length === 0) return []
-  const base = await readBase()
-  return renamed.filter(({ sha, previous_filename: was }) => BLOB_ID.test(sha ?? '') && base.get(was) === sha).map(({ filename }) => filename)
+  const { base, head } = await readTrees()
+  return renamed.filter(({ filename, previous_filename: was }) => base.has(was) && base.get(was) === head.get(filename)).map(({ filename }) => filename)
 }
 
 /**
  * `files` is the answer of the "list pull request files" API, `fetchBlob(sha)` resolves to the bytes of a
- * file and `readBase()` to the blob ids of the base commit (see `unchangedRenames`). Returns the names that
+ * file and `readTrees()` to the files of the two commits (see `unchangedRenames`). Returns the names that
  * count as readable (`accepted`), how many were opened (`checked`), how many were removed (`removed`: nothing
  * is left to hide, so they are accepted unopened), the renamed files that did not change (`unchanged`) and
  * why the others were refused. Only a file with no patch is looked at: one that has a patch is a text, and
  * the reviewer reads it. A renamed screenshot is opened like a new one, unless it did not change.
  */
-export async function checkScreenshots(files, fetchBlob, readBase = async () => new Map()) {
-  const unchanged = await unchangedRenames(files, readBase)
+export async function checkScreenshots(files, fetchBlob, readTrees = async () => ({ base: new Map(), head: new Map() })) {
+  const unchanged = await unchangedRenames(files, readTrees)
   const same = new Set(unchanged)
   const screenshots = files.filter(({ filename, patch }) => patch === undefined && SCREENSHOT_PATH.test(filename))
   const removed = screenshots.filter(({ status }) => status === 'removed').map(({ filename }) => filename)
@@ -192,19 +193,34 @@ const run = promisify(execFile)
 const fetchWithGh = (repository) => async (sha) => (await run('gh', ['api', '-H', 'Accept: application/vnd.github.raw+json', `repos/${repository}/git/blobs/${sha}`],
   { encoding: 'buffer', maxBuffer: MAX_BYTES + 1, timeout: 30_000 })).stdout
 
-// The blob id of every file in the checked-out base commit, by path. A path from the pull request never
-// reaches git: it is only looked up in this list. When git fails, no rename can be shown to be unchanged.
-async function readBaseShas() {
+// The entry ("<mode> <blob id>") of every file in the checked-out base commit, by path. A path from the pull
+// request never reaches git: it is only looked up in this list. When git fails, no rename can be shown to be unchanged.
+async function readBaseTree() {
   try {
     const { stdout } = await run('git', ['ls-tree', '-r', '-z', '--full-tree', 'HEAD'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60_000 })
-    const shas = new Map()
-    for (const entry of stdout.split('\0')) {
-      const found = TREE_ENTRY.exec(entry)
-      if (found) shas.set(found[2], found[1])
+    const entries = new Map()
+    for (const record of stdout.split('\0')) {
+      const found = TREE_ENTRY.exec(record)
+      if (found) entries.set(found[3], `${found[1]} ${found[2]}`)
     }
-    return shas
+    return entries
   } catch {
     console.log('The files of the base commit could not be read, so a renamed file stays unreadable.')
+    return new Map()
+  }
+}
+
+// The same for the head commit, through the API: the workflow does not check out the pull request. A list that
+// GitHub cut short would hide files, so it counts as unreadable too.
+async function readHeadTree(repository, headSha) {
+  try {
+    if (!BLOB_ID.test(headSha ?? '')) throw new Error('no head commit')
+    const { stdout } = await run('gh', ['api', `repos/${repository}/git/trees/${headSha}?recursive=1`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60_000 })
+    const { tree, truncated } = JSON.parse(stdout)
+    if (truncated) throw new Error('cut short')
+    return new Map(tree.filter(({ type }) => type !== 'tree').map(({ path, mode, sha }) => [path, `${mode} ${sha}`]))
+  } catch {
+    console.log('The files of the head commit could not be read, so a renamed file stays unreadable.')
     return new Map()
   }
 }
@@ -212,10 +228,14 @@ async function readBaseShas() {
 async function main(args, env) {
   const [filesPath, resultPath] = args
   if (!filesPath || !resultPath || !/^[\w.-]+\/[\w.-]+$/.test(env.GITHUB_REPOSITORY ?? '')) {
-    console.error('Usage: GITHUB_REPOSITORY=owner/name node scripts/ai-review-images.mjs <files.json> <result.json>')
+    console.error('Usage: GITHUB_REPOSITORY=owner/name HEAD_SHA=<head commit> node scripts/ai-review-images.mjs <files.json> <result.json>')
     return 1
   }
-  const { accepted, checked, removed, unchanged, refused } = await checkScreenshots(JSON.parse(readFileSync(filesPath, 'utf8')), fetchWithGh(env.GITHUB_REPOSITORY), readBaseShas)
+  const readTrees = async () => {
+    const [base, head] = await Promise.all([readBaseTree(), readHeadTree(env.GITHUB_REPOSITORY, env.HEAD_SHA)])
+    return { base, head }
+  }
+  const { accepted, checked, removed, unchanged, refused } = await checkScreenshots(JSON.parse(readFileSync(filesPath, 'utf8')), fetchWithGh(env.GITHUB_REPOSITORY), readTrees)
   writeFileSync(resultPath, JSON.stringify({ accepted, checked, removed, unchanged }))
   for (const { filename, reason } of refused) console.log(`Screenshot ${filename} is not accepted: it ${reason}.`)
   if (checked > 0) console.log(`${checked} screenshot${checked === 1 ? '' : 's'} passed the format and size check.`)

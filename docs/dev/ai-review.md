@@ -110,7 +110,7 @@ A file is opened when it is added, modified or renamed with other content, GitHu
 - It is at most 200 KB, 1800 px wide and 6000 px tall.
 - The pull request has at most 30 such files. The rest stay unreadable.
 
-A removed screenshot has nothing left to hide, so it is accepted without being opened. A renamed screenshot that has the content of the old file is not opened either ([Renamed files](#renamed-files)). Any other file without a patch stays unreadable.
+A removed screenshot has nothing left to hide, so it is accepted without being opened. A renamed screenshot that is still the old file is not opened either ([Renamed files](#renamed-files)). Any other file without a patch stays unreadable.
 
 **What the approval says**
 
@@ -122,11 +122,11 @@ When a screenshot is refused, the review says that a file has no readable diff. 
 
 ## Renamed files
 
-GitHub sends no patch for a renamed file whose content did not change, and none for a binary file either. It counts no changed lines for a binary file, so "renamed, 0 changes" does not say that the content is the same.
+GitHub sends no patch for a renamed file whose content did not change, and none for a binary file either. It counts no changed lines for a binary file and reports no file mode, so "renamed, 0 changes" does not say that the file is the same.
 
-The review compares the file with the base commit that it checked out (`scripts/ai-review-images.mjs`). A rename counts as unchanged when its blob is the one that the base commit has under the old name. The diff then shows a plain rename, so moving a Markdown page never makes a pull request unreadable.
+`scripts/ai-review-images.mjs` compares two commits: the base commit that the workflow checked out, and the head commit, which it reads through the API. A rename counts as unchanged when the head commit has, at the new path, the entry that the base commit has at the old path: the same blob and the same mode. The diff then shows a plain rename, so moving a Markdown page never makes a pull request unreadable.
 
-Any other rename without a patch is a changed file: a screenshot is opened like a new one, and anything else has no readable diff. The same happens when the base commit cannot be read.
+Any other rename without a patch is a changed file: a screenshot is opened like a new one, and anything else has no readable diff. The same happens when either commit cannot be read.
 
 ## Credentials
 

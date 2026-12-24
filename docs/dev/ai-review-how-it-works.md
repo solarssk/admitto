@@ -38,7 +38,7 @@ flowchart TD
 | Prompt and schema | `.github/ai-review/prompt-live.md`, `schema-live.json` | What the reviewer is told and the shape it must answer in. Read from the base branch, never from the pull request. |
 | Diff builder | `.github/ai-review/build-diff.jq` | Turns GitHub's per-file API output into the text the reviewer reads, and marks what it could not show. |
 | Documentation rule | `.github/ai-review/docs-only.jq` | Says whether every changed file is documentation or an accepted screenshot, so that a path rule approves it. |
-| Screenshot check | `scripts/ai-review-images.mjs` | Opens the PNG screenshots of a pull request and accepts the small, plain ones. It also finds the renamed files that kept their content. See [Wiki screenshots](ai-review.md#wiki-screenshots) and [Renamed files](ai-review.md#renamed-files). |
+| Screenshot check | `scripts/ai-review-images.mjs` | Opens the PNG screenshots of a pull request and accepts the small, plain ones. It also finds the renamed files that did not change, in content or in mode. See [Wiki screenshots](ai-review.md#wiki-screenshots) and [Renamed files](ai-review.md#renamed-files). |
 | Budget counter | `.github/ai-review/count-attempts.jq` | Counts the attempts that may have cost model tokens. |
 | Outcome | `scripts/ai-review-outcome.mjs` | Tells a valid review from a provider outage and from a failure of our own CI. |
 | Fallback | `scripts/ai-review-codex.mjs` | Asks the Codex connector for a review when Claude is down, and checks what comes back. |
