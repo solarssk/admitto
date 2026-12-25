@@ -115,6 +115,7 @@ import {
   createAccountMfaEnrollRateLimitMiddleware,
   createMfaEnrollRateLimitMiddleware,
 } from "./auth/mfa-rate-limit.js";
+import { rejectCrossSiteRead, requireSameOriginRead } from "./auth/cross-site-read-guard.js";
 import { createCrossSitePostGuard } from "./auth/same-origin-post.js";
 import { createCheckinStreamConcurrencyLimit } from "./checkin-stream-limit.js";
 import { handleLogin, handleLogout, handleMe, handlePostSessionDeviceLabel, handleMfaVerify, handlePostMfaWebauthnBegin, handlePostMfaWebauthnVerify, handlePostMfaRememberDevice, handlePostMfaWebauthnEnrollBegin, handlePostMfaWebauthnEnrollFinish, handleTotpEnroll, handleTotpConfirm, handleTotpBackupCodesComplete, handlePostPasskeyLoginBegin, handlePostPasskeyLoginFinish } from "./auth/routes.js";
@@ -823,6 +824,8 @@ export function createApp(options: CreateAppOptions = {}) {
   });
   // After the header middleware above, so its 400 still gets those headers on /api.
   app.use("*", rejectNulInRequestTarget);
+  // Only the admin app itself reads the staff API; one of its GET routes starts a job (rejectCrossSiteRead).
+  app.use("/api/admin/*", rejectCrossSiteRead);
   const rateLimitStore = options.rateLimitStore ?? createRateLimitStore();
   const opsHealthToken = resolveOpsHealthTokenOption(options.opsHealthToken);
   const readyzRateLimit = rateLimit(rateLimitStore, "ops:readyz");
@@ -2338,7 +2341,7 @@ export function createApp(options: CreateAppOptions = {}) {
     staffAdminGate,
     guardArchivedEvent((c) => handleDeleteEventTicketType(c, db)),
   );
-  app.get("/api/admin/events/:eventId/attendees/export", staffAdminGate, adminExportRateLimit, (c) =>
+  app.get("/api/admin/events/:eventId/attendees/export", requireSameOriginRead, staffAdminGate, adminExportRateLimit, (c) =>
     handleExportAttendees(c, db),
   );
   app.get("/api/admin/events/:eventId/export/jobs/:jobId", staffAdminGate, (c) =>
