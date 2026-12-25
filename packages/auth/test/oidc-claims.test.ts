@@ -27,6 +27,45 @@ describe("extractClaims", () => {
     });
   });
 
+  it("takes the address the provider asserts, trimmed, unless the provider denies it", () => {
+    expect(extractClaims({ email: "  staff@example.com " } as JWTPayload, provider).email).toBe("staff@example.com");
+    expect(extractClaims({ email: "o'brien+tag@example.com" } as JWTPayload, provider).email).toBe("o'brien+tag@example.com");
+    expect(extractClaims({ email: "staff@example.com", email_verified: true } as JWTPayload, provider).email).toBe(
+      "staff@example.com",
+    );
+    expect(extractClaims({ email: "staff@example.com", email_verified: "true" } as JWTPayload, provider).email).toBe(
+      "staff@example.com",
+    );
+  });
+
+  it.each([false, "false", null, 0])(
+    "keeps an address the provider says it did not verify out of `email` (%j), but remembers it as unverified",
+    (verified) => {
+      const claims = extractClaims({ email: "staff@example.com", email_verified: verified } as JWTPayload, provider);
+
+      expect(claims.email).toBeUndefined();
+      expect(claims.unverifiedEmail).toBe("staff@example.com");
+    },
+  );
+
+  it.each([
+    "first@example.com, second@example.com",
+    "first@example.com,second@example.com",
+    "first@example.com;second@example.com",
+    "Ada Halvorsen <ada@example.com>",
+    "<ada@example.com>",
+    "ada@example.com\r\nbcc: second@example.com",
+    "ada\u0000@example.com",
+    '"ada"@example.com',
+    "ada@corp",
+    "not-an-address",
+  ])("drops a value that is not one plain address (%j) and does not remember it", (value) => {
+    const claims = extractClaims({ email: value } as JWTPayload, provider);
+
+    expect(claims.email).toBeUndefined();
+    expect(claims.unverifiedEmail).toBeUndefined();
+  });
+
   it("reads the phone claim", () => {
     const payload = { phone_number: "+14155552671" } as JWTPayload;
 

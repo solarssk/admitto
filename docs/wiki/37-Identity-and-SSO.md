@@ -153,6 +153,7 @@ Do this in Cloudflare's own dashboard first, then in Admitto:
 ## ⚖️ Important decisions
 
 - OIDC and local sign-in are separate authentication methods.
+- **The email of a new account:** An account created on someone's first OIDC sign-in takes the email from the provider's email claim only when the provider does not mark it as not verified (`email_verified`) and the value is one email address. Otherwise the account gets an internal address that ends in `@oidc.local`, and a Superadmin can change it in Users and roles.
 - **Unlinking SSO from My account:**
   - An account created automatically on someone's first OIDC sign-in has no local password at all.
   - So unlinking requires proving identity first (TOTP, or an existing password).
@@ -214,7 +215,7 @@ The `reason` of a refused SSO sign-in in System logs (Source: Security):
 | `oidc flow cookie mismatch` | The sign-in was finished in another browser than the one that started it, or the browser blocked the cookie. | Finish the sign-in in the browser that started it and allow cookies for Admitto. |
 | `invalid or replayed state` | The sign-in link was already used, took too long or was repeated. | Start again from the Admitto sign-in page and do not reload the page the provider returned to. |
 | `provider missing or disabled` | The provider was disabled or deleted while the sign-in was under way. | Check that the provider is enabled on the Identity tab. |
-| `email_already_exists` | A local account already uses the email address the provider sent, and Admitto does not link it automatically. | Sign in with that local account and connect the provider from [My Account](02-My-Account). |
+| `email_already_exists` | A local account already uses the email address the provider sent (even when the provider says it did not verify it), and Admitto does not link it automatically. | Sign in with that local account and connect the provider from [My Account](02-My-Account). |
 | `subject_already_linked` | That provider account is already linked to another Admitto account. | Unlink it from the other account in [My Account](02-My-Account), or link a different provider account. |
 | `user_inactive` | The Admitto account linked to the provider account is deactivated. | Reactivate it in [Users and Roles Administration](32-Users-and-Roles-Administration). |
 | `link ...` (several) | The account-linking page was left open too long, or the Admitto session changed while linking. | Start linking again from [My Account](02-My-Account). |

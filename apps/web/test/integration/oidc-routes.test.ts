@@ -607,6 +607,62 @@ describe("oidc routes", () => {
     expect(me.status).toBe(200);
   });
 
+  it.each([
+    {
+      name: "the provider says it did not verify the address",
+      claims: { email: "unverified-new@example.com", email_verified: false },
+    },
+    { name: "the address is a list", claims: { email: "first@example.com, second@example.com" } },
+  ])("creates a first sign-in account under its placeholder address when $name", async ({ claims }) => {
+    const subject = "mock-subject-unasserted-email";
+    mockIdp.setNextToken({ subject, claims });
+    try {
+      const res = await runOidcCallback();
+      expect(res.status).toBe(302);
+      expect(extractSessionCookie(res)).toBeDefined();
+
+      const identity = await prisma.externalIdentity.findUniqueOrThrow({
+        where: { provider_id_subject: { provider_id: PROVIDER_ID, subject } },
+        include: { user: true },
+      });
+      expect(identity.user.email).toBe(`oidc+${PROVIDER_ID}+${subject}@oidc.local`);
+      expect(identity.email).toBeNull();
+    } finally {
+      const identity = await prisma.externalIdentity.findUnique({
+        where: { provider_id_subject: { provider_id: PROVIDER_ID, subject } },
+      });
+      if (identity) {
+        await prisma.externalIdentity.delete({ where: { id: identity.id } });
+        await prisma.session.deleteMany({ where: { user_id: identity.user_id } });
+        await prisma.user.delete({ where: { id: identity.user_id } });
+      }
+    }
+  });
+
+  it("still refuses a first sign-in whose unverified address belongs to an existing account, and opens no second one", async () => {
+    const existing = await prisma.user.create({
+      data: {
+        email: "unverified-owner@example.com",
+        password_hash: await hashPassword("local-only-password"),
+      },
+    });
+    const subject = "mock-subject-unverified-owner";
+    mockIdp.setNextToken({ subject, claims: { email: "unverified-owner@example.com", email_verified: false } });
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const res = await runOidcCallback();
+      expect(res.status).toBe(302);
+      expect(res.headers.get("location")).toBe("/login?error=oidc_failed");
+      expect(await prisma.externalIdentity.count({ where: { provider_id: PROVIDER_ID, subject } })).toBe(0);
+      expectFailureLogged("oidc_identity_link_failed", "email_already_exists");
+    } finally {
+      errorSpy.mockRestore();
+      await prisma.session.deleteMany({ where: { user_id: existing.id } });
+      await prisma.user.delete({ where: { id: existing.id } });
+    }
+  });
+
   it("callback persists the session cookie for an operator signing in on the day of an assigned event", async () => {
     const instant = new Date();
     await withEventOperator("oidc-event-day-operator@example.com", eventDateSentinel(instant), async (userId) => {
