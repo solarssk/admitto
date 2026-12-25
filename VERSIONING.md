@@ -84,3 +84,18 @@ git tag -d v0.0.0-signing-smoke
 **Container image:** pushing git tag `v0.x.y` publishes `ghcr.io/solarssk/admitto:0.x.y` and the rolling minor tag `ghcr.io/solarssk/admitto:0.x`, mirrored to `docker.io/solarssk/admitto` under the same tags (see `deploy/README.md`).
 
 The admin sidebar footer and Organisation settings → Health check show the running version and commit, and the published image carries its commit in the `org.opencontainers.image.revision` label. `/healthz` does not expose either.
+
+## Pre-releases (beta and rc)
+
+A pre-release lets you run a version on a real server before it ships. It is a tag with a suffix, such as `v0.x.y-beta.1`, on a commit of the release branch. It changes nothing on `main`, in `package.json` or in the CHANGELOG.
+
+1. Open the pull request of the release branch into `main`. Wait for a green CI run on the commit you want to try.
+2. Create the tag and the GitHub pre-release in one step:
+
+   ```bash
+   gh release create v0.x.y-beta.1 --target <commit> --prerelease --title "v0.x.y-beta.1" --notes-file <notes.md>
+   ```
+
+3. [`publish-container.yml`](.github/workflows/publish-container.yml) builds, scans and publishes the image as `ghcr.io/solarssk/admitto:0.x.y-beta.1`, mirrored to `docker.io/solarssk/admitto`. A pre-release gets no `0.x` tag.
+
+CI runs on push for `main` only. So for a pre-release tag the publish gate waits for the CI run of that pull request, and a stable tag still needs the push run on `main`. The app of a pre-release shows the `package.json` version, which is still the last release, and the commit.
