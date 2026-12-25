@@ -65,6 +65,11 @@ RUN npx prisma generate --schema packages/db/prisma/schema.prisma --config packa
 # it just checked out; the admin SPA build (apps/admin/vite.config.ts) reads it from here.
 ARG GIT_COMMIT=unknown
 ENV GIT_COMMIT=$GIT_COMMIT
+# publish-container.yml also passes the version of the tag it publishes. package.json changes only in
+# the release commit, so a pre-release (0.x.y-beta.1) would show the last release without it. The admin
+# SPA build (apps/admin/build-meta.ts) reads it from here; empty means the package.json version.
+ARG APP_VERSION=
+ENV APP_VERSION=$APP_VERSION
 RUN npm run build
 
 # docker-entrypoint.sh needs the Prisma CLI at container startup to run migrate status/deploy, so
@@ -161,6 +166,9 @@ COPY --chmod=755 deploy/docker-entrypoint.sh ./deploy/docker-entrypoint.sh
 USER node
 
 ENV NODE_ENV=production
+# The server (apps/web/src/ops/product-version.ts) shows the same version as the admin build above.
+ARG APP_VERSION=
+ENV APP_VERSION=$APP_VERSION
 # Read-only offline dataset baked in above (builder stage) — never re-fetched at runtime
 # (ILA_AUTO_UPDATE=false below), so ILA_LICENSE_KEY isn't needed here regardless of which source
 # the builder stage actually used. ILA_FIELDS must still match the builder stage exactly, since

@@ -6,7 +6,19 @@ import { join, resolve } from "node:path";
  * browser) - both need the same __APP_VERSION__/__APP_COMMIT__ values so dev and test builds
  * match production. */
 
+// A published image gets the version of its tag as APP_VERSION (Dockerfile, publish-container.yml):
+// package.json changes only in the release commit, so a pre-release would show the last release.
+// The server reads it the same way (apps/web/src/ops/product-version.ts).
+const RELEASE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+const PRERELEASE_VERSION_PATTERN = /^\d+\.\d+\.\d+-[0-9A-Za-z.-]+$/;
+
+function isBuildVersion(value: string): boolean {
+  return RELEASE_VERSION_PATTERN.test(value) || PRERELEASE_VERSION_PATTERN.test(value);
+}
+
 export function resolveAppVersion(): string {
+  const fromBuild = process.env.APP_VERSION?.trim();
+  if (fromBuild && isBuildVersion(fromBuild)) return fromBuild;
   return (
     JSON.parse(readFileSync(resolve(import.meta.dirname, "../../package.json"), "utf-8")) as {
       version: string;

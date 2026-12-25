@@ -13,6 +13,7 @@
     "EMAIL_DOMAIN",
     "INSTANCE_ORG_ID",
     "GIT_COMMIT",
+    "APP_VERSION",
     "PGDATABASE",
     "PGHOST",
     "PGPORT",
