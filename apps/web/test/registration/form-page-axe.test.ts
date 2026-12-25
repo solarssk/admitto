@@ -307,7 +307,9 @@ describe("axe-core finds nothing to report on the part of the form for a guest's
   });
 });
 
-describe("axe-core finds nothing to report on the own phone box", { timeout: 30_000 }, () => {
+// axe-core reads every row of the list of countries, over 200 of them: one run takes about 1.3 s on a laptop, and a CI runner can
+// be fifteen times slower, so these tests get twice the limit of the others.
+describe("axe-core finds nothing to report on the own phone box", { timeout: 60_000 }, () => {
   const phones = [
     question({ key: "mobile", label: "Mobile phone", type: "phone", required: true, icon: "phone", rules: { example: "+1 555 0100" } }),
     question({ key: "office", label: "Office phone", type: "phone" }),
