@@ -49,6 +49,12 @@ function isPlainAddress(value: string): boolean {
   return isValidEmailFormat(value) && !NOT_IN_A_PLAIN_ADDRESS.test(value);
 }
 
+/** Where a plain address goes: `email` when the provider does not deny it, `unverifiedEmail` when it does. */
+function emailClaims(plain: string | undefined, denied: boolean): Pick<ExternalIdentityClaims, "email" | "unverifiedEmail"> {
+  if (plain === undefined) return {};
+  return denied ? { unverifiedEmail: plain } : { email: plain };
+}
+
 /** Composes "given family" from separate claims, for IdPs that omit a combined name claim. */
 function fallbackName(
   payload: JWTPayload,
@@ -82,7 +88,7 @@ export function extractClaims(
   return {
     // An address the provider does not vouch for, or one that is not a plain address, is not an account's address: a new
     // account keeps its placeholder one, as when the claim is missing.
-    ...(plain === undefined ? {} : denied ? { unverifiedEmail: plain } : { email: plain }),
+    ...emailClaims(plain, denied),
     name: asString(claimValue(payload, provider.claim_name)) ?? fallbackName(payload, provider),
     // Absence (or an invalid shape) is deliberately not the same as an explicit empty group
     // list. Login-time group synchronisation must not revoke prior OIDC grants merely because
