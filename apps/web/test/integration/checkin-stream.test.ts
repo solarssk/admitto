@@ -83,13 +83,16 @@ function buildStreamApp() {
   const rateLimitStore = new InMemoryRateLimitStore();
   const revalidate = createCheckinStreamRevalidator(deps);
   const app = new Hono();
+  // The real app wraps its routes in middleware too. hono 5 forgets the route parameters of a
+  // request once such a chain has finished, which a heartbeat 25 s later must not depend on.
+  app.use("*", (_c, next) => next());
   app.get(
     "/api/checkin/events/:eventId/stream",
     createCheckinPreAuth(deps),
     rateLimit(rateLimitStore, "checkin:stream"),
     createCheckinEventScope(deps, (c) => c.req.param("eventId")),
     createCheckinStreamConcurrencyLimit(),
-    (c) => handleEventStream(c, () => revalidate(c, c.req.param("eventId") ?? "")),
+    (c) => handleEventStream(c, (eventId) => revalidate(c, eventId)),
   );
   return app;
 }
@@ -228,6 +231,30 @@ describe("GET /api/checkin/events/:eventId/stream", () => {
         expect(calls).toBe(2);
         release(false);
         expect(await closesWithin(reader)).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("asks about the event the stream was opened for at every heartbeat, behind a middleware", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      try {
+        const asked: string[] = [];
+        const app = new Hono();
+        app.use("*", (_c, next) => next());
+        app.get("/api/checkin/events/:eventId/stream", (c) =>
+          handleEventStream(c, (eventId) => {
+            asked.push(eventId);
+            return Promise.resolve(true);
+          }),
+        );
+        const res = await app.request(`/api/checkin/events/${EVENT_A}/stream`);
+        const reader = res.body!.getReader();
+        await reader.read();
+
+        await vi.advanceTimersByTimeAsync(HEARTBEAT_MS * 2);
+        expect(asked).toEqual([EVENT_A, EVENT_A]);
+        await reader.cancel();
       } finally {
         vi.useRealTimers();
       }
