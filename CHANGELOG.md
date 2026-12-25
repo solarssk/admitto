@@ -226,6 +226,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Read every time in a registration request window in the guest's own zone when it was kept, and name its sections with the blue label ([#2104](https://github.com/solarssk/admitto/pull/2104))
 - Shorten the pull-request fuzzing job timeout from 15 to 5 minutes, so a stalled GitHub API call fails fast ([#2106](https://github.com/solarssk/admitto/pull/2106))
 - Keep the live check-in stream open past its first heartbeat: after the hono 5 update it closed 25 seconds after opening ([#2202](https://github.com/solarssk/admitto/pull/2202))
+- Fix imports, logo and font uploads above 1 MB being refused with a 413 by the bundled nginx ([#2207](https://github.com/solarssk/admitto/pull/2207))
 
 ### Security
 
