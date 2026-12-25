@@ -154,7 +154,7 @@ Some hosts publish the app directly (e.g. `62100:3000`) and terminate TLS only i
 Checklist:
 
 1. Publish **hostPort:3000** (app listens on 3000 inside).
-2. NPM → `http://127.0.0.1:<hostPort>` with the same four `proxy_set_header` lines and Force SSL.
+2. NPM → `http://127.0.0.1:<hostPort>` with the same four `proxy_set_header` lines and Force SSL. A proxy of your own must accept request bodies of at least 6 MB (the bundled nginx of variant A does), or imports and font uploads end with a 413 there.
 3. Env:
 
 ```env
