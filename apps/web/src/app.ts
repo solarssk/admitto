@@ -3839,7 +3839,7 @@ export function createApp(options: CreateAppOptions = {}) {
     checkinStreamRateLimit,
     createCheckinEventScope(checkinAuthDeps, (c) => c.req.param("eventId")),
     createCheckinStreamConcurrencyLimit(),
-    (c) => handleEventStream(c, () => checkinStreamRevalidator(c, c.req.param("eventId") ?? "")),
+    (c) => handleEventStream(c, (eventId) => checkinStreamRevalidator(c, eventId)),
   );
 
   app.get(
