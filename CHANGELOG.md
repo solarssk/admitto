@@ -175,7 +175,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show four steps on the screen after a guest confirms the address, and promise an email only for good news ([#2166](https://github.com/solarssk/admitto/pull/2166))
 
 ### Fixed
-- Give a new single sign-on staff account its placeholder address when the provider has not verified the e-mail or it is not one plain address
+- Give a new single sign-on staff account its placeholder address when the provider has not verified the e-mail or it is not one plain address ([#2197](https://github.com/solarssk/admitto/pull/2197))
 - Show the Live signal of Overview and Reports like the Live button of the logs: the same breathing antenna and colour ([#2092](https://github.com/solarssk/admitto/pull/2092))
 - Open a new mail template in Write, show each template's description in the picker, and keep the ticket email's name, icon and description fixed ([#2081](https://github.com/solarssk/admitto/pull/2081))
 - Keep the MJML search (Ctrl+F) open while the page updates, and let the preview widen from a phone back to desktop from the middle ([#2083](https://github.com/solarssk/admitto/pull/2083))
