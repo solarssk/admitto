@@ -251,37 +251,38 @@ describe("the answer", { timeout: 30_000 }, () => {
     expect(trigger(page).getAttribute("aria-label")).toBe("Mobile phone country code, Canada +1");
   });
 
-  it("is what the staff app's rules make of the same input: composePhoneE164, splitPhoneForPicker and sanitizeContactPhoneInput", () => {
-    const inputs = [
-      "",
-      "500100200",
-      "500 100 200",
-      "(22) 123-45-67",
-      "+48 500 100 200",
-      "+48500100200",
-      "+1242 555 0100",
-      "+1 416 555 0100",
-      "+44 20 7946 0958",
-      "+999 123",
-      "++48 500",
-      "  +48   500  ",
-      "tel. 500-100-200",
-      "+",
-      "00 48 500 100 200",
-      "500.100.200",
-    ];
-    for (const typed of inputs) {
-      for (const start of ["", "+48", "+49"]) {
-        const page = boot();
-        if (start !== "") chooseCountry(page, start);
-        typeInto(page, "f-q0", typed);
-        // The staff app's phone input (CustomDataFieldInput): the same three functions, in the same order.
-        const text = sanitizeContactPhoneInput(typed, true);
-        const next = text.startsWith("+") ? splitPhoneForPicker(text) : { dialCode: start, nationalNumber: text };
-        expect(carrier(page).value, `${JSON.stringify(typed)} after ${start || "no code"}`).toBe(composePhoneE164(next.dialCode, next.nationalNumber));
-        expect(number(page).value, `${JSON.stringify(typed)} after ${start || "no code"}`).toBe(next.nationalNumber);
-        expect(trigger(page).textContent?.includes(next.dialCode || "No code")).toBe(true);
-      }
+  const typedTexts = [
+    "",
+    "500100200",
+    "500 100 200",
+    "(22) 123-45-67",
+    "+48 500 100 200",
+    "+48500100200",
+    "+1242 555 0100",
+    "+1 416 555 0100",
+    "+44 20 7946 0958",
+    "+999 123",
+    "++48 500",
+    "  +48   500  ",
+    "tel. 500-100-200",
+    "+",
+    "00 48 500 100 200",
+    "500.100.200",
+  ];
+
+  // One test for each typed text: each boots the page three times, so a slow runner has the time for all of them. A single
+  // test that booted 48 pages went past its 30 s limit when the CI machine ran about twice as slow as usual.
+  it.each(typedTexts)("is what the staff app's rules make of the typed text %j: composePhoneE164, splitPhoneForPicker and sanitizeContactPhoneInput", (typed) => {
+    for (const start of ["", "+48", "+49"]) {
+      const page = boot();
+      if (start !== "") chooseCountry(page, start);
+      typeInto(page, "f-q0", typed);
+      // The staff app's phone input (CustomDataFieldInput): the same three functions, in the same order.
+      const text = sanitizeContactPhoneInput(typed, true);
+      const next = text.startsWith("+") ? splitPhoneForPicker(text) : { dialCode: start, nationalNumber: text };
+      expect(carrier(page).value, `${JSON.stringify(typed)} after ${start || "no code"}`).toBe(composePhoneE164(next.dialCode, next.nationalNumber));
+      expect(number(page).value, `${JSON.stringify(typed)} after ${start || "no code"}`).toBe(next.nationalNumber);
+      expect(trigger(page).textContent?.includes(next.dialCode || "No code")).toBe(true);
     }
   });
 
