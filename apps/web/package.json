@@ -48,6 +48,8 @@
     "hono": "^5.0.5",
     "ip-location-api": "5.0.2",
     "pdfkit": "^0.20.2",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
     "redis": "^6.2.1",
     "sanitize-html": "^2.18.1",
     "sharp": "^0.35.5",
