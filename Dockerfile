@@ -42,13 +42,13 @@ ENV ILA_AUTO_UPDATE=false
 # anything is left. Only the dataset in ILA_DATA_DIR is copied into the production stage.
 ENV ILA_TMP_DATA_DIR=/tmp/geoip-download
 ENV ILA_DOWNLOAD_TYPE=false
-# The dataset is downloaded from a public GitHub Release. Retry brief upstream
-# outages during the image build, but still fail after the final attempt.
-RUN for attempt in 1 2 3; do \
+# The dataset is downloaded from a public GitHub Release. The host can refuse for a few minutes
+# (#2204), so wait 15, 30, 45 and 60 seconds between five tries, and still fail after the last one.
+RUN for attempt in 1 2 3 4 5; do \
       if node apps/web/scripts/prefetch-geo-db.mjs; then exit 0; fi; \
-      if [ "$attempt" -lt 3 ]; then \
-        echo "GeoIP prefetch attempt $attempt failed; retrying..."; \
-        sleep "$attempt"; \
+      if [ "$attempt" -lt 5 ]; then \
+        echo "GeoIP prefetch attempt $attempt failed; retrying in $((attempt * 15)) seconds..."; \
+        sleep "$((attempt * 15))"; \
       fi; \
     done; \
     exit 1
