@@ -98,4 +98,6 @@ A pre-release lets you run a version on a real server before it ships. It is a t
 
 3. [`publish-container.yml`](.github/workflows/publish-container.yml) builds, scans and publishes the image as `ghcr.io/solarssk/admitto:0.x.y-beta.1`, mirrored to `docker.io/solarssk/admitto`. A pre-release gets no `0.x` tag.
 
-CI runs on push for `main` only. So for a pre-release tag the publish gate waits for the CI run of that pull request, and a stable tag still needs the push run on `main`. The app of a pre-release shows the `package.json` version, which is still the last release, and the commit.
+CI runs on push for `main` only. So for a pre-release tag the publish gate waits for the CI run of that pull request, and a stable tag still needs the push run on `main`.
+
+A published image shows the version of its tag (`0.x.y-beta.1`) and its commit, because the publish build passes the tag's version as the build argument `APP_VERSION`. `package.json` still changes only in the release commit. A build without that argument (local, CI, build on the server) shows the `package.json` version.

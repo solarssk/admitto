@@ -39,6 +39,7 @@ jobs:
       publish: ${{ steps.release.outputs.publish }}
       tag: ${{ steps.release.outputs.tag }}
       artifact_slug: ${{ steps.release.outputs.artifact_slug }}
+      app_version: ${{ steps.release.outputs.app_version }}
       sha: ${{ steps.commit.outputs.sha }}
       meta-labels: ${{ steps.meta.outputs.labels }}
     steps:
@@ -65,8 +66,11 @@ jobs:
             refs/tags/*)
               TAG="${REF#refs/tags/}"
               if printf '%s' "$TAG" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
-                echo "publish=true" >> "$GITHUB_OUTPUT"
-                echo "artifact_slug=${TAG}" >> "$GITHUB_OUTPUT"
+                {
+                  echo "publish=true"
+                  echo "artifact_slug=${TAG}"
+                  echo "app_version=${TAG#v}"
+                } >> "$GITHUB_OUTPUT"
               else
                 echo "publish=false" >> "$GITHUB_OUTPUT"
                 echo "artifact_slug=ci-scan" >> "$GITHUB_OUTPUT"
@@ -187,6 +191,7 @@ jobs:
           labels: ${{ needs.prepare.outputs.meta-labels }}
           build-args: |
             GIT_COMMIT=${{ needs.prepare.outputs.sha }}
+            APP_VERSION=${{ needs.prepare.outputs.app_version }}
           # Explicit so the attestations don't silently change with repo visibility (the action
           # defaults provenance to mode=max only while the repo is public). mode=max embeds the
           # Dockerfile, build-arg values and the GitHub event payload: never pass a secret as a
