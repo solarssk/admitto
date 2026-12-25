@@ -267,7 +267,7 @@ function renderMarkdown(catalog, scanned) {
     "| Column | Meaning |",
     "|--------|---------|",
     "| Boot | `required` = production is broken without it; `recommended` = set on first deploy; `optional` = defaults exist |",
-    "| Consumers | Which roles read it (`app`, `worker`, `migrate`, ...) |",
+    "| Consumers | Which roles read it (`app`, `worker`, ...) |",
     "| UI | Whether the same setting can be managed in admin Settings |",
     "| Secret | Treat as a credential; never commit real values |",
     "",

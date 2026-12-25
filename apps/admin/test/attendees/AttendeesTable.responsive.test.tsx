@@ -709,12 +709,12 @@ describe("AttendeesTable Filters dropdown (PO review, third pass)", () => {
   });
 });
 
-describe("AttendeesTable mobile card view (<768px)", () => {
+describe("AttendeesTable on a narrow screen (<768px)", () => {
   beforeEach(() => {
     mockMatchMedia(false);
   });
 
-  it("shows the mobile card skeleton once the first load has genuinely taken a moment", () => {
+  it("shows the table skeleton once the first load has genuinely taken a moment", () => {
     vi.useFakeTimers();
     const { container } = render(
       <AttendeesTable {...tableProps} hasLoadedOnce={false} loading items={[]} total={0} />,
@@ -722,11 +722,11 @@ describe("AttendeesTable mobile card view (<768px)", () => {
     act(() => {
       vi.advanceTimersByTime(200);
     });
-    expect(container.querySelector("table[aria-hidden='true']")).toBeNull();
-    expect(document.querySelector(".attendees-cards")).toBeTruthy();
+    expect(container.querySelector("table[aria-hidden='true']")).toBeTruthy();
+    expect(document.querySelector(".attendees-cards")).toBeNull();
   });
 
-  it("renders attendee cards instead of the table, keeping name/email and working checkboxes", () => {
+  it("keeps the scrolling table, name/email and working checkboxes", () => {
     const onToggleRow = vi.fn();
     render(
       <AttendeesTable
@@ -737,9 +737,9 @@ describe("AttendeesTable mobile card view (<768px)", () => {
       />,
     );
 
-    expect(screen.queryByRole("table")).toBeNull();
-    expect(document.querySelector(".attendees-table-v2")).toBeNull();
-    expect(document.querySelector(".attendees-cards")).toBeTruthy();
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(document.querySelector(".attendees-table-wrap.scroll-table .attendees-table-v2")).toBeTruthy();
+    expect(document.querySelector(".attendees-cards")).toBeNull();
 
     expect(screen.getByText("Jane Doe")).toBeTruthy();
     expect(screen.getByText("jane@example.com")).toBeTruthy();
@@ -750,7 +750,7 @@ describe("AttendeesTable mobile card view (<768px)", () => {
     expect(onToggleRow).toHaveBeenCalledWith("att-1");
   });
 
-  it("has a 'Select all' checkbox above the cards, reflecting and driving the same selection as the desktop header checkbox", () => {
+  it("has a 'Select all' checkbox in the header, reflecting and driving the same selection as the desktop header checkbox", () => {
     const onToggleSelectAll = vi.fn();
     const { rerender } = render(
       <AttendeesTable
@@ -778,7 +778,7 @@ describe("AttendeesTable mobile card view (<768px)", () => {
     expect((screen.getByLabelText("Select all") as HTMLInputElement).checked).toBe(true);
   });
 
-  it("offers a 'Sort by' select and a direction toggle, since there's no column header to click", () => {
+  it("offers a 'Sort by' select and a direction toggle, for the columns that a narrow screen leaves out", () => {
     const onSortChange = vi.fn();
     render(
       <AttendeesTable
@@ -796,7 +796,8 @@ describe("AttendeesTable mobile card view (<768px)", () => {
     expect(screen.getByRole("button", { name: "Sort by, Attendee" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Sort by, Attendee" }));
-    fireEvent.click(screen.getByRole("button", { name: "Ticket" }));
+    // The column header of the table is a button of the same name: the option of the select is the last one.
+    fireEvent.click(screen.getAllByRole("button", { name: "Ticket" }).at(-1)!);
     expect(onSortChange).toHaveBeenLastCalledWith("ticket_type");
 
     // Direction toggle passes the *current* column, matching AttendeesPage's onSortChange

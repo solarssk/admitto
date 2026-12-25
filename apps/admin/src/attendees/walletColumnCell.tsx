@@ -9,9 +9,10 @@ function PlatformIcon({
   iconClass,
   active,
   label,
-}: Readonly<{ iconClass: string; active: boolean; label: string }>) {
+  tip,
+}: Readonly<{ iconClass: string; active: boolean; label: string; tip?: string }>) {
   return (
-    <Tooltip content={label}>
+    <Tooltip content={tip ?? label}>
       {/* Tabler icon font glyph (CSS content, no bitmap/vector to swap for a real <img>) - the
           Sonar-preferred native tag doesn't exist for this case. role="img" + aria-label is the
           standard accessible-icon-font pattern; without it screen readers announce nothing here,
@@ -45,6 +46,10 @@ function SamsungPlatformIcon({ active, label }: Readonly<{ active: boolean; labe
   );
 }
 
+function enabledPlatformCount(p: EnabledWalletPlatforms): number {
+  return Number(p.apple) + Number(p.google) + Number(p.samsung);
+}
+
 /** Which wallet(s) (Apple, Google, Samsung) an attendee has actually registered their pass to,
  * shown compactly in the Attendees list - one icon per enabled platform, present for every row so
  * the column stays a consistent set of icons to scan down; highlighted when the platform's own
@@ -65,7 +70,14 @@ function SamsungPlatformIcon({ active, label }: Readonly<{ active: boolean; labe
 export function WalletColumnCell({
   status,
   enabledPlatforms,
-}: Readonly<{ status: AttendeeRowDto["wallet_status"]; enabledPlatforms: EnabledWalletPlatforms }>) {
+  grouped = false,
+}: Readonly<{
+  status: AttendeeRowDto["wallet_status"];
+  enabledPlatforms: EnabledWalletPlatforms;
+  /** The Attendees table: one wallet icon for all providers, in place of one each when the event has two or more
+   * instead of the separate icons (a fourth provider then needs no more room). */
+  grouped?: boolean;
+}>) {
   if (!enabledPlatforms.apple && !enabledPlatforms.google && !enabledPlatforms.samsung) return null;
   const appleActive = (status?.apple_active_registrations ?? 0) > 0;
   const googleActive = (status?.google_active_registrations ?? 0) > 0;
@@ -83,7 +95,7 @@ export function WalletColumnCell({
   const samsungLabel = status
     ? walletRegistrationLabel(status.samsung_active_registrations, status.samsung_inactive_registrations, removed)
     : "Not added";
-  return (
+  const each = (
     <span className="attendees-table-v2__wallet">
       {enabledPlatforms.apple && (
         <PlatformIcon iconClass="ti-brand-apple" active={appleActive} label={`Apple Wallet: ${appleLabel}`} />
@@ -94,6 +106,24 @@ export function WalletColumnCell({
       {enabledPlatforms.samsung && (
         <SamsungPlatformIcon active={samsungActive} label={`Samsung Wallet: ${samsungLabel}`} />
       )}
+    </span>
+  );
+  // One provider is already one icon: a group of it would say the same twice.
+  if (!grouped || enabledPlatformCount(enabledPlatforms) < 2) return each;
+  const lines = [
+    enabledPlatforms.apple ? `Apple Wallet: ${appleLabel}` : null,
+    enabledPlatforms.google ? `Google Wallet: ${googleLabel}` : null,
+    enabledPlatforms.samsung ? `Samsung Wallet: ${samsungLabel}` : null,
+  ].filter((line) => line !== null);
+  // The tooltip is one line per provider (the bubble keeps line breaks); the name read aloud stays one sentence.
+  const tip = lines.map((line) => line.replace(" Wallet:", ":")).join("\n");
+  const anyActive =
+    (enabledPlatforms.apple && appleActive) ||
+    (enabledPlatforms.google && googleActive) ||
+    (enabledPlatforms.samsung && samsungActive);
+  return (
+    <span className="attendees-table-v2__wallet">
+      <PlatformIcon iconClass="ti-wallet" active={anyActive} label={`Wallets: ${lines.join(", ")}`} tip={tip} />
     </span>
   );
 }

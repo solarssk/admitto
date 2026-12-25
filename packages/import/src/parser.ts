@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { csvRecords, type CsvRecord } from "./csv-records.js";
-import { splitCsvLine } from "@admitto/shared";
+import { ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH, splitCsvLine } from "@admitto/shared";
 import { detectCsvDelimiter, type CsvDelimiter } from "./csv-delimiter.js";
 import { RESERVED_CUSTOM_DATA_SOURCE_FIELDS, isErasedPlaceholderEmail } from "@admitto/tickets";
 import {
@@ -25,6 +25,10 @@ import type {
 const CANONICAL_COLUMNS = RESERVED_CUSTOM_DATA_SOURCE_FIELDS.filter((column) => column !== "name");
 
 const emailSchema = z.string().email();
+
+/** What the admin API takes for a company or a department: the same limit, counted by the same zod `max`, so
+ * an import never stores a value that the attendee form then refuses at the next edit. */
+const companyDepartmentSchema = z.string().max(ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH);
 
 function normalizeHeader(h: string): string {
   return h.trim().toLowerCase();
@@ -73,12 +77,26 @@ function parseHeaderLine(
   return rawHeaders;
 }
 
-type IdentityResolution =
+type RowFieldsResolution =
   | { ok: true; firstName: string; lastName: string }
   | { ok: false; reason: string };
 
-/** Validate first_name/last_name are both present and the email is well-formed. */
-function resolveIdentity(rawFirstName: string, rawLastName: string, email: string): IdentityResolution {
+/** Why a company or a department is refused for its length, or undefined when it fits or is empty. The
+ * reason names the field and the limit, never the value. */
+function overlongFieldReason(label: string, value: string | undefined): string | undefined {
+  if (value === undefined || companyDepartmentSchema.safeParse(value).success) return undefined;
+  return `${label} is longer than ${ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH} characters`;
+}
+
+/** Validate what a row says about the attendee itself: first_name/last_name are both present, the email is
+ * well-formed, and the company and the department are no longer than the admin API takes. */
+function resolveRowFields(
+  rawFirstName: string,
+  rawLastName: string,
+  email: string,
+  company: string | undefined,
+  department: string | undefined,
+): RowFieldsResolution {
   if (!rawFirstName || !rawLastName) {
     return { ok: false, reason: "Both first_name and last_name are required" };
   }
@@ -88,6 +106,11 @@ function resolveIdentity(rawFirstName: string, rawLastName: string, email: strin
   }
   if (!emailSchema.safeParse(email).success || isErasedPlaceholderEmail(email)) {
     return { ok: false, reason: `Invalid email: "${email}"` };
+  }
+
+  const overlong = overlongFieldReason("Company", company) ?? overlongFieldReason("Department", department);
+  if (overlong) {
+    return { ok: false, reason: overlong };
   }
 
   return { ok: true, firstName: rawFirstName, lastName: rawLastName };
@@ -249,7 +272,7 @@ export function parseAttendees(csvString: string, options: ParseAttendeesOptions
     const rawFirstName = (raw["first_name"] ?? "").trim();
     const rawLastName = (raw["last_name"] ?? "").trim();
 
-    const identity = resolveIdentity(rawFirstName, rawLastName, email);
+    const identity = resolveRowFields(rawFirstName, rawLastName, email, company, department);
     if (!identity.ok) {
       invalidRows.push({ rowIndex: rowIdx, raw, reason: identity.reason });
       continue;

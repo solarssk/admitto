@@ -3,8 +3,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { CommunicationPage } from "../../src/pages/CommunicationPage.js";
-import { formatUtcDateTime } from "../../src/utils/event-dates.js";
-import { advanceTimers, isOff, mockMatchMedia, renderWithToast } from "../test-utils.js";
+import { formatEventDateTime } from "../../src/utils/event-dates.js";
+import { advanceTimers, isOff, mockMatchMedia, renderWithToast, timeText } from "../test-utils.js";
 import { reportApiError } from "../../src/connection/ConnectionStateProvider.js";
 import { communicationApiMocks } from "./communicationApiMock.js";
 import type { DeliveryDetailDto, DeliveryDto } from "../../src/api/types.js";
@@ -51,7 +51,6 @@ const templatePayload = {
   image_placeholders: [],
   subject_template: "Hello",
   body_template: "<p>Hi</p>",
-  template_format: "html" as const,
 };
 
 /** Same data as `failedRow` but explicitly a resend - the "current" row viewed in the Delivery
@@ -257,12 +256,12 @@ describe("CommunicationPage delivery log - table", () => {
     expect(table.getAllByText("Default ticket")).toHaveLength(2);
     expect(table.getByText("Resend")).toBeTruthy();
     expect(table.getByText("Initial")).toBeTruthy();
-    // Accepted row: green "Sent" badge (ADR 0007), timestamp falls back to accepted_at.
+    // Accepted row: green "Sent" badge (ADR 0007), timestamp falls back to accepted_at. The times read on the event's clock (the fixture event is in Warsaw).
     expect(table.getByText("Sent")).toBeTruthy();
-    expect(table.getByText(formatUtcDateTime(acceptedRow.accepted_at!))).toBeTruthy();
+    expect(table.getByText(timeText(formatEventDateTime(acceptedRow.accepted_at!, "Europe/Warsaw")))).toBeTruthy();
     // Failed row keeps failed_at and the raw error code shows only in the details modal, not the table.
     expect(table.getByText("Failed")).toBeTruthy();
-    expect(table.getByText(formatUtcDateTime(failedRow.failed_at!))).toBeTruthy();
+    expect(table.getByText(timeText(formatEventDateTime(failedRow.failed_at!, "Europe/Warsaw")))).toBeTruthy();
   });
 
   it("keeps its placeholder, held for the first 200ms, until delivery data resolves", async () => {
@@ -408,7 +407,6 @@ describe("CommunicationPage delivery log - filters, search, pagination", () => {
         id: "tmpl-1",
         name: "vip",
         label: "VIP invite",
-        template_format: "mjml",
         subject_template: "You're on the list",
         updated_at: "2026-01-01T00:00:00.000Z",
       },
@@ -435,6 +433,40 @@ describe("CommunicationPage delivery log - filters, search, pagination", () => {
         expect.any(AbortSignal),
       );
     });
+  });
+
+  it("leaves a registration mail out of the Template filter: it is never in the Delivery log", async () => {
+    fetchEventTemplates.mockResolvedValue([
+      {
+        id: "tmpl-1",
+        name: "vip",
+        label: "VIP invite",
+        subject_template: "You're on the list",
+        updated_at: "2026-01-01T00:00:00.000Z",
+      },
+      {
+        id: "tmpl-confirm",
+        name: "registration-confirm",
+        label: "Registration: confirm email",
+        subject_template: "Confirm",
+        updated_at: "2026-01-02T00:00:00.000Z",
+        is_system: true,
+      },
+    ]);
+    fetchEventDeliveries.mockResolvedValue({ items: [acceptedRow], total: 1 });
+
+    renderPage();
+    await goToDeliveryLogTab();
+    await screen.findByText("Guest One");
+
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Template,/ }));
+    const templateList = screen.getByRole("list", { name: "Template" });
+    expect(within(templateList).getAllByRole("button").map((o) => o.textContent)).toEqual([
+      "All templates",
+      "Default ticket template",
+      "VIP invite",
+    ]);
   });
 
   it("Live toggles to Paused and back, and stops the count from going stale (regression: it used to stay blank until the tab was opened)", async () => {
@@ -582,7 +614,7 @@ describe("CommunicationPage delivery log - row menu", () => {
     }
   });
 
-  it("keeps Resend and Dismiss bounce off in the mobile card layout of an archived event too", async () => {
+  it("keeps Resend and Dismiss bounce off on a narrow screen of an archived event too", async () => {
     mockMatchMedia(false);
     fetchEventDeliveries.mockResolvedValue({ items: [{ ...acceptedRow, status: "bounced" }], total: 1 });
     outletContext.event.archived_at = "2026-01-01T00:00:00.000Z";
@@ -590,7 +622,7 @@ describe("CommunicationPage delivery log - row menu", () => {
       renderPage();
       await goToDeliveryLogTab();
       await screen.findByText("Guest One");
-      expect(screen.queryByRole("table")).toBeNull();
+      expect(screen.getByRole("table")).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "Actions for Guest One's message" }));
       for (const name of ["Resend", "Dismiss bounce"]) {
         expect((screen.getByRole("menuitem", { name }) as HTMLButtonElement).disabled).toBe(true);
@@ -996,35 +1028,39 @@ describe("CommunicationPage delivery log - export log button", () => {
   });
 });
 
-describe("CommunicationPage delivery log - mobile card layout", () => {
-  it("renders delivery cards instead of a table, with a working row menu", async () => {
+describe("CommunicationPage delivery log - narrow screen", () => {
+  it("keeps the table on a narrow screen, with a working row menu", async () => {
     mockMatchMedia(false);
     fetchEventDeliveries.mockResolvedValue({ items: [acceptedRow], total: 1 });
 
     renderPage();
     await goToDeliveryLogTab();
     await screen.findByText("Guest One");
-    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("table")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Actions for Guest One's message" }));
     expect(screen.getByRole("menuitem", { name: "View delivery details" })).toBeTruthy();
   });
 
-  it("shows a local-time line for a row with a known client timezone, a placeholder email for one without", async () => {
+  it("names the clock of the browser that triggered the send in the tooltip of a row that stored one, a placeholder email for one without", async () => {
     mockMatchMedia(false);
     const noEmailRow = { ...acceptedRow, id: "dlv-3", attendee_name: "Guest Three", recipient_email: null };
-    fetchEventDeliveries.mockResolvedValue({ items: [failedRow, noEmailRow], total: 2 });
+    // The event is in Warsaw; this send came from a browser in Kolkata.
+    const otherZoneRow = { ...failedRow, client_timezone: "Asia/Kolkata" };
+    fetchEventDeliveries.mockResolvedValue({ items: [otherZoneRow, noEmailRow], total: 2 });
 
     renderPage();
     await goToDeliveryLogTab();
     await screen.findByText("Guest Two");
 
-    // failedRow carries client_timezone: "Europe/Warsaw" - the card's local-time secondary line.
-    expect(screen.getByText(/Europe\/Warsaw/)).toBeTruthy();
-    // noEmailRow has no recipient_email - the card falls back to a bare "-" instead of blank.
-    const noEmailCard = screen.getByText("Guest Three").closest(".communication-card");
-    const emailMeta = noEmailCard?.querySelector(".ti-mail")?.parentElement;
-    expect(emailMeta?.textContent).toContain("-");
+    const title = screen.getByText("Guest Two").closest("tr")?.querySelector("time")?.getAttribute("title");
+    expect(title).toContain("Sender's zone: ");
+    expect(title).toContain("Asia/Kolkata, UTC+5:30");
+    // There is no second line under the time any more: the zone is only in the tooltip.
+    expect(screen.queryByText(/Asia\/Kolkata/)).toBeNull();
+    // noEmailRow has no recipient_email - the row falls back to a bare "-" instead of blank.
+    const noEmailRow2 = screen.getByText("Guest Three").closest("tr");
+    expect(noEmailRow2?.textContent).toContain("-");
   });
 });
 

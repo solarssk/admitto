@@ -13,17 +13,17 @@ const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 
 /** What may stand in the local part of an address: letters, digits, the dot, the hyphen and every
  * other character RFC 5322 allows there. This app's own validator takes the underscore, the plus,
- * the hyphen and the apostrophe, so `_a@x.com`, `+a@x.com` and `o'a@x.com` are addresses of their
- * own and not `a@x.com` with a mark in front of it. */
+ * the hyphen and the apostrophe, so `_a@example.com`, `+a@example.com` and `o'a@example.com` are addresses of their
+ * own and not `a@example.com` with a mark in front of it. */
 const LOCAL_PART_CHARACTER = /[\p{L}\p{N}!#$%&'*+/=?^_`{|}~.-]/u;
 
 /** A quote mark. The apostrophe is valid in a local part, but at the start of one it is a quote
- * around the value (a cell that reads 'a@x.com') far more often than a part of an address, and an
+ * around the value (a cell that reads 'a@example.com') far more often than a part of an address, and an
  * erased address left behind in quotes would be the worse mistake. */
 const QUOTE_MARK = /['`]/;
 
 /** The character right before `from` goes on in the same local part, so `from` is the tail of a
- * longer, different address (`banana@x.com`, `_a@x.com`, `x!a@x.com`, `=a@x.com`), unless that
+ * longer, different address (`banana@example.com`, `_a@example.com`, `x!a@example.com`, `=a@example.com`), unless that
  * character is a quote mark that opens the value. A mark that is not a local-part character at
  * all (a bracket, a double quote, a comma, a space) never continues it. */
 function localPartContinuesBefore(text: string, from: number): boolean {
@@ -33,8 +33,8 @@ function localPartContinuesBefore(text: string, from: number): boolean {
 }
 
 /** The domain goes on after `end`: another letter or digit, or a dot or a hyphen with one behind it
- * (`a@x.com.au`, `a@x.community`). A dot or a hyphen that ends a sentence or a word ("... for
- * a@x.com.") does not, and no other character can continue a domain. */
+ * (`a@example.com.au`, `a@example.community`). A dot or a hyphen that ends a sentence or a word ("... for
+ * a@example.com.") does not, and no other character can continue a domain. */
 function domainContinuesAfter(text: string, end: number): boolean {
   const next = text.charAt(end);
   if (WORD_CHARACTER.test(next)) return true;
@@ -42,7 +42,7 @@ function domainContinuesAfter(text: string, end: number): boolean {
 }
 
 /** True when `text` contains `email` as a whole address: not as the tail of a longer local part and
- * not as the start of a longer domain, so erasing `a@x.com` does not also match `banana@x.com`. */
+ * not as the start of a longer domain, so erasing `a@example.com` does not also match `banana@example.com`. */
 export function containsAddress(text: string, email: string): boolean {
   for (let from = text.indexOf(email); from !== -1; from = text.indexOf(email, from + 1)) {
     if (!localPartContinuesBefore(text, from) && !domainContinuesAfter(text, from + email.length)) return true;

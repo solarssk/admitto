@@ -2,7 +2,12 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent, fetchAdminEvents, searchGeocoding } from "../../src/api/client.js";
+import {
+  createEvent,
+  fetchAdminEvents,
+  fetchTimezoneForCoordinates,
+  searchGeocoding,
+} from "../../src/api/client.js";
 import {
   WizardStep4Event,
   type WizardStep4EventHandle,
@@ -17,12 +22,14 @@ vi.mock("../../src/api/client.js", async (importOriginal) => {
     createEvent: vi.fn(),
     fetchAdminEvents: vi.fn(),
     searchGeocoding: vi.fn(),
+    fetchTimezoneForCoordinates: vi.fn(),
   };
 });
 
 const mockCreateEvent = vi.mocked(createEvent);
 const mockFetchAdminEvents = vi.mocked(fetchAdminEvents);
 const mockSearchGeocoding = vi.mocked(searchGeocoding);
+const mockTimezoneForPin = vi.mocked(fetchTimezoneForCoordinates);
 
 afterEach(cleanup);
 
@@ -32,12 +39,14 @@ beforeEach(() => {
   mockSearchGeocoding.mockReset();
   mockFetchAdminEvents.mockResolvedValue([]);
   mockSearchGeocoding.mockResolvedValue({ results: [], contact_configured: true });
+  mockTimezoneForPin.mockReset();
+  mockTimezoneForPin.mockResolvedValue({ timezone: null });
 });
 
 describe("WizardStep4Event", () => {
   it("creates an event with the selected location's geocoding fields", async () => {
     const result = {
-      name: "Palace of Culture",
+      name: "Quillgate Palace",
       formatted_address: "1 Parade Square, Warsaw",
       latitude: 52.2319,
       longitude: 21.0067,
@@ -50,7 +59,7 @@ describe("WizardStep4Event", () => {
       slug: "test-event",
       date: "2026-09-29",
       timezone: "Europe/Warsaw",
-      location: "Palace of Culture",
+      location: "Quillgate Palace",
       organization_id: "org-1",
       archived_at: null,
     });
@@ -66,37 +75,19 @@ describe("WizardStep4Event", () => {
     fireEvent.change(date, { target: { value: "09/29/2026" } });
     fireEvent.blur(date);
     const location = screen.getByLabelText("Location (optional)");
-    fireEvent.change(location, { target: { value: "Palace of Culture" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Palace of Culture/ }));
+    fireEvent.change(location, { target: { value: "Quillgate Palace" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Quillgate Palace/ }));
 
     await expect(ref.current?.createAndContinue()).resolves.toBe(true);
     expect(mockCreateEvent).toHaveBeenCalledWith(
       expect.objectContaining({
-        venue_name: "Palace of Culture",
+        venue_name: "Quillgate Palace",
         formatted_address: "1 Parade Square, Warsaw",
         latitude: 52.2319,
         longitude: 21.0067,
         geocoding_provider: "nominatim",
       }),
     );
-  });
-
-  it("shows the slug-conflict toast when creation returns 409", async () => {
-    const { ApiError } = await import("../../src/api/client.js");
-    mockCreateEvent.mockRejectedValueOnce(new ApiError(409, "slug_taken"));
-    const ref = createRef<WizardStep4EventHandle>();
-    renderWithToast(
-      <WizardProvider>
-        <WizardStep4Event ref={ref} onCanContinueChange={() => {}} onHasExistingEventsChange={() => {}} />
-      </WizardProvider>,
-    );
-    fireEvent.change(await screen.findByLabelText("Event name"), { target: { value: "Test Event" } });
-    const date = screen.getByRole("textbox", { name: "Date" });
-    fireEvent.change(date, { target: { value: "09/29/2026" } });
-    fireEvent.blur(date);
-
-    await expect(ref.current?.createAndContinue()).resolves.toBe(false);
-    expect(await screen.findByText("An event with a similar name already exists. Change the title slightly and try again.")).toBeTruthy();
   });
 
   it("shows a safe toast for a generic create failure", async () => {
@@ -332,7 +323,7 @@ describe("WizardStep4Event", () => {
 
   it("drops a selected suggestion's coordinates after manually editing the location", async () => {
     const result = {
-      name: "Palace of Culture",
+      name: "Quillgate Palace",
       formatted_address: "1 Parade Square, Warsaw",
       latitude: 52.2319,
       longitude: 21.0067,
@@ -370,10 +361,10 @@ describe("WizardStep4Event", () => {
     });
     fireEvent.blur(date);
     const location = screen.getByLabelText("Location (optional)");
-    fireEvent.change(location, { target: { value: "Palace of Culture" } });
-    fireEvent.click(await screen.findByRole("button", { name: /Palace of Culture/ }));
+    fireEvent.change(location, { target: { value: "Quillgate Palace" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Quillgate Palace/ }));
 
-    fireEvent.change(location, { target: { value: "Palace of Culture Annex" } });
+    fireEvent.change(location, { target: { value: "Quillgate Palace Annex" } });
     await act(async () => {
       await expect(ref.current?.createAndContinue()).resolves.toBe(true);
     });
@@ -381,10 +372,9 @@ describe("WizardStep4Event", () => {
     await waitFor(() => {
       expect(mockCreateEvent).toHaveBeenCalledWith({
         title: "Test Event",
-        slug: "test-event",
         date: "2026-09-29",
         timezone: expect.any(String),
-        venue_name: "Palace of Culture Annex",
+        venue_name: "Quillgate Palace Annex",
         formatted_address: undefined,
         latitude: undefined,
         longitude: undefined,
@@ -416,5 +406,67 @@ describe("WizardStep4Event", () => {
     fireEvent.click(await screen.findByRole("button", { name: /1 Parade Square/ }));
 
     expect((location as HTMLInputElement).value).toBe("1 Parade Square, Warsaw");
+  });
+
+  it("fills the timezone of the picked location and marks the step dirty", async () => {
+    mockTimezoneForPin.mockResolvedValue({ timezone: "America/Los_Angeles" });
+    mockSearchGeocoding.mockResolvedValueOnce({
+      results: [
+        {
+          name: "Convention Center",
+          formatted_address: "3150 Fernway Rd, Las Vegas",
+          latitude: 36.1292,
+          longitude: -115.1536,
+          provider: "nominatim",
+        },
+      ],
+      contact_configured: true,
+    });
+    const onDirtyChange = vi.fn();
+    renderWithToast(
+      <WizardProvider>
+        <WizardStep4Event
+          onCanContinueChange={() => {}}
+          onHasExistingEventsChange={() => {}}
+          onDirtyChange={onDirtyChange}
+        />
+      </WizardProvider>,
+    );
+    const location = await screen.findByLabelText("Location (optional)");
+    fireEvent.change(location, { target: { value: "Convention Center" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Convention Center/ }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Event timezone/).textContent).toContain("America/Los_Angeles"),
+    );
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it("ignores a timezone lookup that answers after the location was retyped", async () => {
+    let answer: (value: { timezone: string }) => void = () => {};
+    mockTimezoneForPin.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mockSearchGeocoding.mockResolvedValueOnce({
+      results: [
+        {
+          name: "Convention Center",
+          formatted_address: "3150 Fernway Rd, Las Vegas",
+          latitude: 36.1292,
+          longitude: -115.1536,
+          provider: "nominatim",
+        },
+      ],
+      contact_configured: true,
+    });
+    renderWithToast(
+      <WizardProvider>
+        <WizardStep4Event onCanContinueChange={() => {}} onHasExistingEventsChange={() => {}} />
+      </WizardProvider>,
+    );
+    const location = await screen.findByLabelText("Location (optional)");
+    const before = screen.getByLabelText(/Event timezone/).textContent;
+    fireEvent.change(location, { target: { value: "Convention Center" } });
+    fireEvent.click(await screen.findByRole("button", { name: /Convention Center/ }));
+    fireEvent.change(location, { target: { value: "Somewhere else" } });
+    await act(async () => answer({ timezone: "America/Los_Angeles" }));
+    expect(screen.getByLabelText(/Event timezone/).textContent).toBe(before);
   });
 });

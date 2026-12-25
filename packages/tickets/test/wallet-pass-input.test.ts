@@ -397,7 +397,7 @@ describe("buildWalletPassInput — venue identifier placeholders", () => {
           venueEntranceDoor: "Door 3",
           venueEntranceGate: "Gate B",
           venueEntrancePortal: "North Portal",
-          venuePhoneNumber: "+91 80 4252 1000",
+          venuePhoneNumber: "+44 20 7946 0958",
           venuePlaceId: "I4CCAB9B9CD77B6BA",
         },
       }),
@@ -408,7 +408,7 @@ describe("buildWalletPassInput — venue identifier placeholders", () => {
     expect(input.venueEntranceDoorLabel).toBe("Door 3");
     expect(input.venueEntranceGateLabel).toBe("Gate B");
     expect(input.venueEntrancePortalLabel).toBe("North Portal");
-    expect(input.venuePhoneNumberLabel).toBe("+91 80 4252 1000");
+    expect(input.venuePhoneNumberLabel).toBe("+44 20 7946 0958");
     expect(input.venuePlaceIdLabel).toBe("I4CCAB9B9CD77B6BA");
   });
 

@@ -1,8 +1,15 @@
 import type { IdentityProvider } from "@admitto/db";
 import type { JWTPayload } from "jose";
+import { isValidEmailFormat } from "../user.js";
 
 export interface ExternalIdentityClaims {
+  /** The address the provider asserts and does not deny, as one plain address. */
   email?: string;
+  /**
+   * A plain address the provider asserts but says it did not verify. Never stored: a first sign-in uses it only to refuse
+   * a collision with an account that already has that address.
+   */
+  unverifiedEmail?: string;
   name?: string;
   groups?: string[];
   phone?: string;
@@ -34,6 +41,20 @@ export function parseStringArrayClaim(value: unknown): string[] | undefined {
   return entry === undefined ? undefined : [entry];
 }
 
+/** What a plain address never holds: a control character, or one of the characters that make a list, a name with an address in brackets, a quoted part or a comment. */
+const NOT_IN_A_PLAIN_ADDRESS = /[\p{Cc}<>(),;:"\\[\]]/u;
+
+/** One plain address: what `isValidEmailFormat` accepts (the check of invitations and user edits) without those characters. */
+function isPlainAddress(value: string): boolean {
+  return isValidEmailFormat(value) && !NOT_IN_A_PLAIN_ADDRESS.test(value);
+}
+
+/** Where a plain address goes: `email` when the provider does not deny it, `unverifiedEmail` when it does. */
+function emailClaims(plain: string | undefined, denied: boolean): Pick<ExternalIdentityClaims, "email" | "unverifiedEmail"> {
+  if (plain === undefined) return {};
+  return denied ? { unverifiedEmail: plain } : { email: plain };
+}
+
 /** Composes "given family" from separate claims, for IdPs that omit a combined name claim. */
 function fallbackName(
   payload: JWTPayload,
@@ -61,8 +82,13 @@ export function extractClaims(
   >,
 ): ExternalIdentityClaims {
   const groups = parseStringArrayClaim(claimValue(payload, provider.claim_groups));
+  const claimed = asString(claimValue(payload, provider.claim_email));
+  const plain = claimed !== undefined && isPlainAddress(claimed) ? claimed : undefined;
+  const denied = isEmailVerificationDenied(payload);
   return {
-    email: asString(claimValue(payload, provider.claim_email)),
+    // An address the provider does not vouch for, or one that is not a plain address, is not an account's address: a new
+    // account keeps its placeholder one, as when the claim is missing.
+    ...emailClaims(plain, denied),
     name: asString(claimValue(payload, provider.claim_name)) ?? fallbackName(payload, provider),
     // Absence (or an invalid shape) is deliberately not the same as an explicit empty group
     // list. Login-time group synchronisation must not revoke prior OIDC grants merely because
@@ -70,4 +96,28 @@ export function extractClaims(
     ...(groups === undefined ? {} : { groups }),
     phone: asString(claimValue(payload, provider.claim_phone)),
   };
+}
+
+/**
+ * The values of ONE claim of a validated ID token, for a check that compares them with a list (the restriction of a guest
+ * event to the people of one company, which reads a claim such as `tid`). A string is one value and an array of strings is
+ * its members; a claim that is missing, of another type, or an array with a member that is not a string is `undefined`:
+ * not asserted, never an empty list that would match a list of nothing. Only a claim the token owns is read, so a name such
+ * as `__proto__` or `constructor` finds nothing.
+ */
+export function readClaimStrings(payload: JWTPayload, claimName: string): string[] | undefined {
+  return parseStringArrayClaim(claimValue(payload, claimName));
+}
+
+/**
+ * Whether the provider says it did NOT verify the address in the token. `email_verified` that is missing is not a denial
+ * (Microsoft Entra ID never sends it, and an administrator maps `claim_email` to what the directory holds). One that is
+ * `true`, or the string "true" that Amazon Cognito sends, is a yes. Anything else is a denial: `false`, "false", `null`, a
+ * number, an object. Reads the token's own claim, not an inherited one.
+ */
+export function isEmailVerificationDenied(payload: JWTPayload): boolean {
+  const descriptor = Object.getOwnPropertyDescriptor(payload, "email_verified");
+  if (descriptor === undefined) return false;
+  const value: unknown = descriptor.value;
+  return value !== true && value !== "true";
 }

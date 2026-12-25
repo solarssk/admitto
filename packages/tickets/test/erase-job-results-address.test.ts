@@ -43,10 +43,11 @@ describe("containsAddress", () => {
     ["two quote marks before it", "''gone@example.com"],
     ["a digit before it", "1gone@example.com"],
     ["a letter of another script before it", "ßgone@example.com"],
-    ["more letters after it", "gone@example.community"],
-    ["a dot and a letter after it", "gone@example.com.au"],
-    ["a hyphen and a letter after it", "gone@example.com-x"],
-    ["a digit after it", "gone@example.com2"],
+    // The tail `.test` keeps each neighbour on a reserved domain. The character right after `gone@example.com` is what the rows vary.
+    ["more letters after it", "gone@example.community.test"],
+    ["a dot and a letter after it", "gone@example.com.test"],
+    ["a hyphen and a letter after it", "gone@example.com-x.test"],
+    ["a digit after it", "gone@example.com2.test"],
     ["only another address", "someone@example.com"],
     ["nothing", "no address in here"],
   ])("does not take part of a longer address for it: %s", (_label, text) => {

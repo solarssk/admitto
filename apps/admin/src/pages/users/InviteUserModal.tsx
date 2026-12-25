@@ -16,6 +16,7 @@ import { isValidEmailFormat } from "../../utils/email.js";
 import { LookupSlot } from "./LookupSlot.js";
 import { organizationPlaceholder } from "./lookup-copy.js";
 import "../../attendees/add-attendee-modal.css";
+import { DialogHeader } from "../../components/DialogHeader.js";
 
 export type InviteUserCreatedResult = {
   user: UserListItemDto;
@@ -172,13 +173,13 @@ export function InviteUserModal({ open, onClose, onCreated }: Readonly<InviteUse
        * than requiring Cancel/Escape, matching the Edit user modal's own backdrop. */}
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel">
-      <div ref={scrollRef} className="add-attendee-modal__scroll at-scroll">
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          <i className="ti ti-user-plus" aria-hidden="true" /> Invite a new team member
-        </h2>
-        <p className="add-attendee-modal__subtitle">
-          Enter their email and a temporary password. Everything else is optional.
-        </p>
+      <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
+        <DialogHeader
+          titleId={titleId}
+          title="Invite a new team member"
+          icon={<i className="ti ti-user-plus" />}
+          description="Enter their email and a temporary password. Everything else is optional."
+        />
         {error && (
           <Notice variant="error" role="alert">{error}</Notice>
         )}

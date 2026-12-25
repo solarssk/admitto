@@ -39,6 +39,7 @@ jobs:
       publish: ${{ steps.release.outputs.publish }}
       tag: ${{ steps.release.outputs.tag }}
       artifact_slug: ${{ steps.release.outputs.artifact_slug }}
+      app_version: ${{ steps.release.outputs.app_version }}
       sha: ${{ steps.commit.outputs.sha }}
       meta-labels: ${{ steps.meta.outputs.labels }}
     steps:
@@ -65,8 +66,11 @@ jobs:
             refs/tags/*)
               TAG="${REF#refs/tags/}"
               if printf '%s' "$TAG" | grep -Eq '^v?[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
-                echo "publish=true" >> "$GITHUB_OUTPUT"
-                echo "artifact_slug=${TAG}" >> "$GITHUB_OUTPUT"
+                {
+                  echo "publish=true"
+                  echo "artifact_slug=${TAG}"
+                  echo "app_version=${TAG#v}"
+                } >> "$GITHUB_OUTPUT"
               else
                 echo "publish=false" >> "$GITHUB_OUTPUT"
                 echo "artifact_slug=ci-scan" >> "$GITHUB_OUTPUT"
@@ -84,7 +88,15 @@ jobs:
         if: steps.release.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: GITHUB_SHA="$(git rev-parse HEAD)" bash scripts/wait-for-release-ci.sh
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          # CI runs on push for main only. A pre-release tag (v0.x.y-beta.1) points at a release-branch
+          # commit, which CI runs as the pull request into main, so that is the run to wait for.
+          case "$RELEASE_TAG" in
+            *-*) export CI_EVENT=pull_request ;;
+            *) export CI_EVENT=push ;;
+          esac
+          GITHUB_SHA="$(git rev-parse HEAD)" bash scripts/wait-for-release-ci.sh
 
       # The commit actually checked out - not github.sha. A workflow_dispatch republish of a tag
       # (the documented recovery path when a tag-push run fails) runs the workflow file from
@@ -179,6 +191,7 @@ jobs:
           labels: ${{ needs.prepare.outputs.meta-labels }}
           build-args: |
             GIT_COMMIT=${{ needs.prepare.outputs.sha }}
+            APP_VERSION=${{ needs.prepare.outputs.app_version }}
           # Explicit so the attestations don't silently change with repo visibility (the action
           # defaults provenance to mode=max only while the repo is public). mode=max embeds the
           # Dockerfile, build-arg values and the GitHub event payload: never pass a secret as a
@@ -219,6 +232,19 @@ jobs:
             echo "org.opencontainers.image.revision is '$actual' but the checked-out commit is '$EXPECTED_SHA'" >&2
             exit 1
           fi
+
+      # Looks at the exact image of this platform: its unpacked and compressed size go to the job summary, and an image that still carries
+      # GeoIP build leftovers (the 414 MiB of #1852) fails here. Growth past the budget in deploy/image-size-baseline.json is a warning only.
+      - name: Report image size and check for build leftovers
+        env:
+          IMAGE_REF: ${{ steps.candidate.outputs.ref }}
+          PLATFORM: ${{ matrix.platform }}
+          PUBLISH: ${{ needs.prepare.outputs.publish }}
+        run: |
+          set -euo pipefail
+          # A candidate pushed by digest is pulled; a scan-only image was loaded into this runner's Docker by the build step and is not in a registry.
+          if [ "$PUBLISH" = 'true' ]; then docker pull --quiet "$IMAGE_REF" >/dev/null; fi
+          bash scripts/image-size-report.sh
 
       - name: Trivy vulnerability scan (SARIF)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
@@ -433,11 +459,16 @@ jobs:
             else
               CREATE_ARGS=(--title "$TAG" --generate-notes)
             fi
+            # A pre-release (v0.x.y-beta.1) is marked as one and never becomes the "Latest" release.
+            case "$VERSION" in
+              *-*) RELEASE_KIND=(--prerelease) ;;
+              *) RELEASE_KIND=(--latest) ;;
+            esac
             # release.yml creates this same release when it tags the commit. If it got there between
             # the check above and this call, create fails with "already exists"; that is fine as long
             # as the release exists now, and a create that failed for any other reason still fails
             # the step because the second check fails too.
-            gh release create "$TAG" "${CREATE_ARGS[@]}" --latest || gh release view "$TAG" >/dev/null 2>&1
+            gh release create "$TAG" "${CREATE_ARGS[@]}" "${RELEASE_KIND[@]}" || gh release view "$TAG" >/dev/null 2>&1
           fi
           gh release upload "$TAG" /tmp/sboms/*.cdx.json --clobber
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../src/api/client.js";
 import { ActiveSessionsTab } from "../../../src/pages/users/ActiveSessionsTab.js";
 import type { EventDto, SessionListDto } from "../../../src/api/types.js";
-import { advanceTimers, deferred, mockMatchMedia, renderWithToast } from "../../test-utils.js";
+import { advanceTimers, deferred, mockMatchMedia, renderWithToast, timeText } from "../../test-utils.js";
 
 const EDIT_NAME = /^Edit device label for/;
 const REVOKE_NAME = /^Revoke session for/;
@@ -331,12 +331,12 @@ describe("ActiveSessionsTab rendering", () => {
 
   it("shows an avatar with initials next to the user's name", async () => {
     vi.mocked(fetchSessions).mockResolvedValue({
-      sessions: [makeSession({ userEmail: "avatar@example.com", userDisplayName: "Ada Lovelace" })],
+      sessions: [makeSession({ userEmail: "avatar@example.com", userDisplayName: "Ada Halvorsen" })],
     });
 
     renderWithToast(<ActiveSessionsTab />);
 
-    await screen.findByText("Ada Lovelace");
+    await screen.findByText("Ada Halvorsen");
     expect(document.querySelector(".users-page__user-cell .at-avatar")).toBeTruthy();
   });
 
@@ -615,7 +615,7 @@ describe("ActiveSessionsTab rendering", () => {
       expect(within(table).getByRole("columnheader", { name: "IP address" })).toBeTruthy();
       expect(within(table).getByText("-")).toBeTruthy();
       expect(within(table).getByText("30 min ago")).toBeTruthy();
-      expect(within(table).getByText("2026-01-01 12:00:00 UTC")).toBeTruthy();
+      expect(within(table).getByText(timeText("2026-01-01 12:00:00 UTC"))).toBeTruthy();
       expect(within(table).getByTitle("Your local time")).toBeTruthy();
 
       const headerTrigger = within(table).getByText("Logged in").closest(".at-tooltip-trigger");
@@ -648,42 +648,13 @@ describe("ActiveSessionsTab rendering", () => {
 });
 
 describe("ActiveSessionsTab responsive layout", () => {
-  it("renders stacked cards instead of a table below the desktop breakpoint, with every field populated", async () => {
-    mockMatchMedia(false);
-    vi.mocked(fetchSessions).mockResolvedValue({
-      sessions: [
-        makeSession({
-          userEmail: "mobile@example.com",
-          userDisplayName: "Mobile User",
-          role: "operator",
-          deviceLabel: "Field Tablet",
-          ip: null,
-        }),
-      ],
-    });
+  it("draws the table in the shared box of a padded card, which scrolls sideways", async () => {
+    vi.mocked(fetchSessions).mockResolvedValue({ sessions: [makeSession()] });
 
-    renderWithToast(<ActiveSessionsTab />);
+    const { container } = renderWithToast(<ActiveSessionsTab />);
+    await screen.findByRole("table");
 
-    await screen.findByText("mobile@example.com");
-    expect(screen.queryByRole("table")).toBeNull();
-    const card = document.querySelector(".users-page__card") as HTMLElement;
-    expect(card).toBeTruthy();
-    // Exercises the branches only this (mobile) rendering path has: a display name present
-    // (shows the email as a secondary line), a device label present (skips the user-agent
-    // parse), and a missing IP (falls back to "-") - all already covered for the desktop table
-    // by other tests here, but SessionCard is a separate component with its own copies.
-    expect(within(card).getByText("Mobile User")).toBeTruthy();
-    expect(within(card).getByText("Field Tablet")).toBeTruthy();
-    // The cell of the login time and its local time under it is the wide one (users-page.css), which the card's other cells are not.
-    expect(within(card).getByText("Logged in").closest("div")?.className).toBe("users-page__card-meta-wide");
-    expect(within(card).getByText("Device").closest("div")?.className).toBe("");
-    expect(within(card).getByText("-")).toBeTruthy();
-    expect(screen.getByRole("button", { name: REVOKE_NAME })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: EDIT_NAME }));
-    const dialog = await screen.findByRole("dialog");
-    const input = within(dialog).getByLabelText("Device label") as HTMLInputElement;
-    expect(input.value).toBe("Field Tablet");
+    expect(container.querySelector(".item-table.users-table--sessions > .attendees-table-wrap.scroll-table > table.table")).toBeTruthy();
   });
 
   it("drops only the Sign-in column on a laptop, keeping Device and IP address, which are what a reviewer of sessions looks at", async () => {
@@ -703,28 +674,6 @@ describe("ActiveSessionsTab responsive layout", () => {
     expect(headers.filter((th) => th.classList.contains("sessions-col-tablet-hide")).map((th) => th.textContent)).toEqual(["Device", "IP address", "Sign-in"]);
   });
 
-  it("falls back to email, parsed user agent, and a dash when a mobile card's optional fields are empty", async () => {
-    mockMatchMedia(false);
-    vi.mocked(fetchSessions).mockResolvedValue({
-      sessions: [
-        makeSession({
-          userEmail: "plain-mobile@example.com",
-          userDisplayName: null,
-          deviceLabel: null,
-          userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36",
-          ip: "203.0.113.5",
-        }),
-      ],
-    });
-
-    renderWithToast(<ActiveSessionsTab />);
-
-    const card = (await screen.findByText("plain-mobile@example.com")).closest("article") as HTMLElement;
-    // No display name -> no secondary email line under the name (it's already the name itself).
-    expect(within(card).queryByText("plain-mobile@example.com", { selector: ".users-page__user-email" })).toBeNull();
-    expect(within(card).getByText("Chrome / Linux")).toBeTruthy();
-    expect(within(card).getByText("203.0.113.5")).toBeTruthy();
-  });
 });
 
 describe("ActiveSessionsTab pagination", () => {

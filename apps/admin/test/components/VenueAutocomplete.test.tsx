@@ -20,10 +20,10 @@ const mockSearch = vi.mocked(searchGeocoding);
 
 function makeResult(overrides: Partial<GeocodingResultDto> = {}): GeocodingResultDto {
   return {
-    name: "10 Downing Street",
-    formatted_address: "10 Downing Street, London",
-    latitude: 51.5034,
-    longitude: -0.1276,
+    name: "10 Quillgate Street",
+    formatted_address: "10 Quillgate Street, London",
+    latitude: 51.5100,
+    longitude: -0.1300,
     provider: "nominatim",
     ...overrides,
   };
@@ -110,19 +110,19 @@ describe("VenueAutocomplete", () => {
     mockSearch.mockResolvedValue({ results: [makeResult()], contact_configured: true });
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
 
-    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Downing St"));
-    expect(await screen.findByText("10 Downing Street")).toBeTruthy();
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Quillgate St"));
+    expect(await screen.findByText("10 Quillgate Street")).toBeTruthy();
   });
 
   it("trims surrounding whitespace before searching", async () => {
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "  Downing St  " },
+      target: { value: "  Quillgate St  " },
     });
-    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Downing St"));
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Quillgate St"));
   });
 
   it("shows both name and address for a named venue, and lets the admin pick it", async () => {
@@ -130,11 +130,11 @@ describe("VenueAutocomplete", () => {
     mockSearch.mockResolvedValue({ results: [makeResult()], contact_configured: true });
     renderWithToast(<Harness onSelectResult={onSelectResult} />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
 
-    const hit = await screen.findByRole("button", { name: /10 Downing Street/ });
-    expect(screen.getByText("10 Downing Street, London")).toBeTruthy();
+    const hit = await screen.findByRole("button", { name: /10 Quillgate Street/ });
+    expect(screen.getByText("10 Quillgate Street, London")).toBeTruthy();
 
     // mousedown preventDefault keeps the input focused so the click can select the hit.
     fireEvent.mouseDown(hit);
@@ -146,27 +146,27 @@ describe("VenueAutocomplete", () => {
 
   it("falls back to the formatted address as the heading for address-only matches", async () => {
     mockSearch.mockResolvedValue({
-      results: [makeResult({ name: undefined, formatted_address: "221B Baker Street, London" })],
+      results: [makeResult({ name: undefined, formatted_address: "221B Larkspur Street, London" })],
       contact_configured: true,
     });
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Baker St" },
+      target: { value: "Larkspur St" },
     });
 
-    expect(await screen.findByText("221B Baker Street, London")).toBeTruthy();
+    expect(await screen.findByText("221B Larkspur Street, London")).toBeTruthy();
   });
 
   it("silently ignores a failed search - the field stays usable", async () => {
     mockSearch.mockRejectedValue(new Error("network down"));
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
 
-    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Downing St"));
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Quillgate St"));
     expect((screen.getByLabelText("Venue name or address") as HTMLInputElement).value).toBe(
-      "Downing St",
+      "Quillgate St",
     );
     expect(screen.queryByText(/fail/i)).toBeFalsy();
   });
@@ -176,7 +176,7 @@ describe("VenueAutocomplete", () => {
     mockSearch.mockResolvedValue({ results: [makeResult()], contact_configured: false });
     renderWithToast(<Harness onContactConfigured={onContactConfigured} />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
 
     await waitFor(() => expect(onContactConfigured).toHaveBeenCalledWith(false));
@@ -193,8 +193,8 @@ describe("VenueAutocomplete", () => {
     fireEvent.change(input, { target: { value: "Downing" } });
     await waitFor(() => expect(mockSearch).toHaveBeenNthCalledWith(1, "Downing"));
 
-    fireEvent.change(input, { target: { value: "Downing Street" } });
-    await waitFor(() => expect(mockSearch).toHaveBeenNthCalledWith(2, "Downing Street"));
+    fireEvent.change(input, { target: { value: "Quillgate Street" } });
+    await waitFor(() => expect(mockSearch).toHaveBeenNthCalledWith(2, "Quillgate Street"));
 
     // The newer request resolves first, as would happen if the first, now-stale request were
     // slow (e.g. a slower upstream Nominatim response for the shorter query).
@@ -220,8 +220,8 @@ describe("VenueAutocomplete", () => {
 
     fireEvent.change(input, { target: { value: "Downing" } });
     await waitFor(() => expect(mockSearch).toHaveBeenNthCalledWith(1, "Downing"));
-    fireEvent.change(input, { target: { value: "Downing Street" } });
-    await waitFor(() => expect(mockSearch).toHaveBeenNthCalledWith(2, "Downing Street"));
+    fireEvent.change(input, { target: { value: "Quillgate Street" } });
+    await waitFor(() => expect(mockSearch).toHaveBeenNthCalledWith(2, "Quillgate Street"));
     expect(await screen.findByText("Correct match")).toBeTruthy();
 
     first.reject(new Error("stale request failed"));
@@ -233,7 +233,7 @@ describe("VenueAutocomplete", () => {
     vi.useFakeTimers();
     const rendered = renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing Street" },
+      target: { value: "Quillgate Street" },
     });
 
     rendered.unmount();
@@ -248,11 +248,11 @@ describe("VenueAutocomplete", () => {
     mockSearch.mockResolvedValue({ results: [makeResult()], contact_configured: true });
     const rendered = renderWithToast(<Harness />);
     const input = screen.getByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing St" } });
+    fireEvent.change(input, { target: { value: "Quillgate St" } });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(350);
     });
-    expect(screen.getByText("10 Downing Street")).toBeTruthy();
+    expect(screen.getByText("10 Quillgate Street")).toBeTruthy();
 
     fireEvent.blur(input);
     rendered.unmount();
@@ -266,40 +266,40 @@ describe("VenueAutocomplete", () => {
     mockSearch.mockResolvedValue({ results: [makeResult()], contact_configured: true });
     renderWithToast(<Harness />);
     const input = screen.getByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing St" } });
-    await screen.findByText("10 Downing Street");
+    fireEvent.change(input, { target: { value: "Quillgate St" } });
+    await screen.findByText("10 Quillgate Street");
 
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByRole("list", { name: "Venue suggestions" })).toBeFalsy();
-    expect((input as HTMLInputElement).value).toBe("Downing St");
+    expect((input as HTMLInputElement).value).toBe("Quillgate St");
   });
 
   it("closes the dropdown shortly after blur, and reopens on focus if results are cached", async () => {
     mockSearch.mockResolvedValue({ results: [makeResult()], contact_configured: true });
     renderWithToast(<Harness />);
     const input = screen.getByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing St" } });
-    await screen.findByText("10 Downing Street");
+    fireEvent.change(input, { target: { value: "Quillgate St" } });
+    await screen.findByText("10 Quillgate Street");
 
     fireEvent.blur(input);
-    await waitFor(() => expect(screen.queryByText("10 Downing Street")).toBeFalsy());
+    await waitFor(() => expect(screen.queryByText("10 Quillgate Street")).toBeFalsy());
 
     fireEvent.focus(input);
-    expect(screen.getByText("10 Downing Street")).toBeTruthy();
+    expect(screen.getByText("10 Quillgate Street")).toBeTruthy();
   });
 
   it("keeps the dropdown open when focus returns before the blur timer fires", async () => {
     mockSearch.mockResolvedValue({ results: [makeResult()], contact_configured: true });
     renderWithToast(<Harness />);
     const input = screen.getByLabelText("Venue name or address");
-    fireEvent.change(input, { target: { value: "Downing St" } });
-    await screen.findByText("10 Downing Street");
+    fireEvent.change(input, { target: { value: "Quillgate St" } });
+    await screen.findByText("10 Quillgate Street");
 
     fireEvent.blur(input);
     fireEvent.focus(input);
     // Still within the 150ms blur delay — focus must cancel that timer.
     await new Promise((resolve) => window.setTimeout(resolve, 200));
-    expect(screen.getByText("10 Downing Street")).toBeTruthy();
+    expect(screen.getByText("10 Quillgate Street")).toBeTruthy();
   });
 
   it("does not reopen suggestions on focus when the cached result list is empty", () => {
@@ -349,7 +349,7 @@ describe("VenueAutocomplete", () => {
     mockSearch.mockRejectedValue(new Error("upstream unavailable"));
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Find on map" }));
 
@@ -360,7 +360,7 @@ describe("VenueAutocomplete", () => {
     const slow = createDeferred<GeocodingSearchResponse>();
     mockSearch.mockReturnValue(slow.promise);
     renderWithToast(<Harness />);
-    fireEvent.change(screen.getByLabelText("Venue name or address"), { target: { value: "Downing St" } });
+    fireEvent.change(screen.getByLabelText("Venue name or address"), { target: { value: "Quillgate St" } });
     const find = screen.getByRole("button", { name: "Find on map" });
     find.focus();
 
@@ -387,7 +387,7 @@ describe("VenueAutocomplete", () => {
     mockSearch.mockReturnValue(slow.promise);
     renderWithToast(<Harness />);
     const field = screen.getByLabelText("Venue name or address");
-    fireEvent.change(field, { target: { value: "Downing St" } });
+    fireEvent.change(field, { target: { value: "Quillgate St" } });
     fireEvent.click(screen.getByRole("button", { name: "Find on map" }));
     const calls = mockSearch.mock.calls.length;
 
@@ -407,11 +407,11 @@ describe("VenueAutocomplete", () => {
       mockSearch.mockReturnValueOnce(slow.promise).mockResolvedValueOnce({ results: [], contact_configured: true });
       renderWithToast(<Harness />);
       const field = screen.getByLabelText("Venue name or address");
-      fireEvent.change(field, { target: { value: "Downing St" } });
+      fireEvent.change(field, { target: { value: "Quillgate St" } });
       fireEvent.click(screen.getByRole("button", { name: "Find on map" }));
       expect(screen.getByRole("button", { name: "Searching…" })).toBeTruthy();
 
-      fireEvent.change(field, { target: { value: "Downing Street" } });
+      fireEvent.change(field, { target: { value: "Quillgate Street" } });
       await act(async () => {
         await vi.advanceTimersByTimeAsync(400);
       });
@@ -424,7 +424,7 @@ describe("VenueAutocomplete", () => {
   it("announces a second Find that ends as the first did, by mounting its notice afresh", async () => {
     mockSearch.mockResolvedValue({ results: [], contact_configured: true });
     renderWithToast(<Harness />);
-    fireEvent.change(screen.getByLabelText("Venue name or address"), { target: { value: "Downing St" } });
+    fireEvent.change(screen.getByLabelText("Venue name or address"), { target: { value: "Quillgate St" } });
     fireEvent.click(screen.getByRole("button", { name: "Find on map" }));
     const first = await screen.findByText(/No match found on OpenStreetMap/);
 
@@ -437,7 +437,7 @@ describe("VenueAutocomplete", () => {
     mockSearch.mockReturnValueOnce(slow.promise);
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Find on map" }));
     expect(screen.getByRole("button", { name: "Searching…" })).toBeTruthy();
@@ -452,7 +452,7 @@ describe("VenueAutocomplete", () => {
     await act(async () => {
       await slow.promise;
     });
-    expect(screen.queryByText("10 Downing Street")).toBeNull();
+    expect(screen.queryByText("10 Quillgate Street")).toBeNull();
   });
 
   it("clears suggestions when lookupResetKey bumps while a search is in flight", async () => {
@@ -480,16 +480,16 @@ describe("VenueAutocomplete", () => {
     }
     renderWithToast(<ResetHarness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
-    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Downing St"));
+    await waitFor(() => expect(mockSearch).toHaveBeenCalledWith("Quillgate St"));
     fireEvent.click(screen.getByRole("button", { name: "Reset lookup" }));
 
     slow.resolve({ results: [makeResult()], contact_configured: true });
     await act(async () => {
       await slow.promise;
     });
-    expect(screen.queryByText("10 Downing Street")).toBeNull();
+    expect(screen.queryByText("10 Quillgate Street")).toBeNull();
     expect(screen.queryByText(/No match found on OpenStreetMap/)).toBeNull();
   });
 
@@ -511,7 +511,7 @@ describe("VenueAutocomplete", () => {
     mockSearch.mockRejectedValue(new Error("upstream unavailable"));
     renderWithToast(<Harness showFindButton={false} />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
     expect(await screen.findByText("Address lookup failed. Try again shortly.")).toBeTruthy();
   });
@@ -543,7 +543,7 @@ describe("VenueAutocomplete", () => {
 
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
     const list = await screen.findByRole("list", { name: "Venue suggestions" });
     expect(Number.parseFloat(list.style.top)).toBeLessThan(480);
@@ -569,19 +569,21 @@ describe("VenueAutocomplete", () => {
 
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
     expect(await screen.findByRole("list", { name: "Venue suggestions" })).toBeTruthy();
   });
 
-  it("closes suggestions when an ancestor scrolls", async () => {
+  it("closes suggestions when an ancestor scrolls the field off the screen", async () => {
     mockSearch.mockResolvedValue({ results: [makeResult()], contact_configured: true });
     renderWithToast(<Harness />);
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
-      target: { value: "Downing St" },
+      target: { value: "Quillgate St" },
     });
-    expect(await screen.findByText("10 Downing Street")).toBeTruthy();
+    expect(await screen.findByText("10 Quillgate Street")).toBeTruthy();
 
+    // The scroll takes the anchor off the screen: a scroll that leaves it there only moves the panel along with it.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: -500, bottom: -460, left: 0, right: 10, width: 10, height: 40, x: 0, y: -500, toJSON() {} } as DOMRect);
     const scrollEvent = new Event("scroll", { bubbles: true });
     Object.defineProperty(scrollEvent, "target", { value: document.body });
     act(() => {

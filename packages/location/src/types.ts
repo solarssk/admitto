@@ -68,7 +68,7 @@ export interface EventLocationInput {
 }
 
 /** One geocoding candidate returned by a provider search. `name` is the localized place/POI name
- * (e.g. "ICE Kraków Congress Centre") when the match is a named venue rather than a bare address —
+ * (e.g. "Mossgate Congress Centre") when the match is a named venue rather than a bare address —
  * absent for plain street-address matches. Powers venue-name search/autocomplete. */
 export interface GeocodingResult {
   name?: string;

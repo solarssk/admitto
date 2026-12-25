@@ -1,0 +1,29 @@
+/* While the list is live its icon breathes slowly. Still under reduced motion. */
+@keyframes live-toggle-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-toggle__pulse {
+    animation: live-toggle-pulse 2.4s var(--ease-in-out) infinite;
+  }
+}
+
+/* The Live signal of a view that cannot be paused: the look of the button (green, white words), but a chip that does nothing. */
+.live-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-h-sm);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  background: var(--status-ok-fg);
+  color: var(--text-on-primary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  line-height: 1;
+  user-select: none;
+  pointer-events: none;
+}

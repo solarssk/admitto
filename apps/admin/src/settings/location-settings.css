@@ -1,11 +1,5 @@
 /* Event Settings - Location tab. LocationSettingsPanel.tsx + MapPicker.tsx. */
 
-/* Warning banner spacing comes from .settings-field-stack / .settings-card-stack now that
-   Address has a card intro above the fields. */
-.location-contact-notice {
-  margin-top: 0;
-}
-
 /* Leaflet needs an explicit pixel height on its container - it measures the container at mount
    and renders nothing (a grey box) if it is 0px, which it would be with only `width: 100%` and
    no height. ResizeObserver (MapPicker.tsx) keeps it correctly sized after that, including when
@@ -159,6 +153,27 @@
   font-size: var(--fs-sm);
   text-decoration: none;
   cursor: pointer;
+}
+
+/* On a phone the three links share one line: the short names (Google Maps, Apple Maps, Fix link) fit, the long ones do not.
+   After the base rule of the link, so that the smaller size wins. */
+@media (max-width: 480px) {
+  .location-map-footer__links {
+    flex-wrap: nowrap;
+    gap: var(--space-3);
+  }
+
+  .location-map-footer__link {
+    white-space: nowrap;
+    font-size: var(--fs-xs);
+  }
+}
+
+/* On the narrowest phones the three do not fit one line: they wrap rather than run out of the card. */
+@media (max-width: 359px) {
+  .location-map-footer__links {
+    flex-wrap: wrap;
+  }
 }
 
 /* Utility: copy actions stay muted so they do not compete with the fix action. */

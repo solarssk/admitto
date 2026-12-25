@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Badge, Card, HintLabel, Input } from "@admitto/ui";
 import type { EventSettingsDto, EventType } from "../api/types.js";
 import { DatePicker } from "../components/DatePicker.js";
@@ -5,7 +6,7 @@ import { SearchableSelect } from "../components/SearchableSelect.js";
 import { TimeInput } from "../components/TimeInput.js";
 import { TimezoneSelect } from "../components/TimezoneSelect.js";
 import type { EventSettingsFormPanelProps } from "../pages/EventSettingsPage.js";
-import { formatActorTime } from "../utils/event-dates.js";
+import { EventTime } from "../components/EventTime.js";
 import { buildEventTypeOptions } from "./eventTypeOptions.js";
 import { LogoAwareSettingsFooter, NO_AUTOFILL_PROPS } from "./mailTransportFormParts.js";
 
@@ -28,7 +29,7 @@ const EVENT_TYPE_SELECT_OPTIONS = [
 ];
 
 /** General tab: event status summary and basic information (title, date, capacity, event type,
- * hours, timezone). */
+ * hours, timezone), and the cards that are given to it (the address for guests). */
 export function EventGeneralInfoPanel({
   event,
   form,
@@ -40,10 +41,13 @@ export function EventGeneralInfoPanel({
   validationErrorsRef,
   onReset,
   onSave,
+  children,
 }: Readonly<
   EventSettingsFormPanelProps & {
     event: EventSettingsDto;
     logoUploading: boolean;
+    /** Cards that save themselves, between Basic information and the footer. */
+    children?: ReactNode;
   }
 >) {
   return (
@@ -58,9 +62,13 @@ export function EventGeneralInfoPanel({
               </Badge>
             </p>
             <p className="field-hint">
-              {isArchived && event.archived_at
-                ? `Archived on ${formatActorTime(event.archived_at, event.archived_by_timezone)}.`
-                : "Active events accept check-ins and allow attendee edits."}
+              {isArchived && event.archived_at ? (
+                <>
+                  Archived on <EventTime iso={event.archived_at} eventZone={event.timezone} actor={{ zone: event.archived_by_timezone, label: "Actor's zone" }} />.
+                </>
+              ) : (
+                "Active events accept check-ins and allow attendee edits."
+              )}
             </p>
           </div>
           <div className="settings-field-group">
@@ -73,9 +81,11 @@ export function EventGeneralInfoPanel({
             <p>
               Created:{" "}
               <strong>
-                {event.created_at
-                  ? formatActorTime(event.created_at, event.created_by_timezone)
-                  : "-"}
+                {event.created_at ? (
+                  <EventTime iso={event.created_at} eventZone={event.timezone} actor={{ zone: event.created_by_timezone, label: "Actor's zone" }} />
+                ) : (
+                  "-"
+                )}
               </strong>
             </p>
             <p className="field-hint">When this event was first set up.</p>
@@ -144,7 +154,7 @@ export function EventGeneralInfoPanel({
 
           <div className="settings-event-schedule">
             <div className="settings-event-schedule__hours">
-              <div className="settings-field-row">
+              <div className="settings-field-row settings-field-row--times">
                 <div className="settings-field-group">
                   <TimeInput
                     label="Event hours (start)"
@@ -179,20 +189,10 @@ export function EventGeneralInfoPanel({
               <span className="at-hint">All check-in times and reports use this timezone.</span>
             </div>
           </div>
-
-          <div className="settings-field-group slug-field">
-            <Input
-              label="Event link ID"
-              value={event.slug}
-              readOnly
-              disabled
-              className="mono"
-              icon={<i className="ti ti-link" aria-hidden="true" />}
-              hint="This can't be changed after the event is created - it's already part of every QR code sent to attendees."
-            />
-          </div>
         </div>
       </Card>
+
+      {children}
 
       <LogoAwareSettingsFooter
         isArchived={isArchived}

@@ -1,3 +1,4 @@
+import { LiveToggleButton } from "../components/LiveToggleButton.js";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, Card, EmptyState, HintLabel, Input, StatusBadge, useToast } from "@admitto/ui";
@@ -9,20 +10,36 @@ import { PaginationFooter } from "../components/PaginationFooter.js";
 import { RefetchRegion } from "../components/RefetchRegion.js";
 import { RetryEmptyState } from "../components/RetryEmptyState.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
+import { EventTime } from "../components/EventTime.js";
 import { useCardLoad } from "../hooks/useCardLoad.js";
-import { useIsDesktop } from "../hooks/useIsDesktop.js";
-import { deliveryLocalTime, deliveryStatusBadgeKey, formatDateTime, purposeLabel, rowTimestamp, templateLabel } from "./delivery-format.js";
+import { SENDER_CLOCK, deliveryStatusBadgeKey, purposeLabel, rowTimestamp, templateLabel } from "./delivery-format.js";
 import { DeliveryDetailsModal } from "./DeliveryDetailsModal.js";
 import { DeliveryLogSkeleton } from "./DeliveryLogSkeleton.js";
 import { DeliveryRowMenu } from "./DeliveryRowMenu.js";
 import { SentMessagePreviewModal } from "./SentMessagePreviewModal.js";
 import { DELIVERY_PAGE_SIZE_OPTIONS, type DeliveryLog } from "./useDeliveryLog.js";
+import "../components/item-table.css";
+import "../components/scroll-table.css";
 import "./communication.css";
+import "./delivery-log-table.css";
 
 const NO_ROWS: DeliveryDto[] = [];
 
+/** The time of a delivery, in the look of every other time: when it was sent or queued, on the event's clock. The tooltip adds UTC and, when the client that
+ * triggered it stored its zone, the time there. */
+function DeliveryTime({ row, timezone }: Readonly<{ row: DeliveryDto; timezone: string }>) {
+  const timestamp = rowTimestamp(row);
+  if (!timestamp) return <>-</>;
+  return <EventTime iso={timestamp} eventZone={timezone} actor={{ zone: row.client_timezone, label: SENDER_CLOCK }} />;
+}
+
+/** The template and the purpose of a delivery as one line, for the screen that has no room for their two columns. */
+function templateAndPurpose(row: DeliveryDto): string {
+  return `${templateLabel(row)} · ${purposeLabel(row.purpose)}`;
+}
+
 const SENT_QUEUED_TIME_HINT =
-  "Top: when this happened, in UTC. Below: the same moment in the local time of whoever's browser triggered the send, when known.";
+  "When this happened, on the event's clock. Hold the pointer over a time to see it in UTC and in the local time of whoever's browser triggered the send, when known.";
 
 interface DeliveryToolbarProps {
   searchInput: string;
@@ -143,10 +160,12 @@ function DeliveryToolbar({
 
 interface DeliveryListContentProps {
   eventId: string;
+  /** The event's zone: the clock the times of the log are read on. */
+  timezone: string;
   deliveries: DeliveryDto[];
   /** Whether the answer on screen was asked with a filter or a search: it says which empty state is true. */
   filtersActive: boolean;
-  isDesktop: boolean;
+  /** The boxed table (from 768px, sliding sideways where its box is narrower than its columns), or the stacked cards below it. */
   onViewSentMessage: (row: DeliveryDto) => void;
   onViewDetails: (row: DeliveryDto) => void;
   onResend: (row: DeliveryDto) => void;
@@ -161,14 +180,13 @@ interface DeliveryListContentProps {
   archived: boolean;
 }
 
-/** Empty states + the responsive desktop-table / mobile-card split - same shape as
- * AttendeesTable's AttendeesListContent and Reports' AdmissionLog. Its loading and failed states are the tab's own
+/** Empty states and the table (one table at every width, scrolling sideways on a narrow screen). Its loading and failed states are the tab's own
  * (`DeliveryLogTab`), since they replace the list. */
 function DeliveryListContent({
   eventId,
+  timezone,
   deliveries,
   filtersActive,
-  isDesktop,
   onViewSentMessage,
   onViewDetails,
   onResend,
@@ -193,120 +211,75 @@ function DeliveryListContent({
     );
   }
 
-  if (!isDesktop) {
-    return (
-      <div className="communication-cards">
-        {deliveries.map((row) => (
-          <div className="communication-card" key={row.id}>
-            <div className="communication-card__top">
-              <Link
-                className="communication-card__name"
-                to={`/admin/events/${eventId}/attendees/${row.attendee_id}`}
-              >
-                {row.attendee_name}
-              </Link>
-              <DeliveryRowMenu
-                row={row}
-                onViewSentMessage={onViewSentMessage}
-                onViewDetails={onViewDetails}
-                onResend={onResend}
-                onDismiss={onDismiss}
-                bounceResolved={resolvedBounceRowIds.has(row.id)}
-                bouncePending={pendingBounceRowIds.has(row.id)}
-                archived={archived}
-              />
-            </div>
-            <div className="communication-card__meta">
-              <span className="communication-card__meta-item">
-                <i className="ti ti-mail" aria-hidden="true" />
-                {row.recipient_email ?? "-"}
-              </span>
-              <span className="communication-card__meta-item">
-                <i className="ti ti-clock" aria-hidden="true" />
-                <span>
-                  {formatDateTime(rowTimestamp(row))}
-                  {deliveryLocalTime(row, rowTimestamp(row)) && (
-                    <div className="sessions-subdued">{deliveryLocalTime(row, rowTimestamp(row))}</div>
-                  )}
-                </span>
-              </span>
-              <span className="communication-card__meta-item">
-                <i className="ti ti-file-text" aria-hidden="true" />
-                {templateLabel(row)}
-              </span>
-              <span className="communication-card__meta-item">{purposeLabel(row.purpose)}</span>
-              <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
   return (
-    <div className="communication-table-wrap">
-      <table className="table communication-table">
-        <thead>
-          <tr>
-            <th>Recipient</th>
-            <th>Template</th>
-            <th>Purpose</th>
-            <th>Status</th>
-            <th>
-              <HintLabel hint={SENT_QUEUED_TIME_HINT}>Sent / Queued</HintLabel>
-            </th>
-            <th className="communication-row-menu-cell" aria-label="Actions">
-              <span className="sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {deliveries.map((row) => (
-            <tr key={row.id}>
-              <td>
-                <Link
-                  className="communication-user"
-                  to={`/admin/events/${eventId}/attendees/${row.attendee_id}`}
-                >
-                  <strong>{row.attendee_name}</strong>
-                  <span className="mono muted">{row.recipient_email ?? "-"}</span>
-                </Link>
-              </td>
-              <td title={templateLabel(row)}>
-                <span className="communication-template-cell">{templateLabel(row)}</span>
-              </td>
-              <td>{purposeLabel(row.purpose)}</td>
-              <td>
-                <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
-              </td>
-              <td className="mono muted">
-                {formatDateTime(rowTimestamp(row))}
-                {deliveryLocalTime(row, rowTimestamp(row)) && (
-                  <div className="sessions-subdued">{deliveryLocalTime(row, rowTimestamp(row))}</div>
-                )}
-              </td>
-              <td className="communication-row-menu-cell">
-                <DeliveryRowMenu
-                row={row}
-                onViewSentMessage={onViewSentMessage}
-                onViewDetails={onViewDetails}
-                onResend={onResend}
-                onDismiss={onDismiss}
-                bounceResolved={resolvedBounceRowIds.has(row.id)}
-                bouncePending={pendingBounceRowIds.has(row.id)}
-                archived={archived}
-              />
-              </td>
+    <div className="item-table delivery-log-box">
+      <div className="attendees-table-wrap scroll-table">
+        <table className="table communication-table">
+          <thead>
+            <tr>
+              <th>Recipient</th>
+              <th className="delivery-log-table__from-1280">Template</th>
+              <th className="delivery-log-table__from-1280">Purpose</th>
+              <th>Status</th>
+              <th>
+                <HintLabel hint={SENT_QUEUED_TIME_HINT}>Sent / Queued</HintLabel>
+              </th>
+              <th className="communication-row-menu-cell" aria-label="Actions">
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {deliveries.map((row) => (
+              <tr key={row.id}>
+                <td>
+                  <Link
+                    className="communication-user"
+                    to={`/admin/events/${eventId}/attendees/${row.attendee_id}`}
+                  >
+                    <strong>{row.attendee_name}</strong>
+                    <span className="mono muted">{row.recipient_email ?? "-"}</span>
+                  </Link>
+                  {/* What a screen with no room for the two columns beside it keeps of them: one line, so that no text is in the page twice. */}
+                  <div className="delivery-log-table__below-1280" title={templateAndPurpose(row)}>
+                    <span className="communication-template-cell">{templateAndPurpose(row)}</span>
+                  </div>
+                </td>
+                <td className="delivery-log-table__from-1280" title={templateLabel(row)}>
+                  <span className="communication-template-cell">{templateLabel(row)}</span>
+                </td>
+                <td className="delivery-log-table__from-1280">{purposeLabel(row.purpose)}</td>
+                <td>
+                  <StatusBadge status={deliveryStatusBadgeKey(row.status)} />
+                </td>
+                <td className="muted">
+                  <DeliveryTime row={row} timezone={timezone} />
+                </td>
+                <td className="communication-row-menu-cell">
+                  <DeliveryRowMenu
+                    row={row}
+                    onViewSentMessage={onViewSentMessage}
+                    onViewDetails={onViewDetails}
+                    onResend={onResend}
+                    onDismiss={onDismiss}
+                    bounceResolved={resolvedBounceRowIds.has(row.id)}
+                    bouncePending={pendingBounceRowIds.has(row.id)}
+                    archived={archived}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
 
 export interface DeliveryLogTabProps {
   eventId: string;
+  /** The event's zone: the clock every time of the log and of its details window is read on. */
+  timezone: string;
   /** The query, the list that follows the loading standard and what keeps it live (`useDeliveryLog`). */
   log: DeliveryLog;
   templates: MailTemplateListItem[];
@@ -339,6 +312,7 @@ const DELIVERY_LOG_HINT =
  * `RefetchRegion` (the live refresh does not even dim them). */
 export function DeliveryLogTab({
   eventId,
+  timezone,
   log,
   templates,
   resolvedBounceRowIds,
@@ -368,7 +342,7 @@ export function DeliveryLogTab({
     hasActiveFilters,
     clearFilters,
   } = log;
-  const isDesktop = useIsDesktop();
+  // A tablet (768px and up) keeps the table and slides it sideways when its box is narrower than the columns; only a phone gets cards.
   const [sentMessageRow, setSentMessageRow] = useState<DeliveryDto | null>(null);
   const [detailsRow, setDetailsRow] = useState<DeliveryDto | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -427,7 +401,7 @@ export function DeliveryLogTab({
 
   let body: ReactNode;
   if (!card.gate.showContent) {
-    body = <DeliveryLogSkeleton held={!card.gate.showIndicator} slow={card.slow} desktop={isDesktop} />;
+    body = <DeliveryLogSkeleton held={!card.gate.showIndicator} slow={card.slow} />;
   } else if (card.failure.error) {
     body = (
       <RetryEmptyState
@@ -442,9 +416,9 @@ export function DeliveryLogTab({
       <RefetchRegion refreshing={list.refreshing} label="Refreshing the delivery log">
         <DeliveryListContent
           eventId={eventId}
+          timezone={timezone}
           deliveries={rows}
           filtersActive={Boolean(answer?.filtersActive)}
-          isDesktop={isDesktop}
           onViewSentMessage={setSentMessageRow}
           onViewDetails={setDetailsRow}
           onResend={(row) => void handleResend(row)}
@@ -459,25 +433,33 @@ export function DeliveryLogTab({
 
   return (
     <Card
-      padded={false}
-      className="communication-delivery-header"
+      className="communication-delivery-header card-actions-icons"
       title={<HintLabel hint={DELIVERY_LOG_HINT}>Delivery log</HintLabel>}
       actions={
         <>
-          <Button type="button" variant="secondary" size="sm" aria-disabled={!hasActiveFilters} onClick={clearFilters}>
+          {/* On a phone the three keep their icons in the row of the title (card-actions-icons.css). */}
+          <Button
+            type="button"
+            variant="secondary"
+            icon={<i className="ti ti-filter-off" aria-hidden="true" />}
+            title="Clear filters"
+            aria-disabled={!hasActiveFilters}
+            onClick={clearFilters}
+          >
             Clear filters
-          </Button>
-          <Button type="button" variant="secondary" size="sm" loading={exporting} loadingLabel="Exporting…" onClick={() => void handleExport()}>
-            Export log
           </Button>
           <Button
             type="button"
-            variant={live ? "success" : "secondary"}
-            size="sm"
-            onClick={() => setLive(!live)}
+            variant="secondary"
+            icon={<i className="ti ti-download" aria-hidden="true" />}
+            loading={exporting}
+            loadingLabel="Exporting…"
+            title="Export log"
+            onClick={() => void handleExport()}
           >
-            {live ? "Live" : "Paused"}
+            Export log
           </Button>
+          <LiveToggleButton live={live} onToggle={() => setLive(!live)} />
         </>
       }
     >
@@ -507,23 +489,21 @@ export function DeliveryLogTab({
       {/* Outside the ladder above: a page that fails to load replaces the rows with the error, and the pager that was pressed
           keeps its focus, with Previous as a way back. It is busy (and keeps the focus, aria-disabled) while a page is on its way. */}
       {total > 0 && (
-        <div className="communication-log-footer">
-          <PaginationFooter
-            idPrefix="communication-log"
-            busy={list.refreshing || list.loading}
-            page={safePage}
-            pageSize={pageSize}
-            totalPages={totalPages}
-            totalRows={total}
-            pageSizeOptions={DELIVERY_PAGE_SIZE_OPTIONS}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setPage(1);
-            }}
-            onPrevious={() => setPage(Math.max(1, safePage - 1))}
-            onNext={() => setPage(safePage + 1)}
-          />
-        </div>
+        <PaginationFooter
+          idPrefix="communication-log"
+          busy={list.refreshing || list.loading}
+          page={safePage}
+          pageSize={pageSize}
+          totalPages={totalPages}
+          totalRows={total}
+          pageSizeOptions={DELIVERY_PAGE_SIZE_OPTIONS}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          onPrevious={() => setPage(Math.max(1, safePage - 1))}
+          onNext={() => setPage(safePage + 1)}
+        />
       )}
       {sentMessageRow && (
         <SentMessagePreviewModal
@@ -535,6 +515,7 @@ export function DeliveryLogTab({
       {detailsRow && (
         <DeliveryDetailsModal
           eventId={eventId}
+          timezone={timezone}
           row={detailsRow}
           onClose={() => setDetailsRow(null)}
           onViewSentMessage={(row) => {

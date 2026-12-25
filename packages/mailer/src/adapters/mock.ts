@@ -24,7 +24,7 @@ export class MockAdapter implements MailerAdapter {
 
   send(message: MailMessage): Promise<SendResult> {
     return new Promise((resolve) => {
-      const validationError = validateMailMessage(message);
+      const validationError = validateMailMessage(message, this.capabilities);
       if (validationError) {
         resolve(rejectedSendResult(this.provider, validationError, message.idempotencyKey));
         return;

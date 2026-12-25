@@ -322,6 +322,11 @@ html:has(.shell), body:has(.shell) {
    * on a tall one (scrollbar present), most visible switching between tabs on the same view
    * (e.g. Users & roles) where a toolbar row would otherwise shift width on every tab switch. */
   scrollbar-gutter: stable;
+  /* No scroll anchoring. When a block above the visible part of a page opens (the link form of an editor) the content
+   * below it moves down, but when it closes the browser keeps what is on the screen where it is and moves the scroll
+   * position instead: the page drifted by the height of the block with every open and close. Without anchoring both
+   * directions are the same move, so the page ends where it began. */
+  overflow-anchor: none;
   display: flex;
   flex-direction: column;
 }

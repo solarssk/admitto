@@ -11,11 +11,14 @@ import { ApiError, archiveEvent, fetchAdminEvents, unarchiveEvent } from "../api
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
 import { useCardLoad } from "../hooks/useCardLoad.js";
 import { useListLoad } from "../hooks/useListLoad.js";
-import { useIsDesktop } from "../hooks/useIsDesktop.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventDto } from "../api/types.js";
-import { formatActorTime, formatEventDateTime } from "../utils/event-dates.js";
+import { EventTime } from "../components/EventTime.js";
+import { formatEventDateTime } from "../utils/event-dates.js";
 import { UsersListSkeleton, type SkeletonColumn } from "../pages/users/UsersListSkeleton.js";
+import "../components/item-table.css";
+import "../components/scroll-table.css";
+import "./archiving-table.css";
 
 type ConfirmAction = { type: "archive" | "unarchive"; event: EventDto };
 type View = "active" | "archived";
@@ -24,19 +27,20 @@ const CARD_HINT =
   "Archiving does not delete attendees, tickets, or delivery history.";
 const CARD_INTRO =
   "Archive completed events to hide them from default lists and make them read-only.";
-const EVENT_HINT = "The line below the title is the event's URL slug, used in links — not an internal ID.";
 const EVENT_DATE_HINT = "The event's own date and time, in its local timezone — not when it was created.";
 const VIEW_OPTIONS = [
   { value: "active" as const, label: "Active" },
   { value: "archived" as const, label: "Archived" },
 ];
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const;
-/** The columns of the table, for its placeholder (the Archived column only exists in the Archived view). */
-const ARCHIVING_COLUMNS: ReadonlyArray<SkeletonColumn> = [
+/** The columns of the table, for its placeholder (the Archived column only exists in the Archived view; the attendees and the creation are
+ * columns only on a wide screen, see archiving-table.css). */
+const archivingColumns = (view: View): ReadonlyArray<SkeletonColumn> => [
   { id: "event", label: "Event" },
   { id: "date", label: "Event date" },
-  { id: "attendees", label: "Attendees" },
-  { id: "created", label: "Created" },
+  { id: "attendees", label: "Attendees", className: "archiving-table__wide-only" },
+  { id: "created", label: "Created", className: "archiving-table__wide-only" },
+  ...(view === "archived" ? [{ id: "archived", label: "Archived" }] : []),
   { id: "action", label: <span className="sr-only">Action</span> },
 ];
 const NO_EVENTS: EventDto[] = [];
@@ -47,31 +51,45 @@ function actorLabel(displayName: string | null | undefined, email: string | null
   return displayName || email || "-";
 }
 
-/** Created/archived date+time in the acting admin's own timezone when known, UTC otherwise (formatActorTime). */
-function actorDateTime(iso: string | null | undefined, timezone: string | null | undefined): string {
-  return iso ? formatActorTime(iso, timezone) : "-";
+/** Created/archived date+time as text, on the clock of the event of the row, as its Date column is. */
+function actorDateTime(iso: string | null | undefined, eventZone: string): string {
+  return iso ? formatEventDateTime(iso, eventZone) : "-";
 }
 
 /** Date/time + "by <actor>" subline, shared by the desktop table cell and the mobile card row. */
 function actorCell(
   iso: string | null | undefined,
-  timezone: string | null | undefined,
+  eventZone: string,
+  actorZone: string | null | undefined,
   displayName: string | null | undefined,
   email: string | null | undefined,
 ): ReactNode {
   return (
     <>
-      {actorDateTime(iso, timezone)}
+      {iso ? <EventTime iso={iso} eventZone={eventZone} actor={{ zone: actorZone, label: "Actor's zone" }} /> : "-"}
       <span className="archiving-subdued archiving-subdued--block">by {actorLabel(displayName, email)}</span>
     </>
   );
+}
+
+/** The attendees and the creation of an event as one line under its name, for a screen that has no room for their columns, and the same with the
+ * author as its tooltip. */
+function foldedSummary(event: EventDto): { text: string; title: string } {
+  const count = event.attendee_count;
+  const noun = count === 1 ? "attendee" : "attendees";
+  const attendees = typeof count === "number" ? `${count} ${noun}` : null;
+  const created = `created ${actorDateTime(event.created_at, event.timezone)}`;
+  const author = `by ${actorLabel(event.created_by_display_name, event.created_by_email)}`;
+  return {
+    text: [attendees, created].filter(Boolean).join(" · "),
+    title: [attendees, `${created} ${author}`].filter(Boolean).join(" · "),
+  };
 }
 
 /** Settings panel — archive/unarchive events (superadmin-only section). */
 export function EventArchivingPanel() {
   const { addToast } = useToast();
   const { reportApiError } = useConnectionState();
-  const isDesktop = useIsDesktop();
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [acting, setActing] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -182,106 +200,71 @@ export function EventArchivingPanel() {
         description={emptyDescription}
       />
     );
-  } else if (isDesktop) {
-    content = (
-      <div className="archiving-table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">
-                <HintLabel hint={EVENT_HINT}>Event</HintLabel>
-              </th>
-              <th scope="col">
-                <HintLabel hint={EVENT_DATE_HINT}>Event date</HintLabel>
-              </th>
-              <th scope="col">Attendees</th>
-              <th scope="col">Created</th>
-              {view === "archived" && <th scope="col">Archived</th>}
-              <th scope="col">
-                <span className="sr-only">Action</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {displayedRows.map((event) => (
-              <tr key={event.id}>
-                <td>
-                  <Link to={`/admin/events/${event.id}/overview`}>{event.title}</Link>
-                  <div className="archiving-subdued">{event.slug}</div>
-                </td>
-                <td>{formatEventDateTime(event.date, event.timezone)}</td>
-                <td>{event.attendee_count ?? "-"}</td>
-                <td>
-                  {actorCell(
-                    event.created_at,
-                    event.created_by_timezone,
-                    event.created_by_display_name,
-                    event.created_by_email,
-                  )}
-                </td>
-                {view === "archived" && (
-                  <td>
-                    {actorCell(
-                      event.archived_at,
-                      event.archived_by_timezone,
-                      event.archived_by_display_name,
-                      event.archived_by_email,
-                    )}
-                  </td>
-                )}
-                <td>{renderAction(event)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    );
   } else {
     content = (
-      <div className="archiving-cards">
-        {displayedRows.map((event) => (
-          <div className="archiving-card" key={event.id}>
-            <div className="archiving-card__head">
-              <div>
-                <Link to={`/admin/events/${event.id}/overview`}>{event.title}</Link>
-                <div className="archiving-subdued">{event.slug}</div>
-              </div>
-              {renderAction(event)}
-            </div>
-            <div className="archiving-card__row">
-              <span className="archiving-card__label">Event date</span>
-              <span>{formatEventDateTime(event.date, event.timezone)}</span>
-            </div>
-            <div className="archiving-card__row">
-              <span className="archiving-card__label">Attendees</span>
-              <span>{event.attendee_count ?? "-"}</span>
-            </div>
-            <div className="archiving-card__row">
-              <span className="archiving-card__label">Created</span>
-              <span>
-                {actorCell(
-                  event.created_at,
-                  event.created_by_timezone,
-                  event.created_by_display_name,
-                  event.created_by_email,
-                )}
-              </span>
-            </div>
-            {view === "archived" && (
-              <div className="archiving-card__row">
-                <span className="archiving-card__label">Archived</span>
-                <span>
-                  {actorCell(
-                    event.archived_at,
-                    event.archived_by_timezone,
-                    event.archived_by_display_name,
-                    event.archived_by_email,
-                  )}
-                </span>
-              </div>
-            )}
-          </div>
-        ))}
+      <div className={`item-table archiving-table archiving-table--${view}`}>
+        <div className="attendees-table-wrap scroll-table">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">
+                  Event
+                </th>
+                <th scope="col">
+                  <HintLabel hint={EVENT_DATE_HINT}>Event date</HintLabel>
+                </th>
+                <th scope="col" className="archiving-table__wide-only">Attendees</th>
+                <th scope="col" className="archiving-table__wide-only">Created</th>
+                {view === "archived" && <th scope="col">Archived</th>}
+                <th scope="col">
+                  <span className="sr-only">Action</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayedRows.map((event) => {
+                const folded = foldedSummary(event);
+                return (
+                  <tr key={event.id}>
+                    <td>
+                      <Link to={`/admin/events/${event.id}/overview`}>{event.title}</Link>
+                      <div className="archiving-table__narrow-only archiving-table__folded" title={folded.title}>
+                        {folded.text}
+                      </div>
+                    </td>
+                    <td>{formatEventDateTime(event.date, event.timezone)}</td>
+                    <td className="archiving-table__wide-only">
+                      <span>{event.attendee_count ?? "-"}</span>
+                    </td>
+                    <td className="archiving-table__wide-only">
+                      <div>
+                        {actorCell(
+                          event.created_at,
+                          event.timezone,
+                          event.created_by_timezone,
+                          event.created_by_display_name,
+                          event.created_by_email,
+                        )}
+                      </div>
+                    </td>
+                    {view === "archived" && (
+                      <td>
+                        {actorCell(
+                          event.archived_at,
+                          event.timezone,
+                          event.archived_by_timezone,
+                          event.archived_by_display_name,
+                          event.archived_by_email,
+                        )}
+                      </td>
+                    )}
+                    <td>{renderAction(event)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     );
   }
@@ -310,11 +293,10 @@ export function EventArchivingPanel() {
             label="Loading events"
             held={!gate.showIndicator}
             slow={slow}
-            columns={ARCHIVING_COLUMNS}
+            columns={archivingColumns(view)}
+            tableClass={`archiving-table archiving-table--${view}`}
             rows={5}
-            rowHeight={62}
-            cards={3}
-            cardHeight={170}
+            rowHeight={40}
           />
         )}
 

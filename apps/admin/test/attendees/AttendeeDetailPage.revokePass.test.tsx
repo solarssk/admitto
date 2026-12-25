@@ -167,6 +167,115 @@ describe("AttendeeDetailPage — Revoke pass / Restore pass (consolidated confir
     expect(screen.queryByText("Revoke check-in?")).toBeNull();
   });
 
+  describe("Tell the guest by email", () => {
+    const REVOKED = () => baseDetail({ status: "revoked", updated_at: "2026-01-02T00:00:00.000Z" });
+    const openRevokeDialog = () => {
+      clickRevokePassMenuItem();
+      return screen.getByRole("dialog", { name: "Revoke pass?" });
+    };
+    const tellBox = (dialog: HTMLElement) =>
+      within(dialog).getByRole("checkbox", { name: "Tell the guest by email" }) as HTMLInputElement;
+
+    it("is off, says what the message says, and revokes with no notice when it is left off", async () => {
+      mockLoad(baseDetail());
+      renderPage();
+      await screen.findByRole("heading", { name: "Anna" });
+      updateAttendee.mockResolvedValue(REVOKED());
+
+      const dialog = openRevokeDialog();
+      expect(tellBox(dialog).checked).toBe(false);
+      expect(within(dialog).getByText("The message says the ticket was cancelled.")).toBeTruthy();
+      // The tick shows which answer it is: no "Off: ... On: ..." sentence.
+      expect(within(dialog).queryByText(/Off:|On:/)).toBeNull();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+      await waitFor(() => expect(updateAttendee).toHaveBeenCalledOnce());
+      expect(updateAttendee.mock.calls[0]![2]).toEqual({ status: "revoked", expected_updated_at: "2026-01-01T00:00:00.000Z" });
+      expect(await screen.findByText("Pass revoked")).toBeTruthy();
+    });
+
+    it("asks the server to tell the guest when it is ticked, and says the email is on its way", async () => {
+      mockLoad(baseDetail());
+      renderPage();
+      await screen.findByRole("heading", { name: "Anna" });
+      updateAttendee.mockResolvedValue({ ...REVOKED(), guest_notice: "queued" });
+
+      const dialog = openRevokeDialog();
+      fireEvent.click(tellBox(dialog));
+      expect(tellBox(dialog).checked).toBe(true);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+      await waitFor(() => expect(updateAttendee).toHaveBeenCalledOnce());
+      expect(updateAttendee.mock.calls[0]![2]).toEqual({
+        status: "revoked",
+        expected_updated_at: "2026-01-01T00:00:00.000Z",
+        notify_guest: true,
+      });
+      expect(await screen.findByText("Pass revoked. The email to the guest is queued.")).toBeTruthy();
+    });
+
+    it("says that the pass is revoked but the email could not be queued, instead of saying nothing", async () => {
+      mockLoad(baseDetail());
+      renderPage();
+      await screen.findByRole("heading", { name: "Anna" });
+      updateAttendee.mockResolvedValue({ ...REVOKED(), guest_notice: "not_queued" });
+
+      const dialog = openRevokeDialog();
+      fireEvent.click(tellBox(dialog));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+      expect(await screen.findByText("Pass revoked. The email to the guest could not be queued.")).toBeTruthy();
+      expect(screen.queryByText("Pass revoked. The email to the guest is queued.")).toBeNull();
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    it("starts off every time the dialog opens, also after it was ticked and cancelled", async () => {
+      mockLoad(baseDetail());
+      renderPage();
+      await screen.findByRole("heading", { name: "Anna" });
+
+      const first = openRevokeDialog();
+      fireEvent.click(tellBox(first));
+      expect(tellBox(first).checked).toBe(true);
+      fireEvent.click(within(first).getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      expect(tellBox(openRevokeDialog()).checked).toBe(false);
+    });
+
+    it("keeps the choice and the error in the dialog when the request fails, and cannot be changed while it runs", async () => {
+      mockLoad(baseDetail());
+      renderPage();
+      await screen.findByRole("heading", { name: "Anna" });
+      let rejectRequest!: (reason?: unknown) => void;
+      updateAttendee.mockReturnValueOnce(new Promise((_, reject) => { rejectRequest = reject; }));
+
+      const dialog = openRevokeDialog();
+      fireEvent.click(tellBox(dialog));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+      await waitFor(() => expect(updateAttendee).toHaveBeenCalledOnce());
+      expect(tellBox(dialog).disabled).toBe(true);
+
+      const { ApiError } = await import("../../src/api/client.js");
+      rejectRequest(new ApiError(500, "server_error", "server_error"));
+      expect(await within(dialog).findByText("Could not update pass status.")).toBeTruthy();
+      expect(tellBox(dialog).checked).toBe(true);
+      expect(tellBox(dialog).disabled).toBe(false);
+    });
+
+    it("is not offered when a pass is restored, which tells nobody", async () => {
+      mockLoad(baseDetail({ status: "revoked" }));
+      renderPage();
+      await screen.findByRole("heading", { name: "Anna" });
+
+      fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: /Restore pass/ }));
+      const dialog = screen.getByRole("dialog", { name: "Restore pass?" });
+
+      expect(within(dialog).queryByRole("checkbox", { name: /Tell the guest/ })).toBeNull();
+    });
+  });
+
   it("keeps the capacity-blocked error in the Restore pass dialog when it hits event_full", async () => {
     mockLoad(baseDetail({ status: "revoked" }));
     renderPage();
@@ -188,6 +297,38 @@ describe("AttendeeDetailPage — Revoke pass / Restore pass (consolidated confir
     // Stays in the dialog (superadmin-only override checkbox lives here too), not a page banner.
     expect(screen.getByRole("dialog")).toBeTruthy();
   });
+
+  it.each([
+    [2, 9, 10, "their companion need 2, and 1 is free"],
+    [3, 8, 10, "their companions need 3, and 2 are free"],
+    [2, 10, 10, "their companion need 2, and 0 are free"],
+  ])(
+    "says places, not people, when the attendee's companions need seats too (%i needed, %i of %i taken)",
+    async (incoming, current, capacity, tail) => {
+      mockLoad(baseDetail({ status: "revoked" }));
+      renderPage();
+      await screen.findByRole("heading", { name: "Anna" });
+
+      const { ApiError } = await import("../../src/api/client.js");
+      updateAttendee.mockRejectedValue(
+        new ApiError(409, "event_full", "event_full", { current, capacity, incoming, projected: current + incoming }),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: /Restore pass/ }));
+      const dialog = screen.getByRole("dialog", { name: "Restore pass?" });
+      fireEvent.click(within(dialog).getByRole("button", { name: "Restore" }));
+
+      await waitFor(() => {
+        expect(
+          within(dialog).getByText(
+            `Not enough free places: this attendee and ${tail}. Free a place or increase capacity before restoring this pass.`,
+          ),
+        ).toBeTruthy();
+      });
+      expect(within(dialog).queryByText(/Event is at capacity/)).toBeNull();
+    },
+  );
 
   it("keeps an unmapped 409 pass error in the revoke confirmation dialog", async () => {
     mockLoad(baseDetail());
@@ -238,6 +379,27 @@ describe("AttendeeDetailPage — Revoke pass / Restore pass (consolidated confir
       expect(screen.getByTestId("at-toast").textContent).toMatch(/Someone else updated this attendee/);
       expect(loadAttendeeDetailData).toHaveBeenCalledTimes(2);
     });
+  });
+
+  it("shows the failed reload in the head of the page, with the status strip, when the reload after a stale-write conflict fails", async () => {
+    mockLoad(baseDetail());
+    loadAttendeeDetailData.mockRejectedValueOnce(new Error("offline"));
+    renderPage();
+    await screen.findByRole("heading", { name: "Anna" });
+
+    const { ApiError } = await import("../../src/api/client.js");
+    updateAttendee.mockRejectedValue(new ApiError(409, "stale_write", "stale_write"));
+
+    clickRevokePassMenuItem();
+    const dialog = screen.getByRole("dialog", { name: "Revoke pass?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+    // The Edit modal is closed, so the error is not hidden inside it: it sits in the notices
+    // stack of the page, one step from the header and from the strip below it.
+    const message = await screen.findByText("Failed to reload. Please try again.");
+    const head = message.closest(".attendee-detail-head");
+    expect(head).not.toBeNull();
+    expect(head?.querySelector(".attendee-status-strip")).not.toBeNull();
   });
 
   it("lets a superadmin override the capacity block and retries with force: true", async () => {

@@ -11,7 +11,6 @@ const reminder: MailTemplateListItem = {
   label: "Reminder",
   icon: "bell",
   description: "Sent 24h before the event.",
-  template_format: "mjml",
   subject_template: "Reminder subject",
   updated_at: "2026-01-02T00:00:00.000Z",
 };

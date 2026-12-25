@@ -6,6 +6,7 @@ import type { SmtpConfig } from "../src/config.js";
 import * as ssrfGuard from "../src/ssrfGuard.js";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
 import { resetMailSentThrottleForTest } from "../src/adapterUtils.js";
+import { PNG_BYTES, TICKET_QR_HTML, TICKET_QR_IMAGE } from "./inlineImageFixture.js";
 
 vi.mock("node:dns/promises", () => ({
   lookup: vi.fn(),
@@ -89,6 +90,46 @@ describe("SmtpAdapter", () => {
     for (const entry of querySystemLogs()) {
       expect(JSON.stringify(entry)).not.toContain("jan@example.com");
     }
+  });
+
+  it("hands the picture to the transporter as an inline attachment with a content id", async () => {
+    const sendMail = vi.fn(async () => ({ messageId: "<id@test>" }));
+    const adapter = new SmtpAdapter(config, { sendMail } as unknown as nodemailer.Transporter);
+    const res = await adapter.send({
+      to: "jan@example.com",
+      subject: "Ticket",
+      html: TICKET_QR_HTML,
+      inlineImages: [TICKET_QR_IMAGE],
+    });
+    expect(res.status).toBe("accepted");
+    expect(adapter.capabilities.supportsInlineImages).toBe(true);
+    expect(sendMail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attachments: [{ filename: "ticket-qr.png", content: PNG_BYTES, contentType: "image/png", cid: "ticket-qr", contentDisposition: "inline" }],
+      }),
+    );
+  });
+
+  it("writes the message as multipart/related, with the picture under its content id, and sends no attachments when there is none", async () => {
+    const transporter = nodemailer.createTransport({ streamTransport: true, buffer: true });
+    const adapter = new SmtpAdapter(config, transporter);
+    const spy = vi.spyOn(transporter, "sendMail");
+    await adapter.send({
+      to: "jan@example.com",
+      subject: "Ticket",
+      html: `<p>hi</p>${TICKET_QR_HTML}`,
+      inlineImages: [TICKET_QR_IMAGE],
+    });
+    const info = (await spy.mock.results[0]!.value) as { message: Buffer };
+    const raw = info.message.toString("utf8");
+    expect(raw).toMatch(/multipart\/related/);
+    expect(raw).toMatch(/Content-ID: <ticket-qr>/);
+    expect(raw).toMatch(/Content-Disposition: inline/);
+    expect(raw).toMatch(/Content-Type: image\/png/);
+
+    await adapter.send({ to: "jan@example.com", subject: "Ticket", html: "<p>hi</p>" });
+    const plain = ((await spy.mock.results[1]!.value) as { message: Buffer }).message.toString("utf8");
+    expect(plain).not.toMatch(/Content-ID/);
   });
 
   it("logs the real, unmasked recipient when the message opts in via logRecipientUnmasked", async () => {

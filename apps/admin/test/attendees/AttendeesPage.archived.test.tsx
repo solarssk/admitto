@@ -57,7 +57,6 @@ vi.mock("../../src/api/client.js", async (importOriginal) => ({
       id: "tpl-ticket",
       name: "ticket",
       label: "Ticket",
-      template_format: "html",
       subject_template: "",
       updated_at: "2026-01-01T00:00:00.000Z",
     },
@@ -155,8 +154,8 @@ describe("AttendeesPage archived lockdown", () => {
     const exportTrigger = screen.getByRole("button", { name: "Export" });
     expect(exportTrigger.disabled).toBe(false);
     fireEvent.click(exportTrigger);
-    expect(screen.getByRole("menuitem", { name: /^XLSX/ })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: /^CSV/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Excel/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Spreadsheet/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: /^PDF/ })).toBeTruthy();
   });
 

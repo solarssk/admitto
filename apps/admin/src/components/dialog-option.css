@@ -1,0 +1,34 @@
+/* One yes-or-no choice inside a confirm dialog (DialogOption): the tick with its label, and under the label one short line that says something new, in one
+   grey block with an outline (the well of the tokens: --surface-muted). The panel of a dialog spaces its children by --space-4, so the block
+   keeps the tick and its explanation together and is spaced from the message and from the buttons like any other child. */
+.dialog-option {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  background: var(--surface-muted);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  transition: background var(--dur-fast), border-color var(--dur-fast);
+}
+
+/* The block shows that the choice is on, in the colour of the tick. */
+.dialog-option:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.dialog-option .at-check {
+  color: var(--text-primary);
+  font-weight: var(--fw-medium);
+}
+
+.dialog-option__hint {
+  margin: 0;
+  /* Under the text of the label and not under its box: the width of the box and the gap of .at-check (packages/ui components.css).
+     dialog-option-css.test.ts fails when either changes. */
+  padding-left: calc(1rem + var(--space-2));
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+}

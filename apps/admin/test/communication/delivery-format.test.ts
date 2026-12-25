@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   countDeliveryOutcomes,
   deliveryHistoryIcon,
+  deliveryHistoryTimeParts,
   deliveryStatusBadgeKey,
-  formatDeliveryHistoryTime,
-  formatDeliveryHistoryTimeParts,
+  formatDeliveryTimeText,
   rowTimestamp,
 } from "../../src/communication/delivery-format.js";
-import { formatEventDate, formatEventDateTime, formatEventTime, formatUtcDateTime } from "../../src/utils/event-dates.js";
+import { formatEventDate, formatEventDateTime, formatEventTime } from "../../src/utils/event-dates.js";
 
 describe("rowTimestamp", () => {
   it("falls all the way back to queued_at when nothing later ever happened", () => {
@@ -33,43 +33,33 @@ describe("rowTimestamp", () => {
   });
 });
 
-describe("formatDeliveryHistoryTime", () => {
+describe("formatDeliveryTimeText", () => {
   const iso = "2026-01-05T09:31:05.000Z";
 
   it("returns '-' when the timestamp is absent", () => {
-    expect(formatDeliveryHistoryTime(null, "Europe/Warsaw")).toBe("-");
+    expect(formatDeliveryTimeText(null, "Europe/Warsaw")).toBe("-");
   });
 
-  it("shows the zone of the browser that triggered the send", () => {
-    expect(formatDeliveryHistoryTime(iso, "Asia/Kolkata")).toBe(formatEventDateTime(iso, "Asia/Kolkata"));
-  });
-
-  it("shows UTC when client_timezone is missing, not the event's zone", () => {
-    expect(formatDeliveryHistoryTime(iso, null)).toBe(formatUtcDateTime(iso));
-    expect(formatDeliveryHistoryTime(iso, undefined)).toMatch(/ UTC$/);
+  it("reads on the clock of the event, with its offset", () => {
+    expect(formatDeliveryTimeText(iso, "Asia/Kolkata")).toBe(formatEventDateTime(iso, "Asia/Kolkata"));
+    expect(formatDeliveryTimeText(iso, "Europe/Warsaw")).toMatch(/ UTC\+1$/);
+    expect(formatDeliveryTimeText(iso, "UTC")).toMatch(/ UTC$/);
   });
 });
 
-describe("formatDeliveryHistoryTimeParts", () => {
+describe("deliveryHistoryTimeParts", () => {
   const iso = "2026-01-05T09:31:05.000Z";
 
   it("returns null when the timestamp is absent", () => {
-    expect(formatDeliveryHistoryTimeParts(null, "Europe/Warsaw")).toBeNull();
+    expect(deliveryHistoryTimeParts(null, "Europe/Warsaw")).toBeNull();
   });
 
-  it("shows the zone of the browser that triggered the send", () => {
-    expect(formatDeliveryHistoryTimeParts(iso, "Asia/Kolkata")).toEqual({
+  it("splits the event's clock into the date and the time", () => {
+    expect(deliveryHistoryTimeParts(iso, "Asia/Kolkata")).toEqual({
       date: formatEventDate(iso, "Asia/Kolkata"),
       time: formatEventTime(iso, "Asia/Kolkata"),
     });
-  });
-
-  it("shows UTC when client_timezone is missing, not the event's zone", () => {
-    expect(formatDeliveryHistoryTimeParts(iso, null)).toEqual({
-      date: formatEventDate(iso, "UTC"),
-      time: formatEventTime(iso, "UTC"),
-    });
-    expect(formatDeliveryHistoryTimeParts(iso, null)?.time).toMatch(/ UTC$/);
+    expect(deliveryHistoryTimeParts(iso, "UTC")?.time).toMatch(/ UTC$/);
   });
 });
 

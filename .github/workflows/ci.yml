@@ -288,8 +288,8 @@ jobs:
         run: |
           mkdir -p scripts/coverage
           node --test --experimental-test-coverage --test-coverage-include=scripts/ai-review-outcome.mjs --test-coverage-include=scripts/ai-review-codex.mjs \
-            --test-coverage-include=scripts/ai-review-status.mjs --test-coverage-include=scripts/ai-review-command.mjs \
-            --test-coverage-include=scripts/check-agent-docs.mjs --test-coverage-include=scripts/check-pr-ready.mjs --test-coverage-include=scripts/is-git-push.mjs --test-coverage-include=deploy/validate-env.mjs \
+            --test-coverage-include=scripts/ai-review-status.mjs --test-coverage-include=scripts/ai-review-command.mjs --test-coverage-include=scripts/ai-review-images.mjs \
+            --test-coverage-include=scripts/check-agent-docs.mjs --test-coverage-include=scripts/wiki-check-lib.mjs --test-coverage-include=scripts/check-pr-ready.mjs --test-coverage-include=scripts/is-git-push.mjs --test-coverage-include=deploy/validate-env.mjs \
             --test-reporter=spec --test-reporter=lcov --test-reporter-destination=stdout \
             --test-reporter-destination=scripts/coverage/lcov.info scripts/*.test.mjs
       - name: Upload script coverage for SonarCloud
@@ -685,7 +685,10 @@ jobs:
   # no notion of "skipped is fine here") and instead checked separately, tolerating skipped.
   e2e-checkin-smoke:
     name: E2E - check-in smoke test
-    runs-on: ubuntu-latest
+    # Pinned: on 2026-12-10 ubuntu-latest began to hand out the ubuntu-26.04 image, where
+    # `playwright install --with-deps` cannot find the font packages it asks apt for. Go back to
+    # ubuntu-latest once the Playwright version in use installs on 26.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: [changes]
     if: needs.changes.outputs.checkin == 'true'
@@ -873,7 +876,12 @@ jobs:
             | grep -qx 'migration-destructive-approved'; then
             echo "MIGRATION_DESTRUCTIVE_LABEL_APPROVED=1" >> "$GITHUB_ENV"
           fi
+      # A pull request is scanned against its own base branch, so a PR into release/x.y.z checks only
+      # the migrations it adds, not every migration the release already carries. The release's pull
+      # request into main has base main and so scans all of them (and needs the label for a drop).
       - name: Scan new migrations for destructive SQL
+        env:
+          MIGRATION_DIFF_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/main' }}
         run: bash scripts/check-migrations-destructive.sh
       - name: Migration guard unit tests
         run: bash scripts/check-migrations-destructive.test.sh

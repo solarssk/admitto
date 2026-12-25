@@ -24,6 +24,7 @@ import { brandingLogoImgSrc } from "../../utils/safeBrandingLogoHref.js";
 import { getCroppedImageBlob } from "./getCroppedImageBlob.js";
 import "react-image-crop/dist/ReactCrop.css";
 import "./crop-image-modal.css";
+import { DialogHeader } from "../DialogHeader.js";
 
 /** Percent crop + zoom returned with Apply so Edit can restore the last framing. */
 export type CropApplyMeta = {
@@ -308,13 +309,12 @@ function CropImageModalView({
         className="crop-image-modal__panel"
         style={panelWidthPx ? { width: `${panelWidthPx}px` } : undefined}
       >
-        <h2 id={titleId} className="crop-image-modal__title">
-          {title}
-        </h2>
-        <p className="crop-image-modal__hint">
-          Drag the blue handles to trim margins. Mouse wheel zooms. When zoomed, drag the image to
-          pan (handles still resize the crop). PNG/WebP stay transparent.
-        </p>
+        <DialogHeader
+          titleId={titleId}
+          title={title}
+          icon={<i className="ti ti-crop" />}
+          description="Drag the blue handles to trim margins. Mouse wheel zooms. When zoomed, drag the image to pan (handles still resize the crop). PNG/WebP stay transparent."
+        />
         <div
           ref={stageRef}
           className={stageClassName}

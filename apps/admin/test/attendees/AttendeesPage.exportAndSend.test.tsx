@@ -121,7 +121,6 @@ vi.mock("../../src/api/client.js", async (importOriginal) => ({
       id: "tpl-ticket",
       name: "ticket",
       label: "Ticket",
-      template_format: "html",
       subject_template: "",
       updated_at: "2026-01-01T00:00:00.000Z",
     },
@@ -215,7 +214,7 @@ describe("AttendeesPage export and header Send tickets", () => {
     });
     // Export formats live behind a single "Export" menu button (#354).
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^XLSX/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Excel/ }));
     await waitFor(() => {
       expect(addToast).toHaveBeenCalledWith("Export failed.", "error");
     });
@@ -228,7 +227,7 @@ describe("AttendeesPage export and header Send tickets", () => {
       expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
     });
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^XLSX/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Excel/ }));
     await waitFor(() => {
       expect(addToast).toHaveBeenCalledWith("Export failed.", "error");
     });
@@ -243,7 +242,7 @@ describe("AttendeesPage export and header Send tickets", () => {
       expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
     });
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /^XLSX/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Excel/ }));
     await waitFor(() => {
       expect(exportAttendees.mock.calls).toHaveLength(callsBefore + 1);
     });
@@ -410,6 +409,69 @@ describe("AttendeesPage export and header Send tickets", () => {
     await waitFor(() => {
       expect(within(dialog).getByText(/Send failed/)).toBeTruthy();
     });
+  });
+
+  it("leaves no divider under 'Send tickets' when a wallet platform is on but the event is not configured", async () => {
+    useOutletContextMock.mockReturnValue({
+      event: { ...defaultOutletContext.event, wallet_enabled: true, wallet_apple_enabled: true, wallet_configured: false },
+    });
+    renderPage();
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "More actions" })).toBeTruthy();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
+      expect.stringMatching(/^Import/),
+      expect.stringMatching(/^Send tickets/),
+    ]);
+    expect(menu.querySelector(".more-actions-menu__divider")).toBeNull();
+  });
+
+  it("disables Export with a reason when there are no attendees, and enables it when there are some", async () => {
+    setListItems([]);
+    const { unmount } = renderPage();
+    const exportButton = await screen.findByRole("button", { name: "Export" });
+    await waitFor(() => {
+      expect(fetchEventAttendees).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect((exportButton as HTMLButtonElement).disabled).toBe(true);
+    });
+    expect(exportButton.getAttribute("aria-describedby")).not.toBeNull();
+    expect(document.getElementById(exportButton.getAttribute("aria-describedby") ?? "")?.textContent).toBe(
+      "No attendees to export.",
+    );
+    fireEvent.click(exportButton);
+    expect(screen.queryByRole("menuitem", { name: /^Excel/ })).toBeNull();
+    unmount();
+
+    setListItems([sampleRow]);
+    renderPage();
+    const enabled = await screen.findByRole("button", { name: "Export" });
+    await waitFor(() => {
+      expect((enabled as HTMLButtonElement).disabled).toBe(false);
+    });
+    fireEvent.click(enabled);
+    expect(screen.getByRole("menuitem", { name: /^Excel/ })).toBeTruthy();
+  });
+
+  it("disables the Export items of the More menu on a narrow screen when there are no attendees", async () => {
+    mockMatchMedia(false);
+    setListItems([]);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    await waitFor(() => {
+      expect((screen.getByRole("menuitem", { name: /^Excel/ }) as HTMLButtonElement).disabled).toBe(true);
+    });
+  });
+
+  it("names the three export items of the narrow More menu by the group they are in", async () => {
+    mockMatchMedia(false);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "More" }));
+    const group = screen.getByRole("group", { name: "Export" });
+    expect(within(group).getAllByRole("menuitem")).toHaveLength(3);
   });
 
   it("hides the header 'Push updates' item when wallet platforms are enabled but not configured (bot review)", async () => {

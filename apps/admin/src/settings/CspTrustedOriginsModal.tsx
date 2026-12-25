@@ -5,6 +5,7 @@ import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import "../attendees/add-attendee-modal.css";
 import "./csp-trusted-origins-modal.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 export interface CspTrustedOriginsModalProps {
   readonly open: boolean;
@@ -82,17 +83,13 @@ export function CspTrustedOriginsModal({
     <dialog className="add-attendee-modal" open aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel add-attendee-modal__panel--w560">
-        <div ref={scrollRef} className="add-attendee-modal__scroll at-scroll">
-          <h2 className="add-attendee-modal__title" id={titleId}>
-            <i className="ti ti-shield-lock" aria-hidden="true" />{" "}
-            Trusted third-party script origins
-          </h2>
-          <p className="add-attendee-modal__subtitle">
-            Extra https:// origins allowed to run script, send data, and (on sign-in pages) render
-            an embedded widget, for example an analytics/monitoring beacon like Cloudflare Web
-            Analytics, or a login challenge widget like Cloudflare Turnstile. Does not apply to the
-            public ticket page.
-          </p>
+        <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
+          <DialogHeader
+            titleId={titleId}
+            title="Trusted third-party script origins"
+            icon={<i className="ti ti-shield-lock" />}
+            description="Extra https:// origins allowed to run script, send data, and (on sign-in pages) render an embedded widget, for example an analytics/monitoring beacon like Cloudflare Web Analytics, or a login challenge widget like Cloudflare Turnstile. Does not apply to the public ticket page."
+          />
           <div className="fontfam-modal-body">
             <div className="csp-origin-row">
               <Input

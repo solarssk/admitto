@@ -8,7 +8,7 @@ import {
   type OutsideInteraction,
 } from "../../src/components/useClickOutside.js";
 
-function Harness({ open, onOutside }: { open: boolean; onOutside: (reason: OutsideInteraction) => void }) {
+function Harness({ open, onOutside }: { open: boolean; onOutside: (reason: OutsideInteraction, target: EventTarget | null) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, open, onOutside);
   return (
@@ -38,12 +38,12 @@ function Harness({ open, onOutside }: { open: boolean; onOutside: (reason: Outsi
 afterEach(() => cleanup());
 
 describe("useClickOutside", () => {
-  it("calls onOutside with reason 'pointer' on a pointerdown outside the container while open", () => {
+  it("calls onOutside with reason 'pointer', and the element that was pressed, on a pointerdown outside the container while open", () => {
     const onOutside = vi.fn();
     render(<Harness open onOutside={onOutside} />);
     fireEvent.pointerDown(screen.getByTestId("outside"));
     expect(onOutside).toHaveBeenCalledTimes(1);
-    expect(onOutside).toHaveBeenCalledWith("pointer");
+    expect(onOutside).toHaveBeenCalledWith("pointer", screen.getByTestId("outside"));
   });
 
   it("does not call onOutside on a pointerdown inside the container", () => {
@@ -65,7 +65,7 @@ describe("useClickOutside", () => {
     render(<Harness open onOutside={onOutside} />);
     fireEvent.focusIn(screen.getByTestId("outside"));
     expect(onOutside).toHaveBeenCalledTimes(1);
-    expect(onOutside).toHaveBeenCalledWith("focus");
+    expect(onOutside).toHaveBeenCalledWith("focus", screen.getByTestId("outside"));
   });
 
   it("does not call onOutside when focus moves within the container", () => {
@@ -100,7 +100,7 @@ describe("useClickOutside", () => {
     render(<Harness open onOutside={onOutside} />);
     fireEvent.pointerDown(screen.getByTestId("label-for-nothing"));
     expect(onOutside).toHaveBeenCalledTimes(1);
-    expect(onOutside).toHaveBeenCalledWith("pointer");
+    expect(onOutside).toHaveBeenCalledWith("pointer", screen.getByTestId("label-for-nothing"));
   });
 
   it("does not call onOutside when focus moves to an ancestor of the container", () => {

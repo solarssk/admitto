@@ -4,7 +4,7 @@ const FIX_HINTS: Record<SetupCheckKey, string> = {
   database: `Verify DATABASE_URL in your .env or Docker environment points to a running PostgreSQL instance.
 If the database is up but migrations are pending, run:
   npx prisma migrate deploy
-In Docker Compose, migrations run in the separate migrate service, once, before the app starts - check its log. Restart the stack after fixing DATABASE_URL.`,
+In Docker Compose, the app container applies migrations when it starts, before it serves - check its log. Restart the stack after fixing DATABASE_URL.`,
   redis: `If you use Redis for rate limiting or sessions, set REDIS_URL and ensure the Redis service is reachable.
 For single-node dev without Redis, the in-memory store is acceptable. Check your deployment docs.`,
   encryption: `Set ENCRYPTION_KEY in your .env file or Docker environment (32 bytes, base64-encoded):

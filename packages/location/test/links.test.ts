@@ -20,9 +20,9 @@ describe("buildGoogleMapsUrl", () => {
   });
 
   it("prefixes a trimmed label before @lat,lng when provided", () => {
-    const url = buildGoogleMapsUrl(LAT, LNG, "  ICE Kraków  ");
+    const url = buildGoogleMapsUrl(LAT, LNG, "  Mossgate Łąka  ");
     expect(url).toBe(
-      "https://www.google.com/maps/search/?api=1&query=ICE%20Krak%C3%B3w%4050.061947%2C19.936856",
+      "https://www.google.com/maps/search/?api=1&query=Mossgate%20%C5%81%C4%85ka%4050.061947%2C19.936856",
     );
   });
 
@@ -39,9 +39,9 @@ describe("buildAppleMapsUrl", () => {
   });
 
   it("includes a trimmed label as the q parameter", () => {
-    const url = buildAppleMapsUrl(LAT, LNG, "  ICE Kraków  ");
+    const url = buildAppleMapsUrl(LAT, LNG, "  Mossgate Łąka  ");
     const parsed = new URL(url);
-    expect(parsed.searchParams.get("q")).toBe("ICE Kraków");
+    expect(parsed.searchParams.get("q")).toBe("Mossgate Łąka");
     expect(parsed.searchParams.get("ll")).toBe("50.061947,19.936856");
   });
 

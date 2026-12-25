@@ -3,11 +3,12 @@ import { Button, Card, EmptyState, Notice, PageHeader } from "@admitto/ui";
 import type { EnabledWalletPlatforms } from "@admitto/shared";
 import type { AttendeeDetailDto, AttendeeErasureDto, EventDto, TicketTypeDto } from "../api/types.js";
 import { isEventArchived } from "../components/ArchivedGuard.js";
+import { EventTime } from "../components/EventTime.js";
 import { MoreActionsMenuItem } from "../components/MoreActionsMenuItem.js";
 import { RefreshWarning } from "../components/RefreshWarning.js";
 import { useDropdownMenu } from "../components/useDropdownMenu.js";
 import { useIsDesktop } from "../hooks/useIsDesktop.js";
-import { formatActorTime, formatEventDate } from "../utils/event-dates.js";
+import { formatEventDate } from "../utils/event-dates.js";
 import { ERASED_ATTENDEE_LABEL, erasedByName, erasedNoticeText, erasureViaLine } from "./erasedAttendee.js";
 import { MailStatusBadge } from "./mailStatusBadge.js";
 import { REMOVE_ARCHIVED_TOOLTIP } from "./removeAttendee.js";
@@ -67,6 +68,7 @@ function ErasedActionsMenu({
   const { open, setOpen, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({
     align: "end",
   });
+  const isDesktopMenu = useIsDesktop();
   return (
     <div className="more-actions-menu" ref={rootRef}>
       <Button
@@ -77,9 +79,10 @@ function ErasedActionsMenu({
         hasMenu
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label="More actions"
         onClick={() => setOpen((o) => !o)}
       >
-        More actions
+        {isDesktopMenu ? "More actions" : "More"}
       </Button>
       {open && (
         <div className="more-actions-menu__panel at-scroll" role="menu" ref={panelRef} style={panelStyle}>
@@ -178,7 +181,8 @@ function ErasedOverviewTab({
 function ErasedActivityTab({
   erasure,
   erasedAt,
-}: Readonly<{ erasure: AttendeeErasureDto | null; erasedAt: string }>) {
+  timezone,
+}: Readonly<{ erasure: AttendeeErasureDto | null; erasedAt: string; timezone: string }>) {
   if (erasure === null) {
     return (
       <Card padded>
@@ -203,9 +207,7 @@ function ErasedActivityTab({
             <span>{erasureViaLine(erasure)}</span>
           </div>
           <div className="at-tl-meta">
-            <time className="at-tl-time" dateTime={erasedAt}>
-              {formatActorTime(erasedAt, erasure.timezone)}
-            </time>
+            <EventTime className="at-tl-time" iso={erasedAt} eventZone={timezone} actor={{ zone: erasure.timezone, label: "Actor's zone" }} />
             {name !== null && (
               <span className="at-tl-actor">
                 <i className="ti ti-user" aria-hidden="true" />
@@ -298,11 +300,14 @@ export function ErasedAttendeeView({
           </>
         }
       />
-      {error && <RefreshWarning message={error} onRetry={onRetry} landmark=".attendee-detail-page" />}
-      <Notice variant="highlight" icon="eraser" className="erased-notice">
-        {erasedNoticeText(erasedOn, erasure)}
-      </Notice>
-      {statusStrip}
+      {/* The notices and the status strip are one stack (attendees.css), as on the page of an attendee who is not erased. */}
+      <div className="attendee-detail-head">
+        {error && <RefreshWarning message={error} onRetry={onRetry} landmark=".attendee-detail-page" />}
+        <Notice variant="highlight" icon="eraser" className="erased-notice">
+          {erasedNoticeText(erasedOn, erasure)}
+        </Notice>
+        {statusStrip}
+      </div>
       {tabStrip}
       {tab === "overview" && (
         <ErasedOverviewTab
@@ -313,7 +318,7 @@ export function ErasedAttendeeView({
           onWalletTryAgain={onWalletTryAgain}
         />
       )}
-      {tab === "activity" && <ErasedActivityTab erasure={erasure} erasedAt={erasedAt} />}
+      {tab === "activity" && <ErasedActivityTab erasure={erasure} erasedAt={erasedAt} timezone={event.timezone} />}
       {tab === "notes" && <ErasedNotesTab />}
     </>
   );

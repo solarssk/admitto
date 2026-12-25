@@ -200,6 +200,24 @@
   text-overflow: ellipsis;
 }
 
+.searchable-select__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.searchable-select__description {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  /* A description is one short line; if one runs long it stops at two lines instead of making the list a wall of text. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
 .searchable-select__empty {
   padding: var(--space-2);
   font-size: var(--fs-sm);

@@ -123,21 +123,29 @@ jobs:
       # named at the top of the diff file, so the omission is visible.
       - name: Fetch the PR diff
         id: diff
+        timeout-minutes: 10
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.target.outputs.pr_number }}
+          HEAD_SHA: ${{ steps.target.outputs.head_sha }}
         run: |
           set -euo pipefail
           mkdir -p .ai-review
           gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --jq '.[]' | jq -s '.' > .ai-review/files.json
-          # A change is documentation-only when every file it touches (including the old name of a
-          # renamed file) is a Markdown file under docs/ or CHANGELOG.md. AGENTS.md and CLAUDE.md
-          # are excluded wherever they sit: they steer agents, so they are code, not documentation.
-          # Anything else, including .github/, makes it an ordinary change that gets a model review.
-          DOCS_ONLY=$(jq -r 'def ok: test("^(docs/.*\\.md|CHANGELOG\\.md)$") and (test("(^|/)(AGENTS|CLAUDE)\\.md$") | not);
-            length > 0 and all(.[]; (.filename | ok) and ((.previous_filename // .filename) | ok))' .ai-review/files.json)
+          # GitHub sends no patch for a PNG either. A Wiki screenshot counts as readable when a script
+          # finds that its bytes are a small, plain PNG: the path only picks the files to open, the
+          # content decides (scripts/ai-review-images.mjs). Any other file without a patch stays unreadable.
+          # The same script compares a renamed file with the base commit checked out above and with the head
+          # commit (read through the API). GitHub counts no changed lines for a binary file and reports no
+          # file mode, so only the same mode and blob at the new path prove a plain rename.
+          node scripts/ai-review-images.mjs .ai-review/files.json .ai-review/images.json
+          ACCEPTED=$(jq -c '.accepted' .ai-review/images.json)
+          UNCHANGED=$(jq -c '.unchanged' .ai-review/images.json)
+          echo "images=$(jq '.checked + .removed' .ai-review/images.json)" >> "$GITHUB_OUTPUT"
+          # What makes a change documentation-only is in .github/ai-review/docs-only.jq.
+          DOCS_ONLY=$(jq -r --argjson images "$ACCEPTED" -f .github/ai-review/docs-only.jq .ai-review/files.json)
           echo "docs_only=${DOCS_ONLY}" >> "$GITHUB_OUTPUT"
-          jq -r -f .github/ai-review/build-diff.jq .ai-review/files.json > .ai-review/pr.diff
+          jq -r --argjson images "$ACCEPTED" --argjson unchanged "$UNCHANGED" -f .github/ai-review/build-diff.jq .ai-review/files.json > .ai-review/pr.diff
           # The description as it is now, not as it was when the event fired, so an edit followed by
           # a re-run is seen. Capped: it is context, not review input.
           gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json body --jq '.body // ""' > .ai-review/pr-notes.full
@@ -307,6 +315,7 @@ jobs:
           TOO_LARGE: ${{ steps.diff.outputs.too_large }}
           UNAVAILABLE: ${{ steps.diff.outputs.unavailable }}
           DOCS_ONLY: ${{ steps.diff.outputs.docs_only }}
+          IMAGES: ${{ steps.diff.outputs.images }}
           BUDGET_EXHAUSTED: ${{ steps.budget.outputs.exhausted }}
           BUDGET_REASON: ${{ steps.budget.outputs.reason }}
           CLAUDE_STATUS: ${{ steps.claude_status.outputs.status }}
@@ -384,7 +393,11 @@ jobs:
             APPROVE=true
           elif [ "${DOCS_ONLY:-}" = "true" ]; then
             STATE=docs-only
-            printf '%s\n' '**Approved by a path rule, not by a model review.** Every file in this change is documentation (Markdown under docs/ or CHANGELOG.md), so no AI review was run. The required checks still apply, and the maintainer merges.' > "$BODY"
+            WHAT='documentation (Markdown under docs/ or CHANGELOG.md)'
+            if [ "${IMAGES:-0}" -gt 0 ]; then
+              WHAT="$WHAT or a Wiki screenshot (a PNG under docs/wiki/assets/ that a script checked for format and size, or that the change removes; nobody looked at what it shows)"
+            fi
+            printf '**Approved by a path rule, not by a model review.** Every file in this change is %s, so no AI review was run. The required checks still apply, and the maintainer merges.\n' "$WHAT" > "$BODY"
             APPROVE=true
           elif [ "${CLAUDE_STATUS:-}" = "unavailable" ] && \
                { [ "${CODEX_STATUS:-}" = "error" ] || [ "${CODEX_OUTCOME:-}" = "failure" ]; }; then
@@ -426,6 +439,10 @@ jobs:
             echo "AI reviewer provider: Claude" >> "$GITHUB_STEP_SUMMARY"
             {
               echo "**AI review** of \`${HEAD_SHA:0:7}\` (automated, second identity; the maintainer merges). Model, coverage and run details are in the AI review status comment."
+              if [ "${IMAGES:-0}" -gt 0 ]; then
+                echo
+                echo "Wiki screenshots in this change: ${IMAGES}. A script checked the format and size of each one that is added or changed; nobody looked at what they show."
+              fi
               echo
               jq -r '.summary' <<< "$STRUCTURED"
               if [ "$(jq '.blocking_findings | length' <<< "$STRUCTURED")" -gt 0 ]; then
@@ -447,11 +464,20 @@ jobs:
             fi
           fi
 
-          # A file the reviewer could not see is never approved, whatever the model said.
+          # A file the reviewer could not see is never approved, whatever the model said. A model
+          # review stays in the text, behind the refusal, because its findings on the other files
+          # still matter. Every other text here (a policy approval, a path rule, a size notice) would
+          # contradict the refusal or say nothing about the code, so the refusal replaces it.
           if [ "${UNAVAILABLE:-}" = "true" ]; then
+            NO_APPROVAL='**No approval:** at least one changed file has no readable diff. The maintainer must review it manually.'
+            if [ "$STATE" = "approved" ] || [ "$STATE" = "findings" ]; then
+              { printf '%s The review below covers the readable files only.\n\n' "$NO_APPROVAL"; cat "$BODY"; } > "$BODY.unreadable"
+              mv "$BODY.unreadable" "$BODY"
+            else
+              printf '%s\n' "$NO_APPROVAL" > "$BODY"
+            fi
             APPROVE=false
             STATE=unreadable
-            printf '%s\n' '**No approval:** at least one changed file has no readable diff. The maintainer must review it manually.' > "$BODY"
           fi
 
           # Fail closed: this is a public repo and the reviewer process holds a credential, so a

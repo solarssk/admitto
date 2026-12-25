@@ -14,9 +14,10 @@ import {
   YAxis,
 } from "recharts";
 import { Card, EmptyState, HintLabel, Notice, ticketTypeChartColor } from "@admitto/ui";
+import { useReportEmpty } from "../reports/useReportEmpty.js";
 import type { EnabledWalletPlatforms } from "@admitto/shared";
 import type { EventWalletReportsResponse } from "../api/types.js";
-import { formatUtcDateTime } from "../utils/event-dates.js";
+import { formatEventDateTime } from "../utils/event-dates.js";
 import { BreakdownRows, pctOf, type BreakdownRow } from "./ReportsPage.js";
 import {
   preventFocusRing,
@@ -154,8 +155,8 @@ const PROVIDER_STATE_COLORS: Record<ProviderStateKey, string> = {
  * text itself, not off to the side where actions live. The sync time only matters to someone
  * wondering why a number looks stale, so it still lives behind a hover rather than competing for
  * attention with the title on every view. */
-function syncedHint(syncedAt: string | null): string {
-  const label = syncedAt ? `Synced at ${formatUtcDateTime(syncedAt)}` : "Not synced yet";
+function syncedHint(syncedAt: string | null, timezone: string): string {
+  const label = syncedAt ? `Synced at ${formatEventDateTime(syncedAt, timezone)}` : "Not synced yet";
   // Generic "each enabled wallet platform", not "Apple/Google" - registration_checked_at is one
   // shared timestamp covering whichever platforms the event actually offers, Samsung included now
   // that this tab reads its real registration data too (CodeRabbit review).
@@ -176,8 +177,8 @@ function syncedHint(syncedAt: string | null): string {
  * synced even when every other pass in the count hasn't been touched in weeks - restating it as a
  * blanket "Synced at" would repeat exactly the false confidence this hint exists to dispel (bot
  * review, a second finding on the same hint). */
-function passValidityHint(syncedAt: string | null): string {
-  const label = syncedAt ? `Most recently checked at ${formatUtcDateTime(syncedAt)}` : "No pass checked yet";
+function passValidityHint(syncedAt: string | null, timezone: string): string {
+  const label = syncedAt ? `Most recently checked at ${formatEventDateTime(syncedAt, timezone)}` : "No pass checked yet";
   return `${label} (the most recently checked pass, not all of them). Void/Restore is instant, but the wallet service voiding a pass on its own is only caught by the next sync or a manual Refresh - skipped for archived events.`;
 }
 
@@ -765,10 +766,17 @@ function registrationCountBreakdownRows(
   }));
 }
 
+/** Nothing to show or export: no wallet pass was issued. The tab draws only its empty state, and the page switches Export off, by this one answer. */
+export function isWalletsReportEmpty(data: EventWalletReportsResponse): boolean {
+  return data.adoption.got_pass === 0;
+}
+
 /** The wallet report itself, given what the read answered. It is a chunk of its own (the charts are in it): the tab, in
  * reports/ReportsTabs.tsx, loads it together with the data, and owns the placeholder, the error and the memo. */
-export function WalletsReport({ data, walletPlatforms, isActive }: Readonly<{ data: EventWalletReportsResponse; walletPlatforms: EnabledWalletPlatforms; isActive: boolean }>) {
-  if (data.adoption.got_pass === 0) {
+export function WalletsReport({ data, timezone, walletPlatforms, isActive, onEmptyChange }: Readonly<{ data: EventWalletReportsResponse; /** The event's zone: the clock the hints read their times on. */ timezone: string; walletPlatforms: EnabledWalletPlatforms; isActive: boolean; onEmptyChange?: (empty: boolean) => void }>) {
+  const empty = isWalletsReportEmpty(data);
+  useReportEmpty(onEmptyChange, empty);
+  if (empty) {
     return (
       <EmptyState
         icon={<i className="ti ti-wallet-off" aria-hidden="true" />}
@@ -795,7 +803,7 @@ export function WalletsReport({ data, walletPlatforms, isActive }: Readonly<{ da
         </Notice>
       )}
       <div className="wallets-panels">
-        <Card title={<HintLabel hint={syncedHint(data.synced_at)}>Wallet adoption</HintLabel>}>
+        <Card title={<HintLabel hint={syncedHint(data.synced_at, timezone)}>Wallet adoption</HintLabel>}>
           <p className="wallets-description">
             One pass per attendee, issued on the first Add to Wallet tap and installed once confirmed - unaffected by later removal (see Registration state (last known) below).
           </p>
@@ -827,7 +835,7 @@ export function WalletsReport({ data, walletPlatforms, isActive }: Readonly<{ da
             </div>
           </div>
         </Card>
-        <Card title={<HintLabel hint={syncedHint(data.synced_at)}>Wallet platform</HintLabel>}>
+        <Card title={<HintLabel hint={syncedHint(data.synced_at, timezone)}>Wallet platform</HintLabel>}>
           <p className="wallets-description">
             Attendees with their ticket currently installed, split by which wallet app they used
             {walletPlatforms.apple && walletPlatforms.google
@@ -887,7 +895,7 @@ export function WalletsReport({ data, walletPlatforms, isActive }: Readonly<{ da
       </div>
 
       <div className="wallets-panels">
-        <Card title={<HintLabel hint={passValidityHint(data.synced_at)}>Pass validity</HintLabel>}>
+        <Card title={<HintLabel hint={passValidityHint(data.synced_at, timezone)}>Pass validity</HintLabel>}>
           <p className="wallets-description">
             Every issued pass, grouped by whether it can still be used: active, voided, or expired. Voided can be restored; expired can&rsquo;t.
           </p>
@@ -899,14 +907,16 @@ export function WalletsReport({ data, walletPlatforms, isActive }: Readonly<{ da
           </div>
         </Card>
         <Card title="Provider state">
-          <p className="wallets-description">
-            Every issued pass, grouped by whether it&rsquo;s still managed at the wallet service or removed. History stays here either way.
-          </p>
-          {data.pending_removal > 0 && (
-            <Notice variant="info" className="wallets-pending-removal-notice">
-              {pendingRemovalNote(data.pending_removal)}
-            </Notice>
-          )}
+          <div className="at-flow at-flow--end">
+            <p className="wallets-description">
+              Every issued pass, grouped by whether it&rsquo;s still managed at the wallet service or removed. History stays here either way.
+            </p>
+            {data.pending_removal > 0 && (
+              <Notice variant="info">
+                {pendingRemovalNote(data.pending_removal)}
+              </Notice>
+            )}
+          </div>
           <div className="wallets-adoption">
             <ProviderStateDonut state={data.provider_state} gotPass={data.adoption.got_pass} isActive={isActive} />
             <div className="wallets-adoption__breakdown">

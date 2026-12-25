@@ -35,11 +35,6 @@ const EXCEPTIONS: Record<Rule, Record<string, { count: number; reason: string }>
       reason: "Reads the 12 or 24 hour clock that the browser's locale uses (`hourCycle`). The zone is not read and no time is shown.",
     },
     "apps/admin/src/events/CreateEventModal.tsx": { count: 1, reason: NEW_EVENT_DEFAULT },
-    "apps/admin/src/pages/EventOverviewPage.tsx": {
-      count: 2,
-      reason:
-        "One read stamps this browser's zone on a row built from the live check-in stream, which carries no zone of its own (and also carries other operators' scans). The other gives the Recent activity feed its \"Today\" and its day headings from the reader's own clock.",
-    },
     "apps/admin/src/pages/wizard/WizardStep4Event.tsx": { count: 1, reason: NEW_EVENT_DEFAULT },
     "apps/admin/src/settings/AuditLogPanel.tsx": {
       count: 1,
@@ -56,7 +51,6 @@ const EXCEPTIONS: Record<Rule, Record<string, { count: number; reason: string }>
   },
   "viewer-local-time": {
     "apps/admin/src/components/ActorOrViewerLocalTimeLine.tsx": { count: 1, reason: SECONDARY_LINE },
-    "apps/admin/src/pages/users/RoleAssignmentsTab.tsx": { count: 2, reason: SECONDARY_LINE },
   },
   "implicit-zone-format": {},
   "zone-fallback-not-utc": {},

@@ -27,6 +27,23 @@ describe("bulkRevokePass (client) — thin wrapper coverage", () => {
     expect(result).toEqual({ revoked: 2, skipped: 1, errored: 0 });
   });
 
+  it("asks for the notice to the guests only when told to, and says so with `notify: true` and nothing else", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ revoked: 1, skipped: 0, errored: 0, notified: 1, notice_failed: 0 }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const withNotice = await bulkRevokePass("evt-1", ["att-1"], { notify: true });
+    await bulkRevokePass("evt-1", ["att-1"], { notify: false });
+    await bulkRevokePass("evt-1", ["att-1"], {});
+
+    expect(fetchMock.mock.calls[0]![1]).toMatchObject({ body: JSON.stringify({ attendeeIds: ["att-1"], notify: true }) });
+    expect(fetchMock.mock.calls[1]![1]).toMatchObject({ body: JSON.stringify({ attendeeIds: ["att-1"] }) });
+    expect(fetchMock.mock.calls[2]![1]).toMatchObject({ body: JSON.stringify({ attendeeIds: ["att-1"] }) });
+    expect(withNotice).toEqual({ revoked: 1, skipped: 0, errored: 0, notified: 1, notice_failed: 0 });
+  });
+
   it("propagates API errors", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,

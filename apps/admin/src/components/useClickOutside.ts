@@ -42,7 +42,8 @@ export function resolvesInsideContainer(target: EventTarget | null, container: H
  * focus itself moves outside it (e.g. Tab from this trigger straight to another
  * dropdown's trigger, with no pointerdown in between — two independent dropdowns on the
  * same page would otherwise both stay open at once, since neither ever "clicks away"
- * from the other for a keyboard-only user).
+ * from the other for a keyboard-only user). `onOutside` also gets what was pressed or focused,
+ * for a panel that stays open for one particular place outside it.
  * Was three independent copies of this same pattern (DatePicker,
  * TimezoneSelect, the Revoke menu on Attendee Detail) before being
  * extracted here.
@@ -50,7 +51,7 @@ export function resolvesInsideContainer(target: EventTarget | null, container: H
 export function useClickOutside(
   containerRef: RefObject<HTMLElement | null>,
   open: boolean,
-  onOutside: (reason: OutsideInteraction) => void,
+  onOutside: (reason: OutsideInteraction, target: EventTarget | null) => void,
   additionalInsideRefs: readonly RefObject<HTMLElement | null>[] = [],
 ): void {
   const onOutsideRef = useRef(onOutside);
@@ -65,7 +66,7 @@ export function useClickOutside(
         resolvesInsideContainer(event.target, ref.current),
       );
       if (!isInside) {
-        onOutsideRef.current(event.type === "focusin" ? "focus" : "pointer");
+        onOutsideRef.current(event.type === "focusin" ? "focus" : "pointer", event.target);
       }
     };
     document.addEventListener("pointerdown", onOutsideInteraction);

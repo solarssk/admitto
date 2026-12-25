@@ -10,6 +10,7 @@ import {
   InvalidHttpUrlError,
 } from "../src/index.js";
 import { resetDb } from "./resetDb.js";
+import { mjmlBody } from "./mjmlBody.js";
 
 const prisma = createTestPrismaClient();
 
@@ -246,8 +247,7 @@ describe("previewTemplate", () => {
       { scopeType: "event", scopeId: "evt-br" },
       {
         subject: "Your ticket for {{event_name}}",
-        body: "<p>Hi {{first_name}} — {{email}}</p>",
-        format: "html",
+        body: mjmlBody("<p>Hi {{first_name}} — {{email}}</p>"),
       },
       prisma,
     );
@@ -276,9 +276,9 @@ describe("previewTemplate", () => {
       { scopeType: "event", scopeId: "evt-br" },
       {
         subject: "{{event_location}}",
-        body:
+        body: mjmlBody(
           '<img src="{{event_map_url}}" alt="Map" /><p>{{event_address}}</p><p>{{directions_text}}</p><p>{{accessibility_text}}</p><a href="{{google_maps_url}}">Google</a><a href="{{apple_maps_url}}">Apple</a>',
-        format: "html",
+        ),
       },
       prisma,
     );

@@ -98,7 +98,6 @@ describe("claimInitialDelivery", () => {
         label: "VIP invite",
         subject_template: "Subject",
         body_template: "<p>Body</p>",
-        template_format: "html",
         compiled_html_template: "<p>Body</p>",
       },
     });
@@ -281,7 +280,6 @@ describe("claimInitialDelivery", () => {
         label: "Reminder",
         subject_template: "Subject",
         body_template: "<p>Body</p>",
-        template_format: "html",
         compiled_html_template: "<p>Body</p>",
       },
     });

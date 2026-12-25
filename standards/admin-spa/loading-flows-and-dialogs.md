@@ -70,7 +70,7 @@ A wizard whose footer drives every step (the setup wizard) has one footer for al
 
 ### Editor whose Save depends on a lookup (custom field editor)
 
-An editor whose Save depends on a lookup of its own follows these rules. The example is the custom field editor on Requirements: how many attendees hold each option of a choice field decides whether a rename or a removal is risky.
+An editor whose Save depends on a lookup of its own follows these rules. The example is the custom field editor, on Requirements and the Registration page: how many attendees hold each option of a choice field decides whether a rename or a removal is risky.
 
 - Read the lookup through `useOptionUsage` (on `useOptionsLoad`, read when the editor opens, with the 30 second limit). Never turn it into a label of the Save button: "Checking usage…" is a busy-label swap.
 - Each row's count is a bar in the real pill's size (`OptionsEditor` `usageLoading`).

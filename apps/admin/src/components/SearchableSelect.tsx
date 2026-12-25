@@ -4,6 +4,7 @@ import { floatingOnly, usePanelOpenState } from "./InlineAccordionContext.js";
 import { SearchableSelectSearchBox } from "./SearchableSelectSearchBox.js";
 import { searchableSelectPanelClassName, searchableSelectTriggerClassName } from "./searchable-select-class-names.js";
 import "./searchable-select.css";
+import "./searchable-select-motion.css";
 
 export interface SearchableSelectOption {
   id: string;
@@ -11,6 +12,8 @@ export interface SearchableSelectOption {
   /** Tabler icon name (without the `ti-` prefix), shown before the label in both the trigger
    * and each option row - e.g. "calendar-event" for an event, "building" for an organization. */
   icon?: string;
+  /** A second, muted line under the label in the open list (what the option is for). The closed trigger shows the label only. */
+  description?: string;
 }
 
 /** The closed trigger's own content - the selected option's icon+label, or the placeholder when
@@ -66,11 +69,22 @@ function optionListBody(
         type="button"
         className="searchable-select__option"
         aria-label={o.label}
+        aria-describedby={o.description ? `searchable-select-description-${o.id}` : undefined}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => onSelect(o)}
       >
         {o.icon && <i className={`ti ti-${o.icon}`} aria-hidden="true" />}
-        <span className="searchable-select__name">{o.label}</span>
+        {o.description ? (
+          <span className="searchable-select__text">
+            <span className="searchable-select__name">{o.label}</span>
+            {/* The list clamps a description at two lines (a long one a person wrote); the whole text stays one hover away. */}
+            <span id={`searchable-select-description-${o.id}`} className="searchable-select__description" title={o.description}>
+              {o.description}
+            </span>
+          </span>
+        ) : (
+          <span className="searchable-select__name">{o.label}</span>
+        )}
       </button>
     </li>
   ));
@@ -106,7 +120,7 @@ interface SearchableSelectProps {
   /** Native tooltip on the trigger, e.g. explaining why the field is disabled. */
   title?: string;
   /** Floor for the panel's width, in px - default 260 fits most option sets, but a list of long
-   * labels (e.g. audit log action names like "Bounce detection check run manually") truncates
+   * labels (e.g. audit log action names like "Attendees bulk erased or removed") truncates
    * more than is comfortable at that width even though it's technically working as designed
    * (PO report). Raise it per call site instead of widening the shared default for every short
    * list too. */

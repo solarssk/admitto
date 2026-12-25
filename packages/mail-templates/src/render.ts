@@ -5,7 +5,12 @@ import {
   BRANDING_ASSET_FIELDS,
   resolveBrandingAssetUrlForRender,
 } from "./escape.js";
-import { createHtmlAttributeContextReader, type HtmlAttributeContext } from "./htmlContext.js";
+import {
+  createDetailedHtmlContextReader,
+  createHtmlAttributeContextReader,
+  type DetailedHtmlContext,
+  type HtmlAttributeContext,
+} from "./htmlContext.js";
 import {
   REQUIRED_URL_PLACEHOLDERS,
   URL_PLACEHOLDERS,
@@ -41,6 +46,26 @@ function assertRequiredUrlValue(name: string, value: string): void {
   if (REQUIRED_URL_PLACEHOLDERS.has(name) && value === "") {
     throw new MissingRequiredPlaceholderError([name]);
   }
+}
+
+/** The id a transport that carries pictures inside a message gives the QR code of a ticket mail, and the address the HTML names it by. */
+export const TICKET_QR_CID = "ticket-qr";
+export const TICKET_QR_CID_URL = `cid:${TICKET_QR_CID}`;
+
+/**
+ * Whether the placeholder of `length` characters at `offset` is the whole value of the `src` of an `img`: `<img src="{{qr_image_url}}">`, with the quote that
+ * holds the value right before it and right after it. `context` is what the scan of the template says about the offset (the tag, the attribute and its quote),
+ * so the same text in the value of another attribute (`title=' src="{{qr_image_url}}"'`) does not count. With anything else in the value
+ * (`{{qr_image_url}}?v=1`) the address is a composed one, and a content id cannot be composed, so that picture keeps its address.
+ */
+function isWholeImageSource(text: string, offset: number, length: number, context: DetailedHtmlContext): boolean {
+  return (
+    context.tagName?.toLowerCase() === "img" &&
+    context.quotedAttributeName?.toLowerCase() === "src" &&
+    context.quote !== null &&
+    text.charAt(offset - 1) === context.quote &&
+    text.charAt(offset + length) === context.quote
+  );
 }
 
 export interface RenderOptions {
@@ -210,15 +235,25 @@ function applyDeferredLinkPlaceholders(
   links: DeferredLinkVars,
   mode: "html" | "subject",
   baseUrl?: string,
+  inlineQr = false,
 ): string {
-  const contextAt = createHtmlAttributeContextReader(text);
+  const contextAt = createDetailedHtmlContextReader(text);
   return text.replace(VALID_PLACEHOLDER_RE, (match, name: string, offset: number) => {
     if (!STORAGE_DEFERRED_LINK_PLACEHOLDERS.has(name)) return match;
     const value = links[name as keyof DeferredLinkVars] ?? "";
     if (mode === "subject") {
       return formatSubjectPlaceholderValue(name, value, baseUrl);
     }
-    const inAttribute = quotedAttributeForPlaceholder(contextAt(offset), name);
+    const context = contextAt(offset);
+    const inAttribute = quotedAttributeForPlaceholder(context, name);
+    // The QR code is a picture that travels inside the message: the HTML names it by its content id, and only where it is the whole source of an image
+    // (a link to the picture, in an `href`, keeps its address). The content id is a constant, never a string from the data, and the address it replaces
+    // is still checked as the address it is, so a value that is not one is refused whether the picture goes inside or not.
+    if (inlineQr && name === "qr_image_url" && isWholeImageSource(text, offset, match.length, context)) {
+      assertRequiredUrlValue(name, value);
+      validateUrlPlaceholder(name, value, baseUrl);
+      return escapeHtmlAttribute(TICKET_QR_CID_URL);
+    }
     return formatPlaceholderValue(name, value, inAttribute, baseUrl);
   });
 }
@@ -297,17 +332,37 @@ export function renderTemplateTrustedForStorage(
   return { subject, html };
 }
 
-/** Substitute deferred ticket/wallet link placeholders into a frozen delivery snapshot. */
+/**
+ * Whether a frozen delivery snapshot still holds a ticket or wallet link placeholder, that is, whether sending it needs the
+ * attendee's links. A mail that holds none (the notice that a pass was revoked) needs none, and an attendee who was never
+ * issued a ticket has none to give. Scans with `replace`, like every other pass over the shared global expression here.
+ */
+export function holdsDeferredLinkPlaceholder(frozen: RenderedTemplate): boolean {
+  let found = false;
+  for (const text of [frozen.subject, frozen.html]) {
+    text.replace(VALID_PLACEHOLDER_RE, (match, name: string) => {
+      if (STORAGE_DEFERRED_LINK_PLACEHOLDERS.has(name)) found = true;
+      return match;
+    });
+  }
+  return found;
+}
+
+/**
+ * Substitute deferred ticket/wallet link placeholders into a frozen delivery snapshot. With `inlineQr` the QR code is named by its content id
+ * (`cid:ticket-qr`) where it is the source of an image: the caller then sends the picture inside the message (a transport that can carry it).
+ */
 export function materializeStoredDeliveryMessage(
   frozen: RenderedTemplate,
   links: DeferredLinkVars,
-  options?: RenderOptions,
+  options?: RenderOptions & { inlineQr?: boolean },
 ): RenderedTemplate {
   const baseUrl = options?.baseUrl;
+  const inlineQr = options?.inlineQr === true;
   return {
     subject: applyDeferredLinkPlaceholders(frozen.subject, links, "subject", baseUrl),
     html: finalizeRenderedHtml(
-      applyDeferredLinkPlaceholders(frozen.html, links, "html", baseUrl),
+      applyDeferredLinkPlaceholders(frozen.html, links, "html", baseUrl, inlineQr),
       baseUrl,
     ),
   };

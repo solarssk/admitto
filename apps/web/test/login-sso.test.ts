@@ -23,16 +23,16 @@ describe("loadLoginSsoProviders", () => {
 
   it("maps enabled OIDC providers to login button payloads", async () => {
     findProviders.mockResolvedValue([
-      { id: "contoso", login_button_label: "Contoso SSO" },
-      { id: "fabrikam", login_button_label: null },
+      { id: "cavelmoor", login_button_label: "Cavelmoor SSO" },
+      { id: "fenlorrow", login_button_label: null },
     ] as Awaited<ReturnType<typeof findEnabledOidcProviders>>);
     resolveLabel.mockImplementation((label) => label ?? "Sign in with SSO");
 
     const result = await loadLoginSsoProviders({} as PrismaClient);
 
     expect(result).toEqual([
-      { id: "contoso", button_label: "Contoso SSO" },
-      { id: "fabrikam", button_label: "Sign in with SSO" },
+      { id: "cavelmoor", button_label: "Cavelmoor SSO" },
+      { id: "fenlorrow", button_label: "Sign in with SSO" },
     ]);
   });
 

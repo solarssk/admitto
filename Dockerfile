@@ -21,25 +21,43 @@ RUN npm ci
 # corporate deployer with their own MaxMind account can instead set MAXMIND_LICENSE_KEY at
 # container runtime to fetch a fresh copy directly from MaxMind into a separate, persistent
 # location (see deploy/docker-entrypoint.sh and deploy/README.md) - no image rebuild needed.
-# ILA_FIELDS=country,city is what actually selects the City edition of the database over the
-# lighter Country-only one — country alone (this project's previous default) resolves to the
-# ~7MB Country edition regardless of ILA_LICENSE_KEY. These ENV vars are re-declared in the
-# production stage below so the running container reads the same, already-baked data instead of
-# re-fetching it.
+# ILA_FIELDS=country,region1_name,city is what actually selects the City edition of the database
+# over the lighter Country-only one — country alone (this project's previous default) resolves to
+# the ~7MB Country edition regardless of ILA_LICENSE_KEY. region1_name (a state or voivodeship) is
+# what a registration request keeps of where it came from; the City edition carries it already,
+# so it adds well under 100 KB. The same list must be in the production stage below, in
+# deploy/docker-entrypoint.sh (MAXMIND_FIELDS) and in apps/web/.env.example: ip-location-api
+# keeps each field list in its own data directory, so data baked with another list is not found.
+# These ENV vars are re-declared in the production stage below so the running container reads the
+# same, already-baked data instead of re-fetching it.
 ENV ILA_LICENSE_KEY=redist
-ENV ILA_FIELDS=country,city
+ENV ILA_FIELDS=country,region1_name,city
 ENV ILA_DATA_DIR=/app/data/geoip
 ENV ILA_AUTO_UPDATE=false
-# The dataset is downloaded from a public GitHub Release. Retry brief upstream
-# outages during the image build, but still fail after the final attempt.
-RUN for attempt in 1 2 3; do \
+# ip-location-api downloads about 400 MB (a zip and the CSV files unpacked from it) to build the
+# dataset. By default it keeps them in node_modules/ip-location-api/tmp, and the production stage
+# copies node_modules as a whole, so they would travel into the image although the running app
+# never reads them (#1853). They go outside node_modules, and the library deletes them once the
+# dataset is built (ILA_DOWNLOAD_TYPE=false); the check after the prefetch fails the build if
+# anything is left. Only the dataset in ILA_DATA_DIR is copied into the production stage.
+ENV ILA_TMP_DATA_DIR=/tmp/geoip-download
+ENV ILA_DOWNLOAD_TYPE=false
+# The dataset is downloaded from a public GitHub Release. The host can refuse for a few minutes
+# (#2204), so wait 15, 30, 45 and 60 seconds between five tries, and still fail after the last one.
+RUN for attempt in 1 2 3 4 5; do \
       if node apps/web/scripts/prefetch-geo-db.mjs; then exit 0; fi; \
-      if [ "$attempt" -lt 3 ]; then \
-        echo "GeoIP prefetch attempt $attempt failed; retrying..."; \
-        sleep "$attempt"; \
+      if [ "$attempt" -lt 5 ]; then \
+        echo "GeoIP prefetch attempt $attempt failed; retrying in $((attempt * 15)) seconds..."; \
+        sleep "$((attempt * 15))"; \
       fi; \
     done; \
     exit 1
+# Fail here, where the cause is obvious, instead of shipping the download files in node_modules.
+RUN if [ -n "$(ls -A "$ILA_TMP_DATA_DIR" 2>/dev/null)" ] \
+      || [ -n "$(find node_modules/ip-location-api \( -name '*.csv' -o -name '*.zip' \) -print -quit)" ]; then \
+      echo "GeoIP download files were left behind by the prefetch (see ILA_TMP_DATA_DIR above)" >&2; \
+      exit 1; \
+    fi
 
 RUN npx prisma generate --schema packages/db/prisma/schema.prisma --config packages/db/prisma.config.ts
 
@@ -47,6 +65,11 @@ RUN npx prisma generate --schema packages/db/prisma/schema.prisma --config packa
 # it just checked out; the admin SPA build (apps/admin/vite.config.ts) reads it from here.
 ARG GIT_COMMIT=unknown
 ENV GIT_COMMIT=$GIT_COMMIT
+# publish-container.yml also passes the version of the tag it publishes. package.json changes only in
+# the release commit, so a pre-release (0.x.y-beta.1) would show the last release without it. The admin
+# SPA build (apps/admin/build-meta.ts) reads it from here; empty means the package.json version.
+ARG APP_VERSION=
+ENV APP_VERSION=$APP_VERSION
 RUN npm run build
 
 # docker-entrypoint.sh needs the Prisma CLI at container startup to run migrate status/deploy, so
@@ -139,16 +162,19 @@ COPY --chown=node:node --from=builder /app/apps/web/scripts/prefetch-geo-db.mjs 
 
 COPY --chmod=755 deploy/docker-entrypoint.sh ./deploy/docker-entrypoint.sh
 
-# Non-root always — no compose service (app, migrate, or worker) runs as root (ADR 0043).
+# Non-root always — no compose service (app or worker) runs as root (ADR 0043).
 USER node
 
 ENV NODE_ENV=production
+# The server (apps/web/src/ops/product-version.ts) shows the same version as the admin build above.
+ARG APP_VERSION=
+ENV APP_VERSION=$APP_VERSION
 # Read-only offline dataset baked in above (builder stage) — never re-fetched at runtime
 # (ILA_AUTO_UPDATE=false below), so ILA_LICENSE_KEY isn't needed here regardless of which source
 # the builder stage actually used. ILA_FIELDS must still match the builder stage exactly, since
 # ip-location-api's own fieldDir-hashing (src/setting.mjs) resolves a different data directory
 # than the one actually baked in and finds nothing there otherwise.
-ENV ILA_FIELDS=country,city
+ENV ILA_FIELDS=country,region1_name,city
 ENV ILA_DATA_DIR=/app/data/geoip
 ENV ILA_AUTO_UPDATE=false
 EXPOSE 3000

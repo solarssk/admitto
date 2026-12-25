@@ -56,7 +56,6 @@ html:not(.icons-ready) .ti {
   }
 }
 
-
 .event-grid--touch {
   grid-template-columns: 1fr;
 }
@@ -1374,15 +1373,6 @@ html:not(.icons-ready) .ti {
 }
 
 /* Check-in v2 layout */
-/* Notice's own base rule (components.css) resets `margin: 0` at the same specificity (one
- * class) as this - which one wins was down to CSS bundle order, and lost here (PO report: the
- * warning-styled stream banner had no bottom gap, while .ck-connection below - a plain div, not
- * a Notice, so nothing to fight - correctly had its own). Combining both classes in the selector
- * guarantees this wins regardless of bundle order. */
-.at-notice.check-in__offline-banner {
-  margin-bottom: var(--space-3);
-}
-
 .ck-layout {
   display: grid;
   grid-template-columns: 1fr 400px;
@@ -1789,10 +1779,10 @@ html:not(.icons-ready) .ti {
 }
 
 .ck-recent__right time {
-  font-family: var(--font-mono);
   font-size: var(--fs-xs);
   color: var(--text-muted);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .ck-recent__ticket {
@@ -2840,8 +2830,17 @@ html:not(.icons-ready) .ti {
    enough to stay beside the "Check-in" title on mobile too, instead of the shared
    PageHeader's default stack-below-full-width (components.css) — same reasoning as
    .reports-pageheader / .event-settings-pageheader. Operator's header reuses this same
-   .checkin-pageheader class (CheckInPage.tsx) so both surfaces match. */
+   .checkin-pageheader class (CheckInPage.tsx) so both surfaces match. The buttons are the
+   default size, as in every other page header; under 768px they are compacted by this
+   rule, the way .attendees-pageheader and .settings-pageheader do it (the icons stay: the
+   mute and torch buttons have nothing else). */
 @media (max-width: 767px) {
+  .checkin-pageheader .at-pageheader__actions .at-btn {
+    height: var(--control-h-sm);
+    font-size: var(--fs-sm);
+    padding: 0 var(--space-2);
+  }
+
   .checkin-pageheader .at-pageheader__row {
     flex-direction: row;
     align-items: flex-start;
@@ -3182,7 +3181,6 @@ html:not(.icons-ready) .ti {
   font-size: var(--fs-sm);
 }
 
-
 @media (min-width: 900px) {
   .checkin-surface:not(.checkin-surface--split) {
     max-width: 960px;
@@ -3293,6 +3291,13 @@ html:not(.icons-ready) .ti {
    rely on unchanged. */
 .theme-surface-rows .settings-row {
   align-items: center;
+}
+
+/* The icon tile (the one of the identity rows) beside the name and the line under it. */
+.theme-surface-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
 }
 
 /* A label+description row with one Switch (Check-in behaviour): the Switch sits at the vertical
@@ -3474,7 +3479,6 @@ html:not(.icons-ready) .ti {
 .identity-modal__panel {
   position: relative;
   background: var(--surface-card);
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   width: min(520px, 100%);
   max-height: min(90vh, 720px);
@@ -3513,38 +3517,6 @@ html:not(.icons-ready) .ti {
   flex-direction: column;
   gap: var(--space-4);
   min-height: 0;
-}
-
-.identity-editor__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--border);
-  padding-bottom: var(--space-4);
-}
-
-.identity-editor__header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.identity-editor__header-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.identity-editor__title {
-  margin: 0;
-  font-size: var(--fs-h2);
-}
-
-.identity-editor__subtitle {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-sm);
 }
 
 .identity-editor {
@@ -3746,6 +3718,34 @@ html:not(.icons-ready) .ti {
 
   .settings-row .at-btn {
     align-self: flex-start;
+  }
+
+  /* A row with a Switch is not a stack: the text takes the width and the switch stays at the right, at the middle of the text, as on
+     a wide screen (the switch is small, so it needs no line of its own). A row with buttons still stacks. */
+  .settings-row--switch:has(.at-switch) {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .settings-row--switch:has(.at-switch) .settings-row__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* A row that links to another tab (Open Fields) is the same: the text, and the button at the right. */
+  .settings-row--go {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .settings-row--go .settings-row__text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .settings-row--go .settings-row__controls {
+    flex-direction: row;
+    align-items: center;
   }
 
   /* Theme by surface's two paired controls (colour trigger + font select, each with its own
@@ -3954,6 +3954,37 @@ html:not(.icons-ready) .ti {
   position: relative;
 }
 
+/* The three rows of Theme by surface line up: the colour control and the font select are 220px each (the longest label,
+   "Same as Admin panel", and a font name fit), whatever is picked. On a phone the controls stack and take the row. */
+.theme-surface-rows .settings-row__controls > * {
+  flex: 0 0 220px;
+  width: 220px;
+  min-width: 0;
+}
+
+/* Under 1024px the content is too narrow for the text and 448px of controls side by side (a 768px screen has about 460px of
+   content): the controls go under the text, the colour and the font side by side while they fit and one under the other
+   when they do not, and on a phone each takes the row. The centring above is for a row beside its controls. */
+@media (max-width: 1023px) {
+  .theme-surface-rows .settings-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .theme-surface-rows .settings-row__controls {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .theme-surface-rows .settings-row__controls > * {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+}
+
 /* Same box as .searchable-select__trigger (font picker, right next to this one in the same row) -
    only the colour dot inside is specific to this control, so the two read as one control family
    instead of the colour picker looking like a different kind of widget. */
@@ -3961,7 +3992,7 @@ html:not(.icons-ready) .ti {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-width: 160px;
+  width: 100%;
   height: var(--control-h);
   box-sizing: border-box;
   padding: 0 var(--space-3);
@@ -3969,8 +4000,8 @@ html:not(.icons-ready) .ti {
   border-radius: var(--radius);
   background: var(--surface-card);
   color: var(--text-primary);
+  /* The size of the font select beside it (it inherits the body's): two sizes in one row looked like two kinds of control. */
   font: inherit;
-  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -4000,10 +4031,6 @@ html:not(.icons-ready) .ti {
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: left;
-}
-
-.color-surface-control__label--placeholder {
-  color: var(--text-muted);
 }
 
 .color-surface-control__chevron {
@@ -4312,6 +4339,7 @@ html:not(.icons-ready) .ti {
 
 .fontfam-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   border-radius: var(--radius-sm);
@@ -4345,7 +4373,6 @@ html:not(.icons-ready) .ti {
 }
 
 .fontfam-row__file {
-  flex: 1;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -4355,7 +4382,9 @@ html:not(.icons-ready) .ti {
   cursor: pointer;
   font-size: var(--fs-sm);
   color: var(--text-muted);
-  min-width: 140px;
+  /* Room for a name, and no more: a long file name is cut with dots and never widens the window. The file takes a line of its own when it has less than that beside the other controls. */
+  flex: 1 1 10rem;
+  min-width: 0;
 }
 
 /* The spinner is a status element, not a glyph: with a long file name beside it, it would be squeezed into an oval. */
@@ -4417,17 +4446,7 @@ html:not(.icons-ready) .ti {
   background: var(--primary-tint);
 }
 
-/* No card-within-a-card chrome (border/background/padding) - it read as a separate box and,
-   since that padding wasn't shared by "Font"/"Theme by surface" above it, put "Live preview"
-   slightly out of horizontal alignment with them. Sits directly in the Theme card's own flow
-   instead, at the same 20px section gap as Font. */
-.theme-preview {
-  margin-top: 20px;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Font / Theme by surface: same rhythm as .theme-preview - tight label→hint, 10px to the
+/* Font / Theme by surface: tight label→hint, 10px to the
    control, 20px between sections. Do not wrap these in .settings-card-stack (its uniform gap
    stacks with the section margins and blows out the spacing). */
 .theme-section {
@@ -4444,7 +4463,7 @@ html:not(.icons-ready) .ti {
 }
 
 .theme-section > .at-label,
-.theme-section > .overline {
+.theme-section > .attendees-section-label {
   margin-bottom: 0;
 }
 
@@ -4457,117 +4476,6 @@ html:not(.icons-ready) .ti {
 /* Card intro → first theme section: same 20px step as between sections. */
 .settings-card-intro + .theme-section {
   margin-top: 20px;
-}
-
-/* Same reasoning as .logo-upload: a uniform gap would also space the heading from its own
-   description below it - tight there to match Font/Theme by surface, every other pair keeps the
-   same 10px rhythm as before. */
-.theme-preview > *:not(:last-child) {
-  margin-bottom: 10px;
-}
-
-.theme-preview > .at-label,
-.theme-preview > .overline {
-  margin-bottom: 0;
-}
-
-.theme-preview__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 11px 16px;
-  border-radius: var(--radius-md);
-  color: #fff;
-  font-weight: 600;
-  font-size: var(--fs-sm);
-}
-
-.theme-preview__row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.theme-preview__bar--sm {
-  justify-content: center;
-  padding: 9px;
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  opacity: 0.85;
-}
-
-.theme-preview__tint {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
-  padding: 9px;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
-
-.theme-preview__controls {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.theme-preview__btn {
-  border: 0;
-  color: #fff;
-  font-weight: 600;
-  font-size: var(--fs-sm);
-  padding: 9px 18px;
-  border-radius: var(--radius);
-  cursor: default;
-}
-
-.theme-preview__btn--outline {
-  background: transparent;
-  border: var(--border-width) solid var(--border-strong);
-  color: var(--text-primary);
-}
-
-.theme-preview__badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--at-gray-100, #f1f5f9);
-  color: var(--text-secondary);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  /* No align-self override - .theme-preview__controls' own align-items: center already
-     vertically centers every child; flex-start here fought that and sat the badge flush to
-     the row's top edge instead of level with the buttons beside it. */
-}
-
-.theme-preview__sample {
-  margin: 6px 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
-
-.theme-preview__variants {
-  display: flex;
-  gap: 18px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: var(--border-width) dashed var(--border);
-  /* Larger than the app's usual body text on purpose - this row exists specifically to let
-     someone see the Regular/Bold/Italic weight contrast at a glance, and that contrast is much
-     harder to judge at normal body size. */
-  font-size: var(--fs-h2);
-  color: var(--text-primary);
-}
-
-.theme-preview__faux {
-  font-size: var(--fs-xs);
-  margin-left: 4px;
-  color: var(--text-disabled);
-  vertical-align: middle;
 }
 
 /* Mail transport panel */
@@ -4843,14 +4751,10 @@ output.mail-field-hint {
   flex: 0 0 auto;
 }
 
+/* On a phone the row is the whole column, and the button, shortened to "Test", stays beside the select. */
 @media (max-width: 640px) {
   .external-provider-and-test {
     max-width: none;
-    flex-wrap: wrap;
-  }
-
-  .external-provider-and-test .at-btn {
-    width: 100%;
   }
 }
 
@@ -5105,12 +5009,13 @@ output.mail-field-hint {
   padding: 0;
 }
 
+/* The state of a secret ("Not set", the mask) is words, so it is set in the product font and the size of the text of a field
+   (one font on a screen: standards/admin-spa/readability.md). */
 .mail-secret-field__display-value {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-family: ui-monospace, monospace;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
   color: var(--text-secondary);
 }
 
@@ -5264,7 +5169,7 @@ output.mail-field-hint {
 .settings-card-intro {
   margin: 0;
   font-size: var(--fs-sm);
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 /* Recipient + Send test: same width as one .mail-transport-section column
@@ -5536,17 +5441,36 @@ output.mail-field-hint {
   flex-wrap: wrap;
 }
 
-.settings-footer__save-state {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
 .settings-footer__buttons {
   display: flex;
   gap: var(--space-3);
+}
+
+/* The unsaved state is a dot on the Save button, at every width, not a line of text that would sit outside the row of buttons: the words stay for a screen reader. */
+.settings-footer__save-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.settings-footer:has(.settings-footer__save-state) .settings-footer__save {
+  position: relative;
+}
+
+.settings-footer:has(.settings-footer__save-state) .settings-footer__save::after {
+  content: "";
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--status-warn);
+  border: 2px solid var(--surface-page);
 }
 
 /* Segmented — exclusive-choice toggle (event Mail tab: Organization mail / Dedicated).
@@ -5589,6 +5513,20 @@ output.mail-field-hint {
   color: var(--primary-active);
   font-weight: 700;
   box-shadow: 0 1px 3px rgba(0 0 0 / .08);
+}
+
+/* `size="sm"`: the toggle in the actions row of a Card header, at the --control-h-sm of the buttons beside it. The shared margin-bottom
+ * above is for a toggle that stands over a form, and the padding of .seg-btn is taller than that height. */
+.seg-control--sm {
+  margin-bottom: 0;
+  height: var(--control-h-sm);
+}
+
+.seg-control--sm .seg-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+  line-height: 1;
 }
 
 /* Mail source toggle (EventMailSettingsCard) — rendered inline in the "Mail transport" card's
@@ -5874,14 +5812,6 @@ output.mail-field-hint {
   .smtp-connection-tls-pair {
     grid-template-columns: 1fr;
   }
-
-  .smtp-connection-password-and-test {
-    flex-wrap: wrap;
-  }
-
-  .smtp-connection-probe__control {
-    width: 100%;
-  }
 }
 
 /* mail-field-label — used as <legend> text in fieldset */
@@ -5906,28 +5836,6 @@ output.mail-field-hint {
   color: var(--text-secondary);
   font-size: var(--fs-sm);
   padding: var(--space-4) 0;
-}
-
-/* Audit/Security logs deliberately grow with their rows. Account sessions use their own
-   .account-sessions-table-wrap scroll region, so lazy-loading the Account page can never cap
-   this table's height. */
-.audit-log-table-wrap {
-  overflow-x: auto;
-}
-
-/* Negative margin only, no matching padding - a margin/padding pair of the same size on the
-   same box cancels out (the padding re-insets exactly what the margin bled out), leaving the
-   table at the same width as an unbled child. Bleeding all the way to the card's own edge is
-   the actual goal here, matching .users-page__table-wrap's own (correct) version of this same
-   idiom - this copy quietly never achieved it (PO report: several tables using this class read
-   narrower than the card, indistinguishable from not having the trick at all).
-   Scoped to .at-card__body (a padded Card's own wrapper, packages/ui/src/components/Card.tsx)
-   - ReportsPage.tsx's Admission log reuses this same class on a padded={false} Card, which
-   never renders .at-card__body at all, so this bleed never applies there (codex review):
-   with no padding to offset, the same negative margin would push that table 24px past each
-   edge of its already-unpadded card instead of reaching it. */
-.at-card__body .audit-log-table-wrap {
-  margin: 0 calc(-1 * var(--pad-card));
 }
 
 .table {
@@ -6000,12 +5908,10 @@ output.mail-field-hint {
   text-align: center;
 }
 
-/* Tablet portrait (769-1180px): the desktop table stays a table here (unlike the mobile-card
-   breakpoint below), but 8 columns still don't comfortably fit without horizontal scroll. Drop
-   the 3 most supplementary columns (still fully visible via the mobile card layout, and via
-   Device's own title= tooltip on desktop) rather than forcing a scrollbar or the more drastic
-   card layout at a width that isn't actually a phone. */
-@media (min-width: 768px) and (max-width: 1180px) {
+/* Narrow laptop (1024-1180px): 8 columns still don't comfortably fit without horizontal scroll. Drop
+   the 3 most supplementary columns (still fully visible in Device's own title= tooltip) rather than
+   forcing a scrollbar. Below 1024px the tables keep every column and scroll sideways (components/scroll-table.css). */
+@media (min-width: 1024px) and (max-width: 1180px) {
   .sessions-col-tablet-hide {
     display: none;
   }
@@ -6073,7 +5979,6 @@ output.mail-field-hint {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  flex-wrap: wrap;
 }
 
 /* Unlike the Filters panel's own 220px-wide field, this picker sits directly in a full-width
@@ -6082,8 +5987,12 @@ output.mail-field-hint {
    24rem matches .at-select's own established max-width for a filter-style control. */
 .sessions-bulk-row .searchable-select {
   flex: 1 1 auto;
-  min-width: 16rem;
+  min-width: 0;
   max-width: 24rem;
+}
+
+.sessions-bulk-row .at-btn {
+  flex: 0 0 auto;
 }
 
 /* Audit log panel (Settings) */
@@ -6159,17 +6068,6 @@ output.mail-field-hint {
   flex-direction: column;
   gap: var(--space-1);
   flex: 1 1 12rem;
-}
-
-/* Live-refresh degraded banner (Audit/Security "Live" toggle) - same warning treatment as
-   SystemLogsPanel's own .system-log-panel__poll-warning, just scoped under audit-log-* since
-   it sits inside AuditLogPanel's own toolbar/list stack instead of System's console shell.
-   Now the shared Notice component (@admitto/ui, warning variant), which owns the border/
-   background/color/icon. Only the bottom spacing to the list/table below survives here, since
-   Notice itself is margin: 0 (its layout contract expects a flex/grid gap parent, which this
-   plain block stack doesn't provide). */
-.audit-log-poll-warning {
-  margin-bottom: var(--space-2);
 }
 
 .audit-log-filter--search {
@@ -6378,37 +6276,6 @@ output.mail-field-hint {
   margin: 0;
 }
 
-/* --fs-mono (13px) matches the table's own 13px body text numerically, but a monospace
-   typeface's glyphs read visually larger than a proportional one at the same size - --fs-xs
-   (12px, the same size already used for badges/table captions) is what actually looks the
-   same size as the rest of the row. */
-.audit-log-time {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  /* Stack UTC + local (td white-space / inline children must not keep them on one row). */
-  white-space: normal;
-}
-
-/* Secondary local-time line under UTC (block flex, not inline - otherwise it sits beside UTC). */
-.audit-log-time__local {
-  display: flex;
-  align-items: baseline;
-  gap: 0.3rem;
-  max-width: 100%;
-  /* The timestamp remains monospace via .audit-log-time. Its size, line-height, and muted
-     treatment deliberately match email and IP-location sublines in the neighbouring columns. */
-  font-size: var(--fs-xs);
-  line-height: var(--lh-normal);
-  color: var(--text-muted);
-}
-
-.audit-log-time__local .ti {
-  flex-shrink: 0;
-  font-size: 0.95em;
-  opacity: 0.85;
-  line-height: 1;
-}
-
 /* Long event titles clamp to 2 lines (Time and User already routinely render 2 lines in this
    table - UTC + local time, name + email - so this keeps Scope's row-height in the same rhythm
    instead of wrapping without limit and making one row much taller than its neighbours). Anything
@@ -6440,94 +6307,6 @@ output.mail-field-hint {
   font-size: var(--fs-xs);
   line-height: var(--lh-normal);
   color: var(--text-muted);
-}
-
-/* Mobile card list (< 768px) — same data as the table, one entry per card instead of a
-   horizontally-scrolling row. Rendered instead of the table (AuditLogPanel picks one or the
-   other via useIsDesktop, same convention as AttendeesTable/ReportsPage's own admission log). */
-.audit-log-cards {
-  display: flex;
-  flex-direction: column;
-}
-
-.audit-log-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.audit-log-card:last-child {
-  border-bottom: 0;
-}
-
-.audit-log-card__top {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-
-.audit-log-card__action {
-  flex: none;
-  min-width: 0;
-  max-width: 100%;
-  width: 100%;
-}
-
-.audit-log-card__action .at-badge {
-  white-space: normal;
-  text-align: left;
-  display: inline-block;
-  max-width: 100%;
-  line-height: 1.35;
-  padding-block: 4px;
-  box-sizing: border-box;
-  vertical-align: top;
-}
-
-.audit-log-card__time {
-  /* Stacked under the action badge on cards so long labels never squeeze beside UTC /
-     user-local time (and the ti-user icon in UserLocalTimeLine). */
-  flex: none;
-  min-width: 0;
-  width: 100%;
-  text-align: left;
-}
-
-.audit-log-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
-
-.audit-log-card__meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.audit-log-card__meta-item i {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
-.audit-log-card__email {
-  width: 100%;
-}
-
-.audit-log-card__foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
 }
 
 /* The header's shared .at-card__header is nowrap by design (a fixed, consistent height is
@@ -6749,20 +6528,6 @@ output.mail-field-hint {
   max-width: none;
 }
 
-/* Shown when the live poll has failed several times in a row (endpoint down, lost superadmin
-   role, network outage) - a caution (amber), not danger (red) banner, since the console below
-   still shows genuinely real, just possibly stale, lines - this isn't a hard failure the way the
-   console's own error state is. Now the shared Notice component (@admitto/ui, warning variant),
-   which owns the border/background/color/icon. Only the bottom spacing to the console below
-   survives here, since Notice itself is margin: 0 (its layout contract expects a flex/grid gap
-   parent, which this plain block stack doesn't provide). */
-/* Compound selector - same reasoning as .at-notice.system-log-panel__retention-notice below:
-   a bare single-class selector ties with .at-notice's own `margin: 0` on specificity and loses
-   unpredictably depending on lazy-CSS-chunk load order. */
-.at-notice.system-log-panel__poll-warning {
-  margin-bottom: var(--space-2);
-}
-
 .system-log-panel__console {
   /* Scales with the viewport instead of a fixed 22rem - stayed a fixed size regardless of
      screen height, leaving a lot of empty space below on a tall monitor and feeling cramped
@@ -6925,6 +6690,7 @@ output.mail-field-hint {
   justify-content: space-between;
   gap: var(--space-3);
   margin-top: var(--space-3);
+  margin-bottom: var(--space-3);
   font-size: var(--fs-sm);
   color: var(--text-muted);
 }
@@ -6934,14 +6700,6 @@ output.mail-field-hint {
   gap: var(--space-2);
 }
 
-/* Compound selector (not just .system-log-panel__retention-notice) so this reliably beats
-   .at-notice's own `margin: 0` regardless of which lazy-loaded CSS chunk happens to land later
-   in the page's stylesheet order - equal-specificity single-class selectors were losing that
-   race unpredictably (PO review, confirmed live via document.styleSheets order). */
-.at-notice.system-log-panel__retention-notice {
-  margin-top: var(--space-5);
-}
-
 /* Event archiving panel */
 .archiving-status {
   display: flex;
@@ -6949,20 +6707,6 @@ output.mail-field-hint {
   gap: var(--space-3);
   color: var(--text-secondary);
   margin: var(--space-2) 0;
-}
-
-/* Negative margin only, no matching padding - see .audit-log-table-wrap's own comment
-   (staff.css) for why a same-size padding here would silently cancel the bleed back to a
-   plain unbled child's width (PO report: this still read narrower than Staff users' table
-   after the first attempt at this fix). */
-.archiving-table-wrap {
-  overflow-x: auto;
-  margin: 0 calc(-1 * var(--pad-card)) var(--space-2);
-}
-
-.archiving-table-wrap th:last-child,
-.archiving-table-wrap td:last-child {
-  text-align: right;
 }
 
 .archiving-subdued {
@@ -6994,212 +6738,9 @@ output.mail-field-hint {
   z-index: 100;
 }
 
-/* Mobile/tablet (<768px, matching useIsDesktop's default breakpoint) one-card-per-event list -
-   the table below this width has too many columns to shrink into without wrapping cell text
-   into unreadable fragments, so it's replaced outright rather than left to scroll horizontally. */
-.archiving-cards {
-  display: flex;
-  flex-direction: column;
-}
-
-.archiving-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--border);
-}
-
-.archiving-card:last-child {
-  border-bottom: 0;
-}
-
-/* .at-card__body already carries --pad-card on every side - without these, the first/last
-   card's own top/bottom padding stacks on top of it, leaving a bigger gap here than every
-   other Settings tab's first/last field has against the same shared card-body padding. */
-.archiving-cards > .archiving-card:first-child {
-  padding-top: 0;
-}
-
-.archiving-cards > .archiving-card:last-child {
-  padding-bottom: 0;
-}
-
-.archiving-card__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.archiving-card__row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-3);
-  font-size: var(--fs-sm);
-}
-
-.archiving-card__row > span:last-child {
-  text-align: right;
-}
-
-.archiving-card__label {
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
 .picker-status {
   margin: var(--space-3) 0;
   color: var(--text-secondary);
-}
-
-.overview-stats {
-  display: grid;
-  /* minmax(0, 1fr), not a bare 1fr (= minmax(auto, 1fr)) — a bare 1fr lets whichever column
-   * has the larger min-content (e.g. an unbreakable label) win extra width, so the 4/2/2 columns
-   * render unevenly and the widest one overflows the grid at narrow widths. minmax(0, 1fr) keeps
-   * every column equal and lets the tile's own text wrap instead. */
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
-
-/* 1024px (not 900px, unlike .overview-row below) — these 4 tiles keep a fixed-width icon
- * square + value/label text (not a title-only card), so they need roughly 2x the per-tile
- * width .overview-row's cards do before wrapping looks acceptable. At tablet widths
- * (768-1024px) 4-up left the longer tiles ("In 4 days", "Failed delivery") wrapping their
- * value/label onto two lines. */
-@media (max-width: 1024px) {
-  .overview-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-/* .overview-stats is a grid, so its direct children (each tile's outer .at-card) already
- * stretch to the row's tallest tile (CSS Grid's default align-items: stretch) — but @admitto/ui's
- * own .at-card__body only ever gets its content's height (no card elsewhere in the app needs it
- * to do otherwise), so on tiles shorter than their row's tallest sibling (e.g. "Attendees" next to
- * "Event countdown", whose longer label/value wraps at in-between 4-column widths, see #612) the
- * icon+text block was left stranded at the top of unused blank space below it, instead of
- * centered in the full card. Scoped to this tile only (via Card's className prop) rather than
- * widening .at-card__body itself, which every other card in the app also uses. The body is a flex
- * box that centres the tile (the tile is only as tall as its text needs, below), so a tile that is
- * taller than its siblings makes the whole row taller and the others keep their text in the middle. */
-.overview-kpi-card > .at-card__body {
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-
-/* KPI tiles (D, E2) — icon-square-left layout scoped to Overview's 4 top tiles only. Sizing
- * (icon box, value, label, and their own 640px shrink) now matches ReportsPage's own
- * .reports-stat tile (reports-page.css) at every width, so the two pages' KPI cards read as one
- * consistent system instead of two independently-tuned sets of pixel values — only the color
- * tones stay page-specific (below), matching each page's own set of KPI meanings. Left-anchored
- * (not centered as a unit) so all 4 tiles' icons line up in one column regardless of
- * value/label length — centering each tile's content independently made icons drift sideways
- * per tile, which read worse than the "empty" space it was meant to fix. */
-.overview-kpi {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  /* At least 76px, never a hard height: the value is one line (nowrap, below), so in the usual case
-   * the tile keeps the footprint it always had (76px also fits .reports-stat's 3-line stack, and both
-   * share it, reports-page.css), but a label that wraps (a narrow tile) makes the tile taller instead
-   * of being cut off, and the row with it (the grid stretches its tiles). overflow hidden stays as a
-   * backstop for a single word that is wider than the tile. */
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 76px;
-  overflow: hidden;
-}
-
-.overview-kpi__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  font-size: 20px;
-}
-
-.overview-kpi__icon--primary { background: var(--primary-tint); color: var(--primary-active); }
-.overview-kpi__icon--info    { background: var(--status-info-tint); color: var(--status-info-fg); }
-.overview-kpi__icon--ok      { background: var(--status-ok-tint); color: var(--status-ok-fg); }
-.overview-kpi__icon--error   { background: var(--status-error-tint); color: var(--status-error-fg); }
-
-.overview-kpi__body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.overview-kpi__value {
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.overview-kpi__label {
-  /* fs-sm here supersedes an earlier fs-h3 choice (a past PO review called fs-sm "too big a
-   * jump" from a fs-display value above it) - the value directly above dropped from fs-display
-   * to 26px in this same pass, so the two now step down together instead of the label alone
-   * closing that gap. Revisit both together if this combination reads as too big a jump again. */
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-secondary);
-  /* Wraps (balanced, from the body) instead of an ellipsis that hides the word: "Via identity provi…"
-   * and "Event countd…" read worse than a second line (PO review, below). overflow hidden + ellipsis
-   * stay only for a single word that does not fit at all. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.overview-kpi__sub {
-  font-size: var(--fs-xs);
-  color: var(--text-muted);
-}
-
-/* Stays 2-up rather than collapsing to a single column (PO review: a 1x4 stack read as an
- * oversized, sparse list on a phone) — the icon and value shrink instead so the "Failed
- * delivery" / "In 4 days" tiles still fit their content in roughly half the tablet breakpoint's
- * per-tile width. Same breakpoint and shrunk values as .reports-stat's own 640px rule. */
-@media (max-width: 640px) {
-  /* Taller (not the desktop tiles' 76px) - at 2-up mobile width there's less per-tile horizontal
-   * room, so the value/label below are allowed to wrap onto a 2nd line instead of truncating with
-   * an ellipsis (PO review: truncated "Failed deli…"/"Event cou…" read worse than just wrapping).
-   * The tile has room for two wrapped lines and grows past that rather than cutting a third. */
-  .overview-kpi {
-    gap: 8px;
-    min-height: 96px;
-  }
-
-  /* The text column is what a phone has least of: 162px a tile, of which the card's padding, the
-   * icon and the gap took 101px, leaving 61px, which cut "Attendees" (64px) to "Attende…". Less
-   * padding on the sides, a smaller icon and gap leave 103px, enough for "Attendees", "Tickets sent",
-   * "Failed delivery" and "In 3 days" on one line, and two lines for "Event countdown". */
-  .overview-kpi-card > .at-card__body {
-    padding-inline: 10px;
-  }
-
-  .overview-kpi__icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    font-size: 14px;
-  }
-
-  .overview-kpi__value {
-    font-size: 20px;
-    white-space: normal;
-  }
 }
 
 /* Everything below the Overview's header (the page, its placeholder and its error) is one column with the same rhythm as
@@ -7261,7 +6802,7 @@ output.mail-field-hint {
 
 .overview-row {
   display: grid;
-  /* minmax(0, 1fr), not a bare 1fr (= minmax(auto, 1fr)) — see .overview-stats above. Recent
+  /* minmax(0, 1fr), not a bare 1fr (= minmax(auto, 1fr)) — see .stat-tiles in components/stat-tile.css. Recent
    * activity's timeline content (attendee names, timestamps) can't shrink below its own
    * min-content, so a bare 1fr let it force the whole row (and the page) wider than the
    * viewport at narrow widths instead of wrapping. */
@@ -7569,6 +7110,11 @@ output.mail-field-hint {
   border-radius: var(--radius-lg);
 }
 
+/* The People on site tile (shown once a companion has been let in) takes the whole row under the two facts. */
+.overview-glance__tile--wide {
+  grid-column: 1 / -1;
+}
+
 .overview-glance__icon {
   display: inline-flex;
   align-items: center;
@@ -7609,15 +7155,44 @@ output.mail-field-hint {
   color: var(--text-muted);
 }
 
+/* On a phone the card keeps the shape it has on a desktop (the ring beside its count, the two facts side by side), only smaller, instead
+   of a tall stack of the ring, the count and the facts. */
 @media (max-width: 480px) {
+  .overview-checkin {
+    gap: var(--space-4);
+  }
+
   .overview-checkin__hero {
-    flex-direction: column;
-    gap: var(--space-3);
-    text-align: center;
+    gap: var(--space-4);
+  }
+
+  .overview-ring {
+    --ring-size: 104px;
+  }
+
+  .overview-ring__hole {
+    width: calc(var(--ring-size) - 22px);
+    height: calc(var(--ring-size) - 22px);
+  }
+
+  .overview-checkin__count {
+    font-size: 28px;
   }
 
   .overview-glance {
-    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+
+  .overview-glance__tile {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .overview-glance__icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 15px;
   }
 }
 
@@ -7668,32 +7243,7 @@ output.mail-field-hint {
 }
 
 /* Recent activity */
-/* Decorative live indicator — solid success chip with a breathing white dot (not a disabled button). */
-.overview-live-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--control-h-sm);
-  padding: 0 10px;
-  border: none;
-  border-radius: var(--radius);
-  background: var(--status-ok-fg);
-  color: #fff;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  line-height: 1;
-  user-select: none;
-  pointer-events: none;
-}
-
-.overview-live-indicator__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #fff;
-  flex: none;
-}
-
+/* The breathing of the status dot in the top bar (.sys-status__dot, above). The Live chip has its own (live-toggle-button.css). */
 @keyframes overview-live-pulse {
   0%,
   100% {
@@ -7701,15 +7251,6 @@ output.mail-field-hint {
   }
   50% {
     opacity: 0.35;
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* Keep the existing Badge pulse until Overview/Reports switch to .overview-live-indicator
-   * (stacked follow-up). Both selectors share the same keyframe. */
-  .overview-live-badge .at-badge__dot,
-  .overview-live-indicator__dot {
-    animation: overview-live-pulse 1.6s ease-in-out infinite;
   }
 }
 
@@ -7726,21 +7267,6 @@ output.mail-field-hint {
 }
 
 .seg-control.overview-activity-filter .seg-btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--space-2);
-  line-height: 1;
-}
-
-/* MJML/HTML format toggle (Communication's Templates tab editor card) — same fix as
- * .seg-control.overview-activity-filter above, for the identical reason: rendered inline in the
- * editor Card's header `actions` row rather than a row of its own. */
-.seg-control.communication-format-toggle {
-  margin-bottom: 0;
-  height: var(--control-h-sm);
-}
-
-.seg-control.communication-format-toggle .seg-btn {
   display: inline-flex;
   align-items: center;
   padding: 0 var(--space-2);
@@ -8164,35 +7690,6 @@ output.mail-field-hint {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-}
-
-.overview-modal__title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 600;
-}
-
-.overview-modal__title i {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--primary-tint);
-  color: var(--primary);
-  font-size: 1rem;
-}
-
-.overview-modal__subtitle {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--fs-sm);
-  line-height: 1.4;
 }
 
 .overview-modal__body {
@@ -8673,280 +8170,10 @@ output.mail-field-hint {
   color: var(--text-disabled);
 }
 
-/* `position: fixed` with coordinates computed from the trigger's own getBoundingClientRect()
-   (TimeInput.tsx's own layout effect, same DatePicker/TimezoneSelect pattern) - not `absolute`
-   inside `.time-input`, which would still inflate a scrolling ancestor's scrollHeight even
-   though it's visually clipped-free (PO report: opening the picker on a field near the bottom
-   of a long card grew the whole page). `top`/`left` come from that inline style, not this rule. */
-.time-input__picker {
-  position: fixed;
-  z-index: 1100;
-  display: grid;
-  grid-template-columns: minmax(4.5rem, 1fr) minmax(4.5rem, 1fr);
-  gap: 0.65rem;
-  width: max-content;
-  max-width: min(13rem, calc(100vw - 32px));
-  margin: 0;
-  padding: 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md, 6px);
-  background: var(--surface-card, #fff);
-  box-shadow: var(--shadow-md, 0 4px 12px -2px rgba(15, 23, 42, 0.10));
-}
-
-.time-input__picker--twelve-hour {
-  grid-template-columns: minmax(4.5rem, 1fr) minmax(4.5rem, 1fr) minmax(4rem, 1fr);
-  max-width: min(17rem, calc(100vw - 32px));
-}
-
-.time-input__picker-column {
-  min-width: 0;
-}
-
-.time-input__picker-label {
-  display: block;
-  margin: 0 0 0.35rem;
-  padding: 0 0.15rem;
-  color: var(--text-muted);
-  font-size: var(--fs-xs, 0.75rem);
-  font-weight: var(--fw-medium, 500);
-}
-
-.time-input__picker-scroll {
-  position: relative;
-  display: grid;
-  grid-auto-rows: 2rem;
-  max-height: 10rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scroll-snap-type: y mandatory;
-  scrollbar-width: none;
-  border-radius: var(--radius-sm, 3px);
-  background: linear-gradient(to bottom, var(--surface-page, #f1f5f9), transparent 16%, transparent 84%, var(--surface-page, #f1f5f9));
-}
-
-.time-input__picker-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.time-input__picker-column--meridiem .time-input__picker-scroll {
-  grid-auto-rows: 2.5rem;
-  max-height: 5rem;
-}
-
-.time-input__picker-option {
-  width: 100%;
-  min-height: 2rem;
-  padding: 0.25rem 0.4rem;
-  border: 0;
-  border-radius: var(--radius-sm, 3px);
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  scroll-snap-align: center;
-}
-
-.time-input__picker-option:hover,
-.time-input__picker-option:focus-visible {
-  outline: none;
-  background: var(--surface-page, #f1f5f9);
-}
-
-.time-input__picker-option:focus-visible {
-  box-shadow: var(--ring);
-}
-
-.time-input__picker-option--selected {
-  background: var(--at-blue-100, #cfe2f7);
-  color: var(--at-blue-700, #04519c);
-  font-weight: var(--fw-medium, 500);
-}
-
-@media (max-width: 420px) {
-  .time-input__picker {
-    width: min(100%, 13rem);
-  }
-
-  .time-input__picker--twelve-hour {
-    grid-template-columns: 1fr 1fr 0.85fr;
-    width: min(100%, 17rem);
-  }
-
-  .time-input__picker-scroll { max-height: 8rem; }
-}
-
 @media (pointer: coarse) {
   .time-input__input {
     font-size: 16px;
   }
-}
-
-/* This is a native <dialog> (see DatePicker.tsx), not a plain <div> - the rules below
-   reset the UA default dialog styling (inset on all sides, auto margin, fit-content
-   sizing, Canvas colors) back to what the plain <div> it replaced would have had.
-   Position is `fixed` with top/left from JS so overflow:auto ancestors (modals, tables)
-   neither clip the calendar nor grow their scroll height around it. */
-.date-picker__panel {
-  position: fixed;
-  z-index: 1100;
-  top: 0;
-  left: 0;
-  right: auto;
-  bottom: auto;
-  margin: 0;
-  max-width: none;
-  max-height: none;
-  height: auto;
-  color: inherit;
-  /* Fixed, not min(100%, ...) - a comfortable calendar shouldn't be squeezed down to a
-     compact filter field's own (much narrower) width; it's a floating popover, free to be
-     wider than the control it opens from. */
-  width: 18.5rem;
-  padding: 0.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md, 6px);
-  background: var(--surface-card, #fff);
-  box-shadow: var(--shadow-md, 0 4px 12px -2px rgba(15, 23, 42, 0.10));
-}
-
-/* Below the same 768px breakpoint useIsDesktop() switches on, a DatePicker can render inside
-   a narrower host than its own field would suggest (e.g. AuditLogPanel's mobile Filters
-   dropdown, ~236px of content width) - the panel positions relative to the field itself, not
-   whichever container it's actually nested in, so the fixed 18.5rem (296px) width would bleed
-   past that host's edge instead of being clipped. Narrower here fits every mobile host without
-   needing per-page overrides, and a calendar this size is still perfectly comfortable to use. */
-@media (max-width: 767px) {
-  .date-picker__panel {
-    width: 14rem;
-  }
-}
-
-.date-picker__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.65rem;
-}
-
-.date-picker__month {
-  font-weight: 600;
-  font-size: 0.9375rem;
-  color: var(--text-primary);
-}
-
-.date-picker__nav {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm, 3px);
-  background: var(--surface-page, #f1f5f9);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.date-picker__nav:hover {
-  border-color: var(--at-gray-400, #94a3b8);
-  color: var(--text-primary);
-}
-
-.date-picker__weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.15rem;
-  margin-bottom: 0.35rem;
-}
-
-.date-picker__weekday {
-  text-align: center;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.date-picker__grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 0.15rem;
-}
-
-.date-picker__day {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 2rem;
-  border: none;
-  border-radius: var(--radius-sm, 3px);
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-.date-picker__day:hover:not(.date-picker__day--empty) {
-  background: var(--at-gray-100, #f1f5f9);
-}
-
-.date-picker__day--empty {
-  pointer-events: none;
-}
-
-.date-picker__day--today {
-  box-shadow: inset 0 0 0 1px var(--brand-500, #066fd1);
-}
-
-.date-picker__day--selected {
-  background: var(--brand-500, #066fd1);
-  color: #fff;
-}
-
-.date-picker__day--highlighted {
-  outline: 2px solid var(--brand-400, #3d8fe0);
-  outline-offset: 1px;
-}
-
-.date-picker__day--selected.date-picker__day--highlighted {
-  outline-color: #fff;
-}
-
-.date-picker__day--selected.date-picker__day--today {
-  box-shadow: none;
-}
-
-.date-picker__footer {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-top: 0.65rem;
-  padding-top: 0.65rem;
-  border-top: 1px solid var(--border);
-}
-
-.date-picker__footer-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  padding: 0.25rem 0.35rem;
-}
-
-.date-picker__footer-btn:hover {
-  color: var(--brand-600, #0559b0);
-}
-
-.date-picker__footer-btn--primary {
-  color: var(--brand-600, #0559b0);
 }
 
 /* Settings tab bar's horizontal scroll + edge-fade behavior now lives in the
@@ -8981,4 +8208,16 @@ output.mail-field-hint {
 
 .event-load-error .at-empty-state {
   padding-bottom: 1.5rem;
+}
+
+/* A closed collapsible card in a placeholder: the header alone, with no line under it, as the card is when it is loaded. */
+.settings-skeleton__closed .at-card__header {
+  border-bottom-color: transparent;
+}
+
+/* A word that a phone has no room for (the rest of the label says it, or the icon beside it does): "Copy instructions" is "Copy" there. */
+@media (max-width: 480px) {
+  .phone-hide {
+    display: none;
+  }
 }

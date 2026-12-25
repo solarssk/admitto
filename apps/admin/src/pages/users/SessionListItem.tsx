@@ -2,6 +2,7 @@ import { Avatar, Badge, IconButton, Tooltip } from "@admitto/ui";
 import type { SessionListDto } from "../../api/types.js";
 import { roleBadgeVariant, roleLabel } from "../../auth/role-labels.js";
 import { ActorOrViewerLocalTimeLine } from "../../components/ActorOrViewerLocalTimeLine.js";
+import { TimeStack } from "../../components/TimeStack.js";
 import { formatRelativeTime, formatUtcPrimaryTime } from "../../utils/event-dates.js";
 import { parseUserAgent } from "../../utils/parseUserAgent.js";
 import { GeoCell } from "../../components/GeoCell.js";
@@ -69,12 +70,9 @@ export function SessionTableRow({ session: s, onEdit, onRevoke }: Readonly<Sessi
         {s.ip && <div className="sessions-subdued"><GeoCell location={s.country} /></div>}
       </td>
       <td>
-        {formatUtcPrimaryTime(s.loginAt)}
-        <ActorOrViewerLocalTimeLine
-          iso={s.loginAt}
-          actorTimezone={s.timezone}
-          actorTitle="Signer's local time"
-        />
+        <TimeStack primary={formatUtcPrimaryTime(s.loginAt)}>
+          <ActorOrViewerLocalTimeLine iso={s.loginAt} actorTimezone={s.timezone} actorTitle="Signer's local time" />
+        </TimeStack>
       </td>
       <td>{formatRelativeTime(s.lastSeenAt)}</td>
       <td className="sessions-col-tablet-hide sessions-col-laptop-hide">
@@ -92,69 +90,5 @@ export function SessionTableRow({ session: s, onEdit, onRevoke }: Readonly<Sessi
         </div>
       </td>
     </tr>
-  );
-}
-
-/** Mobile/tablet stacked card for one session - same fields as the desktop table, laid out as a
- * card so the row never needs horizontal scrolling below the 768px breakpoint. */
-export function SessionCard({ session: s, onEdit, onRevoke }: Readonly<SessionRowProps>) {
-  return (
-    <article className="users-page__card">
-      <div className="users-page__card-head">
-        <div className="users-page__user-cell">
-          <Avatar name={s.userDisplayName ?? s.userEmail} size="sm" />
-          <div className="users-page__user-meta">
-            <div className="users-page__user-name">{s.userDisplayName ?? s.userEmail}</div>
-            {s.userDisplayName && <div className="users-page__user-email">{s.userEmail}</div>}
-          </div>
-        </div>
-        <div className="sessions-card-head-end">
-          <Badge variant={roleBadgeVariant(s.role)}>{roleLabel(s.role)}</Badge>
-          <div className="sessions-card-icon-actions">
-            <IconButton
-              icon={<i className="ti ti-pencil" aria-hidden="true" />}
-              label={`Edit device label for ${s.userEmail}`}
-              size="sm"
-              onClick={() => onEdit(s)}
-            />
-            <SessionRevokeAction session={s} onRevoke={onRevoke} />
-          </div>
-        </div>
-      </div>
-      <dl className="users-page__card-meta">
-        <div>
-          <dt>Device</dt>
-          <dd title={s.userAgent ?? undefined}>{s.deviceLabel ? s.deviceLabel : parseUserAgent(s.userAgent)}</dd>
-        </div>
-        <div>
-          <dt>IP address</dt>
-          <dd>
-            {s.ip ?? "-"}
-            {s.ip && <div className="sessions-subdued"><GeoCell location={s.country} /></div>}
-          </dd>
-        </div>
-        <div className="users-page__card-meta-wide">
-          <dt>Logged in</dt>
-          <dd>
-            {formatUtcPrimaryTime(s.loginAt)}
-            <ActorOrViewerLocalTimeLine
-              iso={s.loginAt}
-              actorTimezone={s.timezone}
-              actorTitle="Signer's local time"
-            />
-          </dd>
-        </div>
-        <div>
-          <dt>Last active</dt>
-          <dd>{formatRelativeTime(s.lastSeenAt)}</dd>
-        </div>
-        <div>
-          <dt>Sign-in</dt>
-          <dd>
-            <SessionSignIn authMethod={s.authMethod} />
-          </dd>
-        </div>
-      </dl>
-    </article>
   );
 }

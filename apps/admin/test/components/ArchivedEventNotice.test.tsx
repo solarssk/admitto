@@ -93,16 +93,18 @@ describe("ArchivedEventNotice", () => {
     expect(notice().textContent).toContain("Ask a superadmin to restore it.");
   });
 
-  it("formats the archive time in UTC when the archiving admin's time zone is unknown", () => {
+  it("reads the archive time on the event's clock, with no tooltip when that clock is UTC and the archiving admin's time zone is unknown", () => {
     render(tree(makeEvent({ archived_by_timezone: null })));
 
     expect(notice().textContent).toContain(formatUtcDateTime(ARCHIVED_AT));
+    expect(notice().querySelector("time")?.getAttribute("title")).toBeNull();
   });
 
-  it("formats the archive time in the archiving admin's own time zone when known", () => {
-    render(tree(makeEvent()));
+  it("reads the archive time on the event's clock, and names the archiving admin's clock in the tooltip when known", () => {
+    render(tree(makeEvent({ timezone: "Europe/Warsaw" })));
 
-    expect(notice().textContent).toContain(formatEventDateTime(ARCHIVED_AT, "Asia/Kolkata"));
+    expect(notice().textContent).toContain(formatEventDateTime(ARCHIVED_AT, "Europe/Warsaw"));
+    expect(notice().querySelector("time")?.getAttribute("title")).toContain("Asia/Kolkata, UTC+5:30");
   });
 
   it("asks for confirmation before restoring and does nothing on Cancel", async () => {

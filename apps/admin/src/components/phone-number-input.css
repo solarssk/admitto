@@ -1,0 +1,15 @@
+/* A phone number: the country picker keeps its width and the number takes the rest of the row, as in the staff phone fields
+   (.overview-contact-modal__phone-row). */
+.custom-data-field__phone-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.custom-data-field__phone-row > .phone-country-select {
+  flex: 0 0 8.5rem;
+}
+
+.custom-data-field__phone-row > .at-field:not(.phone-country-select) {
+  flex: 1;
+  min-width: 0;
+}
