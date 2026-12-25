@@ -84,7 +84,14 @@ jobs:
         if: steps.release.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: GITHUB_SHA="$(git rev-parse HEAD)" bash scripts/wait-for-release-ci.sh
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          # CI runs on push for main only. A pre-release tag (v0.x.y-beta.1) points at a release-branch
+          # commit, which CI runs as the pull request into main, so that is the run to wait for.
+          case "$RELEASE_TAG" in
+            *-*) export CI_EVENT=pull_request ;;
+          esac
+          GITHUB_SHA="$(git rev-parse HEAD)" bash scripts/wait-for-release-ci.sh
 
       # The commit actually checked out - not github.sha. A workflow_dispatch republish of a tag
       # (the documented recovery path when a tag-push run fails) runs the workflow file from
@@ -446,11 +453,16 @@ jobs:
             else
               CREATE_ARGS=(--title "$TAG" --generate-notes)
             fi
+            # A pre-release (v0.x.y-beta.1) is marked as one and never becomes the "Latest" release.
+            case "$VERSION" in
+              *-*) RELEASE_KIND=(--prerelease) ;;
+              *) RELEASE_KIND=(--latest) ;;
+            esac
             # release.yml creates this same release when it tags the commit. If it got there between
             # the check above and this call, create fails with "already exists"; that is fine as long
             # as the release exists now, and a create that failed for any other reason still fails
             # the step because the second check fails too.
-            gh release create "$TAG" "${CREATE_ARGS[@]}" --latest || gh release view "$TAG" >/dev/null 2>&1
+            gh release create "$TAG" "${CREATE_ARGS[@]}" "${RELEASE_KIND[@]}" || gh release view "$TAG" >/dev/null 2>&1
           fi
           gh release upload "$TAG" /tmp/sboms/*.cdx.json --clobber
 

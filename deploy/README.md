@@ -190,6 +190,8 @@ ghcr.io/solarssk/admitto:X.Y.Z      docker.io/solarssk/admitto:X.Y.Z
 ghcr.io/solarssk/admitto:X.Y        docker.io/solarssk/admitto:X.Y      # minor line (e.g. 0.3)
 ```
 
+A pre-release tag such as `vX.Y.Z-beta.1` is published under its own tag only (`X.Y.Z-beta.1`), with no `X.Y` line. See [VERSIONING.md](../VERSIONING.md#pre-releases-beta-and-rc).
+
 - `ghcr.io` is the primary/documented registry below.
 - `docker.io` is an equivalent alternative, useful where Docker Hub is easier to reach or already allowlisted (e.g. some `docker login`-free NAS UIs default to it).
 
