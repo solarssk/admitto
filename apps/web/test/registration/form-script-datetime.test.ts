@@ -407,22 +407,32 @@ describe("a time typed in the box", { timeout: 30_000 }, () => {
     },
   );
 
-  it("reads every text of up to four digits, and the same with a colon, a space and a meridiem, as the staff app's box does", () => {
-    const page = boot();
-    let checked = 0;
+  const digitTexts: string[] = [];
+  for (let n = 0; n < 10000; n += 7) digitTexts.push(String(n));
+
+  /** For each hour from `from` up to `to`, each of the minutes with a colon, a space and a meridiem. */
+  const hourTexts = (from: number, to: number): string[] => {
     const texts: string[] = [];
-    for (let n = 0; n < 10000; n += 7) texts.push(String(n));
-    for (let h = 0; h < 26; h += 1) {
+    for (let h = from; h < to; h += 1) {
       for (const m of [0, 5, 9, 30, 59, 60, 99]) {
         texts.push(`${h}:${m}`, `${h} ${m}`, `${h}:${String(m).padStart(2, "0")} pm`, `${h}:${String(m).padStart(2, "0")}am`, `${h}pm`, `${h}a.m.`);
       }
     }
-    for (const text of texts) {
-      expect(typedTime(page, text), text).toBe(reference(text));
-      checked += 1;
-    }
-    expect(checked).toBe(texts.length);
-    expect(checked).toBeGreaterThan(1500);
+    return texts;
+  };
+
+  // Three tests, so that each has its own time limit: all of the texts in one test took about 1.5 s on a laptop, and a CI
+  // runner can be fifteen times slower.
+  const textGroups: [string, string[]][] = [
+    ["up to four digits", digitTexts],
+    ["the hours 0 to 12 with a colon, a space and a meridiem", hourTexts(0, 13)],
+    ["the hours 13 to 25 with a colon, a space and a meridiem", hourTexts(13, 26)],
+  ];
+
+  it.each(textGroups)("reads every text of %s, as the staff app's box does", (_group, texts) => {
+    const page = boot();
+    for (const text of texts) expect(typedTime(page, text), text).toBe(reference(text));
+    expect(texts.length).toBeGreaterThan(500);
   });
 
   it("writes a time that was typed in another way the way the box writes it, when the box is left", () => {
