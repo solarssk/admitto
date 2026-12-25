@@ -90,6 +90,7 @@ jobs:
           # commit, which CI runs as the pull request into main, so that is the run to wait for.
           case "$RELEASE_TAG" in
             *-*) export CI_EVENT=pull_request ;;
+            *) export CI_EVENT=push ;;
           esac
           GITHUB_SHA="$(git rev-parse HEAD)" bash scripts/wait-for-release-ci.sh
 
