@@ -638,6 +638,24 @@ describe("GET /api/admin/events/:eventId/attendees/export", () => {
     await prisma.adminJob.deleteMany({ where: { event_id: EVENT_EX, type: "export" } });
   });
 
+  it("does not start an export that another site started", async () => {
+    const url = `/api/admin/events/${EVENT_EX}/attendees/export?format=csv`;
+    const queued = () => prisma.adminJob.count({ where: { event_id: EVENT_EX, type: "export" } });
+    const before = await queued();
+
+    for (const site of ["cross-site", "same-site", "none"]) {
+      const foreign = await app.request(url, { headers: { Cookie: adminCookie, "Sec-Fetch-Site": site } });
+      expect(foreign.status).toBe(403);
+    }
+    expect(await queued()).toBe(before);
+
+    const own = await app.request(url, { headers: { Cookie: adminCookie, "Sec-Fetch-Site": "same-origin" } });
+    expect(own.status).toBe(202);
+    expect(await queued()).toBe(before + 1);
+
+    await prisma.adminJob.deleteMany({ where: { event_id: EVENT_EX, type: "export" } });
+  });
+
   it("format=xlsx → 200, Content-Type xlsx, Content-Disposition attachment", async () => {
     const res = await exportAttendeesAndDrain(`/api/admin/events/${EVENT_EX}/attendees/export?format=xlsx&ticket_type=vip`, adminCookie);
     expect(res.status).toBe(200);
