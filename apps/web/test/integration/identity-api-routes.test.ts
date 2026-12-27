@@ -184,6 +184,7 @@ interface ProviderDetail {
   claim_groups: string;
   enabled: boolean;
   login_button_label: string | null;
+  extra_claims: { claim: string; label: string }[];
   mappings: { group: string; role: string; scope_type: string; scope_id: string }[];
   redirect_uri: string | null;
 }
@@ -533,6 +534,145 @@ describe("identity providers API — create", () => {
       }),
     });
     expect(res.status).toBe(429);
+  });
+});
+
+describe("identity providers API — extra claims", () => {
+  const DEPARTMENT = { claim: "department", label: "Department" };
+  const COMPANY = { claim: "https://example.com/company", label: "Company" };
+
+  /** A full PUT of the provider of these tests, with `more` added: the other fields are the ones it was made with. */
+  const put = (more: Record<string, unknown>, init: RequestInit = {}) =>
+    json(`/api/admin/identity/providers/${PROVIDER_ID}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        display_name: "API Test IdP",
+        issuer: "https://idp-api-test.example.com/",
+        client_id: "api-test-client",
+        authorization_endpoint: "https://idp-api-test.example.com/a",
+        token_endpoint: "https://idp-api-test.example.com/t",
+        jwks_uri: "https://idp-api-test.example.com/j",
+        mappings: [],
+        ...more,
+      }),
+      ...init,
+    });
+  const stored = async () => (await prisma.identityProvider.findUniqueOrThrow({ where: { id: PROVIDER_ID } })).extra_claims;
+
+  beforeEach(async () => {
+    await prisma.identityProvider.update({ where: { id: PROVIDER_ID }, data: { extra_claims: [] } });
+  });
+  afterAll(async () => {
+    await prisma.identityProvider.update({ where: { id: PROVIDER_ID }, data: { extra_claims: [] } });
+  });
+
+  it("is an empty list for a provider that never had one, in the detail", async () => {
+    const res = await json(`/api/admin/identity/providers/${PROVIDER_ID}`);
+
+    expect((await jsonAs<ProviderDetail>(res)).extra_claims).toEqual([]);
+  });
+
+  it("is saved with a provider on create, with the spaces cut off, and the detail gives it back", async () => {
+    const res = await json("/api/admin/identity/providers", {
+      method: "POST",
+      body: JSON.stringify({
+        display_name: "Created with extra claims",
+        issuer: "https://idp-api-extra.example.com/",
+        client_id: "extra-client",
+        authorization_endpoint: "https://idp-api-extra.example.com/a",
+        token_endpoint: "https://idp-api-extra.example.com/t",
+        jwks_uri: "https://idp-api-extra.example.com/j",
+        extra_claims: [{ claim: " department ", label: "  Department " }, COMPANY],
+        mappings: [],
+      }),
+    });
+
+    expect(res.status).toBe(201);
+    const body = await jsonAs<ProviderDetail>(res);
+    expect(body.extra_claims).toEqual([DEPARTMENT, COMPANY]);
+    expect((await prisma.identityProvider.findUniqueOrThrow({ where: { id: body.id } })).extra_claims).toEqual([DEPARTMENT, COMPANY]);
+    await prisma.oidcGroupRoleMapping.deleteMany({ where: { provider_id: body.id } });
+    await prisma.identityProvider.delete({ where: { id: body.id } });
+  });
+
+  it("is replaced by a list on update, cleared by an empty one, and kept when the request does not mention it", async () => {
+    expect((await put({ extra_claims: [DEPARTMENT, COMPANY] })).status).toBe(200);
+    expect(await stored()).toEqual([DEPARTMENT, COMPANY]);
+
+    const kept = await put({ display_name: "API Test IdP (renamed)" });
+    expect(kept.status).toBe(200);
+    expect((await jsonAs<ProviderDetail>(kept)).extra_claims).toEqual([DEPARTMENT, COMPANY]);
+
+    const replaced = await put({ extra_claims: [COMPANY] });
+    expect((await jsonAs<ProviderDetail>(replaced)).extra_claims).toEqual([COMPANY]);
+
+    const cleared = await put({ extra_claims: [] });
+    expect((await jsonAs<ProviderDetail>(cleared)).extra_claims).toEqual([]);
+    expect(await stored()).toEqual([]);
+  });
+
+  it("is kept by Discover, which saves the endpoints and nothing else", async () => {
+    await put({ extra_claims: [DEPARTMENT] });
+    vi.mocked(fetchOidcDiscovery).mockResolvedValueOnce({
+      issuer: "https://idp-api-test.example.com/",
+      authorization_endpoint: "https://idp-api-test.example.com/a",
+      token_endpoint: "https://idp-api-test.example.com/t",
+      jwks_uri: "https://idp-api-test.example.com/j",
+    });
+
+    const res = await json(`/api/admin/identity/providers/${PROVIDER_ID}/discover`, { method: "POST" });
+
+    expect(res.status).toBe(200);
+    expect(await stored()).toEqual([DEPARTMENT]);
+  });
+
+  it.each([
+    ["the same claim twice", [DEPARTMENT, { claim: "department", label: "Other" }]],
+    ["a claim with a space in it", [{ claim: "my claim", label: "Department" }]],
+    ["a claim that is not ASCII", [{ claim: "wydział", label: "Department" }]],
+    ["a claim over 100 characters", [{ claim: "a".repeat(101), label: "Department" }]],
+    ["no claim", [{ claim: "  ", label: "Department" }]],
+    ["no label", [{ claim: "department", label: " " }]],
+    ["a label over 40 characters", [{ claim: "department", label: "a".repeat(41) }]],
+    ["a label with a control character", [{ claim: "department", label: "Depart\u0007ment" }]],
+    ["more than 20 claims", Array.from({ length: 21 }, (_, i) => ({ claim: `claim_${i}`, label: `Claim ${i}` }))],
+    ["a row with a key it does not know", [{ ...DEPARTMENT, other: true }]],
+    ["a row that is not an object", ["department"]],
+  ])("refuses %s with a 400 and keeps what was stored", async (_name, extra_claims) => {
+    await put({ extra_claims: [COMPANY] });
+
+    const res = await put({ extra_claims });
+
+    expect(res.status).toBe(400);
+    expect(await jsonAs<{ error: string }>(res)).toEqual({ error: "validation_failed" });
+    expect(await stored()).toEqual([COMPANY]);
+  });
+
+  it("refuses a list that is not a list", async () => {
+    expect((await put({ extra_claims: "department" })).status).toBe(400);
+    expect((await put({ extra_claims: null })).status).toBe(400);
+  });
+
+  it("accepts 20 claims, the most a provider lists", async () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => ({ claim: `claim_${i}`, label: `Claim ${i}` }));
+
+    expect((await put({ extra_claims: twenty })).status).toBe(200);
+    expect(await stored()).toEqual(twenty);
+  });
+
+  it("is a thing only a superadmin saves", async () => {
+    const res = await put({ extra_claims: [DEPARTMENT] }, { headers: { Cookie: adminCookie } });
+
+    expect(res.status).toBe(403);
+    expect(await stored()).toEqual([]);
+  });
+
+  it("is held to a list of at most 20 by the database too, whoever writes it", async () => {
+    const tooMany = Array.from({ length: 21 }, (_, i) => ({ claim: `claim_${i}`, label: `Claim ${i}` }));
+
+    await expect(prisma.identityProvider.update({ where: { id: PROVIDER_ID }, data: { extra_claims: tooMany } })).rejects.toThrow();
+    await expect(prisma.identityProvider.update({ where: { id: PROVIDER_ID }, data: { extra_claims: { claim: "department" } } })).rejects.toThrow();
+    expect(await stored()).toEqual([]);
   });
 });
 

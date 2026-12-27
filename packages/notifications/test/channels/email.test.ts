@@ -514,6 +514,73 @@ describe("EmailChannel", () => {
     },
   );
 
+  describe("through a transport that carries pictures inside the message (SMTP, Graph)", () => {
+    beforeEach(() => {
+      createMailer.mockReset().mockResolvedValue({ send, capabilities: { supportsInlineImages: true } });
+    });
+
+    it.each(["info", "warn", "error"] as const)(
+      "puts the Admitto logo and the %s badge inside the mail, named by content id, so they show when this server is not on the internet",
+      async (severity) => {
+        const db = createStubDb();
+        db.user.findMany.mockResolvedValue([{ email: "a@example.com" }]);
+        db.organization.findUnique.mockResolvedValue({ name: "Acme", logo_url: null });
+        const channel = new EmailChannel(db as unknown as PrismaClient);
+
+        await channel.send({ ...EVENT, severity }, ["u-1"]);
+
+        const message = send.mock.calls[0]![0];
+        expect(message.html).toContain('src="cid:system-logo"');
+        expect(message.html).toContain('src="cid:system-badge"');
+        expect(message.html).not.toContain("/assets/");
+        expect(message.inlineImages.map((image: { contentId: string; contentType: string }) => [image.contentId, image.contentType])).toEqual([
+          ["system-logo", "image/png"],
+          ["system-badge", "image/png"],
+        ]);
+      },
+    );
+
+    it("sends every recipient's message with its pictures", async () => {
+      const db = createStubDb();
+      db.user.findMany.mockResolvedValue([{ email: "a@example.com" }, { email: "b@example.com" }]);
+      const channel = new EmailChannel(db as unknown as PrismaClient);
+
+      await channel.send(EVENT, ["u-1", "u-2"]);
+
+      expect(send).toHaveBeenCalledTimes(2);
+      for (const [message] of send.mock.calls) expect(message.inlineImages).toHaveLength(2);
+    });
+
+    it("keeps a logo at another address as a link, and still sends the badge inside the mail", async () => {
+      const db = createStubDb();
+      db.user.findMany.mockResolvedValue([{ email: "a@example.com" }]);
+      db.organization.findUnique.mockResolvedValue({ name: "Acme", logo_url: "https://cdn.example.com/logo.png" });
+      const channel = new EmailChannel(db as unknown as PrismaClient);
+
+      await channel.send(EVENT, ["u-1"]);
+
+      const message = send.mock.calls[0]![0];
+      expect(message.html).toContain('src="https://cdn.example.com/logo.png"');
+      expect(message.html).toContain('src="cid:system-badge"');
+      expect(message.inlineImages.map((image: { contentId: string }) => image.contentId)).toEqual(["system-badge"]);
+    });
+  });
+
+  it("sends no pictures inside the message through a transport that cannot carry them, and keeps every link", async () => {
+    createMailer.mockReset().mockResolvedValue({ send, capabilities: { supportsInlineImages: false } });
+    const db = createStubDb();
+    db.user.findMany.mockResolvedValue([{ email: "a@example.com" }]);
+    const channel = new EmailChannel(db as unknown as PrismaClient);
+
+    await channel.send(EVENT, ["u-1"]);
+
+    const message = send.mock.calls[0]![0];
+    expect(message.inlineImages).toBeUndefined();
+    expect(message.html).not.toContain("cid:");
+    expect(message.html).toContain("/assets/admitto-logo.png");
+    expect(message.html).toContain("/assets/notification-badge-warn.png");
+  });
+
   it("renders the CTA button linking to /account, not the superadmin-only org settings page - org-staff recipients include plain admins too", async () => {
     const db = createStubDb();
     db.user.findMany.mockResolvedValue([{ email: "a@example.com" }]);

@@ -8,6 +8,7 @@ import {
   shouldSetGraphMessageFrom,
 } from "../senderUtils.js";
 import { logMailSent, rejectedSendResult } from "../adapterUtils.js";
+import { inlineImageFileName } from "../inlineImageName.js";
 import { validateMailMessage } from "../validation.js";
 import type { FetchFn, MailMessage, MailerAdapter, SendResult } from "../types.js";
 import { emitSystemLog } from "@admitto/shared/system-log";
@@ -241,7 +242,7 @@ export class GraphAdapter implements MailerAdapter {
     if (message.inlineImages && message.inlineImages.length > 0) {
       graphMessage["attachments"] = message.inlineImages.map((image) => ({
         "@odata.type": "#microsoft.graph.fileAttachment",
-        name: `${image.contentId}.png`,
+        name: inlineImageFileName(image),
         contentType: image.contentType,
         contentBytes: image.content.toString("base64"),
         isInline: true,

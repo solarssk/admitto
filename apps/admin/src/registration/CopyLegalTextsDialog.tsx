@@ -41,10 +41,8 @@ function CopySummary({ steps, limits, consentsAfter, overLimit }: Readonly<{ ste
           </li>
         ))}
       </ul>
-      <p className="at-hint">
-        A new text starts as a draft. A text that is published here stays published, so guests read the copy at once. Texts here that the
-        other event does not have stay as they are. Which consents the form asks for is not copied.
-      </p>
+      <p className="at-hint">A new text starts as a draft. A text that is published here stays published, so guests read the copy at once.</p>
+      <p className="at-hint">Texts here that the other event does not have stay as they are. Which consents the form asks for is not copied.</p>
       {overLimit && (
         <Notice variant="error" role="alert">
           This would give the event {consentsAfter} extra consents. The limit is {limits.consents}.

@@ -3684,6 +3684,62 @@ html:not(.icons-ready) .ti {
   color: var(--status-error-fg);
 }
 
+/* Extra claims of a provider: a row of the claim in the token, the name a person reads and a trash button. The same grid as the
+   group mappings, with the same reason for min-width: 0 (a long claim name must not push the row past the panel). */
+.identity-extra-claims__intro,
+.identity-extra-claims__empty,
+.identity-extra-claims__limit {
+  margin: 0 0 var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+/* Top aligned, so the two labels stay level when only one box has a message under it. The trash button stands level with the boxes:
+   it is pushed down by the height of a label (13px, line height 1.5) and the gap under it. */
+.identity-extra-claims__row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.identity-extra-claims__row > * {
+  min-width: 0;
+}
+
+.identity-extra-claims__remove {
+  display: flex;
+  align-items: flex-start;
+  padding-top: calc(var(--fs-sm) * 1.5 + var(--space-1));
+}
+
+.identity-extra-claims__remove .at-iconbtn:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--status-error-tint);
+  color: var(--status-error-fg);
+}
+
+.identity-extra-claims__add {
+  padding-top: var(--space-3);
+}
+
+.identity-extra-claims__add .identity-extra-claims__limit {
+  margin: var(--space-2) 0 0;
+}
+
+@media (max-width: 640px) {
+  .identity-extra-claims__row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .identity-extra-claims__remove {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    padding-top: 0;
+  }
+}
+
 /* Cloudflare Access editor (#266 slice 4) */
 .cf-editor__enabled {
   display: flex;

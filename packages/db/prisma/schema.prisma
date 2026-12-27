@@ -1461,6 +1461,11 @@ model IdentityProvider {
   claim_given_name       String   @default("given_name")
   claim_family_name      String   @default("family_name")
   claim_phone            String   @default("phone_number")
+  // Other claims of the ID token that the guest forms of events may fill a field from (a department, a company name): a list of
+  // { claim, label }, edited by a superadmin only. `claim` is the name in the token (printable ASCII, up to 100 characters, unique in
+  // the list), `label` is the name a person reads (up to 40). At most 20 (CHECK IdentityProvider_extra_claims_check in migration
+  // SQL). Not personal data.
+  extra_claims           Json     @default("[]")
   enabled                Boolean  @default(false)
   display_name           String
   login_button_label     String?

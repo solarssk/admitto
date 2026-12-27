@@ -9,6 +9,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 ## [Unreleased]
 
 ### Added
+- Let a superadmin list the extra claims an identity provider sends, such as a department, in a new Extra claims card of the provider editor ([#2225](https://github.com/solarssk/admitto/pull/2225))
 - Autosave a legal text on the server while it is written, and offer to restore it when the text is opened again after a closed tab or on another computer ([#2043](https://github.com/solarssk/admitto/pull/2043))
 - Warn when two people write the autosaved copy of the same legal text, and let the editor keep their own version or take the other one ([#2044](https://github.com/solarssk/admitto/pull/2044))
 - Let a superadmin write the contact line of the guest page footer and the registration emails, and hide "Powered by Admitto", under Branding ([#2229](https://github.com/solarssk/admitto/pull/2229))
@@ -177,7 +178,11 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show four steps on the screen after a guest confirms the address, and promise an email only for good news ([#2166](https://github.com/solarssk/admitto/pull/2166))
 
 ### Fixed
+- Show the logo and the severity icon of the test, bounce check and notification emails even when the server is not on the internet ([#2221](https://github.com/solarssk/admitto/pull/2221))
+- Stop a button hint from showing at the top left of the screen when the Notifications menu opens, or any menu whose first button has a hint ([#2220](https://github.com/solarssk/admitto/pull/2220))
+- Shorten 18 long notices and hints in the admin, and show an empty venue search as a grey note, not a red one ([#2222](https://github.com/solarssk/admitto/pull/2222))
 - Answer a read of the staff API only when the admin app sent it or the address was opened by hand, not when another site did ([#2198](https://github.com/solarssk/admitto/pull/2198))
+- Say what to do when the single sign-on key check fails, and list what a provider must send in the Wiki and the IT setup card ([#2223](https://github.com/solarssk/admitto/pull/2223))
 - Give a new single sign-on staff account its placeholder address when the provider has not verified the e-mail or it is not one plain address ([#2197](https://github.com/solarssk/admitto/pull/2197))
 - Show the Live signal of Overview and Reports like the Live button of the logs: the same breathing antenna and colour ([#2092](https://github.com/solarssk/admitto/pull/2092))
 - Open a new mail template in Write, show each template's description in the picker, and keep the ticket email's name, icon and description fixed ([#2081](https://github.com/solarssk/admitto/pull/2081))

@@ -19,6 +19,14 @@ export {
   type SsoClaimValueProblem,
 } from "./ssoClaim.js";
 export {
+  SSO_EXTRA_CLAIMS_MAX,
+  SSO_EXTRA_CLAIM_LABEL_MAX,
+  parseSsoExtraClaims,
+  ssoExtraClaimProblems,
+  type SsoExtraClaim,
+  type SsoExtraClaimProblem,
+} from "./ssoFormClaims.js";
+export {
   CUSTOM_DOMAIN_CHECK_RESULTS,
   CUSTOM_DOMAIN_MAX,
   CUSTOM_DOMAIN_STATUSES,

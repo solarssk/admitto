@@ -836,8 +836,8 @@ describe("LocationSettingsPanel — venue search", () => {
     mockFetchTiles.mockResolvedValue({ ...TILE_CONFIG, contact_configured: false });
     renderPanelWithRoutes();
 
-    expect(await screen.findByText(/No Support contact is configured/)).toBeTruthy();
-    expect(screen.getByText(/Ask a superadmin to set one in Organisation settings/)).toBeTruthy();
+    expect(await screen.findByText(/policy asks for a Support contact/)).toBeTruthy();
+    expect(screen.getByText(/Ask a superadmin to set one/)).toBeTruthy();
     expect(screen.queryByText("Open organisation settings")).toBeNull();
   });
 
@@ -858,12 +858,12 @@ describe("LocationSettingsPanel — venue search", () => {
 
     // Start configured (default TILE_CONFIG), then a search flips it off.
     await screen.findByLabelText("Venue name or address");
-    expect(screen.queryByText(/No Support contact is configured/)).toBeFalsy();
+    expect(screen.queryByText(/policy asks for a Support contact/)).toBeFalsy();
 
     fireEvent.change(screen.getByLabelText("Venue name or address"), {
       target: { value: "Quillgate Street" },
     });
-    expect(await screen.findByText(/No Support contact is configured/)).toBeTruthy();
+    expect(await screen.findByText(/policy asks for a Support contact/)).toBeTruthy();
   });
 });
 
@@ -920,7 +920,7 @@ describe("LocationSettingsPanel — clearing and map availability", () => {
     mockFetchTiles.mockResolvedValue({ ...TILE_CONFIG, enabled: false });
     renderPanel();
 
-    expect(await screen.findByText(/Map display is disabled for this instance/)).toBeTruthy();
+    expect(await screen.findByText(/The map is disabled for this instance/)).toBeTruthy();
     expect(screen.getByLabelText("Address details")).toBeTruthy();
     expect(screen.getByLabelText("Directions")).toBeTruthy();
     expect(screen.getByLabelText("Accessibility")).toBeTruthy();
@@ -934,7 +934,7 @@ describe("LocationSettingsPanel — clearing and map availability", () => {
     expect(await screen.findByDisplayValue("Springfield Hall")).toBeTruthy();
     expect(screen.getByDisplayValue("Enter via the north door.")).toBeTruthy();
     expect(screen.getByDisplayValue("Step-free access at the north door.")).toBeTruthy();
-    expect(screen.getByText(/Map display is disabled for this instance/)).toBeTruthy();
+    expect(screen.getByText(/The map is disabled for this instance/)).toBeTruthy();
     expect(screen.queryByText("Could not load location settings")).toBeNull();
     expect(screen.queryByTestId("map-picker")).toBeNull();
   });

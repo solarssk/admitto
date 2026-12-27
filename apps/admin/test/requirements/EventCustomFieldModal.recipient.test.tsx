@@ -48,7 +48,7 @@ const pressed = () => within(recipients()).getAllByRole("button", { pressed: tru
 const saveButton = () => screen.getByRole("button", { name: /^(Save|Create field)$/ }) as HTMLButtonElement;
 const typeLabel = (label: string) => fireEvent.change(screen.getByLabelText("Display label"), { target: { value: label } });
 const noticeText = () => Array.from(document.querySelectorAll(".at-notice")).map((notice) => notice.textContent ?? "");
-const MOVE_NOTICE = "Answers already given stay where they are and are not moved to the other person.";
+const MOVE_NOTICE = "Answers already given stay where they are.";
 
 describe("EventCustomFieldModal: Applies to", { timeout: 30_000 }, () => {
   it("is a group of buttons named Applies to, before the field type: Guest, Companion and Both for a new field, Guest pressed", async () => {

@@ -133,7 +133,7 @@ describe("EventCustomFieldModal: the icon", { timeout: 30_000 }, () => {
     expect(within(group("Icon")).getByRole("button", { name: "Food" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(group("Icon")).getByRole("button", { name: "No icon" }).getAttribute("aria-pressed")).toBe("false");
     expect(
-      screen.getByText("The guest sees this icon on the registration form, next to optional Yes / No questions and next to one-line answers (Text, Date, Date and time, Phone)."),
+      screen.getByText("The guest sees this icon on the form, next to optional Yes / No questions and one-line answers (Text, Date, Date and time, Phone)."),
     ).toBeTruthy();
   });
 
@@ -211,7 +211,7 @@ describe("EventCustomFieldModal: the icon", { timeout: 30_000 }, () => {
   it("does not pretend to change what an answer may be: an icon alone does not warn about saved answers", async () => {
     await openEditor(diet);
     press("Car");
-    expect(noticeText().some((text) => /already saved/.test(text))).toBe(false);
+    expect(noticeText().some((text) => /saved answer no longer fits/.test(text))).toBe(false);
   });
 
   it("is a plain button group that a keyboard can use: each icon is a button in the tab order, pressed with Enter or Space", async () => {
@@ -311,7 +311,7 @@ describe("EventCustomFieldModal: an icon that the form does not draw", { timeout
     const notice = document.querySelector(".at-notice")!;
     expect(notice.tagName).toBe("OUTPUT");
     expect(group("Registration form").contains(notice)).toBe(true);
-    const hint = screen.getByText(/The guest sees this icon on the registration form, next to optional Yes/);
+    const hint = screen.getByText(/The guest sees this icon on the form, next to optional Yes/);
     expect(hint.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -892,9 +892,9 @@ describe("EventCustomFieldModal: the format-rules notice", { timeout: 30_000 }, 
     press("Car");
     choose("Question, none selected", "Parking");
     addSuggestion("Kosher");
-    expect(noticeText().some((text) => /already saved/.test(text))).toBe(false);
+    expect(noticeText().some((text) => /saved answer no longer fits/.test(text))).toBe(false);
     fireEvent.change(screen.getByLabelText("Longest answer"), { target: { value: "30" } });
-    expect(noticeText().some((text) => /already saved/.test(text))).toBe(true);
+    expect(noticeText().some((text) => /saved answer no longer fits/.test(text))).toBe(true);
   });
 });
 

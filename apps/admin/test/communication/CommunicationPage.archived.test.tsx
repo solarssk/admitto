@@ -172,7 +172,7 @@ describe("CommunicationPage archived lockdown", () => {
     expect(isOff(chip)).toBe(true);
     expect((chip as HTMLButtonElement).disabled).toBe(false);
     // The wallet badge advice is about inserting, so it is not shown either.
-    expect(screen.queryByText(/Wallet chips insert/)).toBeNull();
+    expect(screen.queryByText(/Wallet links are not generated yet/)).toBeNull();
   });
 
   it("does not insert a placeholder into the read-only body when a chip is clicked", async () => {

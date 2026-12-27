@@ -188,7 +188,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
               }}
               disabled={submitting}
               required
-              hint="Search by city (for example Warsaw). Admitto saves the official region clock for that place (shown as Europe/Warsaw) so event times and reports stay correct."
+              hint="Search by city, for example Warsaw. Admitto saves the official region clock of that place (Europe/Warsaw), so event times and reports stay correct."
             />
           </div>
           <VenueAutocomplete
@@ -199,7 +199,7 @@ export function CreateEventModal({ open, onClose, onCreated }: Readonly<CreateEv
             disabled={submitting}
             showFindButton={false}
             placeholder="e.g. Convention Center, Warsaw"
-            hint="Search a venue or address. If nothing matches, create the event anyway and set the map pin later under Event settings, Location tab."
+            hint="Search a venue or address. No match? Create the event and set the map pin later in Event settings."
             onChange={(text) => {
               setVenueName(text);
               setVenueGeocode(null);

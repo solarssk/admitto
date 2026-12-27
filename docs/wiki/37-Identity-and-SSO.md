@@ -54,6 +54,12 @@ A local password always keeps working as a fallback, unless the account has no l
   - One allowlist covers every SSO provider that uses those hosts (OIDC today; the same variable is intended for future SAML).
   - HTTPS is still required.
 - Have an approved test account and the identity provider values, supplied through a secure channel.
+- Check that your identity provider does three things, whichever provider it is (the names here are examples):
+  - **It signs tokens with a key.** Admitto accepts RS256, RS384, RS512, ES256, ES384, ES512 and PS256 signatures, checked against the keys the provider publishes. Test connection only checks that the key list is not empty. A provider with no signing key publishes an empty list. In Authentik, choose a signing key (a certificate) on the provider. Microsoft Entra ID already signs with RS256.
+  - **It puts the email address in the ID token.** Admitto reads the address from the ID token and does not call the provider's UserInfo endpoint. The `email` scope alone is not enough where the provider returns the address only there. Map the claim that holds it, and make sure it holds one plain address.
+  - **It sends `email_verified` only as true, or not at all.** Guest registration refuses a sign-in when `email_verified` has any other value, such as `false`, `"false"` or `null`. A provider that sends no such claim, as Entra ID does, is accepted.
+    - Staff sign-in does not use such an address: a new account gets a placeholder address (see **Important decisions**).
+    - Authentik 2025.10 and later send `false` from the default email mapping. Use a mapping that sends `true` only when your directory checks every address.
 
 > [!CAUTION]
 > Keep the separate Superadmin session open while testing identity or Cloudflare Access changes. An incorrect configuration can block staff access.
@@ -79,10 +85,12 @@ A local password always keeps working as a fallback, unless the account has no l
    | Client secret | The client secret your identity provider generated for that same registration | *(paste once; never shown again)* |
    | Authorization / Token / JWKS / UserInfo endpoints | Usually filled automatically by **Discover** (step 7) from the Issuer URL. Fill by hand only if your provider doesn't support discovery | |
    | Email / Name / Given name / Family name / Phone / Groups claims | Which field in the token holds each piece of information. Most providers use sensible defaults; adjust only if your provider names them differently | `email`, `name`, `groups` |
+   | Extra claims | Other claims the provider sends in the token, such as a department. Optional | `department`, shown as Department |
 
    - **Issuer URL:** use the base URL, **not** the `/.well-known/openid-configuration` discovery document that some providers show you. Pasting that full URL is a common mistake. Admitto accepts and corrects it automatically, but the bare URL is what's actually stored.
    - **Given name and Family name** are only used if the provider doesn't send one combined name field.
    - **Phone** is optional and only takes effect if your provider actually sends one.
+   - **Extra claims** has a row for each claim: its name in the token (letters, digits and symbols without spaces, up to 100 characters) and the name shown for it (up to 40 characters). A provider lists up to 20, and no claim twice. Only a Superadmin edits the list, and **Discover** does not change it.
 
 <p align="center">
   <img src="assets/identity-and-sso-2-provider.png" width="832" alt="The Add identity provider window with OpenID Connect selected. The Basics card has the Display name, Issuer URL, Client ID, Client secret and the read-only Redirect URI, which shows a pattern until the provider is saved. The Endpoints card has the Discover button. Badge 3 marks the Display name, 5 the Redirect URI and 7 the Discover button.">
@@ -185,6 +193,8 @@ Do this in Cloudflare's own dashboard first, then in Admitto:
 - **Discovery fails:** verify the HTTPS issuer and provider availability.
   - For a LAN IdP, confirm the hostname or IP literal is on `SSO_PRIVATE_DESTINATION_ALLOWLIST` (app).
   - When using a hostname, also confirm that Docker DNS resolves it.
+- **Test connection says "JWKS endpoint returned HTTP 401" or "HTTP 403":** a proxy or firewall in front of the provider may be blocking Admitto. Let the app container fetch the discovery and key documents of the provider, then test again.
+- **Test connection says "JWKS document has no keys":** the key address answers with no list of keys, or an empty one. Set a signing key (RS256) on the provider. A pass does not prove that Admitto accepts the key's algorithm. See **Before you start**.
 - **Issuer rejected as private / link-local:** production blocks private destinations unless the exact hostname or IP literal is listed in `SSO_PRIVATE_DESTINATION_ALLOWLIST`. This is separate from the mail allowlist.
 - **Sign-in redirects to an error at the identity provider ("redirect URI mismatch" or similar):** the callback registered at the provider must exactly match the **Redirect URI** shown in the provider editor (Instance URL + `/api/auth/oidc/<provider-id>/callback`).
   - Check for a trailing slash, `http` vs `https`, or the wrong provider id.
