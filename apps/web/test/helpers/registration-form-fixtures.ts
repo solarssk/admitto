@@ -35,6 +35,8 @@ export function formModel(overrides: Partial<RegistrationFormModel> = {}): Regis
     termsPath: "/legal/nethervane-summit/event-terms",
     consents: [{ key: "photos", title: "Photos in the newsletter", path: "/legal/nethervane-summit/consent-photos" }],
     contact: { name: "Anna Kowalska", email: "events@nethervane.example" },
+    // An organisation that never chose a footer: today's sentence and the Powered by line, as every page was before the footer was a setting.
+    footer: { organisation: "Nethervane Partners", setting: { text: null, powered_by: true } },
     turnstileSiteKey: "1x00000000000000000000AA",
     needsChallenge: true,
     needsPassword: false,
@@ -89,7 +91,7 @@ export function requiredNewKinds(): FormQuestion[] {
 }
 
 export function closedModel(overrides: Partial<ClosedFormModel> = {}): ClosedFormModel {
-  return { event: formModel().event, contact: formModel().contact, ...overrides };
+  return { event: formModel().event, contact: formModel().contact, footer: formModel().footer, ...overrides };
 }
 
 /** One of each screen the pages of a confirmation link come to (and the three states a registration is placed in). */

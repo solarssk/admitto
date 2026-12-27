@@ -254,6 +254,7 @@ const defaultOrg = {
   logo_url: null as string | null,
   logo_original_url: null as string | null,
   logo_crop: null as null,
+  guest_footer: { text: null as string | null, powered_by: true },
 };
 const defaultTheme = { theme: {} };
 
@@ -399,6 +400,7 @@ describe("BrandingSettingsPanel - organisation fields", () => {
       logo_url: "https://cdn.example.com/logo.png",
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     mockFetchTheme.mockResolvedValueOnce(defaultTheme);
     renderWithToast(<BrandingSettingsPanel />);
@@ -544,6 +546,7 @@ describe("BrandingSettingsPanel - organisation fields", () => {
       logo_url: "/uploads/default/logo.png",
       logo_original_url: "/uploads/default/logo-original.png",
       logo_crop: { unit: "%", x: 4, y: 4, width: 92, height: 92, zoom: 1 },
+      guest_footer: { text: null, powered_by: true },
     });
     mockSaveTheme.mockResolvedValueOnce({ theme: {} });
     renderWithToast(<BrandingSettingsPanel />);
@@ -650,6 +653,7 @@ describe("BrandingSettingsPanel - colour palette", () => {
       logo_url: "https://cdn.example.com/logo.png",
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     mockFetchTheme.mockResolvedValueOnce({
       theme: {
@@ -1353,6 +1357,7 @@ describe("BrandingSettingsPanel - save and reset", () => {
       logo_url: null,
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     mockSaveTheme.mockResolvedValueOnce({ theme: { primary: "#7c3aed" } });
     renderWithToast(<BrandingSettingsPanel />);
@@ -1423,6 +1428,7 @@ describe("BrandingSettingsPanel - save and reset", () => {
       logo_url: null,
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     mockSaveTheme.mockRejectedValueOnce(new ApiError(500, "secret_internal"));
     renderWithToast(<BrandingSettingsPanel />);
@@ -1686,5 +1692,117 @@ describe("BrandingSettingsPanel - save and reset", () => {
     mockDeleteUploadedFile.mockClear();
     unmount();
     expect(mockDeleteUploadedFile).toHaveBeenCalledWith("/uploads/default/theme/abc123.woff2");
+  });
+});
+
+describe("BrandingSettingsPanel - the guest page footer", () => {
+  const field = () => screen.getByLabelText("Contact line") as HTMLTextAreaElement;
+  const load = async (footer: { text: string | null; powered_by: boolean } = { text: null, powered_by: true }) => {
+    mockFetchOrg.mockResolvedValueOnce({ ...defaultOrg, guest_footer: footer });
+    mockFetchTheme.mockResolvedValueOnce(defaultTheme);
+    renderWithToast(<BrandingSettingsPanel />);
+    await screen.findByLabelText("Organisation name");
+  };
+
+  it("is the first card of the Branding tab, above the organisation's name and logo, with what was saved", async () => {
+    await load({ text: "Questions? Write to {contact_email}.", powered_by: false });
+
+    const titles = [...document.querySelectorAll(".at-card__title")].map((title) => title.textContent ?? "");
+    expect(titles).toHaveLength(3);
+    expect(titles[0]).toBe("Guest page footer");
+    expect(titles[1]).toContain("Organisation branding");
+    expect(titles[2]).toContain("Theme");
+    expect(field().value).toBe("Questions? Write to {contact_email}.");
+    expect((screen.getByRole("switch", { name: "Show “Powered by Admitto”" }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("shows the default sentence and the Powered by line on for an organisation that chose nothing, and Save stays off", async () => {
+    await load();
+
+    expect(field().value).toBe("Questions? Contact {contact_name} at {contact_email}.");
+    expect((screen.getByRole("switch", { name: "Show “Powered by Admitto”" }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("button", { name: "Save" }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("saves the text and the switch with the rest of the branding", async () => {
+    await load();
+    mockPatchOrg.mockResolvedValueOnce({ ...defaultOrg, guest_footer: { text: "Ask us at {contact_email}.", powered_by: false } });
+    mockSaveTheme.mockResolvedValueOnce({ theme: {} });
+
+    fireEvent.change(field(), { target: { value: "Ask us at {contact_email}." } });
+    fireEvent.click(screen.getByRole("switch", { name: "Show “Powered by Admitto”" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(mockPatchOrg).toHaveBeenCalledWith(expect.objectContaining({ guest_footer: { text: "Ask us at {contact_email}.", powered_by: false } }));
+    });
+    await waitFor(() => expect(screen.getByTestId("at-toast").textContent).toMatch(/Branding saved/));
+  });
+
+  it("follows the name typed above in its preview, before anything is saved", async () => {
+    await load({ text: "{organisation} welcomes you.", powered_by: true });
+
+    fireEvent.change(screen.getByLabelText("Organisation name"), { target: { value: "Cavelmoor Ltd" } });
+
+    expect(screen.getByText("Preview: Cavelmoor Ltd welcomes you.")).toBeTruthy();
+  });
+
+  it("refuses a text the rules would refuse, says why under the field, and sends nothing", async () => {
+    await load();
+
+    fireEvent.change(field(), { target: { value: "x".repeat(161) } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("The contact line is too long. Use 160 characters or fewer.")).toBeTruthy();
+    expect(within(field().closest(".at-field") as HTMLElement).getByRole("alert").textContent).toBe("The contact line is too long. Use 160 characters or fewer.");
+    expect(mockPatchOrg).not.toHaveBeenCalled();
+    expect(mockSaveTheme).not.toHaveBeenCalled();
+  });
+
+  it("leaves the footer out of a save that did not edit it, so a footer another superadmin saved since is not put back, and then shows the stored one", async () => {
+    await load();
+    mockPatchOrg.mockResolvedValueOnce({ ...defaultOrg, org_name: "New Name Inc", guest_footer: { text: "Saved by another superadmin.", powered_by: false } });
+    mockSaveTheme.mockResolvedValueOnce({ theme: {} });
+
+    fireEvent.change(screen.getByLabelText("Organisation name"), { target: { value: "New Name Inc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mockPatchOrg).toHaveBeenCalledTimes(1));
+    expect(mockPatchOrg.mock.calls[0]?.[0]).not.toHaveProperty("guest_footer");
+    await waitFor(() => expect(field().value).toBe("Saved by another superadmin."));
+  });
+
+  it("takes the message away when the text is edited again", async () => {
+    await load();
+    fireEvent.change(field(), { target: { value: "Write to {email}." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/variable that does not exist/)).toBeTruthy();
+
+    fireEvent.change(field(), { target: { value: "Write to {contact_email}." } });
+
+    expect(screen.queryByText(/variable that does not exist/)).toBeNull();
+  });
+
+  it("goes back to what was saved with Reset, and the message with it", async () => {
+    await load({ text: "Kept.", powered_by: true });
+    fireEvent.change(field(), { target: { value: "y".repeat(200) } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/too long/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset to saved" }));
+
+    expect(field().value).toBe("Kept.");
+    expect(screen.queryByText(/too long/)).toBeNull();
+  });
+
+  it("keeps the footer a server answered with: the field shows the text the server kept", async () => {
+    await load();
+    mockPatchOrg.mockResolvedValueOnce({ ...defaultOrg, guest_footer: { text: "Questions? Write to {contact_email}.", powered_by: true } });
+    mockSaveTheme.mockResolvedValueOnce({ theme: {} });
+
+    fireEvent.change(field(), { target: { value: "  Questions?\n\n Write to {contact_email}.  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(field().value).toBe("Questions? Write to {contact_email}."));
   });
 });

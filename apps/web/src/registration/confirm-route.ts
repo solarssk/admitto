@@ -112,7 +112,7 @@ function respondScreen(
     }),
   );
   if (status === 503) c.header("Retry-After", RETRY_AFTER_SECONDS);
-  return c.html(renderConfirmPage(screen, { event: target.event, contact: target.contact }, theme), status);
+  return c.html(renderConfirmPage(screen, { event: target.event, contact: target.contact, footer: target.footer }, theme), status);
 }
 
 /** What the button's answer is: the screen of the result, or the 404 of a registration route when the event closed

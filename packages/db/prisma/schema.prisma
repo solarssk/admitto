@@ -26,6 +26,11 @@ model Organization {
   // Reserved for future use, e.g. identifying this instance in outbound API requests.
   support_contact_name  String?
   support_contact_email String?
+  // What the guest pages and the registration mails say at the bottom: { text, powered_by }. `text` null is the sentence the product always had
+  // ("Questions? Contact NAME at EMAIL."), "" is no contact line, anything else is the organisation's own text of up to 160 characters with the
+  // variables {contact_name}, {contact_email} and {organisation}. `powered_by` shows "Powered by Admitto". The shape and the length are held by CHECK
+  // Organization_guest_footer_check (migration 20261227140000_add_org_guest_footer) and read by `parseGuestFooter` in @admitto/shared.
+  guest_footer          Json            @default("{\"text\": null, \"powered_by\": true}")
   created_at            DateTime        @default(now())
   events                Event[]
   email_deliveries      EmailDelivery[]

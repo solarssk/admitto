@@ -19,7 +19,7 @@ Open **Organisation settings**. Save one area at a time and verify the visible r
 | Tab | What it covers |
 |-----|----------------|
 | **General** | Instance behaviour and base configuration shown by the panel, including **Support contact** (used in the User-Agent for Nominatim and MET Norway requests) |
-| **Branding** | Organisation name, logo, colour palette and fonts |
+| **Branding** | Organisation name, logo, colour palette and fonts, and the footer of the guest pages |
 | **Mail** | The organisation-wide mail transport |
 | **External services** | Weather and Maps connections, and the Cloudflare Turnstile keys for guest registration |
 | **Notifications** | Security alerts to admin staff |
@@ -35,13 +35,19 @@ Open **Organisation settings**. Save one area at a time and verify the visible r
 
 ### Branding
 
-One consolidated tab for organisation name, logo, colour palette, built-in fonts and custom font uploads, with one shared Save and Reset.
+One consolidated tab for the footer of the guest pages, organisation name, logo, colour palette, built-in fonts and custom font uploads, with one shared Save and Reset.
 
 <p align="center">
   <img src="assets/organisation-settings-2-branding.png" width="896" alt="The Branding tab with the organisation name, the logo upload and the Theme card, where the colour and font of the Admin panel, the Ticket page and the Registration form are chosen.">
 </p>
 
 The Theme card has no preview block: the Admin panel colour and font change this app while you edit, and the font tiles say which styles each font has.
+
+- **Guest page footer:** the line at the bottom of the registration pages and of the confirmation page, and the same line in the registration emails (`{{contact_line}}`).
+  - **Contact line** is plain text of up to 160 characters. It may use `{contact_name}`, `{contact_email}` and `{organisation}`. The address becomes a link when it is a plain address. A text you do not change is the sentence Admitto always used: "Questions? Contact NAME at EMAIL."
+  - If a variable the text uses has no value (`{contact_email}` has none when neither the event nor the organisation has a contact email), the whole line is left out, never half written. An empty field means no contact line.
+  - **Show “Powered by Admitto”** is on by default. The sign-in screen shows the product line only and holds no contact line. On the password screen the contact line is in the page, hidden like the form until the guest continues: the password protects the registration, not the page, so write nothing in it that must stay private.
+  - The preview below the field uses a sample contact. Each event shows its own first contact, or the organisation's support contact.
 
 - **Theme by surface:** the Admin panel's colour and font pick are the instance's base.
   - The Ticket page can keep matching the Admin panel automatically (**Same as Admin panel**), or use its own colour and font, independently of each other.

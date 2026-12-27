@@ -8,8 +8,8 @@ import { documentOf, formModel, type Dom } from "../helpers/registration-form-fi
 const AXE_SOURCE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 
 const model = () => {
-  const { event, contact } = formModel();
-  return { event, contact };
+  const { event, contact, footer } = formModel();
+  return { event, contact, footer };
 };
 
 const textOf = (el: { textContent: string | null } | null) => (el?.textContent ?? "").replaceAll(/\s+/g, " ").trim();
@@ -170,10 +170,11 @@ describe("everything the organiser wrote is escaped", () => {
   const hostile = `"><script>alert(1)</script><img src=x onerror=alert(2)>`;
 
   it("keeps the title, the venue, the date, the slug and the contact inside their text on every screen", () => {
-    const { event } = model();
+    const { event, footer } = model();
     const evil = {
       event: { ...event, title: hostile, venue: hostile, when: hostile, slug: `x"><script>alert(3)</script>`, logoUrl: null },
       contact: { name: hostile, email: hostile },
+      footer,
     };
     for (const { screen } of SCREENS) {
       const doc = documentOf(renderConfirmPage(screen, evil));

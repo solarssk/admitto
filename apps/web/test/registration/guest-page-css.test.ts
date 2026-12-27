@@ -89,7 +89,7 @@ describe("every class of the product the pages use has its rules in the styleshe
     renderRegistrationFormPage(panelModel(), { nonce: "bm9uY2U=" }),
     renderRegistrationClosedPage(closedModel()),
     // The pages of the link that confirms an address: their badges and their button.
-    ...CONFIRM_SCREENS.map((screen) => renderConfirmPage(screen, { event: formModel().event, contact: formModel().contact })),
+    ...CONFIRM_SCREENS.map((screen) => renderConfirmPage(screen, { event: formModel().event, contact: formModel().contact, footer: formModel().footer })),
   ];
   const used = new Set<string>();
   for (const html of pages) {

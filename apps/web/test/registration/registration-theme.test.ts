@@ -93,11 +93,11 @@ describe("the font of the registration form", () => {
   });
 
   it("is the same on the form, the closed page and the confirmation page", () => {
-    const { event, contact } = formModel();
+    const { event, contact, footer } = formModel();
     const pages = [
       renderRegistrationFormPage(formModel(), { nonce: "n", theme: THEME }),
       renderRegistrationClosedPage(closedModel(), THEME),
-      renderConfirmPage({ kind: "ask" }, { event, contact }, THEME),
+      renderConfirmPage({ kind: "ask" }, { event, contact, footer }, THEME),
     ];
     for (const html of pages) {
       expect(html).toContain("--primary: #aa2200");

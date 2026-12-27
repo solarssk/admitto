@@ -22,8 +22,10 @@ import { resolveEventContactVars } from "@admitto/mail-templates";
 import {
   eventCustomFieldRulesMaxLength,
   eventEndsAtUtc,
+  parseGuestFooter,
   type EventCustomFieldRules,
   type GuestDomain,
+  type GuestFooter,
   type GuestFormIcon,
   type ShowWhen,
 } from "@admitto/shared";
@@ -88,6 +90,13 @@ export interface FormContact {
   email: string;
 }
 
+/** What the footer of a guest page says besides the contact of the event: what the organisation chose (its own text or today's sentence, and whether
+ * "Powered by Admitto" shows), and the name its text may use as {organisation}. */
+export interface FormFooter {
+  organisation: string;
+  setting: GuestFooter;
+}
+
 /** The event as the page shows it. Every string is organiser text and is escaped where it is printed. */
 export interface FormEvent {
   slug: string;
@@ -130,6 +139,7 @@ export interface RegistrationFormModel {
   termsPath: string;
   consents: FormConsent[];
   contact: FormContact | null;
+  footer: FormFooter;
   /** The public Turnstile key; a page that has the widget is not served without one. Empty when the page has no widget: for the
    * company sign-in (the form stands behind a sign-in) and when the superadmin set bot protection to "not used". */
   turnstileSiteKey: string;
@@ -147,6 +157,7 @@ export interface RegistrationFormModel {
 export interface ClosedFormModel {
   event: FormEvent;
   contact: FormContact | null;
+  footer: FormFooter;
 }
 
 export type RegistrationPageState =
@@ -192,7 +203,7 @@ const EVENT_SELECT = {
   archived_at: true,
   logo_url: true,
   header_image_url: true,
-  organization: { select: { logo_url: true, header_image_url: true } },
+  organization: { select: { name: true, logo_url: true, header_image_url: true, guest_footer: true } },
   location_details: { select: { venue_name: true, formatted_address: true, address_components: true } },
   registration_settings: {
     select: {
@@ -241,6 +252,10 @@ function toFormEvent(row: EventRow): FormEvent {
     logoUrl: resolveTicketLogoUrl(row),
     timezone: row.timezone || "UTC",
   };
+}
+
+function toFormFooter(row: EventRow): FormFooter {
+  return { organisation: row.organization.name, setting: parseGuestFooter(row.organization.guest_footer) };
 }
 
 async function loadContact(db: PrismaClient, eventId: string): Promise<FormContact | null> {
@@ -398,6 +413,7 @@ async function loadOpenForm(
       termsPath: paths.terms,
       consents: paths.consents,
       contact,
+      footer: toFormFooter(row),
       turnstileSiteKey: needsChallenge && keys.state === "ready" ? keys.siteKey : "",
       needsChallenge,
       needsPassword: access.method === "password",
@@ -461,7 +477,7 @@ export async function resolveRegistration(db: PrismaClient, slug: string, now: D
   if (!access) return NOT_FOUND;
 
   const event = toFormEvent(row);
-  if (isOver(row, now)) return { kind: "closed", page: { event, contact: await loadContact(db, row.id) } };
+  if (isOver(row, now)) return { kind: "closed", page: { event, contact: await loadContact(db, row.id), footer: toFormFooter(row) } };
   return loadOpenForm(db, row, settings, mode, event, access);
 }
 
@@ -469,7 +485,7 @@ export async function resolveRegistration(db: PrismaClient, slug: string, now: D
 export type ResolvedConfirmation =
   | { kind: "not_found" }
   | { kind: "closed"; page: ClosedFormModel }
-  | { kind: "open"; eventId: string; event: FormEvent; contact: FormContact | null };
+  | { kind: "open"; eventId: string; event: FormEvent; contact: FormContact | null; footer: FormFooter };
 
 const NOT_FOUND_CONFIRMATION: ResolvedConfirmation = { kind: "not_found" };
 
@@ -485,8 +501,9 @@ export async function resolveConfirmation(db: PrismaClient, slug: string, now: D
   if (!live) return NOT_FOUND_CONFIRMATION;
   const event = toFormEvent(live.row);
   const contact = await loadContact(db, live.row.id);
-  if (isOver(live.row, now)) return { kind: "closed", page: { event, contact } };
-  return { kind: "open", eventId: live.row.id, event, contact };
+  const footer = toFormFooter(live.row);
+  if (isOver(live.row, now)) return { kind: "closed", page: { event, contact, footer } };
+  return { kind: "open", eventId: live.row.id, event, contact, footer };
 }
 
 /** {@link resolveRegistration}, as far as the page needs it. */

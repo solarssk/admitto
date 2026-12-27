@@ -28,6 +28,7 @@ import {
   type BrandingFieldErrors,
 } from "./brandingValidation.js";
 import { FontFamilyModal, styleLabel } from "./FontFamilyModal.js";
+import { GuestFooterCard, guestFooterTextError } from "./GuestFooterCard.js";
 import { PanelLoadError } from "./PanelLoadError.js";
 import { SettingsPanelSkeleton, type SettingsSkeletonCard } from "./SettingsPanelSkeleton.js";
 
@@ -36,11 +37,15 @@ const EMPTY_ORG_DRAFT: SetupOrgBrandingDto = {
   logo_url: null,
   logo_original_url: null,
   logo_crop: null,
+  guest_footer: { text: null, powered_by: true },
 };
 const EMPTY_THEME_DRAFT: BrandingThemeDto = {};
 
-/** The cards of the panel, for its placeholder: the organisation's name and logo, and the theme with its fonts and surfaces. */
+const sameGuestFooter = (a: SetupOrgBrandingDto["guest_footer"], b: SetupOrgBrandingDto["guest_footer"]): boolean => a.text === b.text && a.powered_by === b.powered_by;
+
+/** The cards of the panel, for its placeholder: the footer of the guest pages, the organisation's name and logo, and the theme with its fonts and surfaces. */
 const BRANDING_SKELETON_CARDS: ReadonlyArray<SettingsSkeletonCard> = [
+  { id: "footer", title: "Guest page footer", intro: true, fields: 1, controlHeight: 62, rows: 1, rowHeight: 56 },
   { id: "organisation", title: "Organisation branding", intro: true, fields: 1, controlHeight: 62, rows: 2, rowHeight: 102 },
   { id: "theme", title: "Theme", intro: true, rows: 2, rowHeight: 226 },
 ];
@@ -512,6 +517,8 @@ export function BrandingSettingsPanel() {
   const [loadedOk, setLoadedOk] = useState(false);
 
   const [orgNameError, setOrgNameError] = useState<string | null>(null);
+  /** What is wrong with the text of the guest page footer, under its field. */
+  const [footerError, setFooterError] = useState<string | null>(null);
   const [themeFieldErrors, setThemeFieldErrors] = useState<BrandingFieldErrors>({});
   const [saving, setSaving] = useState(false);
   const [logoUploading, setLogoUploading] = useState(false);
@@ -551,6 +558,7 @@ export function BrandingSettingsPanel() {
         logo_url: org.logo_url ?? null,
         logo_original_url: org.logo_original_url ?? null,
         logo_crop: org.logo_crop ?? null,
+        guest_footer: org.guest_footer ?? EMPTY_ORG_DRAFT.guest_footer,
       };
       orgSavedRef.current = normalizedOrg;
       setOrgCommitted(normalizedOrg);
@@ -754,6 +762,7 @@ export function BrandingSettingsPanel() {
     setThemeDraft(themeSavedRef.current);
     syncColorUiState(themeSavedRef.current);
     setOrgNameError(null);
+    setFooterError(null);
     setThemeFieldErrors({});
   };
 
@@ -774,9 +783,18 @@ export function BrandingSettingsPanel() {
       setThemeFieldErrors(themeValidation.errors);
       return;
     }
+    const footerProblem = guestFooterTextError(orgDraft.guest_footer);
+    if (footerProblem !== null) {
+      setFooterError(footerProblem);
+      return;
+    }
     setOrgNameError(null);
+    setFooterError(null);
     setThemeFieldErrors({});
     setSaving(true);
+    // The footer goes with the save only when it was edited here. A save of the name or the theme must not put back an older footer that
+    // another superadmin saved after this panel was loaded (the answer below then shows the footer that is stored).
+    const footerEdited = !sameGuestFooter(orgDraft.guest_footer, orgSavedRef.current.guest_footer);
     try {
       const [orgResult, themeResult] = await Promise.allSettled([
         patchOrgBranding({
@@ -784,6 +802,7 @@ export function BrandingSettingsPanel() {
           logo_url: logo || null,
           logo_original_url: orgDraft.logo_original_url ?? null,
           logo_crop: orgDraft.logo_crop ?? null,
+          ...(footerEdited ? { guest_footer: orgDraft.guest_footer } : {}),
         }),
         saveStaffTheme(brandingDraftForSave(themeDraft)),
       ]);
@@ -889,6 +908,17 @@ export function BrandingSettingsPanel() {
 
   return (
     <div className="settings-sections at-fade-in">
+      <GuestFooterCard
+        value={orgDraft.guest_footer}
+        organisation={orgDraft.org_name ?? ""}
+        error={footerError}
+        disabled={formDisabled}
+        onChange={(next) => {
+          setFooterError(null);
+          setOrgDraft((prev) => ({ ...prev, guest_footer: next }));
+        }}
+      />
+
       <Card title={<HintLabel hint={ORG_BRANDING_HINT}>Organisation branding</HintLabel>}>
         <div className="settings-card-stack branding-form">
           <p className="settings-card-intro">{ORG_BRANDING_INTRO}</p>

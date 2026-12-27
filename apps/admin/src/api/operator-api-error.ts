@@ -91,6 +91,9 @@ export const CODE_MESSAGES: Record<string, string> = {
   full: "This event is full.",
   geocoding_rate_limited: "Too many address lookups right now. Wait a moment and try again.",
   geocoding_unavailable: "Address lookup is temporarily unavailable. Try again shortly.",
+  guest_footer_forbidden_character: "The contact line has a character that cannot be shown. Remove it and try again.",
+  guest_footer_too_long: "The contact line is too long. Use 160 characters or fewer.",
+  guest_footer_unknown_variable: "The contact line uses a variable that does not exist. Use {contact_name}, {contact_email} or {organisation}.",
   health_live_rate_limited: "Too many live checks right now. Wait a moment and try again.",
   idle_timeout_exceeds_absolute_lifetime:
     "Inactivity timeout cannot be longer than the maximum session lifetime.",

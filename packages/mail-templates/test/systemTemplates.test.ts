@@ -410,4 +410,44 @@ describe("resolveEventContactVars", () => {
     const none = contactPrisma(null, { name: "Org", support_contact_name: null, support_contact_email: null });
     expect(await resolveEventContactVars("evt-1", none.prisma)).toEqual({ contact_name: "", contact_email: "", contact_line: "" });
   });
+
+  describe("the footer the organisation chose", () => {
+    const org = (guest_footer: unknown) => ({ name: "Nethervane Partners", support_contact_name: "Help", support_contact_email: "help@example.com", guest_footer });
+    const line = async (guest_footer: unknown, contact: unknown = { name: "Ann", email: "ann@example.com" }, organization: unknown = org(guest_footer)) =>
+      (await resolveEventContactVars("evt-1", contactPrisma(contact, organization).prisma)).contact_line;
+
+    it("keeps today's sentence when it chose none, and for a footer written in another shape", async () => {
+      expect(await line({ text: null, powered_by: true })).toBe("Questions? Contact Ann at ann@example.com.");
+      expect(await line(undefined)).toBe("Questions? Contact Ann at ann@example.com.");
+      expect(await line({ unexpected: true })).toBe("Questions? Contact Ann at ann@example.com.");
+    });
+
+    it("writes its own text with the variables filled in, the same text the guest page shows", async () => {
+      expect(await line({ text: "Questions about parking? Write to {contact_email}.", powered_by: true })).toBe("Questions about parking? Write to ann@example.com.");
+      expect(await line({ text: "{organisation}: ask {contact_name} at {contact_email}", powered_by: false })).toBe(
+        "Nethervane Partners: ask Ann at ann@example.com",
+      );
+    });
+
+    it("writes no line for an empty text, whatever the contact is", async () => {
+      expect(await line({ text: "", powered_by: true })).toBe("");
+    });
+
+    it("drops the line when a variable it uses has no value, and keeps one that uses none", async () => {
+      const noContact = org({ text: "Write to {contact_email}.", powered_by: true });
+      expect(await line(noContact.guest_footer, null, { ...noContact, support_contact_email: null })).toBe("");
+      expect(await line({ text: "{organisation} welcomes you.", powered_by: true }, null, { ...org({ text: "{organisation} welcomes you.", powered_by: true }), support_contact_email: null })).toBe(
+        "Nethervane Partners welcomes you.",
+      );
+    });
+
+    it("reads the footer of the organisation of the event, from the one query for it", async () => {
+      const { prisma } = contactPrisma({ name: "Ann", email: "ann@example.com" }, org({ text: null, powered_by: true }));
+      await resolveEventContactVars("evt-1", prisma);
+      const findUnique = (prisma as unknown as { event: { findUnique: ReturnType<typeof vi.fn> } }).event.findUnique;
+      expect(findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: "evt-1" }, select: { organization: { select: expect.objectContaining({ guest_footer: true, name: true }) } } }),
+      );
+    });
+  });
 });

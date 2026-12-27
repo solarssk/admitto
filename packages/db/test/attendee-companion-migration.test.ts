@@ -93,7 +93,9 @@ afterAll(async () => {
 
 describe(THIS_MIGRATION, () => {
   it("keeps every row of a populated database, reads every field as a question about the guest, and leaves the companions of registrations where they are", async () => {
-    const org = await prisma.organization.create({ data: { name: "Upgrade Org", slug: "upgrade-org" } });
+    // Written with SQL: this database is at an old migration, and the client would also write a column of Organization that a later migration added.
+    const org = { id: "upgrade-org-id" };
+    await data.query(`INSERT INTO "Organization" ("id", "name", "slug") VALUES ($1, 'Upgrade Org', 'upgrade-org')`, [org.id]);
     const event = await prisma.event.create({
       data: { organization_id: org.id, title: "Upgrade Event", slug: "upgrade-event", date: new Date("2030-09-01") },
     });

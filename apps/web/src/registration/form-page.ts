@@ -27,13 +27,14 @@
  * The two gates are one card (`renderGateCard`), so they read the same and a guest sees nothing else of the event on either.
  */
 import type { BrandingTheme } from "@admitto/auth";
+import { composeContactLine } from "@admitto/shared";
 import { renderAdmittoFaviconLink } from "../favicon.js";
 import { TURNSTILE_ORIGIN } from "../registration-page-security.js";
 import { esc } from "../ticket-page.js";
 import { renderStyledControls, styledNeedsOf, type StyledNeeds } from "./form-controls.js";
 import { legalLink, renderAgreement, renderCompanion, renderPasswordField, renderPersonalFields, renderQuestions } from "./form-fields.js";
 import { icon, renderIconSprite } from "./form-icons.js";
-import type { ClosedFormModel, FormContact, FormEvent, RegistrationFormModel } from "./form-model.js";
+import type { ClosedFormModel, FormContact, FormEvent, FormFooter, RegistrationFormModel } from "./form-model.js";
 import { renderFormScript } from "./form-script.js";
 import { renderSsoScript } from "./sso-page-script.js";
 import { buildRegistrationPageStyles } from "./form-style.js";
@@ -173,18 +174,53 @@ function renderInbox(model: RegistrationFormModel): string {
  * (letters, or the `xn--` form of a name that is not in ASCII). */
 const LINKABLE_ADDRESS = /^[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\.(?:[A-Za-z]{2,}|xn--[A-Za-z0-9-]{2,})$/;
 
-/** The footer of the card: who to write to, when the event has a contact, and the product line. `gate`: the attributes of
- * what waits behind the password screen, which the mockup shows without the contact line. */
-export function renderFoot(contact: FormContact | null, gate = ""): string {
-  let line = "";
-  if (contact) {
-    const who = contact.name ? `<b>${esc(contact.name)}</b> at ${esc(contact.email)}` : esc(contact.email);
-    // The contact is a link a guest can press. An address with a character that a mail client reads as more than the address (a `?` that
-    // adds a field, a `%`, a `,`) stays text: the link is for the plain addresses, which are nearly all of them.
-    const text = LINKABLE_ADDRESS.test(contact.email) ? `<a href="mailto:${esc(contact.email)}">${who}</a>` : who;
-    line = `<p class="reg-foot-line"${gate}>${icon("mail")}Questions? Contact ${text}</p>`;
-  }
-  return `<div class="ticket__foot">${line}<div>Powered by Admitto</div></div>`;
+/** An address as a link a guest can press. An address with a character that a mail client reads as more than the address (a `?` that adds a field, a
+ * `%`, a `,`) stays text: the link is for the plain addresses, which are nearly all of them. */
+function addressHtml(email: string): string {
+  return LINKABLE_ADDRESS.test(email) ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : esc(email);
+}
+
+/** The sentence the pages always had, for an organisation that wrote no text of its own: who to write to, when the event has a contact. */
+function defaultContactHtml(contact: FormContact | null): string {
+  if (!contact) return "";
+  const who = contact.name ? `<b>${esc(contact.name)}</b> at ${esc(contact.email)}` : esc(contact.email);
+  // The whole contact is one link here, as it has always been.
+  const text = LINKABLE_ADDRESS.test(contact.email) ? `<a href="mailto:${esc(contact.email)}">${who}</a>` : who;
+  return `Questions? Contact ${text}`;
+}
+
+/** The organisation's own text, as text with the variables filled in: the name in bold, the address a link, everything else escaped. Nothing at all
+ * when the line is dropped (an empty text, or a variable the text uses has no value here). */
+function ownContactHtml(text: string, contact: FormContact | null, organisation: string): string {
+  const pieces = composeContactLine(text, {
+    contact_name: contact?.name ?? "",
+    contact_email: contact?.email ?? "",
+    organisation,
+  });
+  if (pieces === null) return "";
+  return pieces
+    .map((piece) => {
+      if (piece.kind === "text") return esc(piece.text);
+      if (piece.variable === "contact_name") return `<b>${esc(piece.value)}</b>`;
+      return piece.variable === "contact_email" ? addressHtml(piece.value) : esc(piece.value);
+    })
+    .join("");
+}
+
+/** The foot of the sign-in screen: the product line when the organisation left it on, and no contact line, whatever the footer says. The screen shows
+ * nothing of the event until the guest is in, and a text with no variable (an address typed out) would be seen by anybody who has the link. */
+function renderGateFoot(footer: FormFooter): string {
+  return renderFoot(null, { ...footer, setting: { ...footer.setting, text: "" } });
+}
+
+/** The footer of the card: the contact line the organisation chose (today's sentence when it chose none), and the product line when it left that on.
+ * Nothing when both are off. `gate`: the attributes of what waits behind the password screen, which the mockup shows without the contact line. */
+export function renderFoot(contact: FormContact | null, footer: FormFooter, gate = ""): string {
+  const { text, powered_by: poweredBy } = footer.setting;
+  const inner = text === null ? defaultContactHtml(contact) : ownContactHtml(text, contact, footer.organisation);
+  const line = inner === "" ? "" : `<p class="reg-foot-line"${gate}>${icon("mail")}${inner}</p>`;
+  const product = poweredBy ? "<div>Powered by Admitto</div>" : "";
+  return line === "" && product === "" ? "" : `<div class="ticket__foot">${line}${product}</div>`;
 }
 
 /** The sentence a refused sign-in comes back with: a fixed set, chosen by a word of the address (./sso-identity.ts). */
@@ -214,7 +250,7 @@ function renderSignInPage(model: RegistrationFormModel, notice: SsoNotice | null
         `<p class="reg-fine">How we use your details is in the ${legalLink(model.privacyPath, "privacy notice")}.</p>`,
       ],
     }),
-    renderFoot(null),
+    renderGateFoot(model.footer),
   ].join("\n    ");
   return renderDocument(`Registration - ${model.event.title}`, content, "", options.theme, null, true);
 }
@@ -248,7 +284,7 @@ export function renderRegistrationFormPage(model: RegistrationFormModel, options
     form,
     renderStyledControls(model),
     renderInbox(model),
-    renderFoot(model.contact, gate),
+    renderFoot(model.contact, model.footer, gate),
   ]
     .filter((part) => part !== "")
     .join("\n    ");
@@ -268,7 +304,7 @@ export function renderRegistrationClosedPage(page: ClosedFormModel, theme?: Bran
       <h1>Registration is closed</h1>
       <p>Registration for ${esc(page.event.title)} has ended.</p>
     </div>`,
-    renderFoot(page.contact),
+    renderFoot(page.contact, page.footer),
   ].join("\n    ");
   return renderDocument(`Registration closed - ${page.event.title}`, content, "", theme);
 }

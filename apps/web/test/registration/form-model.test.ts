@@ -42,7 +42,7 @@ const row = {
   archived_at: null,
   logo_url: null,
   header_image_url: null,
-  organization: { logo_url: null, header_image_url: null },
+  organization: { name: "Nethervane Partners", logo_url: null, header_image_url: null, guest_footer: { text: null, powered_by: true } },
   location_details: null,
   registration_settings: {
     mode: "approval",
@@ -787,5 +787,65 @@ describe("the company sign-in as the way in (D-C4)", () => {
 
     expect(link.kind === "open" ? link.form.needsSso : null).toBe(false);
     expect(link.kind === "open" ? link.form.turnstileSiteKey : null).toBe("site-key");
+  });
+});
+
+describe("the footer the organisation chose (J)", () => {
+  const withFooter = (guest_footer: unknown, name = "Nethervane Partners") =>
+    ({ event: { findUnique: vi.fn(async () => ({ ...row, organization: { ...row.organization, name, guest_footer } })) } }) as unknown as PrismaClient;
+  const OVER_DATE = new Date("2099-05-15T12:00:00Z");
+
+  beforeEach(() => {
+    vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(availability(true));
+  });
+
+  it("asks the database for the name of the organisation and its footer, with the rest of the event, in the one read", async () => {
+    const fake = withFooter({ text: null, powered_by: true });
+
+    await loadRegistrationPage(fake, "nethervane-summit", NOW);
+
+    const calls = (fake as unknown as { event: { findUnique: { mock: { calls: unknown[][] } } } }).event.findUnique.mock.calls;
+    const select = (calls[0] as unknown as [{ select: { organization: { select: Record<string, boolean> } } }])[0].select.organization.select;
+    expect([select["name"], select["guest_footer"]]).toEqual([true, true]);
+  });
+
+  it("gives the form today's sentence and the product line for an organisation that chose nothing", async () => {
+    const state = await loadRegistrationPage(withFooter({ text: null, powered_by: true }), "nethervane-summit", NOW);
+
+    expect(state.kind === "open" ? state.form.footer : null).toEqual({ organisation: "Nethervane Partners", setting: { text: null, powered_by: true } });
+  });
+
+  it("gives the form the text and the switch the organisation chose, and its name for {organisation}", async () => {
+    const state = await loadRegistrationPage(withFooter({ text: "Questions? Write to {contact_email}.", powered_by: false }, "Cavelmoor Ltd"), "nethervane-summit", NOW);
+
+    expect(state.kind === "open" ? state.form.footer : null).toEqual({
+      organisation: "Cavelmoor Ltd",
+      setting: { text: "Questions? Write to {contact_email}.", powered_by: false },
+    });
+  });
+
+  it.each([[null], ["Questions?"], [[]], [{}], [{ text: 7, powered_by: true }], [{ text: "Write to {phone}", powered_by: true }]])(
+    "reads a footer that is %j as today's sentence, not as an error on a guest page",
+    async (guest_footer) => {
+      const state = await loadRegistrationPage(withFooter(guest_footer), "nethervane-summit", NOW);
+
+      expect(state.kind === "open" ? state.form.footer.setting.text : "not open").toBeNull();
+    },
+  );
+
+  it("gives the page of an event that is over the same footer", async () => {
+    const state = await loadRegistrationPage(withFooter({ text: "", powered_by: false }), "nethervane-summit", OVER_DATE);
+
+    expect(state.kind === "closed" ? state.page.footer.setting : null).toEqual({ text: "", powered_by: false });
+  });
+
+  it("gives the pages of a confirmation link the same footer, open or over", async () => {
+    const fake = withFooter({ text: "Ask us.", powered_by: true });
+
+    const open = await resolveConfirmation(fake, "nethervane-summit", NOW);
+    const over = await resolveConfirmation(fake, "nethervane-summit", OVER_DATE);
+
+    expect(open.kind === "open" ? open.footer.setting.text : null).toBe("Ask us.");
+    expect(over.kind === "closed" ? over.page.footer.setting.text : null).toBe("Ask us.");
   });
 });
