@@ -153,14 +153,30 @@ describe("on every page that has a footer", () => {
     expect(textOf(doc.querySelector(".ticket__foot > div"))).toBe("Powered by Admitto");
   });
 
-  it("shows the product line of a gate and no contact line, whatever the footer says", () => {
+  it.each([
+    ["a variable of the contact", "Write to {contact_email}."],
+    ["an address typed out, with no variable", "Write to help@example.com."],
+    ["the name of the organisation only", "{organisation} welcomes you."],
+    ["the sentence it always had", null],
+  ])("shows the product line of the sign-in screen and no contact line, whatever the footer says: %s", (_name, text) => {
     const html = renderRegistrationFormPage(
-      formModel({ footer: footerOf("Write to {contact_email}."), needsSso: true, needsChallenge: false, verifyEmail: false, turnstileSiteKey: "" }),
+      formModel({ footer: footerOf(text), needsSso: true, needsChallenge: false, verifyEmail: false, turnstileSiteKey: "" }),
       { nonce: NONCE, sso: { signedInAs: null, notice: null } },
     );
     const doc = documentOf(html);
 
     expect(doc.querySelector(".reg-foot-line")).toBeNull();
     expect(textOf(doc.querySelector(".ticket__foot"))).toBe("Powered by Admitto");
+    expect(html).not.toContain("help@example.com");
+  });
+
+  it("shows nothing at the foot of the sign-in screen when the organisation hid the product line", () => {
+    const html = renderRegistrationFormPage(
+      formModel({ footer: footerOf("Write to help@example.com.", false), needsSso: true, needsChallenge: false, verifyEmail: false, turnstileSiteKey: "" }),
+      { nonce: NONCE, sso: { signedInAs: null, notice: null } },
+    );
+
+    expect(documentOf(html).querySelector(".ticket__foot")).toBeNull();
+    expect(html).not.toContain("help@example.com");
   });
 });

@@ -797,8 +797,8 @@ describe("setup org-branding: the footer of the guest pages and mails", () => {
   it.each([
     ["too long", "a".repeat(161), "guest_footer_too_long"],
     ["a variable that does not exist", "Write to {email}.", "guest_footer_unknown_variable"],
-    ["a character that cannot be shown", "Write\u200bto us", "guest_footer_forbidden_character"],
-    ["a control character", "Write\u0007to us", "guest_footer_forbidden_character"],
+    ["a zero width space (U+200B), which cannot be seen", "Write\u200bto us", "guest_footer_forbidden_character"],
+    ["a control character (BEL, U+0007)", "Write\u0007to us", "guest_footer_forbidden_character"],
   ])("refuses a text that is %s with 422 and a stable code, and saves nothing", async (_name, text, code) => {
     await patch({ guest_footer: { text: "Kept.", powered_by: true } });
 

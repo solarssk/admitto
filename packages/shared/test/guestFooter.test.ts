@@ -65,8 +65,8 @@ describe("guestFooterTextProblem", () => {
   it.each([
     ["a line break", "a\nb"],
     ["a tab", "a\tb"],
-    ["a control character", "a\u0007b"],
-    ["a zero width space", "a\u200bb"],
+    ["a control character (BEL, U+0007)", "a\u0007b"],
+    ["a zero width space (U+200B)", "a\u200bb"],
     ["a bidi override", "a\u202eb"],
     ["a byte order mark", "\ufeffa"],
     ["a line separator", "a\u2028b"],
