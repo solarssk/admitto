@@ -55,6 +55,10 @@ const row = {
     bot_protection_enabled: true,
     keep_origin: true,
     sso_provider_id: null,
+    sso_first_name_claim: null,
+    sso_last_name_claim: null,
+    sso_company_claim: null,
+    sso_department_claim: null,
     sso_claim_name: null,
     sso_claim_values: [],
   },
@@ -672,15 +676,31 @@ describe("the company sign-in as the way in (D-C4)", () => {
 
   beforeEach(() => {
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(ssoAvailability(true));
-    vi.mocked(resolveGuestSsoProvider).mockResolvedValue({ state: "ready", provider: { id: "idp-1" } as never });
+    vi.mocked(resolveGuestSsoProvider).mockResolvedValue(readyProvider());
   });
+
+  /** The provider of the company sign-in, with the claims it maps and lists (the catalog reads them). */
+  const readyProvider = (extra: Array<{ claim: string; label: string }> = [{ claim: "company_name", label: "Company" }, { claim: "department", label: "Department" }]) =>
+    ({
+      state: "ready" as const,
+      provider: {
+        id: "idp-1",
+        claim_given_name: "given_name",
+        claim_family_name: "family_name",
+        claim_name: "name",
+        claim_email: "email",
+        claim_groups: "groups",
+        claim_phone: "phone_number",
+        extra_claims: extra,
+      } as never,
+    });
 
   it("opens an event whose way in is the company sign-in while the provider chosen for guests is available, and tells the route which", async () => {
     const state = await resolveRegistration(withSettings(), "nethervane-summit", NOW);
 
     expect(state.kind).toBe("open");
     if (state.kind !== "open") return;
-    expect(state.access).toEqual({ method: "sso", providerId: "idp-1", restriction: null });
+    expect(state.access).toEqual({ method: "sso", providerId: "idp-1", restriction: null, fieldClaims: [] });
     expect(state.form.needsSso).toBe(true);
     expect(state.form.needsPassword).toBe(false);
   });
@@ -716,7 +736,66 @@ describe("the company sign-in as the way in (D-C4)", () => {
       method: "sso",
       providerId: "idp-1",
       restriction: { name: "tid", values: ["tenant-a", "tenant-b"] },
+      fieldClaims: [],
     });
+  });
+
+  it("reads the claims the event fills the fields of its form from: the ones it has, in the order of the form, and none for a field with none", async () => {
+    const state = await resolveRegistration(
+      withSettings({ ask_company: true, ask_department: true, sso_first_name_claim: "given_name", sso_company_claim: "company_name", sso_department_claim: "department" }),
+      "nethervane-summit",
+      NOW,
+    );
+
+    expect(state.kind === "open" ? state.access : null).toMatchObject({
+      method: "sso",
+      fieldClaims: [
+        { field: "first_name", claim: "given_name" },
+        { field: "company", claim: "company_name" },
+        { field: "department", claim: "department" },
+      ],
+    });
+  });
+
+  it("leaves out the claim of the company or the department while the form does not ask for it, and keeps the others", async () => {
+    const state = await resolveRegistration(
+      withSettings({ ask_company: false, ask_department: true, sso_first_name_claim: "given_name", sso_company_claim: "company_name", sso_department_claim: "department" }),
+      "nethervane-summit",
+      NOW,
+    );
+
+    expect(state.kind === "open" ? state.access : null).toMatchObject({
+      fieldClaims: [
+        { field: "first_name", claim: "given_name" },
+        { field: "department", claim: "department" },
+      ],
+    });
+  });
+
+  it("keeps only the claims the provider lists now: one it took off its list since is no field's claim, so a sign-in made before cannot go on supplying it", async () => {
+    vi.mocked(resolveGuestSsoProvider).mockResolvedValue(readyProvider([{ claim: "department", label: "Department" }]));
+
+    const state = await resolveRegistration(
+      withSettings({ ask_company: true, ask_department: true, sso_first_name_claim: "given_name", sso_company_claim: "company_name", sso_department_claim: "department" }),
+      "nethervane-summit",
+      NOW,
+    );
+
+    expect(state.kind === "open" ? state.access : null).toMatchObject({
+      fieldClaims: [
+        { field: "first_name", claim: "given_name" },
+        { field: "department", claim: "department" },
+      ],
+    });
+  });
+
+  it("asks the database for the four claim columns, and for no value of the provider", async () => {
+    const fake = withSettings();
+    await resolveRegistration(fake, "nethervane-summit", NOW);
+    const calls = (fake as unknown as { event: { findUnique: { mock: { calls: unknown[][] } } } }).event.findUnique.mock.calls;
+    const select = (calls[0] as unknown as [{ select: { registration_settings: { select: Record<string, boolean> } } }])[0].select.registration_settings.select;
+
+    expect([select["sso_first_name_claim"], select["sso_last_name_claim"], select["sso_company_claim"], select["sso_department_claim"]]).toEqual([true, true, true, true]);
   });
 
   it("reads a restriction that is half there as none, and never as one nobody can meet", async () => {

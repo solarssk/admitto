@@ -88,6 +88,7 @@ import {
 } from "./form-contract.js";
 import { resolveRegistration, type GuestAccess, type ResolvedRegistration } from "./form-model.js";
 import { proofSatisfies } from "./sso-claim.js";
+import { lockedBody, lockedDetails, type FieldClaim } from "./sso-details.js";
 import { clearGuestSsoSessionCookie, readGuestSsoSession, type GuestSsoIdentity } from "./sso-session.js";
 import { withOrigin } from "./submission-origin.js";
 import {
@@ -339,11 +340,12 @@ async function refusePassword(
 }
 
 /** What the steps before the checks of the body come to: the form as the request is judged against, the instant the floor of
- * the answers is counted from, and who signed in (null for the link and the password). */
+ * the answers is counted from, who signed in (null for the link and the password), and the fields the event fills from that sign-in. */
 interface Admitted {
   open: Extract<ResolvedRegistration, { kind: "open" }>;
   startedAt: number;
   identity: GuestSsoIdentity | null;
+  claims: readonly FieldClaim[];
 }
 
 /** Steps 4 to 6 of the head of this file, for the link and the password: the challenge, the ceiling of the event, and the
@@ -364,13 +366,13 @@ async function admitByChallenge(
   }
   const startedAt = pace.now();
   if (!(await checkRegistrationEventRateLimit(deps.store, target.eventId))) return tooManyRequests(c);
-  if (!needsChallenge) return { open: target, startedAt, identity: null };
+  if (!needsChallenge) return { open: target, startedAt, identity: null, claims: [] };
 
   // The second look (step 6 of the head of this file): the same lookup as the first, so that the form the guest is judged
   // against, and written for, is the one that is open now and not the one that was open before the challenge.
   const open = await resolveRegistration(deps.db, slug, new Date());
   if (open.kind !== "open") return respondRegistrationNotFound(c);
-  return { open, startedAt, identity: null };
+  return { open, startedAt, identity: null, claims: [] };
 }
 
 /** The sign-in of a guest, if the request carries one that checks out for this event, this provider and the restriction of
@@ -397,7 +399,7 @@ async function admitBySignIn(
   if (identity === null) return signInRequired(c);
   const startedAt = pace.now();
   if (!(await checkRegistrationEventRateLimit(deps.store, open.eventId))) return tooManyRequests(c);
-  return { open, startedAt, identity };
+  return { open, startedAt, identity, claims: access.fieldClaims };
 }
 
 async function submit(c: Context, deps: RegistrationSubmitDeps): Promise<Response> {
@@ -414,7 +416,7 @@ async function submit(c: Context, deps: RegistrationSubmitDeps): Promise<Respons
   const admitted =
     access.method === "sso" ? await admitBySignIn(c, deps, target, access, pace) : await admitByChallenge(c, deps, target, envelope, pace);
   if (admitted instanceof Response) return admitted;
-  const { open, startedAt, identity } = admitted;
+  const { open, startedAt, identity, claims } = admitted;
 
   // The password (step 7 of the head of this file) is judged by the event as the second look found it: an event that was
   // switched to the password between the two looks asks for it, and one switched away from it does not.
@@ -422,8 +424,11 @@ async function submit(c: Context, deps: RegistrationSubmitDeps): Promise<Respons
   const refused = await refusePassword(c, deps, open, envelope.password, hold);
   if (refused) return refused;
 
-  // The address of a company sign-in is the provider's, from the signed cookie: what the body says of it is not read.
-  const judged = identity ? { ...envelope, email: identity.email } : envelope;
+  // The address of a company sign-in is the provider's, from the signed cookie: what the body says of it is not read. Nor is what the body says of
+  // a field the event fills from the account (and the account gave a value for): the value is the account's, from the cookie.
+  const judged = identity
+    ? { ...envelope, email: identity.email, ...lockedBody(lockedDetails(identity.details, claims)) }
+    : envelope;
   const checked = checkSubmission(judged, rulesOf(open, now));
   if (checked.kind === "malformed") return malformed(c);
   if (checked.kind === "invalid") return invalid(c, checked.errors);

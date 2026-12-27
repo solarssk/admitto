@@ -90,7 +90,7 @@ A local password always keeps working as a fallback, unless the account has no l
    - **Issuer URL:** use the base URL, **not** the `/.well-known/openid-configuration` discovery document that some providers show you. Pasting that full URL is a common mistake. Admitto accepts and corrects it automatically, but the bare URL is what's actually stored.
    - **Given name and Family name** are only used if the provider doesn't send one combined name field.
    - **Phone** is optional and only takes effect if your provider actually sends one.
-   - **Extra claims** has a row for each claim: its name in the token (printable ASCII characters without spaces, up to 100 characters) and the name shown for it (up to 40 characters). A provider lists up to 20, and no claim twice. Only a Superadmin edits the list, and **Discover** does not change it.
+   - **Extra claims** has a row for each claim: its name in the token (printable ASCII characters without spaces, up to 100 characters) and the name shown for it (up to 40 characters). A provider lists up to 20, and no claim twice. Only a Superadmin edits the list, and **Discover** does not change it. An event that uses this provider can fill a field of its registration form from one of these claims, as [Registration Access](14-Registration-Access) says.
 
 <p align="center">
   <img src="assets/identity-and-sso-2-provider.png" width="832" alt="The Add identity provider window with OpenID Connect selected. The Basics card has the Display name, Issuer URL, Client ID, Client secret and the read-only Redirect URI, which shows a pattern until the provider is saved. The Endpoints card has the Discover button. Badge 3 marks the Display name, 5 the Redirect URI and 7 the Discover button.">

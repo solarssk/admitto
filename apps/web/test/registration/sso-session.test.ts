@@ -53,7 +53,7 @@ describe("the session cookie: what it carries", () => {
   it("gives back the sign-in it was made from, for the event, the slug and the provider it was made for", () => {
     const value = signGuestSsoSession(scope, identity);
 
-    expect(verifyGuestSsoSession(value, scope, NOW + 1_000)).toEqual({ providerId: "idp-1", ...identity });
+    expect(verifyGuestSsoSession(value, scope, NOW + 1_000)).toEqual({ providerId: "idp-1", ...identity, details: [] });
   });
 
   it("carries the claim of the restriction and the one value it held, together", () => {
@@ -68,6 +68,111 @@ describe("the session cookie: what it carries", () => {
     const payload = JSON.parse(Buffer.from(value.split(".")[0]!, "base64url").toString("utf8")) as Record<string, unknown>;
 
     expect(Object.keys(payload).sort((a, b) => String(a).localeCompare(String(b), "en"))).toEqual(["cn", "cv", "em", "ev", "iat", "pr", "sl", "su", "v"]);
+  });
+});
+
+describe("the session cookie: what the account gave the fields of the form", () => {
+  const details = [
+    { field: "first_name" as const, claim: "given_name", value: "Ada" },
+    { field: "department" as const, claim: "department", value: "Finance" },
+  ];
+
+  it("carries the field, the claim it was read from and the value, and gives them back", () => {
+    const value = signGuestSsoSession(scope, { ...identity, details });
+
+    expect(verifyGuestSsoSession(value, scope, NOW)?.details).toEqual(details);
+  });
+
+  it("holds no key for them when the account gave none, so a cookie of an event that fills nothing is as it was", () => {
+    const payload = JSON.parse(Buffer.from(signGuestSsoSession(scope, { ...identity, details: [] }).split(".")[0]!, "base64url").toString("utf8")) as Record<string, unknown>;
+
+    expect(Object.keys(payload)).not.toContain("d");
+  });
+
+  it("holds them as the signed payload says, as [field, claim, value] triples and nothing else of the token", () => {
+    const payload = JSON.parse(Buffer.from(signGuestSsoSession(scope, { ...identity, details }).split(".")[0]!, "base64url").toString("utf8")) as Record<string, unknown>;
+
+    expect(payload["d"]).toEqual([
+      ["first_name", "given_name", "Ada"],
+      ["department", "department", "Finance"],
+    ]);
+  });
+
+  it("is read as no cookie after a value of them is changed: the signature covers them", () => {
+    const [encoded, signature] = signGuestSsoSession(scope, { ...identity, details }).split(".") as [string, string];
+    const changed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as { d: string[][] };
+    changed.d[0]![2] = "Eve";
+
+    expect(verifyGuestSsoSession(`${Buffer.from(JSON.stringify(changed)).toString("base64url")}.${signature}`, scope, NOW)).toBeNull();
+  });
+
+  it.each([
+    ["a list that is not one", "first_name"],
+    ["five entries, one more than the form has fields", ["first_name", "last_name", "company", "department", "first_name"].map((field) => [field, "c", "v"])],
+    ["one field twice", [["first_name", "given_name", "Ada"], ["first_name", "name", "Eve"]]],
+    ["a field the form does not have", [["email", "email", "eve@example.com"]]],
+    ["a field that is the address", [["email", "email", "eve@example.com"]]],
+    ["an entry of two parts", [["first_name", "given_name"]]],
+    ["an entry of four parts", [["first_name", "given_name", "Ada", "x"]]],
+    ["an empty claim", [["first_name", "", "Ada"]]],
+    ["an empty value", [["first_name", "given_name", ""]]],
+    ["a claim over 100 characters", [["first_name", "c".repeat(101), "Ada"]]],
+    ["a value over 100 characters", [["first_name", "given_name", "a".repeat(101)]]],
+    ["a value of 101 characters that need two UTF-16 units each", [["first_name", "given_name", "\u{20000}".repeat(101)]]],
+    ["a value that is not text", [["first_name", "given_name", 7]]],
+    ["an entry that is an object", [{ field: "first_name", claim: "given_name", value: "Ada" }]],
+  ])("reads a cookie that holds %s as no cookie", (_name, d) => {
+    expect(verifyGuestSsoSession(signedAs(DOMAIN, payloadOf({ d })), scope, NOW)).toBeNull();
+  });
+
+  it("is still for the event, the slug and the provider it was made for, with the details in it", () => {
+    const value = signGuestSsoSession(scope, { ...identity, details });
+
+    expect(verifyGuestSsoSession(value, { ...scope, eventId: "evt-2" }, NOW)).toBeNull();
+    expect(verifyGuestSsoSession(value, { ...scope, slug: "other" }, NOW)).toBeNull();
+    expect(verifyGuestSsoSession(value, { ...scope, providerId: "idp-2" }, NOW)).toBeNull();
+  });
+
+  it("leaves the values of the account out when the cookie would be too long, and the sign-in is as it was: those fields stay open", () => {
+    const long = ["first_name", "last_name", "company", "department"].map((field) => ({ field: field as "first_name", claim: "c".repeat(100), value: "\u6f22".repeat(100) }));
+    const grant = { subject: "s".repeat(255), email: `${"e".repeat(300)}@example.com`, issuedAt: NOW, proof: { name: "n".repeat(100), value: "v".repeat(100) } };
+    const roomy = { eventId: "e".repeat(100), slug: "s".repeat(100), providerId: "p".repeat(100) };
+
+    const value = signGuestSsoSession(roomy, { ...grant, details: long });
+
+    expect(value.length).toBeLessThanOrEqual(3_600);
+    expect(verifyGuestSsoSession(value, roomy, NOW)).toEqual({ providerId: roomy.providerId, ...grant, details: [] });
+  });
+
+  it("counts the characters of a value as the fields do, in code points: 100 characters that need two UTF-16 units each are read", () => {
+    const wide = [{ field: "first_name" as const, claim: "given_name", value: "\u{20000}".repeat(100) }];
+
+    expect(verifyGuestSsoSession(signGuestSsoSession(scope, { ...identity, details: wide }), scope, NOW)?.details).toEqual(wide);
+  });
+
+  it("keeps all four values of the account in a cookie, for the lengths a person has", () => {
+    const four = [
+      { field: "first_name" as const, claim: "given_name", value: "Anne-Marie" },
+      { field: "last_name" as const, claim: "family_name", value: "O\u2019Brien de la Cruz" },
+      { field: "company" as const, claim: "company_name", value: "Cavelmoor Partner Services Ltd" },
+      { field: "department" as const, claim: "department", value: "Finance and Accounting" },
+    ];
+
+    expect(verifyGuestSsoSession(signGuestSsoSession(scope, { ...identity, details: four }), scope, NOW)?.details).toEqual(four);
+  });
+
+  it("is set by setGuestSsoSessionCookie with the details in the value it signs", async () => {
+    const app = new Hono();
+    app.get("/set", (c) => {
+      setGuestSsoSessionCookie(c, scope, { ...identity, details });
+      return c.text("ok");
+    });
+
+    const res = await app.request("/set");
+    const cookie = res.headers.get("set-cookie") ?? "";
+    const value = decodeURIComponent(cookie.split(";")[0]!.split("=").slice(1).join("="));
+
+    expect(verifyGuestSsoSession(value, scope, NOW + 1_000)?.details).toEqual(details);
   });
 });
 
