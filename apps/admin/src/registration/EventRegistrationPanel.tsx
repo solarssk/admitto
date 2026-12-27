@@ -151,9 +151,9 @@ function claimNote(usesSso: boolean, readOnly: boolean): string | undefined {
  * form held, so another provider has none of them, and going back to the saved provider gives the saved ones back.
  */
 function withFieldClaims(change: Partial<AccessDraft>, draft: AccessDraft, base: AccessDraft): Partial<AccessDraft> {
-  if (!("method" in change) && !("sso_provider_id" in change)) return change;
-  const method = "method" in change ? (change.method ?? null) : draft.method;
-  const providerId = "sso_provider_id" in change ? (change.sso_provider_id ?? null) : draft.sso_provider_id;
+  if (change.method === undefined && change.sso_provider_id === undefined) return change;
+  const method = change.method === undefined ? draft.method : change.method;
+  const providerId = change.sso_provider_id === undefined ? draft.sso_provider_id : change.sso_provider_id;
   return { ...change, ...fieldClaimsFor(method, providerId, base) };
 }
 
