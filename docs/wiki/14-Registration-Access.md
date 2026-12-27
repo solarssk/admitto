@@ -118,11 +118,13 @@ These are personal data. Mention them in the privacy notice of the event. They a
   - An Administrator cannot change it. The checklist row says "Off for this event" or "Off for this organisation".
 - You cannot read the password again after you save it. Keep a copy where you share it with guests.
 - A new password does not change the requests that guests already sent.
+- A guest who needs the password first sees the event name, one line and the password field. The rest of the page is hidden until a password is typed, but the page already holds it: the date, the place, the contact and the questions. The password protects the registration, not the page.
 - Choosing another method while a password is set asks "Remove the event password?" first. Cancel keeps the password; Remove changes the choice, and the password is removed when a Superadmin selects **Save** at the bottom of **Event settings → Registration**.
 
 **Company SSO**
 
 - The guest signs in with the identity provider chosen for the event. The form shows the email address from that sign-in, and the guest cannot change it. A sign-in without an email address cannot register.
+- A guest who has not signed in sees the event name, one line and the **Sign in** button, and nothing else about the event. The date, the place, the contact and the form come after the sign-in, and the page does not hold them before.
 - A guest who signs in does not get an Admitto account and cannot open the staff screens.
 - The restriction compares the value in the sign-in with your list. It must match exactly, with capital letters as they are, and a match with any one value is enough. A list holds up to 20 values.
 - A claim that holds a list, such as `groups`, works too: a guest who is in any of the groups you list can register. If the provider sends no such claim for a guest (Microsoft Entra ID sends no group list for a person in too many groups), that guest cannot register.
