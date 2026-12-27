@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RouterProvider } from "react-router/dom";
 import { createMemoryRouter } from "react-router";
@@ -102,11 +102,14 @@ describe("IdentityProviderEditor: extra claims", () => {
     expect(labelFields().map((field) => field.value)).toEqual(["Department", "Company"]);
   });
 
-  it("says there are none, and offers the button that adds one, for a provider with no extra claims", async () => {
+  it("says there are none in the shared empty state, with the button that adds one inside it and not beside it, for a provider with no extra claims", async () => {
     await openWith([]);
 
-    expect(screen.getByText("No extra claims yet.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add claim" })).toBeTruthy();
+    const empty = document.querySelector(".at-empty-state") as HTMLElement;
+    expect(within(empty).getByText("No extra claims yet")).toBeTruthy();
+    expect(within(empty).getByText("List a claim your provider sends, such as a department, so an event can use it on its form.")).toBeTruthy();
+    expect(within(empty).getByRole("button", { name: "Add claim" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Add claim" })).toHaveLength(1);
     expect(screen.queryByLabelText("Claim in the token")).toBeNull();
   });
 
@@ -139,7 +142,7 @@ describe("IdentityProviderEditor: extra claims", () => {
     await openWith([DEPARTMENT]);
 
     fireEvent.click(screen.getByRole("button", { name: "Remove department" }));
-    expect(screen.getByText("No extra claims yet.")).toBeTruthy();
+    expect(screen.getByText("No extra claims yet")).toBeTruthy();
     fireEvent.click(save());
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalledTimes(1));
@@ -204,7 +207,7 @@ describe("IdentityProviderEditor: extra claims", () => {
   it("is in the form that creates a provider, empty, and the new provider is created with its list", async () => {
     mockCreate.mockResolvedValueOnce(detail([DEPARTMENT]));
     renderEditorAt(NEW);
-    expect(screen.getByText("No extra claims yet.")).toBeTruthy();
+    expect(screen.getByText("No extra claims yet")).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Google" } });
     fireEvent.change(screen.getByLabelText("Issuer URL"), { target: { value: "https://accounts.google.com" } });
