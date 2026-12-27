@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { GuestFooter } from "@admitto/shared";
 import { Card } from "@admitto/ui";
 import { Reveal } from "../components/Reveal.js";
@@ -38,6 +38,7 @@ export function AccessFooterCard({
   organisationName,
   error,
   disabled,
+  resets,
   onChange,
 }: Readonly<{
   /** The footer of the event: its own, or null while it follows the organisation's. */
@@ -48,9 +49,14 @@ export function AccessFooterCard({
   /** What the rules said of the text, under the field. */
   error: string | null;
   disabled: boolean;
+  /** How many times Reset threw the edits of the form away: what the card remembers of them goes with them. */
+  resets: number;
   onChange: (next: GuestFooter | null) => void;
 }>) {
   const lastOwn = useRef<GuestFooter | null>(null);
+  useEffect(() => {
+    lastOwn.current = null;
+  }, [resets]);
   const source: Source = value === null ? "organisation" : "own";
 
   function choose(next: Source) {

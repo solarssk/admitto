@@ -354,6 +354,7 @@ function EventRegistrationCards({
         organisationName={server.organisation_name}
         error={form.footerError}
         disabled={off}
+        resets={form.resets}
         onChange={(guest_footer) => form.edit({ guest_footer })}
       />
       <AccessAfterFormCard draft={draft} disabled={off} onChange={form.edit} />

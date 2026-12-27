@@ -36,6 +36,8 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
   const [problem, setProblem] = useState<AccessProblem | null>(null);
   // What the rules say of the words of the footer, told under its field when a save was refused for them, until the footer is changed.
   const [footerError, setFooterError] = useState<string | null>(null);
+  // How many times Reset threw the edits away: a card that remembers some of them (the footer card) forgets them with it.
+  const [resets, setResets] = useState(0);
   // Which read of the settings is the newest: reads and changes can overtake each other, and only the newest may be applied.
   const newestRead = useRef(0);
 
@@ -54,6 +56,7 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
     setDraft(base);
     setProblem(null);
     setFooterError(null);
+    setResets((count) => count + 1);
   }
 
   /** Reads the settings again, quietly: the checklist learns what changed, and the form does not move. Says whether the settings could be read (true too when a newer read took over). */
@@ -171,5 +174,5 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
     }
   }
 
-  return { server, base, draft, dirty, saving, problem, footerError, edit, reset, save: () => void save(), passwordChanged, eventArchived, refresh };
+  return { server, base, draft, dirty, saving, problem, footerError, resets, edit, reset, save: () => void save(), passwordChanged, eventArchived, refresh };
 }

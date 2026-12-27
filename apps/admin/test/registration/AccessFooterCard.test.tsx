@@ -20,18 +20,32 @@ function Harness({
   spy,
 }: Readonly<{ initial: GuestFooter | null; organisationFooter?: GuestFooter; error?: string | null; disabled?: boolean; spy: (next: GuestFooter | null) => void }>) {
   const [value, setValue] = useState<GuestFooter | null>(initial);
+  const [resets, setResets] = useState(0);
   return (
-    <AccessFooterCard
-      value={value}
-      organisationFooter={organisationFooter}
-      organisationName="Nethervane Partners"
-      error={error}
-      disabled={disabled}
-      onChange={(next) => {
-        spy(next);
-        setValue(next);
-      }}
-    />
+    <>
+      <AccessFooterCard
+        value={value}
+        organisationFooter={organisationFooter}
+        organisationName="Nethervane Partners"
+        error={error}
+        disabled={disabled}
+        resets={resets}
+        onChange={(next) => {
+          spy(next);
+          setValue(next);
+        }}
+      />
+      {/* What Reset of the Registration tab does: the draft goes back to what it was, and the form says so. */}
+      <button
+        type="button"
+        onClick={() => {
+          setValue(initial);
+          setResets((count) => count + 1);
+        }}
+      >
+        Reset the draft
+      </button>
+    </>
   );
 }
 
@@ -127,6 +141,19 @@ describe("AccessFooterCard", () => {
 
     expect(spy).toHaveBeenLastCalledWith({ text: "Our own words.", powered_by: false });
     expect(field()?.value).toBe("Our own words.");
+  });
+
+  it("forgets what was typed when the form is reset, so choosing its own footer again starts from the organisation's words", () => {
+    const spy = renderCard();
+    fireEvent.click(choice(OWN_CHOICE));
+    fireEvent.change(field() as HTMLTextAreaElement, { target: { value: "Words that Reset throws away." } });
+    fireEvent.click(choice(ORGANISATION_CHOICE));
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset the draft" }));
+    fireEvent.click(choice(OWN_CHOICE));
+
+    expect(spy).toHaveBeenLastCalledWith(ORGANISATION);
+    expect(field()?.value).toBe(ORGANISATION.text);
   });
 
   it("does nothing when the choice that is made is pressed again", () => {

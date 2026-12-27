@@ -127,6 +127,19 @@ describe("the footer of the guest pages, in Event settings, Registration", () =>
     expect(api.saveRegistrationSettings).not.toHaveBeenCalled();
   });
 
+  it("forgets the words typed for an own footer when Reset throws the edits away, so choosing it again starts from the organisation's words", async () => {
+    await renderPanel(settings({ organisation_footer: { text: "Write to {contact_email}.", powered_by: true } }));
+
+    choose(OWN_CHOICE);
+    type("Words that Reset throws away.");
+    choose(ORGANISATION_CHOICE);
+    fireEvent.click(screen.getByRole("switch", { name: "Waiting list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    choose(OWN_CHOICE);
+
+    expect(field()?.value).toBe("Write to {contact_email}.");
+  });
+
   it("keeps the other changes of the save with the footer, each sent once", async () => {
     await renderPanel(settings());
     api.saveRegistrationSettings.mockResolvedValue(settings({ waitlist_enabled: false, guest_footer: OWN }));
