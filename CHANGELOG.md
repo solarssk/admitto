@@ -84,7 +84,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the real screens in the Event Items, QR Tickets, Pass Statuses and Wallet Passes guides, and fix steps that did not match them ([#2183](https://github.com/solarssk/admitto/pull/2183))
 - Show the real screens in the three registration guides, and correct how Registration Access describes the page header ([#2182](https://github.com/solarssk/admitto/pull/2182))
 - Show the real screens in the six Communication guides, and fix steps that did not match them ([#2184](https://github.com/solarssk/admitto/pull/2184))
-- Show when, who and how in the alert for a changed sign-in setting or a granted admin role: time, name, sign-in method and IP address
+- Show when, who and how in the alert for a changed sign-in setting or a granted admin role: time, name, sign-in method and IP address ([#2228](https://github.com/solarssk/admitto/pull/2228))
 - Show the real screens, with numbered badges that match the steps, in the Custom Attendee Fields and Legal Texts and Consents guides ([#2181](https://github.com/solarssk/admitto/pull/2181))
 - Show the real operator screens in the four Check-in operations guides, and fix steps that did not match them ([#2185](https://github.com/solarssk/admitto/pull/2185))
 - Approve a pull request that adds Wiki screenshots when each PNG passes a format and size check, instead of leaving it without an approval ([#2191](https://github.com/solarssk/admitto/pull/2191))
