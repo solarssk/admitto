@@ -42,6 +42,13 @@ Read when a change touches CI workflows, SonarCloud, ESLint, Vitest, workspace p
 - But `actionlint` 1.7.12, the version the `actionlint` CI job pins (`.github/workflows/ci.yml`), does not recognize `queue` under `concurrency`. It fails with "unexpected key \"queue\"", a hard syntax-check failure, not a warning. No newer actionlint release exists yet.
 - Before you retry: run `actionlint` against the changed workflow file (`actionlint -version` must print `1.7.12` to match the pin) and confirm it accepts `queue` as a key.
 
+**A new column on a table that an upgrade test fills through the client fails that test in CI, and the local suite of `packages/db` cannot show it.**
+
+- `packages/db/test/attendee-companion-migration.test.ts` builds a database at an old migration and creates rows with the current Prisma client.
+- The client writes the default of every column of the current schema into the `INSERT`. A column that a later migration added fails with "The column ... does not exist", even when the test reads back only the id.
+- Write such rows with SQL, as that test now does for the organisation. `Organization.guest_footer` was the first column to break it.
+- Before you push a migration that adds a column, run `npx vitest run test/attendee-companion-migration.test.ts` in `packages/db`. It makes its own database, so the Prisma consent guard that stops the other suites of the package locally does not stop it.
+
 **Renaming a Vitest project (`test.name`):** grep `package.json` scripts and CI workflows for `--project <old-name>` first. The filter is an anchored exact match, so a stale reference fails at startup ("No projects matched the filter").
 
 **Names in tests, seeds and examples are invented.** A fixture that names a real company, venue, event or person can start a legal dispute, and a real attendee list is personal data.
