@@ -66,6 +66,16 @@ describe("the contact line field", () => {
     expect(document.querySelector(".at-hint--error")).not.toBeNull();
   });
 
+  it("says what is wrong as an alert, so that a screen reader announces it when a save is refused, and has no alert while nothing is wrong", () => {
+    const { rerender } = render(<GuestFooterCard value={own("x")} organisation="Nethervane Partners" error={null} disabled={false} onChange={vi.fn()} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    rerender(<GuestFooterCard value={own("x")} organisation="Nethervane Partners" error="The contact line is too long. Use 160 characters or fewer." disabled={false} onChange={vi.fn()} />);
+
+    expect(screen.getByRole("alert").textContent).toBe("The contact line is too long. Use 160 characters or fewer.");
+    expect(document.querySelector(".at-hint:not(.at-hint--error)")).toBeNull();
+  });
+
   it("is off while the panel saves", () => {
     const { field } = renderCard(own("x"), { disabled: true });
 

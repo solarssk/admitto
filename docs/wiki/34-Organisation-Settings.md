@@ -45,8 +45,8 @@ The Theme card has no preview block: the Admin panel colour and font change this
 
 - **Guest page footer:** the line at the bottom of the registration pages and of the confirmation page, and the same line in the registration emails (`{{contact_line}}`).
   - **Contact line** is plain text of up to 160 characters. It may use `{contact_name}`, `{contact_email}` and `{organisation}`. The address becomes a link when it is a plain address. A text you do not change is the sentence Admitto always used: "Questions? Contact NAME at EMAIL."
-  - If a variable the text uses has no value (an event with no contact has no `{contact_email}`), the whole line is left out, never half written. An empty field means no contact line.
-  - **Show “Powered by Admitto”** is on by default. The sign-in and password screens show the product line only: the contact line waits for the guest to get in.
+  - If a variable the text uses has no value (`{contact_email}` has none when neither the event nor the organisation has a contact email), the whole line is left out, never half written. An empty field means no contact line.
+  - **Show “Powered by Admitto”** is on by default. The sign-in screen shows the product line only and holds no contact line. On the password screen the contact line is in the page, hidden like the form until the guest continues: the password protects the registration, not the page, so write nothing in it that must stay private.
   - The preview below the field uses a sample contact. Each event shows its own first contact, or the organisation's support contact.
   - An event follows this footer until its administrator writes its own on the **Registration** tab of **Event settings**. See [Registration Access](14-Registration-Access).
 

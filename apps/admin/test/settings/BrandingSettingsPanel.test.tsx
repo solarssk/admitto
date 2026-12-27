@@ -1373,7 +1373,6 @@ describe("BrandingSettingsPanel - save and reset", () => {
         logo_url: null,
         logo_original_url: null,
         logo_crop: null,
-        guest_footer: { text: null, powered_by: true },
       });
     });
     expect(mockSaveTheme).toHaveBeenCalledWith(expect.objectContaining({ primary: "#7c3aed" }));
@@ -1567,7 +1566,6 @@ describe("BrandingSettingsPanel - save and reset", () => {
         logo_url: null,
         logo_original_url: null,
         logo_crop: null,
-        guest_footer: { text: null, powered_by: true },
       });
     });
   });
@@ -1756,8 +1754,22 @@ describe("BrandingSettingsPanel - the guest page footer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("The contact line is too long. Use 160 characters or fewer.")).toBeTruthy();
+    expect(within(field().closest(".at-field") as HTMLElement).getByRole("alert").textContent).toBe("The contact line is too long. Use 160 characters or fewer.");
     expect(mockPatchOrg).not.toHaveBeenCalled();
     expect(mockSaveTheme).not.toHaveBeenCalled();
+  });
+
+  it("leaves the footer out of a save that did not edit it, so a footer another superadmin saved since is not put back, and then shows the stored one", async () => {
+    await load();
+    mockPatchOrg.mockResolvedValueOnce({ ...defaultOrg, org_name: "New Name Inc", guest_footer: { text: "Saved by another superadmin.", powered_by: false } });
+    mockSaveTheme.mockResolvedValueOnce({ theme: {} });
+
+    fireEvent.change(screen.getByLabelText("Organisation name"), { target: { value: "New Name Inc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(mockPatchOrg).toHaveBeenCalledTimes(1));
+    expect(mockPatchOrg.mock.calls[0]?.[0]).not.toHaveProperty("guest_footer");
+    await waitFor(() => expect(field().value).toBe("Saved by another superadmin."));
   });
 
   it("takes the message away when the text is edited again", async () => {
