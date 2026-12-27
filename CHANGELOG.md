@@ -183,6 +183,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Answer a read of the staff API only when the admin app sent it or the address was opened by hand, not when another site did ([#2198](https://github.com/solarssk/admitto/pull/2198))
 - Say what to do when the single sign-on key check fails, and list what a provider must send in the Wiki and the IT setup card ([#2223](https://github.com/solarssk/admitto/pull/2223))
 - Give a new single sign-on staff account its placeholder address when the provider has not verified the e-mail or it is not one plain address ([#2197](https://github.com/solarssk/admitto/pull/2197))
+- Refuse an extra claim label with a broken character, and say that a claim name uses printable ASCII characters only
 - Show the Live signal of Overview and Reports like the Live button of the logs: the same breathing antenna and colour ([#2092](https://github.com/solarssk/admitto/pull/2092))
 - Open a new mail template in Write, show each template's description in the picker, and keep the ticket email's name, icon and description fixed ([#2081](https://github.com/solarssk/admitto/pull/2081))
 - Keep the MJML search (Ctrl+F) open while the page updates, and let the preview widen from a phone back to desktop from the middle ([#2083](https://github.com/solarssk/admitto/pull/2083))

@@ -167,7 +167,9 @@ describe("IdentityProviderEditor: extra claims", () => {
 
   it.each([
     ["the same claim twice", { claim: "department", label: "Other" }, "This claim is already in the list."],
-    ["a claim with a space in it", { claim: "my claim", label: "Other" }, "Use letters, digits and symbols only, with no spaces."],
+    ["a claim with a space in it", { claim: "my claim", label: "Other" }, "Use printable ASCII characters, with no spaces."],
+    ["a claim with a letter that is not ASCII", { claim: "d\u00e9partement", label: "Other" }, "Use printable ASCII characters, with no spaces."],
+    ["a label with an unpaired surrogate", { claim: "other", label: "Dept\ud800" }, "Remove the characters that cannot be shown."],
     ["no claim", { claim: "  ", label: "Other" }, "Enter the name of the claim in the token."],
     ["no name for a person", { claim: "other", label: " " }, "Enter the name a person will see."],
   ])("refuses %s under the row and sends nothing", async (_name, row, message) => {

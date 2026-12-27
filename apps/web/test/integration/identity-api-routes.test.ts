@@ -635,6 +635,8 @@ describe("identity providers API — extra claims", () => {
     ["no label", [{ claim: "department", label: " " }]],
     ["a label over 40 characters", [{ claim: "department", label: "a".repeat(41) }]],
     ["a label with a control character", [{ claim: "department", label: "Depart\u0007ment" }]],
+    ["a label with an unpaired high surrogate, which the database would refuse", [{ claim: "department", label: "Depart\ud800ment" }]],
+    ["a label with an unpaired low surrogate", [{ claim: "department", label: "Depart\udc00ment" }]],
     ["more than 20 claims", Array.from({ length: 21 }, (_, i) => ({ claim: `claim_${i}`, label: `Claim ${i}` }))],
     ["a row with a key it does not know", [{ ...DEPARTMENT, other: true }]],
     ["a row that is not an object", ["department"]],
@@ -646,6 +648,13 @@ describe("identity providers API — extra claims", () => {
     expect(res.status).toBe(400);
     expect(await jsonAs<{ error: string }>(res)).toEqual({ error: "validation_failed" });
     expect(await stored()).toEqual([COMPANY]);
+  });
+
+  it("keeps a label with an emoji, which is a pair of surrogates, as it was typed", async () => {
+    const res = await put({ extra_claims: [{ claim: "department", label: "Team \u{1F600}" }] });
+
+    expect(res.status).toBe(200);
+    expect(await stored()).toEqual([{ claim: "department", label: "Team \u{1F600}" }]);
   });
 
   it("refuses a list that is not a list", async () => {
