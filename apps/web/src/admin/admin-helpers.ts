@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import { Prisma, type PrismaClient } from "@admitto/db";
-import { canManageEvent, canManageInstance } from "@admitto/auth";
+import { canManageEvent, canManageInstance, type ActorContext } from "@admitto/auth";
 import { IllegalItemTransitionError, writeActionLog, writeAdminAuditLog, type OpsAuditContext } from "@admitto/tickets";
 import { emitSystemLog, recordSystemLog } from "@admitto/shared/system-log";
 import { resolveClientIp } from "../rate-limit/client-ip.js";
@@ -128,6 +128,12 @@ export function adminAuditFromContext(c: Context): OpsAuditContext {
     ip: resolveClientIp(c),
     timezone: resolveClientTimezone(c) ?? undefined,
   };
+}
+
+/** Where an admin change was made from, for the alert about it ("Made by", "Signed in with", "IP address"): the session, how the request was let in, and its address. */
+export function actorContextFromRequest(c: Context): ActorContext {
+  const auth = c.get("auth");
+  return { sessionId: auth.sessionId ?? null, source: auth.authSource, ip: resolveClientIp(c) };
 }
 
 /** Best-effort actor email for System-logs enrichment - the session/auth context only ever

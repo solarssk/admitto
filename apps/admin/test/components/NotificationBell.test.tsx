@@ -31,6 +31,7 @@ function makeNotification(overrides: Partial<NotificationDto> = {}): Notificatio
     severity: "error",
     title: "5 consecutive failed sign-in attempts",
     body: "5 consecutive failed sign-in attempts on admin@example.com.",
+    details: [],
     created_at: "2026-09-10T10:00:00.000Z",
     read_at: null,
     ...overrides,

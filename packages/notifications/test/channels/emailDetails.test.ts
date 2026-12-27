@@ -8,6 +8,7 @@ function detailsFor(
   metadata: Record<string, unknown> | undefined,
   organizationName?: string | null,
 ): string[] {
+  // The rows as "Label: value", the way these cases were first written.
   const event: DispatchedNotification = {
     type,
     severity: "warn",
@@ -16,7 +17,7 @@ function detailsFor(
     body: "Body",
     metadata,
   };
-  return buildNotificationEmailDetails(event, organizationName);
+  return buildNotificationEmailDetails(event, organizationName).map(({ label, value }) => `${label}: ${value}`);
 }
 
 describe("buildNotificationEmailDetails", () => {

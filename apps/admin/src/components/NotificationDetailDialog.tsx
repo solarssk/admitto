@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { Fragment, useId, useRef } from "react";
 import { Button, ModalBackdrop, Notice } from "@admitto/ui";
 import type { NotificationDto } from "../api/types.js";
 import { formatUtcPrimaryTime } from "../utils/event-dates.js";
@@ -18,8 +18,8 @@ import "./confirm-dialog.css";
  * Reuses ConfirmDialog's overlay classes rather than the standard add-attendee-modal shell: that
  * one sits at z-index 300, below the bell's own dropdown panel (--z-dropdown: 1000) this is
  * always opened from, so it would render hidden behind it. The details box mirrors the one in the
- * notification email, and the time renders the way it does everywhere else in the staff UI (UTC on
- * top, the viewer's local time beneath).
+ * notification email (the rows come from the same builder on the server), and the time renders the way
+ * it does everywhere else in the staff UI (UTC on top, the viewer's local time beneath).
  */
 export function NotificationDetailDialog({
   notification,
@@ -72,6 +72,12 @@ export function NotificationDetailDialog({
                 <ActorOrViewerLocalTimeLine iso={notification.created_at} actorTimezone={null} />
               </TimeStack>
             </dd>
+            {notification.details.map((row) => (
+              <Fragment key={`${row.label}:${row.value}`}>
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </Fragment>
+            ))}
           </dl>
         </div>
         <div className="confirm-dialog__actions">

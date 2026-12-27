@@ -100,13 +100,21 @@ afterAll(async () => {
 
 async function createNotification(
   userId: string,
-  overrides: Partial<{ organizationId: string; readAt: Date | null; title: string; createdAt: Date }> = {},
+  overrides: Partial<{
+    organizationId: string;
+    readAt: Date | null;
+    title: string;
+    createdAt: Date;
+    type: string;
+    metadata: Record<string, unknown>;
+  }> = {},
 ) {
   return prisma.notification.create({
     data: {
       user_id: userId,
       organization_id: overrides.organizationId ?? ORG_ID,
-      notification_type: TYPE,
+      notification_type: overrides.type ?? TYPE,
+      ...(overrides.metadata ? { metadata: overrides.metadata as never } : {}),
       severity: "error",
       title: overrides.title ?? "5 consecutive failed sign-in attempts",
       body: "5 consecutive failed sign-in attempts on admin@example.com.",
@@ -240,6 +248,89 @@ describe("GET /api/account/notifications", () => {
     const org2 = body.notifications.find((n) => n.title === "alert from org 2");
     expect(org1?.organization_name).toBe("Account Notifications Test Org");
     expect(org2?.organization_name).toBe("Account Notifications Test Org 2");
+  });
+});
+
+describe("GET /api/account/notifications: the details of a message", () => {
+  type Listed = { title: string; details: Array<{ label: string; value: string }>; metadata?: unknown };
+  const list = async (cookie: string) => {
+    const res = await app.request("/api/account/notifications", { headers: { Cookie: cookie } });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { notifications: Listed[] }).notifications;
+  };
+
+  it("gives a settings change the rows of the mail: who made it, how they signed in, from where, and what changed", async () => {
+    await createNotification(userAId, {
+      type: "auth.settings.changed",
+      title: "Login or security settings changed",
+      metadata: {
+        resource: "oidc_provider",
+        action: "update",
+        target_id: "provider-opaque-id",
+        target_label: "Authentik",
+        time: "2026-12-27 14:05:12 UTC",
+        actor: "Jane Admin (jane.admin@example.com)",
+        signed_in_with: "Single sign-on (Authentik)",
+        ip: "198.51.100.23",
+      },
+    });
+
+    const [notification] = await list(cookieA);
+
+    // No "When": the window shows the time as Received.
+    expect(notification!.details).toEqual([
+      { label: "Made by", value: "Jane Admin (jane.admin@example.com)" },
+      { label: "Signed in with", value: "Single sign-on (Authentik)" },
+      { label: "IP address", value: "198.51.100.23" },
+      { label: "Changed", value: "Single sign-on provider" },
+      { label: "Action", value: "Updated" },
+      { label: "Provider", value: "Authentik" },
+    ]);
+  });
+
+  it("names the organisation of a role grant by its name, from the same builder", async () => {
+    await createNotification(userAId, {
+      type: "auth.role.elevated",
+      title: "Admin role granted",
+      metadata: { role: "admin", scope_type: "organization", scope_id: ORG_ID, actor: "Automatic single sign-on sync", time: "2026-12-27 14:05:12 UTC" },
+    });
+
+    const [notification] = await list(cookieA);
+
+    expect(notification!.details).toEqual([
+      { label: "Made by", value: "Automatic single sign-on sync" },
+      { label: "Role", value: "Administrator" },
+      { label: "Scope", value: "Account Notifications Test Org" },
+    ]);
+  });
+
+  it("never sends the stored metadata itself, only the rows built from it", async () => {
+    await createNotification(userAId, {
+      type: "auth.settings.changed",
+      metadata: { resource: "oidc_provider", action: "update", target_id: "provider-opaque-id", actor_user_id: "user-opaque-id" },
+    });
+
+    const [notification] = await list(cookieA);
+
+    expect(notification).not.toHaveProperty("metadata");
+    expect(JSON.stringify(notification)).not.toContain("opaque");
+  });
+
+  it.each([
+    ["a message stored without metadata", undefined],
+    ["a type that has no designed rows", { type: "future.notification", metadata: { actor: "Jane Admin", ip: "198.51.100.23" } }],
+  ])("has no rows for %s", async (_name, overrides) => {
+    await createNotification(userAId, overrides ?? {});
+
+    const [notification] = await list(cookieA);
+
+    expect(notification!.details).toEqual([]);
+  });
+
+  it("shows only the caller's own rows: another user's message and its facts never come back", async () => {
+    await createNotification(userBId, { type: "auth.settings.changed", metadata: { actor: "Someone Else (else@example.com)", ip: "203.0.113.9" } });
+
+    expect(JSON.stringify(await list(cookieA))).not.toContain("else@example.com");
   });
 });
 

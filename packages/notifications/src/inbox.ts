@@ -16,8 +16,15 @@ export interface PersonalNotification {
   severity: NotificationSeverity;
   title: string;
   body: string;
+  /** What the event stored beside its text, as an object or null. For the rows of the message window only (./details.ts), never sent on as it is. */
+  metadata: Record<string, unknown> | null;
   createdAt: Date;
   readAt: Date | null;
+}
+
+/** A stored metadata value is JSON of any shape; only an object has rows to read. */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -45,6 +52,7 @@ export async function describePersonalNotifications(
       severity: true,
       title: true,
       body: true,
+      metadata: true,
       created_at: true,
       read_at: true,
     },
@@ -56,6 +64,7 @@ export async function describePersonalNotifications(
     severity: row.severity as NotificationSeverity,
     title: row.title,
     body: row.body,
+    metadata: isPlainObject(row.metadata) ? row.metadata : null,
     createdAt: row.created_at,
     readAt: row.read_at,
   }));

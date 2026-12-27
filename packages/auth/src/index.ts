@@ -206,6 +206,7 @@ export {
   logAccessDenied,
   logAuthSettingsChanged,
   logRoleElevated,
+  type ActorContext,
   type LoginAuditContext,
   type MfaAuditContext,
   type MfaFailureReason,

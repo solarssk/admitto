@@ -47,6 +47,12 @@ const ROLE_GRANT: DispatchedNotification = {
   },
 };
 
+/** The rows of the Details box of a mail, as [label, value] with the text as it stands in the HTML (escaped). */
+const detailRows = (html: string): string[][] =>
+  [...html.matchAll(/<tr><td valign="top" style="[^"]*color:#6b7280;">([^<]*)<\/td><td valign="top" style="[^"]*color:#111827;[^"]*">([^<]*)<\/td><\/tr>/g)].map(
+    (match) => [match[1]!, match[2]!],
+  );
+
 /** What an organization name looks like inside HTML text and inside a quoted attribute. */
 const inHtmlText = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const inHtmlAttribute = (text: string) => inHtmlText(text).replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -61,7 +67,9 @@ describe("EmailChannel", () => {
 
   it("uses designed labels for every notification type with email details", () => {
     const withMetadata = (type: string, metadata: Record<string, unknown>) =>
-      buildNotificationEmailDetails({ ...EVENT, type, metadata }, SYNTHETIC_COMPANIES.ampersand);
+      buildNotificationEmailDetails({ ...EVENT, type, metadata }, SYNTHETIC_COMPANIES.ampersand).map(
+        ({ label, value }) => `${label}: ${value}`,
+      );
 
     expect(withMetadata("auth.login.repeated_failures", { streak: 5 })).toEqual([
       "Failed sign-in attempts: 5",
@@ -137,8 +145,46 @@ describe("EmailChannel", () => {
     expect(messages[0].subject).toBe(`[Admitto] ${EVENT.title}`);
     expect(messages[0].html).toContain(EVENT.title);
     expect(messages[0].html).toContain(EVENT.body);
-    expect(messages[0].html).toContain("Location: Poland");
+    expect(detailRows(messages[0].html)).toEqual([["Location", "Poland"]]);
     expect(closeMailer).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists when, who, how they signed in and from where first in the mail of a settings change", async () => {
+    const db = createStubDb();
+    db.user.findMany.mockResolvedValue([{ email: "a@example.com" }]);
+    const channel = new EmailChannel(db as unknown as PrismaClient);
+
+    await channel.send(
+      {
+        ...EVENT,
+        type: "auth.settings.changed",
+        title: "Login or security settings changed",
+        body: 'Jane Admin updated the single sign-on provider "Authentik".',
+        metadata: {
+          resource: "oidc_provider",
+          action: "update",
+          target_id: "provider-opaque-id",
+          target_label: "Authentik",
+          time: "2026-12-27 14:05:12 UTC",
+          actor: "Jane Admin (jane.admin@example.com)",
+          signed_in_with: "Single sign-on (Authentik)",
+          ip: "198.51.100.23",
+        },
+      },
+      ["u-1"],
+    );
+
+    const html = send.mock.calls[0]![0].html;
+    expect(detailRows(html)).toEqual([
+      ["When", "2026-12-27 14:05:12 UTC"],
+      ["Made by", "Jane Admin (jane.admin@example.com)"],
+      ["Signed in with", "Single sign-on (Authentik)"],
+      ["IP address", "198.51.100.23"],
+      ["Changed", "Single sign-on provider"],
+      ["Action", "Updated"],
+      ["Provider", "Authentik"],
+    ]);
+    expect(html).not.toContain("provider-opaque-id");
   });
 
   it("renders role-grant details as readable role and scope, never opaque account or scope IDs", async () => {
@@ -151,8 +197,10 @@ describe("EmailChannel", () => {
 
     const html = send.mock.calls[0]![0].html;
     expect(html).toContain("Alex Admin granted Jordan User the administrator role.");
-    expect(html).toContain("Role: Administrator");
-    expect(html).toContain(`Scope: ${SYNTHETIC_COMPANIES.twoWords}`);
+    expect(detailRows(html)).toEqual([
+      ["Role", "Administrator"],
+      ["Scope", SYNTHETIC_COMPANIES.twoWords],
+    ]);
     expect(html).not.toContain("actor_user_id");
     expect(html).not.toContain("target_user_id");
     expect(html).not.toContain("scope_id");
@@ -477,7 +525,7 @@ describe("EmailChannel", () => {
       const message = send.mock.calls[0]![0];
       expect(message.subject).toBe(`[${name}] ${ROLE_GRANT.title}`);
       expect(message.html).toContain(`alt="${inHtmlAttribute(name)}"`);
-      expect(message.html).toContain(`Scope: ${inHtmlText(name)}`);
+      expect(detailRows(message.html)).toContainEqual(["Scope", inHtmlText(name)]);
     },
   );
 
