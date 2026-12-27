@@ -690,7 +690,7 @@ export function IdentityProviderEditor({
             value=""
             placeholder="https://<Instance URL>/api/auth/oidc/<provider-id>/callback"
             copyLabel="Copy Redirect URI"
-            hint="Available to copy once you save this provider for the first time and reopen it. Set Instance URL under Organisation settings → General if it is missing."
+            hint="Save this provider and reopen it to copy the address. If it stays empty, set Instance URL in Organisation settings → General."
           />
         ) : (
           <OidcRedirectUriCallout redirectUri={redirectUri} />

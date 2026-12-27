@@ -211,7 +211,7 @@ describe("EventCustomFieldModal: the icon", { timeout: 30_000 }, () => {
   it("does not pretend to change what an answer may be: an icon alone does not warn about saved answers", async () => {
     await openEditor(diet);
     press("Car");
-    expect(noticeText().some((text) => /already saved/.test(text))).toBe(false);
+    expect(noticeText().some((text) => /saved answer no longer fits/.test(text))).toBe(false);
   });
 
   it("is a plain button group that a keyboard can use: each icon is a button in the tab order, pressed with Enter or Space", async () => {
@@ -892,9 +892,9 @@ describe("EventCustomFieldModal: the format-rules notice", { timeout: 30_000 }, 
     press("Car");
     choose("Question, none selected", "Parking");
     addSuggestion("Kosher");
-    expect(noticeText().some((text) => /already saved/.test(text))).toBe(false);
+    expect(noticeText().some((text) => /saved answer no longer fits/.test(text))).toBe(false);
     fireEvent.change(screen.getByLabelText("Longest answer"), { target: { value: "30" } });
-    expect(noticeText().some((text) => /already saved/.test(text))).toBe(true);
+    expect(noticeText().some((text) => /saved answer no longer fits/.test(text))).toBe(true);
   });
 });
 

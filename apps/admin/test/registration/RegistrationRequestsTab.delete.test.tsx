@@ -113,9 +113,9 @@ describe("deleting the selected requests", () => {
     const dialog = await dialogNamed("Delete this request?");
     const warning = within(dialog).getByText(/This request is accepted, so the guest is an attendee/).closest(".at-notice") as HTMLElement;
     expect(warning.textContent).toContain("Deleting it also erases the attendee.");
-    expect(warning.textContent).toContain("The ticket stops working, the wallet pass is removed and the personal data is erased, as with Erase personal data.");
     expect(warning.textContent).toContain("Reports keep an anonymous entry.");
-    expect(warning.textContent).toContain("The seat is freed, unless the guest was checked in already or the event is archived.");
+    // Short: it says what is deleted and what stays, not what erasing means step by step (the Wiki does).
+    expect(warning.textContent!.split(/\s+/).length).toBeLessThanOrEqual(25);
   });
 
   it("counts the accepted ones among several, in the singular and the plural", async () => {

@@ -38,10 +38,8 @@ const fetchCfSummary = orLoginRedirect((signal: AbortSignal) => fetchCfAccessSum
 
 const CF_ACCESS_FALLTHROUGH_INFO = (
   <Notice variant="info">
-    <strong>How staff sign-in works:</strong> When Cloudflare sends a valid Access JWT, Admitto
-    trusts it for protected admin paths. When no JWT is present (direct URL, local network, or
-    break-glass), Admitto shows the normal email/password login. Local superadmin accounts
-    always remain available as a fallback.
+    Admitto trusts a valid Cloudflare Access token on protected admin paths. Without one, it shows the
+    normal login. Local superadmin accounts always work.
   </Notice>
 );
 
@@ -95,9 +93,8 @@ function CfAccessEditorForm({
   const enabledWarning =
     draft.enabled && !locks.enabled && !baseline.enabled ? (
       <Notice variant="warning" role="alert">
-        <strong>Before you enable:</strong> run <strong>Test connection</strong> with your team
-        URL. A wrong application token or team URL can block staff sign-in until you fix the
-        values or use a local break-glass account.
+        <strong>Before you enable,</strong> run <strong>Test connection</strong>. A wrong team URL or token
+        can lock staff out until you fix it. Local break-glass accounts still work.
       </Notice>
     ) : null;
 

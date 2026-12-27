@@ -294,8 +294,8 @@ function PlaceholderChips({
       {/* No at-flow wrapper: it would add its own distance below, and the panel's list already pads its bottom edge. */}
       {showWalletNotice && (
         <Notice variant="info">
-          Wallet chips insert an Add to Wallet badge button. Apple and Google Wallet links are not
-          generated yet, so do not use these badges in messages you send to attendees.
+          Apple and Google Wallet links are not generated yet, so do not use the Wallet badges in messages you
+          send to attendees.
         </Notice>
       )}
     </>

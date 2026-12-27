@@ -88,8 +88,7 @@ function RejectDialog({ rows, busy, error, onConfirm, onCancel }: Readonly<Dialo
 function AcceptedWarning({ lead }: Readonly<{ lead: string }>) {
   return (
     <Notice variant="warning">
-      <strong>{lead}</strong> The ticket stops working, the wallet pass is removed and the personal data is erased, as with Erase personal data. Reports keep an
-      anonymous entry. The seat is freed, unless the guest was checked in already or the event is archived.
+      <strong>{lead}</strong> Reports keep an anonymous entry.
     </Notice>
   );
 }

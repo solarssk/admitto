@@ -629,7 +629,7 @@ describe("WalletsReportsTab", () => {
     const notice = document.querySelector(".wallets-truncated-notice");
     expect(notice).toBeTruthy();
     expect(notice?.textContent).toContain(
-      "This event has too many issued passes for one report to process at once",
+      "Too many passes for one report",
     );
     // Cumulative passes issued and admission rate by wallet status are the two exact (non-sampled)
     // numbers on this tab - the notice must keep naming both, so a regression that dropped one

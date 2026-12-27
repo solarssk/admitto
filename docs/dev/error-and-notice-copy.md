@@ -72,6 +72,10 @@ plain-English description of the role, not the product's name for it.
      cannot check this consistency the way `CODE_MESSAGES` coverage is checked
      ([standards/admin-spa/ui-gotchas.md](../../standards/admin-spa/ui-gotchas.md)), so it depends on the
      author actually re-reading both strings.
+8. **A notice or a hint is about 25 words at most, and a refusal starts with the reason.**
+   - A reader takes in one short thing at a glance. What does not fit goes to the Wiki, or to the place where it matters.
+   - An empty search result is not an error: it is an `info` notice, never red.
+   - `apps/admin/test/styles/copy-length-standard.test.ts` counts the static text of every `Notice` and every `hint` in `apps/admin/src` and fails over 25 words. It cannot see a text put together in code (`{lead}`), so the author keeps that short.
 
 ## What this doesn't cover
 
