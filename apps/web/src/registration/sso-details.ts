@@ -3,7 +3,8 @@
  * last name, the company, the department) from a claim of its identity provider (`EventRegistrationSettings`, picked among what the provider
  * lists: `ssoFormClaimsOf`). This reads, from the VERIFIED ID token of a sign-in, what those claims hold, and nothing else of the token.
  *
- * - The claim must be one the provider lists NOW. An event whose pick the superadmin has taken off the list since gets nothing from it.
+ * - The claim must be one the provider lists NOW (never the claim it maps to the address, the groups or the phone number). An event whose pick the superadmin
+ *   has taken off the list since gets nothing from it.
  * - The value is judged by the rules of the field it goes into, the same ones a typed value meets (./submit-body.ts: `registrantNameSchema` for
  *   a name, `normalizeRegistrantText` for the company and the department). A value that the field would refuse if the guest typed it, that is
  *   too long, holds a control or invisible character, or (for a name) a link or an address, is REFUSED, not cut or cleaned: the field stays
@@ -65,7 +66,7 @@ function judged(field: SsoFormField, text: string): string | null {
  */
 export function detailsFromToken(
   payload: JWTPayload,
-  provider: Pick<IdentityProvider, "claim_given_name" | "claim_family_name" | "claim_name" | "extra_claims">,
+  provider: Pick<IdentityProvider, "claim_given_name" | "claim_family_name" | "claim_name" | "claim_email" | "claim_groups" | "claim_phone" | "extra_claims">,
   claims: readonly FieldClaim[],
 ): SsoDetail[] {
   const listed = new Set(ssoFormClaimsOf(provider).map((entry) => entry.claim));

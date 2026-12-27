@@ -18,6 +18,9 @@ const provider = {
   claim_given_name: "given_name",
   claim_family_name: "family_name",
   claim_name: "name",
+  claim_email: "email",
+  claim_groups: "groups",
+  claim_phone: "phone_number",
   extra_claims: [
     { claim: "department", label: "Department" },
     { claim: "company_name", label: "Company" },
@@ -75,6 +78,28 @@ describe("detailsFromToken: what the verified token holds for the fields", () =>
 
     expect(details).toEqual([{ field: "department", claim: "department", value: "Finance" }]);
     expect(JSON.stringify(details)).not.toMatch(/ada@example|admins|do not read|00uabc123/);
+  });
+
+  it("reads nothing from the claim the provider maps to the address, the groups or the phone number, even when it is listed again as an extra claim and an event has it picked", () => {
+    const listedAgain = {
+      ...provider,
+      extra_claims: [
+        { claim: "email", label: "Address" },
+        { claim: "groups", label: "Groups" },
+        { claim: "phone_number", label: "Phone" },
+        { claim: "department", label: "Department" },
+      ],
+    };
+    const picked: FieldClaim[] = [
+      { field: "first_name", claim: "email" },
+      { field: "last_name", claim: "groups" },
+      { field: "company", claim: "phone_number" },
+      { field: "department", claim: "department" },
+    ];
+
+    const details = detailsFromToken(token({ email: "ada@example.com", groups: "admins", phone_number: "+48 600 000 000" }), listedAgain, picked);
+
+    expect(details).toEqual([{ field: "department", claim: "department", value: "Finance" }]);
   });
 
   it("leaves a field out when the token has no value for it, so the guest types it", () => {
