@@ -18,11 +18,12 @@
  */
 import { readClaimText } from "@admitto/auth";
 import type { IdentityProvider } from "@admitto/db";
-import { ssoFormClaimsOf, type SsoFormField } from "@admitto/shared";
+import { ssoFormClaimsOf, type SsoFormClaimProvider, type SsoFormField } from "@admitto/shared";
 import { REGISTRANT_TEXT_MAX, normalizeRegistrantText, registrantNameSchema } from "@admitto/tickets";
 import type { JWTPayload } from "jose";
 
-/** The longest value kept, in characters: the limit of every field it can go into, and what the cookie carries. */
+/** The longest value kept, in characters as the validators of the fields count them (Unicode code points, not UTF-16 units): the limit of every field it
+ * can go into, and what the cookie carries. */
 export const DETAIL_VALUE_MAX = 100;
 
 /** The claim an event fills one field of its form from. */
@@ -34,30 +35,47 @@ export type SsoDetail = { field: SsoFormField; claim: string; value: string };
 /** A value the form shows locked: the field and what the account gave. */
 export type LockedDetail = { field: SsoFormField; value: string };
 
-/** The claims an event fills the fields of its form from, as the settings row holds them: a field with no claim is left out. */
+/**
+ * The claims an event fills the fields of its form from, as the settings row holds them: a field with no claim is left out, and so is the company or
+ * the department while the form does not ask for it, since a value the form never shows and never keeps would only sit in the cookie. The saved
+ * pick stays in the settings, so asking for the field again brings it back.
+ */
 export function fieldClaimsOf(settings: {
   sso_first_name_claim: string | null;
   sso_last_name_claim: string | null;
   sso_company_claim: string | null;
   sso_department_claim: string | null;
+  ask_company: boolean;
+  ask_department: boolean;
 }): FieldClaim[] {
   const rows: ReadonlyArray<readonly [SsoFormField, string | null]> = [
     ["first_name", settings.sso_first_name_claim],
     ["last_name", settings.sso_last_name_claim],
-    ["company", settings.sso_company_claim],
-    ["department", settings.sso_department_claim],
+    ["company", settings.ask_company ? settings.sso_company_claim : null],
+    ["department", settings.ask_department ? settings.sso_department_claim : null],
   ];
   return rows.flatMap(([field, claim]) => (typeof claim === "string" ? [{ field, claim }] : []));
 }
 
-/** The text as the field takes it, or null when the field would refuse it if the guest typed it (refused, never cut or cleaned). */
+/**
+ * The claims of the event that the provider lists NOW (`ssoFormClaimsOf`). A claim a superadmin has taken off the list, or maps to something else
+ * since, is no field's claim any more, for a sign-in that was made before as for one made now: the form stops showing it locked and the request stops
+ * taking it, without waiting for the sign-in to run out.
+ */
+export function listedFieldClaims(claims: readonly FieldClaim[], provider: SsoFormClaimProvider): FieldClaim[] {
+  const listed = new Set(ssoFormClaimsOf(provider).map((entry) => entry.claim));
+  return claims.filter(({ claim }) => listed.has(claim));
+}
+
+/** The text as the field takes it, or null when the field would refuse it if the guest typed it (refused, never cut or cleaned). The length is the
+ * validators' own (100 code points for a name and for the text of a question, `DETAIL_VALUE_MAX`), so it is not counted a second time here. */
 function judged(field: SsoFormField, text: string): string | null {
   if (field === "first_name" || field === "last_name") {
     const name = registrantNameSchema.safeParse(text);
-    return name.success && name.data.length <= DETAIL_VALUE_MAX ? name.data : null;
+    return name.success ? name.data : null;
   }
   const clean = normalizeRegistrantText(text, REGISTRANT_TEXT_MAX);
-  return clean === null || clean === "" || clean.length > DETAIL_VALUE_MAX ? null : clean;
+  return clean === null || clean === "" ? null : clean;
 }
 
 /**
@@ -69,9 +87,7 @@ export function detailsFromToken(
   provider: Pick<IdentityProvider, "claim_given_name" | "claim_family_name" | "claim_name" | "claim_email" | "claim_groups" | "claim_phone" | "extra_claims">,
   claims: readonly FieldClaim[],
 ): SsoDetail[] {
-  const listed = new Set(ssoFormClaimsOf(provider).map((entry) => entry.claim));
-  return claims.flatMap(({ field, claim }) => {
-    if (!listed.has(claim)) return [];
+  return listedFieldClaims(claims, provider).flatMap(({ field, claim }) => {
     const text = readClaimText(payload, claim);
     const value = text === undefined ? null : judged(field, text);
     return value === null ? [] : [{ field, claim, value }];

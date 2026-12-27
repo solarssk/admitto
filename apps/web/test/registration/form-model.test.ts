@@ -676,8 +676,24 @@ describe("the company sign-in as the way in (D-C4)", () => {
 
   beforeEach(() => {
     vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(ssoAvailability(true));
-    vi.mocked(resolveGuestSsoProvider).mockResolvedValue({ state: "ready", provider: { id: "idp-1" } as never });
+    vi.mocked(resolveGuestSsoProvider).mockResolvedValue(readyProvider());
   });
+
+  /** The provider of the company sign-in, with the claims it maps and lists (the catalog reads them). */
+  const readyProvider = (extra: Array<{ claim: string; label: string }> = [{ claim: "company_name", label: "Company" }, { claim: "department", label: "Department" }]) =>
+    ({
+      state: "ready" as const,
+      provider: {
+        id: "idp-1",
+        claim_given_name: "given_name",
+        claim_family_name: "family_name",
+        claim_name: "name",
+        claim_email: "email",
+        claim_groups: "groups",
+        claim_phone: "phone_number",
+        extra_claims: extra,
+      } as never,
+    });
 
   it("opens an event whose way in is the company sign-in while the provider chosen for guests is available, and tells the route which", async () => {
     const state = await resolveRegistration(withSettings(), "nethervane-summit", NOW);
@@ -726,7 +742,7 @@ describe("the company sign-in as the way in (D-C4)", () => {
 
   it("reads the claims the event fills the fields of its form from: the ones it has, in the order of the form, and none for a field with none", async () => {
     const state = await resolveRegistration(
-      withSettings({ sso_first_name_claim: "given_name", sso_company_claim: "company_name", sso_department_claim: "department" }),
+      withSettings({ ask_company: true, ask_department: true, sso_first_name_claim: "given_name", sso_company_claim: "company_name", sso_department_claim: "department" }),
       "nethervane-summit",
       NOW,
     );
@@ -736,6 +752,38 @@ describe("the company sign-in as the way in (D-C4)", () => {
       fieldClaims: [
         { field: "first_name", claim: "given_name" },
         { field: "company", claim: "company_name" },
+        { field: "department", claim: "department" },
+      ],
+    });
+  });
+
+  it("leaves out the claim of the company or the department while the form does not ask for it, and keeps the others", async () => {
+    const state = await resolveRegistration(
+      withSettings({ ask_company: false, ask_department: true, sso_first_name_claim: "given_name", sso_company_claim: "company_name", sso_department_claim: "department" }),
+      "nethervane-summit",
+      NOW,
+    );
+
+    expect(state.kind === "open" ? state.access : null).toMatchObject({
+      fieldClaims: [
+        { field: "first_name", claim: "given_name" },
+        { field: "department", claim: "department" },
+      ],
+    });
+  });
+
+  it("keeps only the claims the provider lists now: one it took off its list since is no field's claim, so a sign-in made before cannot go on supplying it", async () => {
+    vi.mocked(resolveGuestSsoProvider).mockResolvedValue(readyProvider([{ claim: "department", label: "Department" }]));
+
+    const state = await resolveRegistration(
+      withSettings({ ask_company: true, ask_department: true, sso_first_name_claim: "given_name", sso_company_claim: "company_name", sso_department_claim: "department" }),
+      "nethervane-summit",
+      NOW,
+    );
+
+    expect(state.kind === "open" ? state.access : null).toMatchObject({
+      fieldClaims: [
+        { field: "first_name", claim: "given_name" },
         { field: "department", claim: "department" },
       ],
     });

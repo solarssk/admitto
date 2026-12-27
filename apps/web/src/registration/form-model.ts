@@ -43,7 +43,7 @@ import { resolveAccessMethodAvailability } from "./access-methods.js";
 import { botProtectionApplies, getBotProtectionMode } from "./bot-protection-mode.js";
 import { canBeMet, canDrawQuestion, controllersByKey, type FormQuestionType } from "./form-fields.js";
 import { restrictionOf, type ClaimRestriction } from "./sso-claim.js";
-import { fieldClaimsOf, type FieldClaim } from "./sso-details.js";
+import { fieldClaimsOf, listedFieldClaims, type FieldClaim } from "./sso-details.js";
 import { resolveGuestSsoProvider } from "./sso-provider.js";
 import { resolveTurnstileKeys } from "./turnstile-settings.js";
 
@@ -378,6 +378,8 @@ async function loadOpenForm(
     access.method === "sso" ? resolveGuestSsoProvider(db, access.providerId) : null,
   ]);
   const way = availability.find((entry) => entry.method === access.method);
+  // The claims the event fills fields from are the provider's NOW: one it has taken off its list since is no field's claim, for a sign-in that was made before too.
+  const current: GuestAccess = access.method === "sso" && provider?.state === "ready" ? { ...access, fieldClaims: listedFieldClaims(access.fieldClaims, provider.provider) } : access;
   const paths = legalPaths(row.slug, legal);
   const questions = drawQuestions(fields, "guest");
   // The link and the password need the bot check unless the superadmin set it to "not used"; the company sign-in never does,
@@ -388,7 +390,7 @@ async function loadOpenForm(
     kind: "open",
     eventId: row.id,
     fields,
-    access,
+    access: current,
     guestDomain: { custom_domain: settings.custom_domain, custom_domain_verified_at: settings.custom_domain_verified_at },
     form: {
       event,

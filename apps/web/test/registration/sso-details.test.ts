@@ -9,6 +9,7 @@ import {
   detailsFromToken,
   fieldClaimsOf,
   lockedBody,
+  listedFieldClaims,
   lockedDetails,
   type FieldClaim,
   type SsoDetail,
@@ -44,7 +45,14 @@ const token = (claims: Record<string, unknown> = {}): JWTPayload => ({
 });
 
 describe("fieldClaimsOf: the claims an event fills the fields of its form from", () => {
-  const none = { sso_first_name_claim: null, sso_last_name_claim: null, sso_company_claim: null, sso_department_claim: null };
+  const none = {
+    sso_first_name_claim: null,
+    sso_last_name_claim: null,
+    sso_company_claim: null,
+    sso_department_claim: null,
+    ask_company: true,
+    ask_department: true,
+  };
 
   it("are the ones the settings have, in the order of the form, with the field of each", () => {
     expect(fieldClaimsOf({ ...none, sso_department_claim: "department", sso_first_name_claim: "given_name", sso_company_claim: "company_name" })).toEqual([
@@ -58,12 +66,54 @@ describe("fieldClaimsOf: the claims an event fills the fields of its form from",
     expect(fieldClaimsOf(none)).toEqual([]);
   });
 
+  it("leave out the company and the department while the form does not ask for them, so the cookie holds no value the form never shows, and keep the names", () => {
+    const picked = { ...none, sso_first_name_claim: "given_name", sso_last_name_claim: "family_name", sso_company_claim: "company_name", sso_department_claim: "department" };
+
+    expect(fieldClaimsOf({ ...picked, ask_company: false, ask_department: false })).toEqual([
+      { field: "first_name", claim: "given_name" },
+      { field: "last_name", claim: "family_name" },
+    ]);
+    expect(fieldClaimsOf({ ...picked, ask_company: true, ask_department: false }).map((entry) => entry.field)).toEqual(["first_name", "last_name", "company"]);
+    expect(fieldClaimsOf({ ...picked, ask_company: false, ask_department: true }).map((entry) => entry.field)).toEqual(["first_name", "last_name", "department"]);
+  });
+
   it("take a column that is not there as no claim", () => {
     expect(fieldClaimsOf({} as typeof none)).toEqual([]);
   });
 });
 
+describe("listedFieldClaims: the claims of the event that the provider lists now", () => {
+  it("keeps the claims the provider lists and drops one it took off its list, or maps to the address, the groups or the phone number since", () => {
+    const picked: FieldClaim[] = [
+      { field: "first_name", claim: "given_name" },
+      { field: "company", claim: "company_name" },
+      { field: "department", claim: "department" },
+      { field: "last_name", claim: "groups" },
+    ];
+    const now = { ...provider, extra_claims: [{ claim: "department", label: "Department" }, { claim: "groups", label: "Groups" }] };
+
+    expect(listedFieldClaims(picked, now)).toEqual([
+      { field: "first_name", claim: "given_name" },
+      { field: "department", claim: "department" },
+    ]);
+  });
+});
+
 describe("detailsFromToken: what the verified token holds for the fields", () => {
+  it("counts the characters of a value as the fields do, in code points: 51 characters of two UTF-16 units each are kept", () => {
+    const wide = "\u{20000}".repeat(51);
+
+    const details = detailsFromToken(token({ given_name: wide, company_name: wide }), provider, [
+      { field: "first_name", claim: "given_name" },
+      { field: "company", claim: "company_name" },
+    ]);
+
+    expect(details).toEqual([
+      { field: "first_name", claim: "given_name", value: wide },
+      { field: "company", claim: "company_name", value: wide },
+    ]);
+  });
+
   it("reads each field from the claim the event picked for it, and says which claim it was", () => {
     expect(detailsFromToken(token(), provider, ALL)).toEqual([
       { field: "first_name", claim: "given_name", value: "Ada" },

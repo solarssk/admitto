@@ -118,6 +118,7 @@ describe("the session cookie: what the account gave the fields of the form", () 
     ["an empty value", [["first_name", "given_name", ""]]],
     ["a claim over 100 characters", [["first_name", "c".repeat(101), "Ada"]]],
     ["a value over 100 characters", [["first_name", "given_name", "a".repeat(101)]]],
+    ["a value of 101 characters that need two UTF-16 units each", [["first_name", "given_name", "\u{20000}".repeat(101)]]],
     ["a value that is not text", [["first_name", "given_name", 7]]],
     ["an entry that is an object", [{ field: "first_name", claim: "given_name", value: "Ada" }]],
   ])("reads a cookie that holds %s as no cookie", (_name, d) => {
@@ -141,6 +142,12 @@ describe("the session cookie: what the account gave the fields of the form", () 
 
     expect(value.length).toBeLessThanOrEqual(3_600);
     expect(verifyGuestSsoSession(value, roomy, NOW)).toEqual({ providerId: roomy.providerId, ...grant, details: [] });
+  });
+
+  it("counts the characters of a value as the fields do, in code points: 100 characters that need two UTF-16 units each are read", () => {
+    const wide = [{ field: "first_name" as const, claim: "given_name", value: "\u{20000}".repeat(100) }];
+
+    expect(verifyGuestSsoSession(signGuestSsoSession(scope, { ...identity, details: wide }), scope, NOW)?.details).toEqual(wide);
   });
 
   it("keeps all four values of the account in a cookie, for the lengths a person has", () => {

@@ -144,8 +144,10 @@ function mac(encodedPayload: string): Buffer {
   return createHmac("sha256", getEncryptionKey()).update(`${SESSION_MAC_DOMAIN}${encodedPayload}`).digest();
 }
 
+/** A non-empty string of at most `max` characters, counted as the validators of the fields count them: in code points, so that a value the field
+ * accepts (a name of 100 characters that need two UTF-16 units each) is not refused by the cookie. */
 function isBoundedString(value: unknown, max: number): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= max;
+  return typeof value === "string" && value.length > 0 && Array.from(value).length <= max;
 }
 
 /** `[field, claim, value]`: a field of the form, the claim of the provider it was filled from, and what it said. */

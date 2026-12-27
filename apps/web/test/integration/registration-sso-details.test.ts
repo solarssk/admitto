@@ -285,6 +285,32 @@ describe("what the account never fills", () => {
     expect(await registrations(slug)).toMatchObject([{ first_name: "Ada", last_name: "Halvorsen", company: null, department: null }]);
   });
 
+  it("keeps no company or department in the cookie for an event that does not ask for them, so no value of the account sits there that the form never shows", async () => {
+    const slug = await addEvent("unasked-cookie", { ...FILLS_ALL, ask_company: false, ask_department: false });
+    const jar = new Jar();
+    const w = await walk(h.app, jar, slug, idp, { claims: CLAIMS });
+    const cookie = w.callback.headers.getSetCookie().find((line) => line.startsWith("admitto_reg_sso="));
+    const payload = Buffer.from(decodeURIComponent((cookie ?? "").split(";")[0]!.split("=").slice(1).join("=")).split(".")[0] ?? "", "base64url").toString("utf8");
+
+    expect(payload).toContain("Ada");
+    for (const text of ["Cavelmoor Ltd", "Finance"]) expect(payload).not.toContain(text);
+  });
+
+  it("stops locking and taking a field from a claim the provider took off its list since the guest signed in", async () => {
+    const slug = await addEvent("withdrawn");
+    const jar = await signedIn(slug);
+    expect(locked(await dom(await page(slug, jar)), "f-department")).toBe(true);
+
+    await prisma.identityProvider.update({ where: { id: PROVIDER_ID }, data: { extra_claims: [{ claim: "company_name", label: "Company" }] } });
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ department: "Sales" }));
+
+    expect(locked(document, "f-department")).toBe(false);
+    expect(locked(document, "f-company")).toBe(true);
+    expect(res.status).toBe(200);
+    expect(await registrations(slug)).toMatchObject([{ first_name: "Ada", company: "Cavelmoor Ltd", department: "Sales" }]);
+  });
+
   it("does not apply a value to a field whose claim the event changed after the guest signed in", async () => {
     const slug = await addEvent("changed");
     const jar = await signedIn(slug);
