@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, IconButton, Input } from "@admitto/ui";
+import { Button, EmptyState, IconButton, Input } from "@admitto/ui";
 import { SSO_CLAIM_NAME_MAX, SSO_EXTRA_CLAIMS_MAX, SSO_EXTRA_CLAIM_LABEL_MAX } from "@admitto/shared";
 import { emptyExtraClaimRow, type ExtraClaimRow, type ExtraClaimRowError } from "./identityProviderValidation.js";
 
@@ -36,10 +36,22 @@ export function IdentityExtraClaimsRepeater({ rows, errors, onChange }: Readonly
     setPendingFocus(row.id);
   };
   const full = rows.length >= SSO_EXTRA_CLAIMS_MAX;
+  const addButton = (
+    <Button type="button" variant="secondary" size="sm" icon={<i className="ti ti-plus" aria-hidden="true" />} onClick={addRow} disabled={full}>
+      Add claim
+    </Button>
+  );
 
   return (
     <div className="identity-extra-claims">
-      {rows.length === 0 && <p className="identity-extra-claims__empty">No extra claims yet.</p>}
+      {rows.length === 0 && (
+        <EmptyState
+          icon={<i className="ti ti-list-details" aria-hidden="true" />}
+          title="No extra claims yet"
+          description="List a claim your provider sends, such as a department, so an event can use it on its form."
+          action={addButton}
+        />
+      )}
 
       {rows.map((row, index) => {
         const rowError = errors[index] ?? {};
@@ -79,12 +91,12 @@ export function IdentityExtraClaimsRepeater({ rows, errors, onChange }: Readonly
         );
       })}
 
-      <div className="identity-extra-claims__add">
-        <Button type="button" variant="secondary" size="sm" icon={<i className="ti ti-plus" aria-hidden="true" />} onClick={addRow} disabled={full}>
-          Add claim
-        </Button>
-        {full && <p className="identity-extra-claims__limit">A provider lists up to {SSO_EXTRA_CLAIMS_MAX} extra claims.</p>}
-      </div>
+      {rows.length > 0 && (
+        <div className="identity-extra-claims__add">
+          {addButton}
+          {full && <p className="identity-extra-claims__limit">A provider lists up to {SSO_EXTRA_CLAIMS_MAX} extra claims.</p>}
+        </div>
+      )}
     </div>
   );
 }

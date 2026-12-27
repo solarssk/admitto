@@ -330,15 +330,15 @@ function extraClaimError(problem: SsoExtraClaimProblem): ExtraClaimRowError {
     case "claim_too_long":
       return { claim: `Use up to ${SSO_CLAIM_NAME_MAX} characters.` };
     case "claim_bad_characters":
-      return { claim: "Use letters, digits and symbols only, with no spaces." };
+      return { claim: "Use printable ASCII characters, with no spaces." };
     case "claim_duplicate":
       return { claim: "This claim is already in the list." };
     case "label_missing":
       return { label: "Enter the name a person will see." };
     case "label_too_long":
       return { label: `Use up to ${SSO_EXTRA_CLAIM_LABEL_MAX} characters.` };
-    case "label_control_character":
-      return { label: "Remove the control characters." };
+    case "label_bad_characters":
+      return { label: "Remove the characters that cannot be shown." };
   }
 }
 

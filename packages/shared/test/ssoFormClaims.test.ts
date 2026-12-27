@@ -41,9 +41,16 @@ describe("ssoExtraClaimProblems", () => {
     ["a claim over the limit", { claim: "a".repeat(SSO_CLAIM_NAME_MAX + 1), label: "Department" }, "claim_too_long"],
     ["no label", { claim: "department", label: "  " }, "label_missing"],
     ["a label over the limit", { claim: "department", label: "a".repeat(SSO_EXTRA_CLAIM_LABEL_MAX + 1) }, "label_too_long"],
-    ["a label with a control character", { claim: "department", label: "Depart\u0007ment" }, "label_control_character"],
+    ["a label with a control character", { claim: "department", label: "Depart\u0007ment" }, "label_bad_characters"],
+    ["a label with an unpaired high surrogate", { claim: "department", label: "Depart\ud800ment" }, "label_bad_characters"],
+    ["a label with an unpaired low surrogate", { claim: "department", label: "Depart\udc00ment" }, "label_bad_characters"],
+    ["a label that ends on half of a pair", { claim: "department", label: "Department\ud83d" }, "label_bad_characters"],
   ] as const)("refuses %s", (_name, row, problem) => {
     expect(ssoExtraClaimProblems([row])).toEqual([problem]);
+  });
+
+  it("keeps a label with a character that is a pair of surrogates, such as an emoji, and a label in another script", () => {
+    expect(ssoExtraClaimProblems([{ claim: "department", label: "Team \u{1F600}" }, { claim: "company", label: "Wydzia\u0142 \u6f22\u5b57" }])).toEqual([null, null]);
   });
 
   it("accepts a claim and a label at the limit", () => {

@@ -22,9 +22,11 @@ export type SsoExtraClaimProblem =
   | "claim_duplicate"
   | "label_missing"
   | "label_too_long"
-  | "label_control_character";
+  | "label_bad_characters";
 
-const CONTROL_CHARACTER = /\p{Cc}/u;
+/** A control character, or half of a surrogate pair: text the database cannot keep in a JSON column (PostgreSQL refuses an unpaired surrogate), so it
+ * is refused, never replaced by another character, which would save a label that is not the one that was typed. A pair that makes one character (an emoji) is fine. */
+const UNSAFE_LABEL_CHARACTER = /[\p{Cc}\p{Cs}]/u;
 
 /**
  * What is wrong with each row of a list, in the order of the rows (null: nothing). The spaces around what was typed are cut off first.
@@ -42,7 +44,7 @@ export function ssoExtraClaimProblems(rows: readonly SsoExtraClaim[]): Array<Sso
     seen.add(claim);
     if (label.length === 0) return "label_missing";
     if (label.length > SSO_EXTRA_CLAIM_LABEL_MAX) return "label_too_long";
-    return CONTROL_CHARACTER.test(label) ? "label_control_character" : null;
+    return UNSAFE_LABEL_CHARACTER.test(label) ? "label_bad_characters" : null;
   });
 }
 
