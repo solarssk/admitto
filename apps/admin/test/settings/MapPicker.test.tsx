@@ -176,7 +176,7 @@ describe("MapPicker", () => {
     const { rerender } = render(
       <MapPicker latitude={40.7128} longitude={-74.006} zoom={15} tileConfig={TILE_CONFIG} onPick={() => {}} />,
     );
-    map!.setZoom(18);
+    map!.setZoom(18, { animate: false });
     setView.mockClear();
     panTo.mockClear();
 
