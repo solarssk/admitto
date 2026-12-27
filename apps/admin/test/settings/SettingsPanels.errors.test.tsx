@@ -157,6 +157,7 @@ describe("BrandingSettingsPanel operator errors", () => {
       logo_url: null,
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     vi.mocked(fetchStaffTheme).mockResolvedValueOnce({ theme: { primary: "#112233" } });
     vi.mocked(patchOrgBranding).mockRejectedValueOnce(new ApiError(500, "secret_internal"));
@@ -180,6 +181,7 @@ describe("BrandingSettingsPanel operator errors", () => {
       logo_url: null,
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     vi.mocked(fetchStaffTheme).mockResolvedValueOnce({ theme: { primary: "#112233" } });
     vi.mocked(patchOrgBranding).mockResolvedValueOnce({
@@ -187,6 +189,7 @@ describe("BrandingSettingsPanel operator errors", () => {
       logo_url: null,
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     vi.mocked(saveStaffTheme).mockRejectedValueOnce(new ApiError(500, "secret_internal"));
     renderWithToast(<BrandingSettingsPanel />);

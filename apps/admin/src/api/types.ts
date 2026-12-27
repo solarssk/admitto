@@ -5,6 +5,7 @@ import type {
   EventCustomFieldRules,
   EventCustomFieldType,
   EventWalletReportsResponse as EventWalletReportsDto,
+  GuestFooter,
   HealthOverallStatus,
   HealthRowStatus,
 } from "@admitto/shared";
@@ -2278,10 +2279,13 @@ export type HealthReportDto = {
 
 export type SetupOrgBrandingDto = {
   org_name: string | null;
+  /** What the guest pages and the registration mails say at the bottom: its own text (null is the default sentence, "" no line) and the Powered by switch. */
+  guest_footer: GuestFooter;
 } & LogoPersistenceDto;
 
 export type PatchSetupOrgBrandingBody = {
   org_name?: string;
+  guest_footer?: GuestFooter;
 } & Partial<LogoPersistenceDto>;
 
 export interface SetupSupportContactDto {

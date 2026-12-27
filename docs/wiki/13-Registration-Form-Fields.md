@@ -34,7 +34,7 @@ The form opens for an event only when registration is turned on for it, with the
 - The label is the question, so write it as a question. A star marks a required one.
 - A guest cannot send the form until every required question is answered. A box that holds only spaces or empty lines counts as empty.
 - The line under **Email** says "We send a confirmation link to this address." when **Confirm email addresses** is on, and "We send our messages to this address." when it is off. See [Registration Access](14-Registration-Access).
-- The foot of the form says "Questions? Contact ..." with the first key contact of the event that has an email address, or else the support contact of the organisation. When neither exists, there is no such line.
+- The foot of the form says "Questions? Contact ..." with the first key contact of the event that has an email address, or else the support contact of the organisation. When neither exists, there is no such line. A Superadmin can write another text and hide "Powered by Admitto" under **Organisation settings → Branding**. See [Organisation Settings](34-Organisation-Settings#branding).
 
 ## Icons
 

@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Prisma, PrismaClient } from "@admitto/db";
 import { createTestPrismaClient } from "@admitto/db/testing";
 import {
@@ -715,6 +715,132 @@ describe("setup org-branding", () => {
     });
     expect(badLogo.status).toBe(400);
     await expect(badLogo.json()).resolves.toEqual({ error: "invalid body" });
+  });
+});
+
+describe("setup org-branding: the footer of the guest pages and mails", () => {
+  type Footer = { text: string | null; powered_by: boolean };
+  const patch = (body: unknown, cookie = superCookie) =>
+    app.request("/api/admin/setup/org-branding", {
+      method: "PATCH",
+      headers: { Cookie: cookie, "Content-Type": "application/json", ...sameOrigin },
+      body: JSON.stringify(body),
+    });
+  const get = async () => {
+    const res = await app.request("/api/admin/setup/org-branding", { headers: { Cookie: superCookie } });
+    return (await res.json()) as { guest_footer: Footer; org_name: string | null };
+  };
+  const stored = async () => {
+    const org = await prisma.organization.findUniqueOrThrow({ where: { id: "org_default" }, select: { guest_footer: true } });
+    return org.guest_footer;
+  };
+  const reset = () => prisma.organization.update({ where: { id: "org_default" }, data: { guest_footer: { text: null, powered_by: true } } });
+
+  afterEach(async () => {
+    await reset();
+  });
+
+  it("reads today's sentence and the product line for an organisation that never chose", async () => {
+    await reset();
+
+    expect((await get()).guest_footer).toEqual({ text: null, powered_by: true });
+  });
+
+  it("saves its own text and the switch, and reads them back", async () => {
+    const res = await patch({ guest_footer: { text: "Questions? Write to {contact_email}.", powered_by: false } });
+
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { guest_footer: Footer }).guest_footer).toEqual({ text: "Questions? Write to {contact_email}.", powered_by: false });
+    expect(await stored()).toEqual({ text: "Questions? Write to {contact_email}.", powered_by: false });
+    expect((await get()).guest_footer).toEqual({ text: "Questions? Write to {contact_email}.", powered_by: false });
+  });
+
+  it("changes the footer without touching the name of the organisation, and the name without touching the footer", async () => {
+    const before = (await get()).org_name;
+    await patch({ guest_footer: { text: "Ask us.", powered_by: true } });
+    expect((await get()).org_name).toBe(before);
+
+    await patch({ org_name: "Footer Test Org" });
+    try {
+      expect((await get()).guest_footer).toEqual({ text: "Ask us.", powered_by: true });
+    } finally {
+      await patch({ org_name: before ?? "Default" });
+    }
+  });
+
+  it("keeps an empty text as no contact line, and today's sentence written out as today's sentence", async () => {
+    await patch({ guest_footer: { text: "   ", powered_by: true } });
+    expect(await stored()).toEqual({ text: "", powered_by: true });
+
+    await patch({ guest_footer: { text: "Questions? Contact {contact_name} at {contact_email}.", powered_by: true } });
+    expect(await stored()).toEqual({ text: null, powered_by: true });
+  });
+
+  it("saves null as today's sentence", async () => {
+    await patch({ guest_footer: { text: "Something else", powered_by: true } });
+    await patch({ guest_footer: { text: null, powered_by: false } });
+
+    expect(await stored()).toEqual({ text: null, powered_by: false });
+  });
+
+  it("keeps a text as the page shows it: white space collapsed and the ends trimmed", async () => {
+    const res = await patch({ guest_footer: { text: "  Questions?\n\n  Write   to {contact_email}.  ", powered_by: true } });
+
+    expect(res.status).toBe(200);
+    expect(await stored()).toEqual({ text: "Questions? Write to {contact_email}.", powered_by: true });
+  });
+
+  it("accepts a text of 160 characters", async () => {
+    expect((await patch({ guest_footer: { text: "a".repeat(160), powered_by: true } })).status).toBe(200);
+  });
+
+  it.each([
+    ["too long", "a".repeat(161), "guest_footer_too_long"],
+    ["a variable that does not exist", "Write to {email}.", "guest_footer_unknown_variable"],
+    ["a character that cannot be shown", "Write\u200bto us", "guest_footer_forbidden_character"],
+    ["a control character", "Write\u0007to us", "guest_footer_forbidden_character"],
+  ])("refuses a text that is %s with 422 and a stable code, and saves nothing", async (_name, text, code) => {
+    await patch({ guest_footer: { text: "Kept.", powered_by: true } });
+
+    const res = await patch({ guest_footer: { text, powered_by: false } });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: code });
+    expect(await stored()).toEqual({ text: "Kept.", powered_by: true });
+  });
+
+  it.each([
+    ["a footer that is not an object", "Questions?"],
+    ["a list", []],
+    ["null", null],
+    ["a switch that is missing", { text: "x" }],
+    ["a switch that is not a boolean", { text: "x", powered_by: "yes" }],
+    ["a text that is a number", { text: 7, powered_by: true }],
+    ["a text that is missing", { powered_by: true }],
+    ["a key it does not know", { text: "x", powered_by: true, html: "<b>" }],
+  ])("refuses %s with 400 and saves nothing", async (_name, footer) => {
+    const res = await patch({ guest_footer: footer });
+
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "invalid body" });
+    expect(await stored()).toEqual({ text: null, powered_by: true });
+  });
+
+  it("is a superadmin's to change: an admin gets 403 and nothing is saved", async () => {
+    const res = await patch({ guest_footer: { text: "Mine", powered_by: false } }, adminCookie);
+
+    expect(res.status).toBe(403);
+    expect(await stored()).toEqual({ text: null, powered_by: true });
+  });
+
+  it("writes the name of the field in the system log, never its text", async () => {
+    resetSystemLogBufferForTest();
+
+    await patch({ guest_footer: { text: "A secret sentence for the footer", powered_by: true } });
+
+    const [entry] = querySystemLogs({ source: "admin", search: "org_branding_updated" });
+    expect(entry).toMatchObject({ fields: { fields: ["guest_footer"], actorUserId: superId } });
+    expect(JSON.stringify(entry)).not.toContain("A secret sentence");
   });
 });
 

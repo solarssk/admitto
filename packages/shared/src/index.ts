@@ -135,3 +135,20 @@ export {
 // pulls the module's top-level `new BlockList()` side effect into the browser bundle,
 // where node:net is externalized to an empty shim and crashes on load. Import it from
 // "@admitto/shared/ssrf-guard" instead (server-only code: @admitto/auth, @admitto/mailer).
+
+export {
+  DEFAULT_GUEST_FOOTER,
+  DEFAULT_GUEST_FOOTER_TEXT,
+  GUEST_FOOTER_TEXT_MAX,
+  GUEST_FOOTER_VARIABLES,
+  composeContactLine,
+  contactLineAsText,
+  guestFooterTextProblem,
+  normalizeGuestFooterText,
+  parseGuestFooter,
+  type ContactLinePiece,
+  type ContactLineValues,
+  type GuestFooter,
+  type GuestFooterTextProblem,
+  type GuestFooterVariable,
+} from "./guestFooter.js";

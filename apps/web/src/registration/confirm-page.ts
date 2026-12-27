@@ -18,7 +18,7 @@ import type { PlacedStatus } from "@admitto/tickets";
 import { esc } from "../ticket-page.js";
 import { icon, type GuestIcon } from "./form-icons.js";
 import { renderDocument, renderFoot, renderHeader } from "./form-page.js";
-import type { FormContact, FormEvent } from "./form-model.js";
+import type { FormContact, FormEvent, FormFooter } from "./form-model.js";
 
 /** What a confirmation page shows. */
 export type ConfirmScreen =
@@ -40,6 +40,7 @@ export type ConfirmScreen =
 export interface ConfirmPageModel {
   event: FormEvent;
   contact: FormContact | null;
+  footer: FormFooter;
 }
 
 type Badge = "info" | "ok" | "warn" | "muted";
@@ -207,6 +208,6 @@ export function renderConfirmPage(screen: ConfirmScreen, model: ConfirmPageModel
       ${content.action ? renderAction(content.action, event) : ""}
       ${content.fine ? `<p class="reg-fine">${esc(content.fine)}</p>` : ""}
     </div>`;
-  const body = [renderHeader(event), center, renderFoot(model.contact)].join("\n    ");
+  const body = [renderHeader(event), center, renderFoot(model.contact, model.footer)].join("\n    ");
   return renderDocument(`${content.title} - ${event.title}`, body, "", theme, null, false, content.steps !== undefined);
 }
