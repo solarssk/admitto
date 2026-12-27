@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type ReactNode } from "react";
+import { createPortal, flushSync } from "react-dom";
 
 export interface TooltipProps {
   /** Tooltip text. Omit/null/empty renders children with no tooltip wiring at all - callers
@@ -63,6 +63,19 @@ const FOCUSABLE_SELECTOR =
   'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"]), [contenteditable]:not([contenteditable="false"])';
 
 /**
+ * Whether the browser shows a focus ring for this focus: the keyboard moved it, or a script did while the keyboard was in use. A
+ * panel opened with the mouse puts the focus on its first control by script, and that focus has nothing to announce: the pointer
+ * shows the bubble where it matters. A browser that does not know the selector throws, and the bubble then shows as it always did.
+ */
+function isKeyboardFocus(element: Element): boolean {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Hover/focus tooltip that measures the trigger and its own rendered size at show-time and picks
  * whichever side actually has room, instead of a fixed CSS position - a static position (e.g.
  * "always above, right-aligned") reliably overlaps neighboring content in dense layouts (a
@@ -76,6 +89,8 @@ export function Tooltip({ content, children, className, axis = "vertical", ancho
   const [visible, setVisible] = useState(false);
   const [style, setStyle] = useState<CSSProperties>({ top: 0, left: 0, visibility: "hidden" });
   const [tabbable, setTabbable] = useState(false);
+  // Counts the times the trigger moved while the bubble was shown: the bubble is placed again each time (see below).
+  const [moves, setMoves] = useState(0);
 
   // Own Tab stop only when there's content to reveal AND nothing inside is already focusable -
   // otherwise a plain-text/icon trigger (e.g. a column-header hint) would be unreachable by
@@ -148,9 +163,36 @@ export function Tooltip({ content, children, className, axis = "vertical", ancho
     left = Math.max(left, VIEWPORT_PADDING);
 
     setStyle({ position: "fixed", top, left, visibility: "visible" });
-  }, [visible, content, axis, anchor]);
+  }, [visible, content, axis, anchor, moves]);
+
+  // The trigger can move after the bubble is shown: a dropdown panel is parked at the top left of the screen until it is placed, a
+  // microtask after it mounts, and its first control takes the focus before that. So every frame looks at the trigger's box, and a
+  // change places the bubble again. Synchronously: an update made in a frame callback is drawn a frame late, and that frame would
+  // show the bubble in its old place.
+  useLayoutEffect(() => {
+    if (!visible || typeof requestAnimationFrame !== "function") return;
+    const trigger = wrapperRef.current;
+    if (!trigger) return;
+    const boxOfTrigger = () => {
+      const rect = (anchor ? trigger.querySelector(anchor) : null)?.getBoundingClientRect() ?? trigger.getBoundingClientRect();
+      return `${rect.left} ${rect.top} ${rect.right} ${rect.bottom}`;
+    };
+    let seen = boxOfTrigger();
+    let frame = requestAnimationFrame(function follow() {
+      const box = boxOfTrigger();
+      if (box !== seen) {
+        seen = box;
+        flushSync(() => setMoves((count) => count + 1));
+      }
+      frame = requestAnimationFrame(follow);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible, anchor]);
 
   const show = () => content && setVisible(true);
+  const showOnKeyboardFocus = (event: FocusEvent<HTMLElement>) => {
+    if (isKeyboardFocus(event.target)) show();
+  };
   const hide = () => {
     setVisible(false);
     setStyle((s) => ({ ...s, visibility: "hidden" }));
@@ -193,7 +235,7 @@ export function Tooltip({ content, children, className, axis = "vertical", ancho
       tabIndex={tabbable ? 0 : undefined} // NOSONAR — WAI-ARIA tooltip-trigger pattern: reveals its hint on focus the same way hover does for a mouse; there's no click/keypress action to expose via a widget role, and role="button" would falsely announce one
       onMouseEnter={show}
       onMouseLeave={hide}
-      onFocus={show}
+      onFocus={showOnKeyboardFocus}
       onBlur={hide}
     >
       {children}

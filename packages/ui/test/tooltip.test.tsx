@@ -1,6 +1,21 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Tooltip } from "../src/components/Tooltip.js";
+
+/** Moves the real focus to the element. Whether the browser draws a ring for it is `stubFocusVisible`'s answer. */
+function focus(element: HTMLElement) {
+  act(() => element.focus());
+}
+
+// jsdom decides `:focus-visible` from the last input event it saw, and keeps that between tests, so the answer is set here instead.
+const realMatches = Element.prototype.matches;
+
+/** Makes `:focus-visible` answer `answer` (a function that throws stands for a browser that does not know the selector). */
+function stubFocusVisible(answer: () => boolean) {
+  vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+    return selector === ":focus-visible" ? answer() : realMatches.call(this, selector);
+  });
+}
 
 /** Stubs getBoundingClientRect so the trigger and the tooltip bubble each report a fixed,
  * realistic size - jsdom's real layout engine always returns all-zero rects, which would hide
@@ -15,6 +30,11 @@ function stubRects(triggerRect: Partial<DOMRect>, bubbleRect: Partial<DOMRect>) 
 }
 
 describe("Tooltip", () => {
+  // A focus the keyboard moved, unless a test says otherwise.
+  beforeEach(() => {
+    stubFocusVisible(() => true);
+  });
+
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -38,11 +58,68 @@ describe("Tooltip", () => {
     const trigger = screen.getByRole("button", { name: "Do thing" });
     expect(screen.queryByRole("tooltip")).toBeNull();
 
-    fireEvent.focus(trigger);
+    focus(trigger);
     expect(screen.getByRole("tooltip").textContent).toBe("Disabled because reasons");
 
     fireEvent.blur(trigger);
     expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("shows no bubble for a focus the browser draws no ring for (a panel opened with the mouse focuses its first control by script)", () => {
+    stubFocusVisible(() => false);
+    render(
+      <Tooltip content="Mark all as read">
+        <button>Do thing</button>
+      </Tooltip>,
+    );
+    const trigger = screen.getByRole("button", { name: "Do thing" });
+
+    focus(trigger);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
+    // The pointer shows it where it matters.
+    fireEvent.mouseEnter(trigger.parentElement as HTMLElement);
+    expect(screen.getByRole("tooltip").textContent).toBe("Mark all as read");
+  });
+
+  it("shows the bubble on focus where the browser does not know :focus-visible", () => {
+    stubFocusVisible(() => {
+      throw new SyntaxError("'not a selector' is not a valid selector");
+    });
+    render(
+      <Tooltip content="Mark all as read">
+        <button>Do thing</button>
+      </Tooltip>,
+    );
+
+    focus(screen.getByRole("button", { name: "Do thing" }));
+    expect(screen.getByRole("tooltip").textContent).toBe("Mark all as read");
+  });
+
+  it("places the bubble again when the trigger moves while it is shown (a dropdown panel is placed a moment after its first control took the focus)", async () => {
+    vi.stubGlobal("innerWidth", 1280);
+    vi.stubGlobal("innerHeight", 720);
+    // First parked at the top left of the screen, then moved to its place at the top right.
+    let triggerRect: Partial<DOMRect> = { top: 0, bottom: 28, left: 0, right: 28, width: 28, height: 28 };
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const rect = this.getAttribute("role") === "tooltip" ? { width: 100, height: 30 } : triggerRect;
+      return { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON() {}, ...rect };
+    });
+    render(
+      <Tooltip content="Mark all as read">
+        <button>Do thing</button>
+      </Tooltip>,
+    );
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Do thing" }).parentElement as HTMLElement);
+    const bubble = screen.getByRole("tooltip");
+    // No room above the parked trigger: below it, kept inside the screen.
+    expect(bubble.style.top).toBe(`${28 + 5}px`);
+    expect(bubble.style.left).toBe("8px");
+
+    triggerRect = { top: 66, bottom: 94, left: 1114, right: 1142, width: 28, height: 28 };
+    await waitFor(() => expect(bubble.style.top).toBe(`${66 - 30 - 5}px`));
+    expect(bubble.style.left).toBe(`${1142 - 100}px`);
+    vi.unstubAllGlobals();
   });
 
   it("shows the bubble on mouse hover too", () => {
@@ -79,7 +156,7 @@ describe("Tooltip", () => {
     const wrapper = container.querySelector(".at-tooltip-trigger");
     expect(wrapper?.getAttribute("tabindex")).toBe("0");
 
-    fireEvent.focus(wrapper as HTMLElement);
+    focus(wrapper as HTMLElement);
     expect(screen.getByRole("tooltip").textContent).toBe("OpenID Connect");
   });
 
@@ -172,7 +249,7 @@ describe("Tooltip", () => {
         <button>Do thing</button>
       </Tooltip>,
     );
-    fireEvent.focus(screen.getByRole("button", { name: "Do thing" }));
+    focus(screen.getByRole("button", { name: "Do thing" }));
     const bubble = screen.getByRole("tooltip");
     expect(container.contains(bubble)).toBe(false);
     expect(document.body.contains(bubble)).toBe(true);
@@ -310,7 +387,7 @@ describe("Tooltip", () => {
           <button>Do thing</button>
         </Tooltip>,
       );
-      fireEvent.focus(screen.getByRole("button", { name: "Do thing" }));
+      focus(screen.getByRole("button", { name: "Do thing" }));
       return screen.getByRole("tooltip");
     }
 
