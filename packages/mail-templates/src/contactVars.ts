@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@admitto/db";
-import { composeContactLine, contactLineAsText, parseGuestFooter, type GuestFooter } from "@admitto/shared";
+import { composeContactLine, contactLineAsText, resolveGuestFooter, type GuestFooter } from "@admitto/shared";
 
 export interface ContactTemplateVars {
   contact_name: string;
@@ -31,7 +31,8 @@ function withLine(name: string, email: string, footer: GuestFooter, organisation
  * Who a guest writes to (D-B12): the first event contact with an e-mail address, by `sort_order`;
  * otherwise the organization's support contact (its name, else the organization's own name).
  * Both values are empty when neither exists - a registration mail never invents an address.
- * `contact_line` follows the footer the organization chose for the guest pages (`Organization.guest_footer`).
+ * `contact_line` follows the footer of the guest pages of the event: the event's own (`EventRegistrationSettings.guest_footer`), else the one its
+ * organization chose (`Organization.guest_footer`).
  */
 export async function resolveEventContactVars(
   eventId: string,
@@ -49,11 +50,12 @@ export async function resolveEventContactVars(
         organization: {
           select: { name: true, support_contact_name: true, support_contact_email: true, guest_footer: true },
         },
+        registration_settings: { select: { guest_footer: true } },
       },
     }),
   ]);
   const org = event?.organization;
-  const footer = parseGuestFooter(org?.guest_footer);
+  const footer = resolveGuestFooter(event?.registration_settings?.guest_footer, org?.guest_footer);
   const organisation = org?.name ?? "";
 
   if (contact?.email) {

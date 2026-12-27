@@ -22,7 +22,7 @@ import { resolveEventContactVars } from "@admitto/mail-templates";
 import {
   eventCustomFieldRulesMaxLength,
   eventEndsAtUtc,
-  parseGuestFooter,
+  resolveGuestFooter,
   type EventCustomFieldRules,
   type GuestDomain,
   type GuestFooter,
@@ -226,6 +226,7 @@ const EVENT_SELECT = {
       sso_last_name_claim: true,
       sso_company_claim: true,
       sso_department_claim: true,
+      guest_footer: true,
       custom_domain: true,
       custom_domain_verified_at: true,
     },
@@ -261,7 +262,7 @@ function toFormEvent(row: EventRow): FormEvent {
 }
 
 function toFormFooter(row: EventRow): FormFooter {
-  return { organisation: row.organization.name, setting: parseGuestFooter(row.organization.guest_footer) };
+  return { organisation: row.organization.name, setting: resolveGuestFooter(row.registration_settings?.guest_footer, row.organization.guest_footer) };
 }
 
 async function loadContact(db: PrismaClient, eventId: string): Promise<FormContact | null> {

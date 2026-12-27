@@ -22,7 +22,8 @@ import { MAX_COMPANION_SLOTS } from "@admitto/tickets";
 import { LEGAL_CONSENT_KEY_PATTERN, MAX_CONSENT_DOCUMENTS_PER_EVENT } from "../legal/legal-documents.js";
 import { SELECTABLE_ACCESS_METHODS } from "../registration/access-methods.js";
 import { assertEventManageAccess, requireAuditActor, requireEventId } from "./admin-helpers.js";
-import { getEventRegistrationSettings, updateEventRegistrationSettings } from "./event-registration-settings.js";
+import { getEventRegistrationSettings, updateEventRegistrationSettings, type RegistrationSettingsPatch } from "./event-registration-settings.js";
+import { keepGuestFooter } from "./guest-footer-input.js";
 
 /** The body is a handful of switches and at most ten short keys. */
 export const MAX_REGISTRATION_SETTINGS_BODY_BYTES = 4_096;
@@ -57,6 +58,10 @@ export const MAX_REGISTRATION_SETTINGS_BODY_BYTES = 4_096;
  * - `bot_protection_enabled`: the bot check (Turnstile) of the link and password forms of this event, on by default. It counts only while the
  *   organisation's own switch is on. Only a superadmin may change it (403 `bot_protection_superadmin_only`; a value sent as it already is,
  *   is no change). Turning it on is judged like a change of the access method when registration is on (the keys must be saved);
+ * - `guest_footer`: the footer of this event's guest pages and registration mails, `{ text, powered_by }` (the words and the "Powered by Admitto" switch),
+ *   or `null` to follow the organisation's. The text follows the rules of the organisation's footer (`@admitto/shared`, guestFooter.ts); one that
+ *   breaks them is a 422 `guest_footer_too_long`, `guest_footer_unknown_variable` or `guest_footer_forbidden_character`. Any administrator of the event
+ *   may change it;
  * - `expected_sso_provider_id`: the provider the caller's screen showed (an id or `null`). When it differs from the one stored, once the
  *   save holds its locks, nothing is saved and the answer is a 409 `sso_provider_changed`. Left out, no check is made.
  */
@@ -75,6 +80,7 @@ const putBodySchema = z
     bot_protection_enabled: z.boolean().optional(),
     keep_origin: z.boolean().optional(),
     ticket_with_acceptance: z.boolean().optional(),
+    guest_footer: z.object({ text: z.string().nullable(), powered_by: z.boolean() }).strict().nullable().optional(),
     consent_keys: z.array(z.string().regex(LEGAL_CONSENT_KEY_PATTERN)).max(MAX_CONSENT_DOCUMENTS_PER_EVENT).optional(),
     sso_claim_name: z.string().trim().min(1).refine((name) => ssoClaimNameProblem(name) === null).nullable().optional(),
     // The provider of the company sign-in, a cuid of an identity provider: its existence and state are judged by the save.
@@ -131,9 +137,18 @@ export async function handlePutEventRegistrationSettings(c: Context, db: PrismaC
   const parsed = putBodySchema.safeParse(raw);
   if (!parsed.success) return c.json({ error: "validation_failed" }, 400);
 
+  // The words of a footer are judged by the rules of the organisation's footer, here, before anything is saved.
+  const { guest_footer: footerInput, ...columns } = parsed.data;
+  let patch: RegistrationSettingsPatch = columns;
+  if (footerInput !== undefined) {
+    const kept = footerInput === null ? { footer: null } : keepGuestFooter(footerInput);
+    if ("code" in kept) return c.json({ error: kept.code }, 422);
+    patch = { ...columns, guest_footer: kept.footer };
+  }
+
   // The restriction to one company is a superadmin's to change: checked here on the server, whatever the screen shows.
   const canChangeSsoClaim = await canManageInstance(db, c.get("auth").userId);
-  const result = await updateEventRegistrationSettings(db, { eventId, patch: parsed.data, actor, canChangeSsoClaim });
+  const result = await updateEventRegistrationSettings(db, { eventId, patch, actor, canChangeSsoClaim });
   switch (result.kind) {
     case "saved":
       return c.json(result.settings);

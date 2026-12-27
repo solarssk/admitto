@@ -50,6 +50,16 @@ describe("renderTemplate", () => {
     expect(result.html).toContain("Hi Tom &amp; Jerry &lt;VIP&gt;");
   });
 
+  it("prints the contact line of a footer a person wrote as text: markup in it is escaped in the body, and plain in the subject", () => {
+    const line = `Write to <b>us</b> & "them"`;
+
+    const result = renderTemplate({ subject: "{{contact_line}}", compiledHtml: "<p>{{contact_line}}</p>" }, { contact_line: line });
+
+    expect(result.html).toContain("<p>Write to &lt;b&gt;us&lt;/b&gt; &amp; \"them\"</p>");
+    expect(result.html).not.toContain("<b>us</b>");
+    expect(result.subject).toBe(line);
+  });
+
   it("throws on unknown placeholder", () => {
     expect(() =>
       renderTemplate(

@@ -7,10 +7,11 @@
 Turn guest registration on or off for an event, copy the link you give to guests, and set what the form asks.
 
 - **Turn on or off, and copy the link:** the buttons in the header of the event's **Registration** page, which is in the event menu after **Overview**. The same header is on every tab. Its main button follows the state: **Turn registration on**, **Copy link** while registration is on, or **See the Checklist** while a row of the checklist is not done.
-- **What the form asks:** the **Registration** tab of the event's **Event settings**, in four cards, in the order of a guest's way:
+- **What the form asks:** the **Registration** tab of the event's **Event settings**, in five cards, in the order of a guest's way:
   - **Access method**
   - **Company SSO**
   - **Form**: **Ask for the company**, **Ask for the department**, **Guests can bring one person** (it adds a part to the form) and the way to your own questions on the **Fields** tab. The extra consents are chosen on the **Legal** tab.
+  - **Guest page footer**: **Use the organisation's footer** or **Write my own**, for the line at the bottom of this event's pages and emails.
   - **Handling requests**: **Confirm email addresses**, **Approve requests by hand**, **Send the ticket with the acceptance**, **Waiting list** and **Keep where a request came from**.
 - **What registration still needs:** the **Checklist** tab of the **Registration** page.
 
@@ -90,6 +91,18 @@ The switch is on when an event is made, so a guest who is accepted gets the tick
 While it is off, a guest who is accepted gets the short email *Registration: accepted* at once. It says that the ticket comes closer to the event, and the page the guest sees after confirming the address says the same. The email goes to the address on the attendee, so a correction you make there is used.
 
 You send the tickets later from **Communication**, and the **Attendees** list shows these guests as "Not sent" until you do. The switch changes only guests who are accepted after it, and the change is recorded in the audit log.
+
+**Footer of the guest pages**
+
+The line at the bottom of the registration pages of an event, and the same line in its registration emails, is the organisation's footer by default. A Superadmin sets that one under **Organisation settings → Branding**. See [Organisation Settings](34-Organisation-Settings#branding).
+
+Any administrator of the event can write its own, on the **Registration** tab of **Event settings**, in the **Guest page footer** card.
+
+- Choose **Write my own**. The field starts with the organisation's words, so you change only what differs.
+- The **Contact line** follows the rules of the organisation's: plain text of up to 160 characters, with `{contact_name}`, `{contact_email}` and `{organisation}`. An empty field means no contact line.
+- **Show “Powered by Admitto”** belongs to the event while it has its own footer.
+- Choose **Use the organisation's footer** to go back. The words you typed are not saved then.
+- The registration emails (`{{contact_line}}`) follow the same choice. The audit log records that the footer changed, and whose it is, never its words.
 
 **Keep where a request came from**
 

@@ -367,9 +367,13 @@ describe("holdsDeferredLinkPlaceholder", () => {
 });
 
 describe("resolveEventContactVars", () => {
-  function contactPrisma(contact: unknown, org: unknown) {
+  /** `eventFooter`: what the event's settings hold (`undefined` is an event with no settings row). */
+  function contactPrisma(contact: unknown, org: unknown, eventFooter?: unknown) {
     const findFirst = vi.fn(async () => contact);
-    const findUnique = vi.fn(async () => ({ organization: org }));
+    const findUnique = vi.fn(async () => ({
+      organization: org,
+      registration_settings: eventFooter === undefined ? null : { guest_footer: eventFooter },
+    }));
     return {
       prisma: { eventContact: { findFirst }, event: { findUnique } } as unknown as PrismaClient,
       findFirst,
@@ -446,8 +450,40 @@ describe("resolveEventContactVars", () => {
       await resolveEventContactVars("evt-1", prisma);
       const findUnique = (prisma as unknown as { event: { findUnique: ReturnType<typeof vi.fn> } }).event.findUnique;
       expect(findUnique).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: "evt-1" }, select: { organization: { select: expect.objectContaining({ guest_footer: true, name: true }) } } }),
+        expect.objectContaining({
+          where: { id: "evt-1" },
+          select: { organization: { select: expect.objectContaining({ guest_footer: true, name: true }) }, registration_settings: { select: { guest_footer: true } } },
+        }),
       );
+    });
+  });
+
+  describe("the footer the event wrote itself", () => {
+    const ORG = { name: "Nethervane Partners", support_contact_name: "Help", support_contact_email: "help@example.com", guest_footer: { text: "Write to the organisation.", powered_by: true } };
+    const ANN = { name: "Ann", email: "ann@example.com" };
+    const line = async (eventFooter: unknown, contact: unknown = ANN, organization: unknown = ORG) =>
+      (await resolveEventContactVars("evt-1", contactPrisma(contact, organization, eventFooter).prisma)).contact_line;
+
+    it("writes the text of the event, with the variables filled in, and not the organisation's", async () => {
+      expect(await line({ text: "Questions about parking? Write to {contact_email}.", powered_by: false })).toBe("Questions about parking? Write to ann@example.com.");
+    });
+
+    it("follows the organisation's footer while the event wrote none, with a settings row that says NULL and with no row at all", async () => {
+      expect(await line(null)).toBe("Write to the organisation.");
+      expect(await line(undefined)).toBe("Write to the organisation.");
+    });
+
+    it("writes today's sentence when the event chose it, whatever the organisation wrote", async () => {
+      expect(await line({ text: null, powered_by: true })).toBe("Questions? Contact Ann at ann@example.com.");
+    });
+
+    it("writes no line for an event that chose none, even when the organisation has one", async () => {
+      expect(await line({ text: "", powered_by: true })).toBe("");
+    });
+
+    it("fills a variable of the event's text from the support contact of the organisation when the event has no contact, and drops the line when there is none", async () => {
+      expect(await line({ text: "Ask {contact_name}: {contact_email}", powered_by: true }, null)).toBe("Ask Help: help@example.com");
+      expect(await line({ text: "Ask {contact_name}: {contact_email}", powered_by: true }, null, { ...ORG, support_contact_email: null })).toBe("");
     });
   });
 });

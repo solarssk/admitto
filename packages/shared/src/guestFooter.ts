@@ -73,6 +73,14 @@ export function parseGuestFooter(value: unknown): GuestFooter {
   return guestFooterTextProblem(text) === null ? { text, powered_by: poweredBy } : { text: null, powered_by: poweredBy };
 }
 
+/**
+ * The footer the pages and the mails of an event follow: the event's own when it wrote one, else its organisation's. An event's value is NULL while it
+ * follows its organisation, so only NULL (and a row that has no settings at all) falls through to the organisation's.
+ */
+export function resolveGuestFooter(eventValue: unknown, organisationValue: unknown): GuestFooter {
+  return parseGuestFooter(eventValue ?? organisationValue);
+}
+
 /** What the variables stand for on one page or in one mail. A variable with no value is "". */
 export interface ContactLineValues {
   contact_name: string;
