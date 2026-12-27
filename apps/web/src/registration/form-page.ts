@@ -207,6 +207,12 @@ function ownContactHtml(text: string, contact: FormContact | null, organisation:
     .join("");
 }
 
+/** The foot of the sign-in screen: the product line when the organisation left it on, and no contact line, whatever the footer says. The screen shows
+ * nothing of the event until the guest is in, and a text with no variable (an address typed out) would be seen by anybody who has the link. */
+function renderGateFoot(footer: FormFooter): string {
+  return renderFoot(null, { ...footer, setting: { ...footer.setting, text: "" } });
+}
+
 /** The footer of the card: the contact line the organisation chose (today's sentence when it chose none), and the product line when it left that on.
  * Nothing when both are off. `gate`: the attributes of what waits behind the password screen, which the mockup shows without the contact line. */
 export function renderFoot(contact: FormContact | null, footer: FormFooter, gate = ""): string {
@@ -244,7 +250,7 @@ function renderSignInPage(model: RegistrationFormModel, notice: SsoNotice | null
         `<p class="reg-fine">How we use your details is in the ${legalLink(model.privacyPath, "privacy notice")}.</p>`,
       ],
     }),
-    renderFoot(null, model.footer),
+    renderGateFoot(model.footer),
   ].join("\n    ");
   return renderDocument(`Registration - ${model.event.title}`, content, "", options.theme, null, true);
 }
