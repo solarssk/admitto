@@ -85,10 +85,12 @@ A local password always keeps working as a fallback, unless the account has no l
    | Client secret | The client secret your identity provider generated for that same registration | *(paste once; never shown again)* |
    | Authorization / Token / JWKS / UserInfo endpoints | Usually filled automatically by **Discover** (step 7) from the Issuer URL. Fill by hand only if your provider doesn't support discovery | |
    | Email / Name / Given name / Family name / Phone / Groups claims | Which field in the token holds each piece of information. Most providers use sensible defaults; adjust only if your provider names them differently | `email`, `name`, `groups` |
+   | Extra claims | Other claims the provider sends in the token, such as a department. Optional | `department`, shown as Department |
 
    - **Issuer URL:** use the base URL, **not** the `/.well-known/openid-configuration` discovery document that some providers show you. Pasting that full URL is a common mistake. Admitto accepts and corrects it automatically, but the bare URL is what's actually stored.
    - **Given name and Family name** are only used if the provider doesn't send one combined name field.
    - **Phone** is optional and only takes effect if your provider actually sends one.
+   - **Extra claims** has a row for each claim: its name in the token (letters, digits and symbols without spaces, up to 100 characters) and the name shown for it (up to 40 characters). A provider lists up to 20, and no claim twice. Only a Superadmin edits the list, and **Discover** does not change it.
 
 <p align="center">
   <img src="assets/identity-and-sso-2-provider.png" width="832" alt="The Add identity provider window with OpenID Connect selected. The Basics card has the Display name, Issuer URL, Client ID, Client secret and the read-only Redirect URI, which shows a pattern until the provider is saved. The Endpoints card has the Discover button. Badge 3 marks the Display name, 5 the Redirect URI and 7 the Discover button.">
