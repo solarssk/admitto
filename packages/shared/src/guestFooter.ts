@@ -78,7 +78,7 @@ export function parseGuestFooter(value: unknown): GuestFooter {
  * follows its organisation, so only NULL (and a row that has no settings at all) falls through to the organisation's.
  */
 export function resolveGuestFooter(eventValue: unknown, organisationValue: unknown): GuestFooter {
-  return parseGuestFooter(eventValue === null || eventValue === undefined ? organisationValue : eventValue);
+  return parseGuestFooter(eventValue ?? organisationValue);
 }
 
 /** What the variables stand for on one page or in one mail. A variable with no value is "". */

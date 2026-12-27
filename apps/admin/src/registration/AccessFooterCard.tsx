@@ -21,8 +21,9 @@ const POWERED_TEXT = "A small line at the bottom of this event’s guest pages."
 /** What a guest would read at the bottom of a page that follows the organisation's footer, as one line for the quiet block of the card. */
 function organisationPreview(footer: GuestFooter, organisation: string): string {
   const line = guestFooterPreview(footer, organisation);
+  const contact = line === null ? "Preview: no contact line." : `Preview: ${line}`;
   const product = footer.powered_by ? "“Powered by Admitto” is shown." : "“Powered by Admitto” is not shown.";
-  return `${line === null ? "Preview: no contact line." : `Preview: ${line}`} ${product}`;
+  return `${contact} ${product}`;
 }
 
 /**
