@@ -78,11 +78,6 @@ function definedRows(rows: MaybeRow[]): NotificationDetail[] {
   return rows.filter((row): row is NotificationDetail => row !== undefined);
 }
 
-/** The time of the event, first in the mail, which has no other cue for it. The in-app window shows it as "Received" and leaves this row out. */
-function whenRow(metadata: Record<string, unknown>, withTime: boolean): MaybeRow {
-  return withTime ? textRow("When", stringMetadata(metadata, "time")) : undefined;
-}
-
 /** Who made a change and how they signed in, as the audit call site wrote it: the account with its address, the sign-in method with the provider, the IP address. */
 function actorRows(metadata: Record<string, unknown>): MaybeRow[] {
   return [
@@ -97,9 +92,9 @@ function failedSignInRows(metadata: Record<string, unknown>): NotificationDetail
   return streak === undefined ? [] : [{ label: "Failed sign-in attempts", value: String(streak) }];
 }
 
-function settingsChangedRows(metadata: Record<string, unknown>, withTime: boolean): NotificationDetail[] {
+function settingsChangedRows(metadata: Record<string, unknown>, time: string | undefined): NotificationDetail[] {
   return definedRows([
-    whenRow(metadata, withTime),
+    textRow("When", time),
     ...actorRows(metadata),
     labelRow("Changed", AUTH_SETTINGS_RESOURCE_LABEL, stringMetadata(metadata, "resource")),
     labelRow("Action", AUTH_SETTINGS_ACTION_LABEL, stringMetadata(metadata, "action")),
@@ -110,23 +105,23 @@ function settingsChangedRows(metadata: Record<string, unknown>, withTime: boolea
 function roleElevatedRows(
   metadata: Record<string, unknown>,
   organizationName: string | null | undefined,
-  withTime: boolean,
+  time: string | undefined,
 ): NotificationDetail[] {
   return definedRows([
-    whenRow(metadata, withTime),
+    textRow("When", time),
     ...actorRows(metadata),
     labelRow("Role", ROLE_LABEL, stringMetadata(metadata, "role")),
     roleScopeRow(stringMetadata(metadata, "scope_type"), organizationName),
   ]);
 }
 
-function signInLocationRows(metadata: Record<string, unknown>, withTime: boolean): NotificationDetail[] {
+function signInLocationRows(metadata: Record<string, unknown>, time: string | undefined): NotificationDetail[] {
   const location = locationLabel(stringMetadata(metadata, "country"), stringMetadata(metadata, "city"));
   return definedRows([
     textRow("Location", location),
     textRow("Device", stringMetadata(metadata, "device")),
     textRow("IP address", stringMetadata(metadata, "ip")),
-    withTime ? textRow("Time", stringMetadata(metadata, "time")) : undefined,
+    textRow("Time", time),
   ]);
 }
 
@@ -140,6 +135,8 @@ export interface NotificationDetailsInput {
 
 export function buildNotificationDetails(input: NotificationDetailsInput): NotificationDetail[] {
   const metadata = input.metadata ?? {};
+  // First in the mail, which has no other cue for when it happened. The in-app window shows it as "Received" and asks for none.
+  const time = input.withTime ? stringMetadata(metadata, "time") : undefined;
 
   switch (input.type) {
     case "auth.login.repeated_failures":
@@ -147,12 +144,12 @@ export function buildNotificationDetails(input: NotificationDetailsInput): Notif
     case "auth.mfa.break_glass":
       return definedRows([labelRow("Action", BREAK_GLASS_ACTION_LABEL, stringMetadata(metadata, "action"))]);
     case "auth.settings.changed":
-      return settingsChangedRows(metadata, input.withTime);
+      return settingsChangedRows(metadata, time);
     case "auth.role.elevated":
-      return roleElevatedRows(metadata, input.organizationName, input.withTime);
+      return roleElevatedRows(metadata, input.organizationName, time);
     case "auth.login.new_country":
     case "account.login.new_location":
-      return signInLocationRows(metadata, input.withTime);
+      return signInLocationRows(metadata, time);
     default:
       return [];
   }
