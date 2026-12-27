@@ -72,6 +72,13 @@ describe.each(GATES)("the %s gate", (_name, cardId, html) => {
     expect(textOf(doc.querySelector(".ticket__foot"))).toBe("Powered by Admitto");
     for (const detail of DETAILS) expect(seen, detail).not.toContain(detail);
   });
+
+  it("keeps the event's details out of what a guest without scripts reads: the text inside the noscript parts", () => {
+    // `seenBy` leaves the noscript parts out (a guest with scripts never sees them), so they are read here on their own.
+    const noscriptText = ([...documentOf(html()).querySelectorAll("noscript")] as Dom[]).map(textOf).join(" ");
+
+    for (const detail of DETAILS) expect(noscriptText, detail).not.toContain(detail);
+  });
 });
 
 describe("the company sign-in gate", () => {
