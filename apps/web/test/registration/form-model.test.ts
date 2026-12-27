@@ -55,6 +55,10 @@ const row = {
     bot_protection_enabled: true,
     keep_origin: true,
     sso_provider_id: null,
+    sso_first_name_claim: null,
+    sso_last_name_claim: null,
+    sso_company_claim: null,
+    sso_department_claim: null,
     sso_claim_name: null,
     sso_claim_values: [],
   },
@@ -680,7 +684,7 @@ describe("the company sign-in as the way in (D-C4)", () => {
 
     expect(state.kind).toBe("open");
     if (state.kind !== "open") return;
-    expect(state.access).toEqual({ method: "sso", providerId: "idp-1", restriction: null });
+    expect(state.access).toEqual({ method: "sso", providerId: "idp-1", restriction: null, fieldClaims: [] });
     expect(state.form.needsSso).toBe(true);
     expect(state.form.needsPassword).toBe(false);
   });
@@ -716,7 +720,34 @@ describe("the company sign-in as the way in (D-C4)", () => {
       method: "sso",
       providerId: "idp-1",
       restriction: { name: "tid", values: ["tenant-a", "tenant-b"] },
+      fieldClaims: [],
     });
+  });
+
+  it("reads the claims the event fills the fields of its form from: the ones it has, in the order of the form, and none for a field with none", async () => {
+    const state = await resolveRegistration(
+      withSettings({ sso_first_name_claim: "given_name", sso_company_claim: "company_name", sso_department_claim: "department" }),
+      "nethervane-summit",
+      NOW,
+    );
+
+    expect(state.kind === "open" ? state.access : null).toMatchObject({
+      method: "sso",
+      fieldClaims: [
+        { field: "first_name", claim: "given_name" },
+        { field: "company", claim: "company_name" },
+        { field: "department", claim: "department" },
+      ],
+    });
+  });
+
+  it("asks the database for the four claim columns, and for no value of the provider", async () => {
+    const fake = withSettings();
+    await resolveRegistration(fake, "nethervane-summit", NOW);
+    const calls = (fake as unknown as { event: { findUnique: { mock: { calls: unknown[][] } } } }).event.findUnique.mock.calls;
+    const select = (calls[0] as unknown as [{ select: { registration_settings: { select: Record<string, boolean> } } }])[0].select.registration_settings.select;
+
+    expect([select["sso_first_name_claim"], select["sso_last_name_claim"], select["sso_company_claim"], select["sso_department_claim"]]).toEqual([true, true, true, true]);
   });
 
   it("reads a restriction that is half there as none, and never as one nobody can meet", async () => {

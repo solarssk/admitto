@@ -88,6 +88,7 @@ import {
 } from "./form-contract.js";
 import { resolveRegistration, type GuestAccess, type ResolvedRegistration } from "./form-model.js";
 import { proofSatisfies } from "./sso-claim.js";
+import { lockedBody, lockedDetails } from "./sso-details.js";
 import { clearGuestSsoSessionCookie, readGuestSsoSession, type GuestSsoIdentity } from "./sso-session.js";
 import { withOrigin } from "./submission-origin.js";
 import {
@@ -422,8 +423,11 @@ async function submit(c: Context, deps: RegistrationSubmitDeps): Promise<Respons
   const refused = await refusePassword(c, deps, open, envelope.password, hold);
   if (refused) return refused;
 
-  // The address of a company sign-in is the provider's, from the signed cookie: what the body says of it is not read.
-  const judged = identity ? { ...envelope, email: identity.email } : envelope;
+  // The address of a company sign-in is the provider's, from the signed cookie: what the body says of it is not read. Nor is what the body says of
+  // a field the event fills from the account (and the account gave a value for): the value is the account's, from the cookie.
+  const judged = identity
+    ? { ...envelope, email: identity.email, ...lockedBody(lockedDetails(identity.details, open.access.method === "sso" ? open.access.fieldClaims : [])) }
+    : envelope;
   const checked = checkSubmission(judged, rulesOf(open, now));
   if (checked.kind === "malformed") return malformed(c);
   if (checked.kind === "invalid") return invalid(c, checked.errors);

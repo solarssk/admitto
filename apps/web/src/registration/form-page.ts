@@ -28,17 +28,18 @@ import { renderAdmittoFaviconLink } from "../favicon.js";
 import { TURNSTILE_ORIGIN } from "../registration-page-security.js";
 import { esc } from "../ticket-page.js";
 import { renderStyledControls, styledNeedsOf, type StyledNeeds } from "./form-controls.js";
-import { legalLink, renderAgreement, renderCompanion, renderPasswordField, renderPersonalFields, renderQuestions } from "./form-fields.js";
+import { legalLink, renderAgreement, renderCompanion, renderPasswordField, renderPersonalFields, renderQuestions, type SignedInGuest } from "./form-fields.js";
 import { icon, renderIconSprite } from "./form-icons.js";
 import type { ClosedFormModel, FormContact, FormEvent, RegistrationFormModel } from "./form-model.js";
 import { renderFormScript } from "./form-script.js";
 import { renderSsoScript } from "./sso-page-script.js";
 import { buildRegistrationPageStyles } from "./form-style.js";
+import type { LockedDetail } from "./sso-details.js";
 import type { SsoNotice } from "./sso-identity.js";
 
-/** Where a guest stands on an event whose way in is the company sign-in: signed in (with the address the provider gave), or
- * not (with the notice a refused sign-in came back with, if one did). */
-export type SsoPageState = { signedInAs: string } | { signedInAs: null; notice: SsoNotice | null };
+/** Where a guest stands on an event whose way in is the company sign-in: signed in (with the address the provider gave, and the fields the
+ * account filled and locks, if the event fills any), or not (with the notice a refused sign-in came back with, if one did). */
+export type SsoPageState = { signedInAs: string; locked?: readonly LockedDetail[] } | { signedInAs: null; notice: SsoNotice | null };
 
 export interface RegistrationPageOptions {
   /** The nonce of this response, the one in its `Content-Security-Policy`. */
@@ -115,10 +116,14 @@ function renderNoScript(): string {
 }
 
 /** The note about the mode, the error notice the script fills in, and the answer for a browser without scripts. */
-function renderNotices(model: RegistrationFormModel): string {
+function renderNotices(model: RegistrationFormModel, hasLocked: boolean): string {
   const note = `<div class="at-notice at-notice--info">${icon("info", "ic at-notice__icon")}<div class="at-notice__body">${esc(modeNote(model))}</div></div>`;
+  // Said once, above the form, when the account filled any field: the lock icon is the sign, and this is what it means.
+  const locks = hasLocked
+    ? `<div class="at-notice at-notice--info">${icon("info", "ic at-notice__icon")}<div class="at-notice__body">The details with a lock come from your company account. You cannot change them here.</div></div>`
+    : "";
   const error = `<div class="at-notice at-notice--error" id="reg-error" role="alert" tabindex="-1" hidden>${icon("alert", "ic at-notice__icon")}<div class="at-notice__body" id="reg-error-text"></div></div>`;
-  return `<div class="reg-notices" data-hide-when-done${behindPassword(model)}>${note}${error}${renderNoScript()}</div>`;
+  return `<div class="reg-notices" data-hide-when-done${behindPassword(model)}>${note}${locks}${error}${renderNoScript()}</div>`;
 }
 
 /**
@@ -216,17 +221,17 @@ export function renderRegistrationFormPage(model: RegistrationFormModel, options
     return renderSignInPage(model, sso?.signedInAs === null ? sso.notice : null, options);
   }
   const gate = behindPassword(model);
-  const signedInAs = sso?.signedInAs ?? null;
+  const signedIn: SignedInGuest | null = sso !== undefined && sso.signedInAs !== null ? { email: sso.signedInAs, locked: sso.locked ?? [] } : null;
   const questions = renderQuestions(model.questions, { timeZone: model.event.timezone });
   const form = `<form class="reg-form" id="reg-form" method="post" action="/r/${esc(model.event.slug)}" novalidate data-hide-when-done${model.keepOrigin ? " data-keep-origin" : ""}${gate}>
       <p class="reg-legend"><span class="reg-req" aria-hidden="true">*</span> Required</p>
-      ${renderPersonalFields(model, signedInAs)}${questions}${renderCompanion(model)}${renderAgreement(model)}
+      ${renderPersonalFields(model, signedIn)}${questions}${renderCompanion(model)}${renderAgreement(model)}
     </form>`;
   const content = [
     renderHeader(model.event),
     model.needsPassword ? renderPasswordScreen(model) : "",
     renderHero(model.event, gate),
-    renderNotices(model),
+    renderNotices(model, (signedIn?.locked.length ?? 0) > 0),
     form,
     renderStyledControls(model),
     renderInbox(model),

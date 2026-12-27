@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IdentityProvider } from "@admitto/db";
 import type { JWTPayload } from "jose";
-import { extractClaims, isEmailVerificationDenied, readClaimStrings } from "../src/oidc/claims.js";
+import { extractClaims, isEmailVerificationDenied, readClaimStrings, readClaimText } from "../src/oidc/claims.js";
 
 const provider = {
   claim_email: "email",
@@ -142,5 +142,33 @@ describe("isEmailVerificationDenied", () => {
   it("does not take an inherited claim for the token's own", () => {
     const payload = Object.create({ email_verified: false }) as JWTPayload;
     expect(isEmailVerificationDenied(payload)).toBe(false);
+  });
+});
+
+describe("readClaimText", () => {
+  it("gives the text of one claim exactly as the token sent it, with its spaces and invisible characters, for the field's own rules to judge", () => {
+    expect(readClaimText({ department: "Finance" } as JWTPayload, "department")).toBe("Finance");
+    expect(readClaimText({ department: "  Finance  " } as JWTPayload, "department")).toBe("  Finance  ");
+    expect(readClaimText({ department: "\ufeffFinance" } as JWTPayload, "department")).toBe("\ufeffFinance");
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["empty", ""],
+    ["spaces", "   "],
+    ["a list", ["Finance"]],
+    ["a number", 7],
+    ["true", true],
+    ["null", null],
+    ["an object", { name: "Finance" }],
+  ])("is undefined for a claim that is %s: a form field is never filled from anything but one text", (_name, value) => {
+    expect(readClaimText({ department: value } as JWTPayload, "department")).toBeUndefined();
+  });
+
+  it("reads only a claim the token owns, so a name that every object has finds nothing", () => {
+    const payload = Object.create({ department: "inherited" }) as JWTPayload;
+
+    expect(readClaimText(payload, "department")).toBeUndefined();
+    for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) expect(readClaimText({} as JWTPayload, name), name).toBeUndefined();
   });
 });

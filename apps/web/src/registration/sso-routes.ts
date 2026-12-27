@@ -49,6 +49,7 @@ import { resolveRequestOrigin } from "../auth/same-origin-post.js";
 import { isOtherEventOnGuestHost } from "../guest-host/guest-host-middleware.js";
 import { respondRegistrationNotFound } from "../registration-page-security.js";
 import { resolveRegistration, type GuestAccess, type ResolvedRegistration } from "./form-model.js";
+import { detailsFromToken } from "./sso-details.js";
 import { identityFromToken, noticeFor, type SsoNotice, type SsoRefusal } from "./sso-identity.js";
 import {
   GUEST_SSO_CALLBACK_PATH,
@@ -310,7 +311,14 @@ async function signInForEvent(
   setGuestSsoSessionCookie(
     c,
     { eventId, slug, providerId: provider.id },
-    { subject: identity.subject, email: identity.email, issuedAt: Date.now(), proof: identity.proof },
+    {
+      subject: identity.subject,
+      email: identity.email,
+      issuedAt: Date.now(),
+      proof: identity.proof,
+      // What the account gives the fields the event fills from it, read from the verified token and judged by the rules of the fields.
+      details: detailsFromToken(payload, provider, target.access.fieldClaims),
+    },
   );
   return backToPage(c, flow, slug, null);
 }

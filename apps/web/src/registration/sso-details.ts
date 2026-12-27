@@ -1,0 +1,98 @@
+/**
+ * What a guest's company account gives the fields of the form (D-C4, "details from the company account"). An event can fill a field (the first name, the
+ * last name, the company, the department) from a claim of its identity provider (`EventRegistrationSettings`, picked among what the provider
+ * lists: `ssoFormClaimsOf`). This reads, from the VERIFIED ID token of a sign-in, what those claims hold, and nothing else of the token.
+ *
+ * - The claim must be one the provider lists NOW. An event whose pick the superadmin has taken off the list since gets nothing from it.
+ * - The value is judged by the rules of the field it goes into, the same ones a typed value meets (./submit-body.ts: `registrantNameSchema` for
+ *   a name, `normalizeRegistrantText` for the company and the department). A value that the field would refuse if the guest typed it, that is
+ *   too long, holds a control or invisible character, or (for a name) a link or an address, is REFUSED, not cut or cleaned: the field stays
+ *   open and the guest types it. Anything that is not text (a list, a number, an object) is no value.
+ * - What is kept is the field, the claim it was read from and the value. It travels in the signed sign-in cookie (./sso-session.ts) for the
+ *   30 minutes of the sign-in, and nowhere else: it ends in the registration's own columns when the form is sent, as a typed value would.
+ * - A field is LOCKED on the form only while the event still fills it from the claim the value was read from: a pick that was changed since
+ *   the guest signed in is not applied to a value that came from another claim.
+ *
+ * Pure: every rule here has a test of its own, and nothing is decided twice.
+ */
+import { readClaimText } from "@admitto/auth";
+import type { IdentityProvider } from "@admitto/db";
+import { ssoFormClaimsOf, type SsoFormField } from "@admitto/shared";
+import { REGISTRANT_TEXT_MAX, normalizeRegistrantText, registrantNameSchema } from "@admitto/tickets";
+import type { JWTPayload } from "jose";
+
+/** The longest value kept, in characters: the limit of every field it can go into, and what the cookie carries. */
+export const DETAIL_VALUE_MAX = 100;
+
+/** The claim an event fills one field of its form from. */
+export type FieldClaim = { field: SsoFormField; claim: string };
+
+/** One value a sign-in gave: the field, the claim it was read from, and what it said (already judged by the rules of the field). */
+export type SsoDetail = { field: SsoFormField; claim: string; value: string };
+
+/** A value the form shows locked: the field and what the account gave. */
+export type LockedDetail = { field: SsoFormField; value: string };
+
+/** The claims an event fills the fields of its form from, as the settings row holds them: a field with no claim is left out. */
+export function fieldClaimsOf(settings: {
+  sso_first_name_claim: string | null;
+  sso_last_name_claim: string | null;
+  sso_company_claim: string | null;
+  sso_department_claim: string | null;
+}): FieldClaim[] {
+  const rows: ReadonlyArray<readonly [SsoFormField, string | null]> = [
+    ["first_name", settings.sso_first_name_claim],
+    ["last_name", settings.sso_last_name_claim],
+    ["company", settings.sso_company_claim],
+    ["department", settings.sso_department_claim],
+  ];
+  return rows.flatMap(([field, claim]) => (typeof claim === "string" ? [{ field, claim }] : []));
+}
+
+/** The text as the field takes it, or null when the field would refuse it if the guest typed it (refused, never cut or cleaned). */
+function judged(field: SsoFormField, text: string): string | null {
+  if (field === "first_name" || field === "last_name") {
+    const name = registrantNameSchema.safeParse(text);
+    return name.success && name.data.length <= DETAIL_VALUE_MAX ? name.data : null;
+  }
+  const clean = normalizeRegistrantText(text, REGISTRANT_TEXT_MAX);
+  return clean === null || clean === "" || clean.length > DETAIL_VALUE_MAX ? null : clean;
+}
+
+/**
+ * The values the verified token holds for the fields the event fills from the account: for each field with a claim that the provider lists, the
+ * value of that claim if it is text the field takes. A field with no value is left out, so the guest types it.
+ */
+export function detailsFromToken(
+  payload: JWTPayload,
+  provider: Pick<IdentityProvider, "claim_given_name" | "claim_family_name" | "claim_name" | "extra_claims">,
+  claims: readonly FieldClaim[],
+): SsoDetail[] {
+  const listed = new Set(ssoFormClaimsOf(provider).map((entry) => entry.claim));
+  return claims.flatMap(({ field, claim }) => {
+    if (!listed.has(claim)) return [];
+    const text = readClaimText(payload, claim);
+    const value = text === undefined ? null : judged(field, text);
+    return value === null ? [] : [{ field, claim, value }];
+  });
+}
+
+/**
+ * What a request is judged by for the locked fields: the value the account gave, whatever the body said of them. The page draws these fields
+ * `readonly`, but a request is not the page: a form post made by hand, or with a field changed, carries any value, and it is not read.
+ */
+export function lockedBody(locked: readonly LockedDetail[]): { first_name?: string; last_name?: string; company?: string; department?: string } {
+  const valueOf = (field: SsoFormField) => locked.find((entry) => entry.field === field)?.value;
+  const [firstName, lastName, company, department] = [valueOf("first_name"), valueOf("last_name"), valueOf("company"), valueOf("department")];
+  return {
+    ...(firstName === undefined ? {} : { first_name: firstName }),
+    ...(lastName === undefined ? {} : { last_name: lastName }),
+    ...(company === undefined ? {} : { company }),
+    ...(department === undefined ? {} : { department }),
+  };
+}
+
+/** What the form locks: the details of the sign-in that the event still fills from the claim they were read from. */
+export function lockedDetails(details: readonly SsoDetail[], claims: readonly FieldClaim[]): LockedDetail[] {
+  return details.flatMap(({ field, claim, value }) => (claims.some((entry) => entry.field === field && entry.claim === claim) ? [{ field, value }] : []));
+}

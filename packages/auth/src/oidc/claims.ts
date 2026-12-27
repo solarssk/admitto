@@ -110,6 +110,18 @@ export function readClaimStrings(payload: JWTPayload, claimName: string): string
 }
 
 /**
+ * The text ONE claim of a validated ID token holds, for a form field that is filled from it (a first name, a department): a string, as the token
+ * sent it (not cleaned: the caller judges it by the rules of the field it goes into). A claim that is missing, empty, of another type (a list, a
+ * number, an object) is `undefined`: a list is not one value, and a form field is never filled from a part of a structure. Only a claim the token owns
+ * is read, so a name such as `__proto__` or `constructor` finds nothing.
+ */
+export function readClaimText(payload: JWTPayload, claimName: string): string | undefined {
+  const value = claimValue(payload, claimName);
+  // As sent: the spaces and the characters at its ends are the caller's to judge (a text with an invisible character in front is not the text without it).
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
+}
+
+/**
  * Whether the provider says it did NOT verify the address in the token. `email_verified` that is missing is not a denial
  * (Microsoft Entra ID never sends it, and an administrator maps `claim_email` to what the directory holds). One that is
  * `true`, or the string "true" that Amazon Cognito sends, is a yes. Anything else is a denial: `false`, "false", `null`, a

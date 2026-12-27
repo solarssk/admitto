@@ -30,6 +30,7 @@ import { resolveRegistration } from "./form-model.js";
 import { renderRegistrationClosedPage, renderRegistrationFormPage, type SsoPageState } from "./form-page.js";
 import { noticeFromQuery } from "./sso-identity.js";
 import { proofSatisfies } from "./sso-claim.js";
+import { lockedDetails } from "./sso-details.js";
 import { readGuestSsoSession } from "./sso-session.js";
 
 export interface RegistrationFormDeps {
@@ -59,7 +60,10 @@ function ssoStateOf(c: Context, open: OpenRegistration): SsoPageState | undefine
     { eventId: open.eventId, slug: open.form.event.slug, providerId: access.providerId },
     Date.now(),
   );
-  if (identity !== null && proofSatisfies(access.restriction, identity.proof)) return { signedInAs: identity.email };
+  // The fields the event fills from the account are locked to what the sign-in gave, while the event still fills them from the same claim.
+  if (identity !== null && proofSatisfies(access.restriction, identity.proof)) {
+    return { signedInAs: identity.email, locked: lockedDetails(identity.details, access.fieldClaims) };
+  }
   return { signedInAs: null, notice: noticeFromQuery(c.req.query("sso")) };
 }
 
