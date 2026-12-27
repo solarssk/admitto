@@ -55,17 +55,30 @@ export type SsoFormField = (typeof SSO_FORM_FIELDS)[number];
  * for a person's name or one of its extra claims. */
 export type SsoFormClaim = { claim: string; label: string; kind: "standard" | "extra" };
 
+/** What the catalog reads of a provider: the claims it names for a person's name, the ones it maps to something else, and its extra claims. */
+export type SsoFormClaimProvider = {
+  claim_given_name: string;
+  claim_family_name: string;
+  claim_name: string;
+  claim_email: string;
+  claim_groups: string;
+  claim_phone: string;
+  extra_claims: unknown;
+};
+
 /**
  * What a provider lets an event fill the fields of its form from: the claims the provider's own mapping names for a person's name (given,
- * family and full name), then its extra claims. Never the address, which the form takes from the sign-in itself, never the groups, and
- * never a claim that is not listed: this list is what decides which parts of a token can reach a form. A claim is listed once, by its first
- * entry, and a name that no claim could have (empty, too long, with a space) is left out.
+ * family and full name), then its extra claims. Never the claim the provider maps to the address (which the form takes from the sign-in
+ * itself), to the groups or to the phone number, even when a superadmin lists it again as an extra claim, and never a claim that is not
+ * listed: this list is what decides which parts of a token can reach a form. A claim is listed once, by its first entry, and a name that
+ * no claim could have (empty, too long, with a space) is left out.
  */
-export function ssoFormClaimsOf(provider: { claim_given_name: string; claim_family_name: string; claim_name: string; extra_claims: unknown }): SsoFormClaim[] {
+export function ssoFormClaimsOf(provider: SsoFormClaimProvider): SsoFormClaim[] {
+  const withheld = new Set([provider.claim_email, provider.claim_groups, provider.claim_phone].map((name) => name.trim()));
   const listed: SsoFormClaim[] = [];
   const add = (name: string, label: string, kind: SsoFormClaim["kind"]) => {
     const claim = name.trim();
-    if (claim === "" || ssoClaimNameProblem(claim) !== null || listed.some((entry) => entry.claim === claim)) return;
+    if (claim === "" || withheld.has(claim) || ssoClaimNameProblem(claim) !== null || listed.some((entry) => entry.claim === claim)) return;
     listed.push({ claim, label: label.trim(), kind });
   };
   add(provider.claim_given_name, "Given name", "standard");
