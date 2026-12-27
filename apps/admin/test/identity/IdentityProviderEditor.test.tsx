@@ -90,6 +90,7 @@ const validDetail = {
   claim_given_name: "given_name",
   claim_family_name: "family_name",
   claim_phone: "phone_number",
+  extra_claims: [],
   enabled: true,
   login_button_label: "Continue with Google",
   mappings: [{ group: "admins", role: "admin", scope_type: "organization", scope_id: "org-1" }],
@@ -573,7 +574,7 @@ describe("IdentityProviderEditor — Redirect URI", () => {
     expect(field.placeholder).toMatch(/api\/auth\/oidc/);
     expect(field.classList.contains("copy-field__input")).toBe(true);
     expect(
-      screen.getByText(/Available to copy once you save this provider for the first time/, {
+      screen.getByText(/Save this provider and reopen it to copy the address/, {
         exact: false,
       }),
     ).toBeTruthy();

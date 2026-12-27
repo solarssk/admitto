@@ -2734,6 +2734,12 @@ export interface ProviderMappingDto {
   scope_id: string;
 }
 
+/** An extra claim of a provider: its name in the ID token and the name a person reads. */
+export interface ProviderExtraClaimDto {
+  claim: string;
+  label: string;
+}
+
 export interface ProviderDetailDto {
   id: string;
   provider_type: string;
@@ -2751,6 +2757,8 @@ export interface ProviderDetailDto {
   claim_given_name: string;
   claim_family_name: string;
   claim_phone: string;
+  /** The claims an event's guest form may fill a field from, besides the ones above. */
+  extra_claims: ProviderExtraClaimDto[];
   enabled: boolean;
   login_button_label: string | null;
   mappings: ProviderMappingDto[];
@@ -2776,6 +2784,8 @@ export interface ProviderRequestBody {
   claim_given_name?: string;
   claim_family_name?: string;
   claim_phone?: string;
+  /** Replace-all like `mappings`; omitted keeps the stored list. */
+  extra_claims?: ProviderExtraClaimDto[];
   enabled?: boolean;
   login_button_label?: string | null;
   /** Mapping shape mirrors `ProviderMappingDto` except `scope_id` is nullable on

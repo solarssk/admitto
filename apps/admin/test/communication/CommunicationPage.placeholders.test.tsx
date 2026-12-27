@@ -477,7 +477,7 @@ describe("CommunicationPage placeholder chip list", () => {
     await screen.findByRole("button", { name: "Insert variable" });
     openVariableMenu();
     expect(
-      await screen.findByText(/Wallet chips insert an Add to Wallet badge button/i),
+      await screen.findByText(/Wallet links are not generated yet/i),
     ).toBeTruthy();
   });
 
@@ -597,9 +597,9 @@ describe("CommunicationPage Insert variable menu", () => {
     for (const heading of ["Attendee", "Event", "Ticket & QR", "Wallet", "Images"]) {
       expect(within(menu).getByText(heading), heading).toBeTruthy();
     }
-    expect(within(menu).getByText(/Wallet chips insert an Add to Wallet badge button/)).toBeTruthy();
+    expect(within(menu).getByText(/Wallet links are not generated yet/)).toBeTruthy();
     // Its own distance below would come on top of the padding of the list, and leave more room under it than above it.
-    expect(within(menu).getByText(/Wallet chips insert an Add to Wallet badge button/).closest(".at-flow")).toBeNull();
+    expect(within(menu).getByText(/Wallet links are not generated yet/).closest(".at-flow")).toBeNull();
 
     search(" NAME ");
 
@@ -614,7 +614,7 @@ describe("CommunicationPage Insert variable menu", () => {
       expect(within(menu).queryByText(heading), heading).toBeNull();
     }
     // The advice is about the wallet chips, so it goes with them.
-    expect(within(menu).queryByText(/Wallet chips insert/)).toBeNull();
+    expect(within(menu).queryByText(/Wallet links are not generated yet/)).toBeNull();
   });
 
   it("says so when no variable matches, and lists them all again once the search is cleared", async () => {

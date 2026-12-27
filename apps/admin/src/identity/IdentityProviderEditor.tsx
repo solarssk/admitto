@@ -20,17 +20,23 @@ import { SLOW_NOTICE_MS } from "../utils/loading-timing.js";
 import { DiscardUnsavedChangesDialogs } from "./DiscardUnsavedChangesDialogs.js";
 import { IdentityEditorLoadError } from "./IdentityEditorLoadError.js";
 import { IdentityEditorSkeleton, type IdentitySkeletonCard } from "./IdentityEditorSkeleton.js";
+import { IdentityExtraClaimsRepeater } from "./IdentityExtraClaimsRepeater.js";
 import { IdentityMappingRepeater } from "./IdentityMappingRepeater.js";
 import { IdentityModalHeader } from "./IdentityModalHeader.js";
 import {
   emptyMappingRow,
   emptyProviderDraft,
+  extraClaimsEqual,
+  extraClaimsToBody,
   isDraftDirty,
   newMappingId,
+  validateExtraClaims,
   validateMappings,
   validateProviderDraft,
   withScopeForRole,
   type EditorMode,
+  type ExtraClaimRow,
+  type ExtraClaimRowError,
   type FieldErrors,
   type MappingRow,
   type MappingRowError,
@@ -103,6 +109,11 @@ function mappingsEqual(a: MappingRow[], b: MappingRow[]): boolean {
   });
 }
 
+/** A loaded provider's extra claims as editable rows (with stable ids). */
+function extraClaimsFromDetail(detail: ProviderDetailDto): ExtraClaimRow[] {
+  return detail.extra_claims.map((item) => ({ id: newMappingId(), claim: item.claim, label: item.label }));
+}
+
 function draftFromDetail(detail: ProviderDetailDto): ProviderDraft {
   return {
     display_name: detail.display_name,
@@ -131,6 +142,7 @@ function buildSaveBody(
   draft: ProviderDraft,
   mode: EditorMode,
   mappings: MappingRow[],
+  extraClaims: ExtraClaimRow[],
 ): ProviderRequestBody {
   const body: ProviderRequestBody = {
     display_name: draft.display_name.trim(),
@@ -150,6 +162,7 @@ function buildSaveBody(
     claim_given_name: draft.claim_given_name.trim() || undefined,
     claim_family_name: draft.claim_family_name.trim() || undefined,
     claim_phone: draft.claim_phone.trim() || undefined,
+    extra_claims: extraClaimsToBody(extraClaims),
     enabled: draft.enabled,
     // Empty label clears to the product default; a string sets it.
     login_button_label: draft.login_button_label.trim() || null,
@@ -209,8 +222,14 @@ function computeDirty(
   baseline: ProviderDraft,
   mappings: MappingRow[],
   baselineMappings: MappingRow[],
+  extraClaims: ExtraClaimRow[],
+  baselineExtraClaims: ExtraClaimRow[],
 ): boolean {
-  return isDraftDirty(draft, baseline) || !mappingsEqual(mappings, baselineMappings);
+  return (
+    isDraftDirty(draft, baseline) ||
+    !mappingsEqual(mappings, baselineMappings) ||
+    !extraClaimsEqual(extraClaims, baselineExtraClaims)
+  );
 }
 
 function editorTitle(mode: EditorMode): string {
@@ -224,11 +243,12 @@ function editorSubtitle(mode: EditorMode): string {
 }
 
 /** The cards of the edit form, for its placeholder: Basics (four fields and the Redirect URI), Endpoints, Claims, the
- * mapping list and the login button label. */
+ * extra claims, the mapping list and the login button label. */
 const PROVIDER_SKELETON_CARDS: ReadonlyArray<IdentitySkeletonCard> = [
   { id: "basics", title: "Basics", fields: [{ id: "display-name", hint: 2 }, { id: "issuer", hint: 2 }, { id: "client-id" }, { id: "client-secret" }, { id: "redirect-uri", full: true }] },
   { id: "endpoints", title: "Endpoints", fields: [{ id: "authorization", hint: 2 }, { id: "token", hint: 2 }, { id: "jwks" }, { id: "userinfo" }] },
   { id: "claims", title: "Claims", fields: [{ id: "email", hint: 2 }, { id: "name", hint: 2 }, { id: "given-name" }, { id: "family-name" }, { id: "phone" }, { id: "groups" }] },
+  { id: "extra-claims", title: "Extra claims", fields: [], intro: 1, rows: 1 },
   { id: "mappings", title: "Group → role mapping", fields: [], intro: 2, rows: 1 },
   { id: "login-button", title: "Login button", fields: [{ id: "login-label", full: true }] },
 ];
@@ -305,6 +325,9 @@ export function IdentityProviderEditor({
   const [mappings, setMappings] = useState<MappingRow[]>([]);
   const [baselineMappings, setBaselineMappings] = useState<MappingRow[]>([]);
   const [mappingErrors, setMappingErrors] = useState<MappingRowError[]>([]);
+  const [extraClaims, setExtraClaims] = useState<ExtraClaimRow[]>([]);
+  const [baselineExtraClaims, setBaselineExtraClaims] = useState<ExtraClaimRow[]>([]);
+  const [extraClaimErrors, setExtraClaimErrors] = useState<ExtraClaimRowError[]>([]);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saving, setSaving] = useState(false);
   const [hasSecret, setHasSecret] = useState(false);
@@ -357,6 +380,10 @@ export function IdentityProviderEditor({
       setMappings(mappingsFromDetail(detail));
       setBaselineMappings(rawMappingsFromDetail(detail));
       setMappingErrors([]);
+      const loadedExtraClaims = extraClaimsFromDetail(detail);
+      setExtraClaims(loadedExtraClaims);
+      setBaselineExtraClaims(loadedExtraClaims);
+      setExtraClaimErrors([]);
       setHasSecret(detail.has_client_secret);
       setRedirectUri(detail.redirect_uri);
     },
@@ -370,12 +397,18 @@ export function IdentityProviderEditor({
   const loadSlow = useDelayedLoading(mode === "edit" && loadState === "loading", SLOW_NOTICE_MS);
   const view = resolveEditorView(mode, loadState, loadGate.showContent);
 
-  const dirty = computeDirty(draft, baseline, mappings, baselineMappings);
+  const dirty = computeDirty(draft, baseline, mappings, baselineMappings, extraClaims, baselineExtraClaims);
 
   const handleMappingsChange = useCallback((rows: MappingRow[]) => {
     setMappings(rows);
     // Clear row errors as the operator edits; full re-validation runs on submit.
     setMappingErrors((prev) => (prev.length === 0 ? prev : rows.map(() => ({}))));
+  }, []);
+
+  const handleExtraClaimsChange = useCallback((rows: ExtraClaimRow[]) => {
+    setExtraClaims(rows);
+    // Same as the mappings: the errors go as the operator edits, and the whole list is judged again on submit.
+    setExtraClaimErrors((prev) => (prev.length === 0 ? prev : rows.map(() => ({}))));
   }, []);
 
   const handleAddMapping = useCallback(() => {
@@ -410,15 +443,18 @@ export function IdentityProviderEditor({
       const validation = validateProviderDraft(draft, mode);
       const mappingValidation = validateMappings(mappings);
       const mappingsOk = mappingValidation.every((e) => Object.keys(e).length === 0);
+      const extraClaimValidation = validateExtraClaims(extraClaims);
+      const extraClaimsOk = extraClaimValidation.every((e) => Object.keys(e).length === 0);
       setErrors(validation);
       setMappingErrors(mappingValidation);
-      if (Object.keys(validation).length > 0 || !mappingsOk) {
+      setExtraClaimErrors(extraClaimValidation);
+      if (Object.keys(validation).length > 0 || !mappingsOk || !extraClaimsOk) {
         addToast("Please fix the highlighted fields.", "error");
         return;
       }
       setSaving(true);
       try {
-        const body = buildSaveBody(draft, mode, mappings);
+        const body = buildSaveBody(draft, mode, mappings, extraClaims);
         if (mode === "create") {
           await createIdentityProvider(body);
         } else if (resolvedProviderId) {
@@ -442,7 +478,7 @@ export function IdentityProviderEditor({
         setSaving(false);
       }
     },
-    [draft, mode, mappings, resolvedProviderId, addToast, navigate, skipBlockRef],
+    [draft, mode, mappings, extraClaims, resolvedProviderId, addToast, navigate, skipBlockRef],
   );
 
   // Discover autofills endpoints from the issuer's .well-known config. Split
@@ -523,6 +559,7 @@ export function IdentityProviderEditor({
         const refreshedDraft = draftFromDetail(result.provider);
         setBaseline(refreshedDraft);
         setBaselineMappings(rawMappingsFromDetail(result.provider));
+        setBaselineExtraClaims(extraClaimsFromDetail(result.provider));
         setHasSecret(result.provider.has_client_secret);
         setRedirectUri(result.provider.redirect_uri);
       } else {
@@ -690,7 +727,7 @@ export function IdentityProviderEditor({
             value=""
             placeholder="https://<Instance URL>/api/auth/oidc/<provider-id>/callback"
             copyLabel="Copy Redirect URI"
-            hint="Available to copy once you save this provider for the first time and reopen it. Set Instance URL under Organisation settings → General if it is missing."
+            hint="Save this provider and reopen it to copy the address. If it stays empty, set Instance URL in Organisation settings → General."
           />
         ) : (
           <OidcRedirectUriCallout redirectUri={redirectUri} />
@@ -810,6 +847,13 @@ export function IdentityProviderEditor({
             placeholder="groups"
           />
         </div>
+      </Card>
+
+      <Card title="Extra claims">
+        <p className="identity-extra-claims__intro">
+          Other claims the provider sends in the sign-in token, such as a department.
+        </p>
+        <IdentityExtraClaimsRepeater rows={extraClaims} errors={extraClaimErrors} onChange={handleExtraClaimsChange} />
       </Card>
 
       <Card

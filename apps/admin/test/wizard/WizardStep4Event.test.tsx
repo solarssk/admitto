@@ -240,6 +240,17 @@ describe("WizardStep4Event", () => {
     expect(await screen.findByText(/You already have 2 events/)).toBeTruthy();
   });
 
+  it("tells the organiser, under the location, that a place with no match can be set as a map pin after the event is created", async () => {
+    renderWithToast(
+      <WizardProvider>
+        <WizardStep4Event onCanContinueChange={() => {}} onHasExistingEventsChange={() => {}} />
+      </WizardProvider>,
+    );
+    const location = await screen.findByLabelText("Location (optional)");
+    const hint = screen.getByText("Search a venue or address. No match? Create the event and set the map pin later in Event settings.");
+    expect(location.getAttribute("aria-describedby")).toContain(hint.id);
+  });
+
   it("returns false from createAndContinue when the form is incomplete", async () => {
     const ref = createRef<WizardStep4EventHandle>();
     renderWithToast(

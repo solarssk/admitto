@@ -13,15 +13,18 @@
  * organiser's anywhere on this page. The script and the Turnstile widget are added only to the form:
  * the closed page has neither.
  *
- * An event whose way in is the company sign-in (D-C4) shows a page with a sign-in button and nothing else (no form, no script)
- * to a guest who has not signed in, and the form, with the address the provider gave locked and with no bot check, to one who
- * has. Whether the guest has is the route's to say (./form-routes.ts reads the signed cookie); the page only draws what it is told.
+ * An event whose way in is the company sign-in (D-C4) shows the gate card (the name of the event, one line and a sign-in button:
+ * no form, no script, nothing else of the event) to a guest who has not signed in, and the form, with the address the provider
+ * gave locked and with no bot check, to one who has. Whether the guest has is the route's to say (./form-routes.ts reads the
+ * signed cookie); the page only draws what it is told.
  *
  * An event whose way in is the password (D-C3) shows its password screen first, as the mockup does, with the hero, the
  * notices, the form and the contact of the event written hidden behind it (`data-after-password`). The page script shows
  * them when a password has been typed ("Continue" checks nothing else) and the server judges that password with the form,
  * once: there is no route that only checks it. So the questions are in the page for anyone who knows its address, and
  * the password protects the registration and not the page.
+ *
+ * The two gates are one card (`renderGateCard`), so they read the same and a guest sees nothing else of the event on either.
  */
 import type { BrandingTheme } from "@admitto/auth";
 import { renderAdmittoFaviconLink } from "../favicon.js";
@@ -122,19 +125,34 @@ function renderNotices(model: RegistrationFormModel): string {
 }
 
 /**
- * The screen an event with a password shows first (D-C3): the lock, the name of the event, what to do, the field, and a
- * button that only looks at whether something is typed. It is the mockup's "Event password" screen. The field and the error
- * under it are the script's (./form-script.ts); with no script the button stays off and the page says why.
+ * The card both gates draw: the lock, the name of the event as its heading, one line that says what to do, and `controls`, what
+ * gets the guest in. Nothing else of the event is on the card (no date, place, intro or contact). `id` is the card's own;
+ * `prompt` is plain text and is escaped here, `controls` are markup that the builders of each gate have already escaped.
+ */
+function renderGateCard(event: FormEvent, gate: { id: string; prompt: string; controls: readonly string[] }): string {
+  return `<section class="reg-center" id="${gate.id}" aria-labelledby="${gate.id}-title">
+      <div class="reg-badge">${icon("lock")}</div>
+      <h1 id="${gate.id}-title">${esc(event.title)}</h1>
+      <p>${esc(gate.prompt)}</p>
+      ${gate.controls.filter((part) => part !== "").join("\n      ")}
+    </section>`;
+}
+
+/**
+ * The screen an event with a password shows first (D-C3): the gate card with the field, and a button that only looks at whether
+ * something is typed. It is the mockup's "Event password" screen. The field and the error under it are the script's
+ * (./form-script.ts); with no script the button stays off and the page says why.
  */
 function renderPasswordScreen(model: RegistrationFormModel): string {
-  return `<section class="reg-center" id="reg-password" aria-labelledby="reg-password-title">
-      <div class="reg-badge">${icon("lock")}</div>
-      <h1 id="reg-password-title">${esc(model.event.title)}</h1>
-      <p>This registration needs the event password. You will find it in your invitation.</p>
-      ${renderPasswordField()}
-      <button class="at-btn at-btn--primary at-btn--lg" type="button" id="reg-password-continue" disabled>Continue</button>
-      ${renderNoScript()}
-    </section>`;
+  return renderGateCard(model.event, {
+    id: "reg-password",
+    prompt: "This registration needs the event password. You will find it in your invitation.",
+    controls: [
+      renderPasswordField(),
+      `<button class="at-btn at-btn--primary at-btn--lg" type="button" id="reg-password-continue" disabled>Continue</button>`,
+      renderNoScript(),
+    ],
+  });
 }
 
 /** The screen that replaces the form after a send. The script fills in the address and shows it. */
@@ -181,22 +199,22 @@ function renderSsoNotice(notice: SsoNotice | null): string {
   return `<div class="at-notice at-notice--error" id="reg-sso-notice" role="alert">${icon("alert", "ic at-notice__icon")}<div class="at-notice__body">${esc(SSO_NOTICE_TEXT[notice])}</div></div>`;
 }
 
-/** What a guest who has not signed in sees on an event whose way in is the company sign-in: what to do, and one button that
- * leaves for the provider. No form is drawn and no script runs, so there is nothing here to fill in or to send. */
+/** What a guest who has not signed in sees on an event whose way in is the company sign-in: the gate card, with one button that
+ * leaves for the provider, and the product line. The date, the place, the intro and the contact of the event wait for the sign-in
+ * (they are not in this page at all). No form is drawn and no script runs, so there is nothing here to fill in or to send. */
 function renderSignInPage(model: RegistrationFormModel, notice: SsoNotice | null, options: RegistrationPageOptions): string {
-  const slug = esc(model.event.slug);
   const content = [
     renderHeader(model.event),
-    renderHero(model.event, ""),
-    `<section class="reg-center" id="reg-sign-in" aria-labelledby="reg-sign-in-title">
-      <div class="reg-badge">${icon("lock")}</div>
-      <h2 id="reg-sign-in-title">Sign in to register</h2>
-      <p>This registration is for people with a company account. Sign in with it to fill in the form.</p>
-      ${renderSsoNotice(notice)}
-      <a class="at-btn at-btn--primary at-btn--lg" id="reg-sign-in-link" href="/r/${slug}/sso/start" rel="nofollow">Sign in</a>
-      <p class="reg-fine">How we use your details is in the ${legalLink(model.privacyPath, "privacy notice")}.</p>
-    </section>`,
-    renderFoot(model.contact),
+    renderGateCard(model.event, {
+      id: "reg-sign-in",
+      prompt: "This registration is for people with a company account. Sign in with it to continue.",
+      controls: [
+        renderSsoNotice(notice),
+        `<a class="at-btn at-btn--primary at-btn--lg" id="reg-sign-in-link" href="/r/${esc(model.event.slug)}/sso/start" rel="nofollow">Sign in</a>`,
+        `<p class="reg-fine">How we use your details is in the ${legalLink(model.privacyPath, "privacy notice")}.</p>`,
+      ],
+    }),
+    renderFoot(null),
   ].join("\n    ");
   return renderDocument(`Registration - ${model.event.title}`, content, "", options.theme, null, true);
 }
