@@ -211,6 +211,28 @@ describe("Details from the company account, in Event settings", () => {
     expect(within(rowOf("Company")).getByText("The provider does not list this claim any more, so the form ignores it.")).toBeTruthy();
   });
 
+  it("is grey, with the reason, when the provider lists no claims and none is picked", async () => {
+    await renderPanel(ssoEventSettings({ sso_provider: { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra", claims: [] } }));
+
+    expect(plain(fieldsCard().querySelector(".at-notice")?.textContent)).toBe("The provider lists no claims. A superadmin can list them in Organisation settings, under Identity.");
+    expect(trigger("First name").disabled).toBe(true);
+    expect(trigger("Last name").disabled).toBe(true);
+  });
+
+  it("keeps a picker open that holds a claim when the provider lists no claims, so the claim can be cleared and saved", async () => {
+    await renderPanel(
+      ssoEventSettings({ sso_first_name_claim: "given_name", sso_provider: { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra", claims: [] } }),
+    );
+    api.saveRegistrationSettings.mockResolvedValue(ssoEventSettings({ sso_provider: { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra", claims: [] } }));
+
+    expect(trigger("First name").disabled).toBe(false);
+    expect(trigger("Last name").disabled).toBe(true);
+    pick("First name", NOT_FILLED);
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", expect.objectContaining({ sso_first_name_claim: null })));
+  });
+
   it("is grey, with the reason, while no provider is chosen in the form", async () => {
     await renderPanel(ssoEventSettings({ sso_provider_id: null, sso_provider: null }));
 

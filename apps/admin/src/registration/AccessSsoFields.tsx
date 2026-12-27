@@ -8,6 +8,7 @@ const INTRO = "Which field of the form takes its value from which claim of the p
 const LOCKED_NOTE = "Guests who sign in see these fields filled from their company account and locked. If the account has no value, they type it.";
 const NO_PROVIDER = "Choose an identity provider above to pick from its claims.";
 const PROVIDER_UNSAVED = "Save the identity provider first. The claims you can pick come from the saved one.";
+const NO_CLAIMS = "The provider lists no claims. A superadmin can list them in Organisation settings, under Identity.";
 const NOT_FILLED = "Not filled: the guest types it";
 
 interface RowSpec {
@@ -64,6 +65,8 @@ function ClaimRow({
 }>) {
   const stale = value !== null && !claims.some((claim) => claim.claim === value);
   const text = reason ?? (stale ? "The provider does not list this claim any more, so the form ignores it." : null);
+  // With no claim to pick the picker has nothing to offer, unless it holds a claim: then it stays open, so that the claim can be cleared.
+  const nothingToPick = claims.length === 0 && value === null;
   const noteId = text === null ? undefined : `access-claim-${spec.key}-note`;
   return (
     <div className="settings-row access-claim-row">
@@ -81,7 +84,7 @@ function ClaimRow({
           emptyLabel="No claims found"
           value={value ?? ""}
           options={optionsOf(claims, value)}
-          disabled={off || reason !== null}
+          disabled={off || reason !== null || nothingToPick}
           describedBy={noteId}
           onChange={(id) => onChange(spec.key, id === "" ? null : id)}
         />
@@ -112,12 +115,12 @@ export function AccessSsoFields({
 }>) {
   const claims = provider?.claims ?? [];
   const stateNote = providerStateNote(draft.sso_provider_id, savedProviderId);
-  const off = disabled || stateNote !== null || claims.length === 0;
+  const off = disabled || stateNote !== null;
   return (
     <Card title="Details from the company account">
       <div className="settings-card-stack">
         <p className="settings-card-intro">{INTRO}</p>
-        <Notice variant="info">{stateNote ?? LOCKED_NOTE}</Notice>
+        <Notice variant="info">{stateNote ?? (claims.length === 0 ? NO_CLAIMS : LOCKED_NOTE)}</Notice>
         <div className="access-form-group__rows">
           {ROWS.slice(0, 2).map((spec) => (
             <ClaimRow key={spec.key} spec={spec} value={draft[spec.key]} claims={claims} off={off} reason={null} onChange={(key, claim) => onChange({ [key]: claim })} />
