@@ -149,6 +149,26 @@ describe("Details from the company account, in Event settings", () => {
     expect(trigger("Department").disabled).toBe(true);
   });
 
+  it("sends the claims picked for Company and Department with the two switches that add those fields to the form", async () => {
+    await renderPanel(ssoEventSettings());
+    api.saveRegistrationSettings.mockResolvedValue(
+      ssoEventSettings({ ask_company: true, ask_department: true, sso_company_claim: "company_name", sso_department_claim: "department" }),
+    );
+
+    fireEvent.click(toggle("Ask for the company"));
+    fireEvent.click(toggle("Ask for the department"));
+    pick("Company", "Company (company_name)");
+    pick("Department", "Department (department)");
+    fireEvent.click(saveButton());
+
+    await waitFor(() =>
+      expect(api.saveRegistrationSettings).toHaveBeenCalledWith(
+        "evt-1",
+        expect.objectContaining({ ask_company: true, ask_department: true, sso_company_claim: "company_name", sso_department_claim: "department" }),
+      ),
+    );
+  });
+
   it("shows a claim the provider does not list any more as it is, marked, and says the form ignores it", async () => {
     await renderPanel(ssoEventSettings({ ask_company: true, sso_company_claim: "dropped_claim" }));
 

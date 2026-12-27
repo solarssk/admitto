@@ -41,6 +41,13 @@ export {
   mailDrainRetryBackoffMs,
   isMailDrainRetryDue,
 } from "./drain-retry.js";
+export {
+  prepareSystemMailPictures,
+  setMailUploadReader,
+  SYSTEM_BADGE_CID,
+  SYSTEM_LOGO_CID,
+} from "./system-mail-pictures.js";
+export type { MailUploadReader, SystemMailPictures, SystemMailSeverity } from "./system-mail-pictures.js";
 export { sendTestEmail } from "./testSend.js";
 export type { SendTestEmailParams, SendTestEmailOptions } from "./testSend.js";
 export {

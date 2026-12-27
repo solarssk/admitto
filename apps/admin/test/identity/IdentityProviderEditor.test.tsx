@@ -574,7 +574,7 @@ describe("IdentityProviderEditor — Redirect URI", () => {
     expect(field.placeholder).toMatch(/api\/auth\/oidc/);
     expect(field.classList.contains("copy-field__input")).toBe(true);
     expect(
-      screen.getByText(/Available to copy once you save this provider for the first time/, {
+      screen.getByText(/Save this provider and reopen it to copy the address/, {
         exact: false,
       }),
     ).toBeTruthy();

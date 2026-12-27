@@ -2437,7 +2437,7 @@ export function AccountPage({ activeTab = "profile" }: Readonly<{ activeTab?: Ac
       )}
       {!account.roles.some(isUsableRoleAssignment) && (
         <Notice variant="warning" role="alert">
-          Your account doesn't have any role assigned yet, so there's nothing to access yet. You can still update your password and two-factor settings in the Password tab. Contact an administrator to request access.
+          Your account has no role yet. You can still change your password and two-factor settings in the Password tab. Ask an administrator for access.
         </Notice>
       )}
       <AccountTabPanel tab="profile" activeTab={activeTab} label="Profile">

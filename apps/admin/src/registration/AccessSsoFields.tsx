@@ -39,6 +39,12 @@ function optionsOf(claims: readonly EventSsoClaimDto[], value: string | null): S
   return options;
 }
 
+/** The line that says why the pickers are grey while the provider is not ready: none chosen yet, or chosen but not saved. */
+function providerStateNote(chosenProviderId: string | null, savedProviderId: string | null): string | null {
+  if (chosenProviderId === null) return NO_PROVIDER;
+  return chosenProviderId === savedProviderId ? null : PROVIDER_UNSAVED;
+}
+
 function ClaimRow({
   spec,
   value,
@@ -105,9 +111,7 @@ export function AccessSsoFields({
   onChange: (change: Partial<AccessDraft>) => void;
 }>) {
   const claims = provider?.claims ?? [];
-  const noProvider = draft.sso_provider_id === null;
-  const unsaved = !noProvider && draft.sso_provider_id !== savedProviderId;
-  const stateNote = noProvider ? NO_PROVIDER : unsaved ? PROVIDER_UNSAVED : null;
+  const stateNote = providerStateNote(draft.sso_provider_id, savedProviderId);
   const off = disabled || stateNote !== null || claims.length === 0;
   return (
     <Card title="Details from the company account">

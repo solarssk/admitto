@@ -481,8 +481,8 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
               <span className="at-hint">{recipientHint}</span>
               {movesRecipient && (
                 <Notice variant="warning" as="output">
-                  Answers already given stay where they are and are not moved to the other person. This question is not asked of the
-                  person it used to be about any more.
+                  Answers already given stay where they are. The question is no longer asked of the person it used to
+                  be about.
                 </Notice>
               )}
             </div>
@@ -563,8 +563,8 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
             />
             <Reveal open={changesAnswerFormat}>
               <Notice variant="warning" as="output">
-                Answers already saved are not changed, but they are checked against the new type and rules. An attendee whose
-                saved answer no longer fits can&apos;t be edited until that answer is replaced or cleared.
+                An attendee whose saved answer no longer fits the new type or rules can&apos;t be edited until that
+                answer is replaced or cleared.
               </Notice>
             </Reveal>
           </form>

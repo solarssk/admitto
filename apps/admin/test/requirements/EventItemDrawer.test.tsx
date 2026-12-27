@@ -262,9 +262,9 @@ describe("EventItemDrawer", () => {
 
   it("shows a hint instead of a picker when the event has no custom fields yet, and says where to add them", () => {
     renderDrawer(giftbagItem, []);
-    const notice = screen.getByText(/No custom fields defined for this event yet/);
+    const notice = screen.getByText(/No custom fields yet/);
     expect(notice.textContent).toContain(
-      'Add fields in the "Attendee fields" card on the Fields tab of the Registration page, then link them here.',
+      'Add them in the "Attendee fields" card on the Fields tab of the Registration page, then link them here.',
     );
     expect(notice.textContent).not.toMatch(/above/);
   });
