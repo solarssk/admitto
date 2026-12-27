@@ -4,6 +4,7 @@ import { ApiError, fetchRegistrationSettings, saveRegistrationSettings } from ".
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { RegistrationSettingsDto } from "../api/types.js";
 import { redirectToLogin } from "../identity/loginRedirect.js";
+import { guestFooterTextError } from "../settings/guestFooterText.js";
 import { claimErrors, draftFromSettings, FIELD_CLAIM_KEYS, fieldClaimsOf, settingsPatch, technicalOf, technicalPatch, type AccessDraft } from "./accessSettings.js";
 
 /** Why a save did not happen, shown at the form: the checks that are not met (from the keys of the server's answer), or a sentence. */
@@ -33,6 +34,8 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
   const [draft, setDraft] = useState(base);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<AccessProblem | null>(null);
+  // What the rules say of the words of the footer, told under its field when a save was refused for them, until the footer is changed.
+  const [footerError, setFooterError] = useState<string | null>(null);
   // Which read of the settings is the newest: reads and changes can overtake each other, and only the newest may be applied.
   const newestRead = useRef(0);
 
@@ -44,11 +47,13 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
     setDraft((current) => ({ ...current, ...change }));
     // What went wrong with the last save says nothing about the change that is being made now.
     setProblem(null);
+    if ("guest_footer" in change) setFooterError(null);
   }
 
   function reset() {
     setDraft(base);
     setProblem(null);
+    setFooterError(null);
   }
 
   /** Reads the settings again, quietly: the checklist learns what changed, and the form does not move. Says whether the settings could be read (true too when a newer read took over). */
@@ -136,6 +141,12 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
       setProblem({ kind: "message", text: "Fix the restriction to one company before you save." });
       return;
     }
+    // The words of the footer are judged as the server would judge them, so a save is not sent for nothing.
+    const footerProblem = draft.guest_footer === null ? null : guestFooterTextError(draft.guest_footer);
+    if ("guest_footer" in patch && footerProblem !== null) {
+      setFooterError(footerProblem);
+      return;
+    }
     setSaving(true);
     setProblem(null);
     try {
@@ -160,5 +171,5 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
     }
   }
 
-  return { server, base, draft, dirty, saving, problem, edit, reset, save: () => void save(), passwordChanged, eventArchived, refresh };
+  return { server, base, draft, dirty, saving, problem, footerError, edit, reset, save: () => void save(), passwordChanged, eventArchived, refresh };
 }

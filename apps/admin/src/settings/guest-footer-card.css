@@ -23,3 +23,27 @@
   margin-top: 2px;
   color: var(--text-muted);
 }
+
+/* The choice of the footer of an event: a narrow group over the fields, as the mockup had it, not stretched across the card (a flex item of the card's stack
+ * would be). On a phone the two options share the width and their words may wrap, so the group never runs out of the card. */
+.seg-control.guest-footer__source {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-bottom: 0;
+}
+
+.seg-control.guest-footer__source .seg-btn {
+  min-width: 0;
+  white-space: normal;
+}
+
+@media (max-width: 480px) {
+  .seg-control.guest-footer__source {
+    align-self: stretch;
+  }
+
+  .seg-control.guest-footer__source .seg-btn {
+    flex: 1 1 0;
+    text-align: center;
+  }
+}

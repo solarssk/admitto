@@ -9,6 +9,7 @@ import {
   fieldClaimsOf,
   missingChecks,
   parseClaim,
+  sameFooter,
   settingsPatch,
   technicalPatch,
   type AccessDraft,
@@ -55,6 +56,7 @@ describe("draftFromSettings", () => {
       sso_last_name_claim: null,
       sso_company_claim: null,
       sso_department_claim: null,
+      guest_footer: null,
     });
   });
 
@@ -138,6 +140,47 @@ describe("settingsPatch", () => {
     const form = { ...startedFrom, waitlist_enabled: false };
 
     expect(settingsPatch(form, startedFrom)).toEqual({ waitlist_enabled: false });
+  });
+});
+
+describe("the footer of the guest pages", () => {
+  const OWN = { text: "Write to {contact_email}.", powered_by: false };
+
+  it("is held as a copy of the saved footer, so the draft never changes what the settings hold", () => {
+    const saved = settings({ guest_footer: OWN });
+
+    const draft = draftFromSettings(saved);
+
+    expect(draft.guest_footer).toEqual(OWN);
+    expect(draft.guest_footer).not.toBe(saved.guest_footer);
+    expect(draftFromSettings(settings()).guest_footer).toBeNull();
+  });
+
+  it.each([
+    [null, null, true],
+    [OWN, { ...OWN }, true],
+    [null, OWN, false],
+    [OWN, null, false],
+    [OWN, { ...OWN, text: "Other." }, false],
+    [OWN, { ...OWN, powered_by: true }, false],
+    [{ text: null, powered_by: true }, { text: "", powered_by: true }, false],
+  ])("compares %j and %j: the same is %j", (a, b, same) => {
+    expect(sameFooter(a, b)).toBe(same);
+  });
+
+  it("is sent with a save only when it differs from the footer the form was made from", () => {
+    expect(settingsPatch(base(), base())).toEqual({});
+    expect(settingsPatch(base({ guest_footer: { ...OWN } }), base({ guest_footer: OWN }))).toEqual({});
+    expect(settingsPatch(base({ guest_footer: OWN }), base())).toEqual({ guest_footer: OWN });
+    expect(settingsPatch(base({ guest_footer: { ...OWN, powered_by: true } }), base({ guest_footer: OWN }))).toEqual({ guest_footer: { ...OWN, powered_by: true } });
+  });
+
+  it("is sent as null when the event goes back to the organisation's footer", () => {
+    expect(settingsPatch(base({ guest_footer: null }), base({ guest_footer: OWN }))).toEqual({ guest_footer: null });
+  });
+
+  it("is a part of the save of an administrator, who is not a superadmin: the technical patch never carries it", () => {
+    expect(technicalPatch(base({ guest_footer: OWN }), base())).toEqual({});
   });
 });
 
