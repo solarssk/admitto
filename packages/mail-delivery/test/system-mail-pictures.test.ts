@@ -1,7 +1,13 @@
 import { MAX_INLINE_IMAGE_BYTES, validateMailMessage } from "@admitto/mailer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EMAIL_PICTURES_BASE64 } from "../src/email-pictures.generated.js";
-import { prepareSystemMailPictures, setMailUploadReader, SYSTEM_BADGE_CID, SYSTEM_LOGO_CID } from "../src/system-mail-pictures.js";
+import {
+  prepareSystemMailPictures,
+  setMailUploadReader,
+  SYSTEM_BADGE_CID,
+  SYSTEM_LOGO_CID,
+  UPLOAD_READ_DEADLINE_MS,
+} from "../src/system-mail-pictures.js";
 
 const ENV = { NODE_ENV: "test", BASE_URL: "https://tickets.example.com" };
 const INLINE = { supportsInlineImages: true };
@@ -123,6 +129,43 @@ describe("prepareSystemMailPictures", () => {
       const pictures = await prepareSystemMailPictures({ brandingLogoUrl: `${UPLOAD}.png`, severity: "warn", capabilities: INLINE, env: ENV });
       expect(pictures.logo?.url).toBe(`https://tickets.example.com${UPLOAD}.png`);
       expect(pictures.inlineImages.map((image) => image.contentId)).toEqual([SYSTEM_BADGE_CID]);
+    });
+
+    it("keeps the link, and sends the badge, when the file of an uploaded logo does not come in time", async () => {
+      vi.useFakeTimers();
+      try {
+        let failLate: (error: Error) => void = () => undefined;
+        setMailUploadReader(
+          () =>
+            new Promise<Buffer>((_resolve, reject) => {
+              failLate = reject;
+            }),
+        );
+        const waiting = prepareSystemMailPictures({ brandingLogoUrl: `${UPLOAD}.png`, severity: "warn", capabilities: INLINE, env: ENV });
+        await vi.advanceTimersByTimeAsync(UPLOAD_READ_DEADLINE_MS - 1);
+        expect(vi.getTimerCount()).toBe(1);
+        await vi.advanceTimersByTimeAsync(1);
+        const pictures = await waiting;
+        expect(pictures.logo).toEqual({ url: `https://tickets.example.com${UPLOAD}.png`, kind: "branding" });
+        expect(pictures.inlineImages.map((image) => image.contentId)).toEqual([SYSTEM_BADGE_CID]);
+        // The read that answers after the mail left: nothing is thrown at nobody (the run fails on an unhandled rejection).
+        failLate(new Error("too late"));
+        await vi.advanceTimersByTimeAsync(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("clears its timer when the file of an uploaded logo comes in time", async () => {
+      vi.useFakeTimers();
+      try {
+        setMailUploadReader(async () => PNG);
+        const pictures = await prepareSystemMailPictures({ brandingLogoUrl: `${UPLOAD}.png`, capabilities: INLINE, env: ENV });
+        expect(pictures.logo).toEqual({ url: `cid:${SYSTEM_LOGO_CID}`, kind: "branding" });
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("keeps the link of a logo at another address: it is public, and this server does not fetch it", async () => {

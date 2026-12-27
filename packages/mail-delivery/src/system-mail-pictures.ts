@@ -52,12 +52,24 @@ function storedBrandingLogo(value: string | null | undefined): string {
   }
 }
 
-/** An uploaded logo as a picture for the message, or null when it cannot be read, is too large, or is not the picture its name says: a mail does not fail for its logo. */
+/** How long a mail waits for the file of an uploaded logo. A read that stalls (a storage over the network) must not hold the mail: the link goes instead. */
+export const UPLOAD_READ_DEADLINE_MS = 3_000;
+
+/** `work`, or a rejection once `ms` have passed. The timer is cleared when `work` settles first, and a later answer of `work` is already handled by the race. */
+function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("upload read timed out")), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
+/** An uploaded logo as a picture for the message, or null when it cannot be read in time, is too large, or is not the picture its name says: a mail does not fail for its logo. */
 async function readUploadedLogo(path: string): Promise<InlineImage | null> {
   const contentType = uploadContentType(path);
   if (!uploadReader) return null;
   try {
-    const content = await uploadReader(path.slice("/uploads/".length));
+    const content = await withDeadline(uploadReader(path.slice("/uploads/".length)), UPLOAD_READ_DEADLINE_MS);
     const usable = content.length > 0 && content.length <= MAX_INLINE_IMAGE_BYTES && startsLikeInlineImage(contentType, content);
     return usable ? { contentId: SYSTEM_LOGO_CID, contentType, content } : null;
   } catch {
