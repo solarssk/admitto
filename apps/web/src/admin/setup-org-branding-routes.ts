@@ -9,15 +9,10 @@ import {
   type LogoCropMeta,
   type LogoPersistenceDto,
 } from "@admitto/mail-templates";
-import {
-  DEFAULT_GUEST_FOOTER_TEXT,
-  guestFooterTextProblem,
-  normalizeGuestFooterText,
-  parseGuestFooter,
-  type GuestFooter,
-} from "@admitto/shared";
+import { parseGuestFooter, type GuestFooter } from "@admitto/shared";
 import { emitSystemLog } from "@admitto/shared/system-log";
 import { resolveActorEmailForLog } from "./admin-helpers.js";
+import { keepGuestFooter, type GuestFooterErrorCode } from "./guest-footer-input.js";
 import { resolveInstanceOrganizationId } from "./instance-org.js";
 import { bestEffortDeleteReplacedUploadUrls } from "./branding-upload.js";
 import { isManagedUploadUrlReferenced } from "./branding-upload-refs.js";
@@ -38,20 +33,13 @@ type OrgBrandingPatch = {
 
 /** A footer text the rules refuse, as the code the admin maps to a sentence (422). */
 class GuestFooterTextError extends Error {
-  constructor(readonly code: "guest_footer_too_long" | "guest_footer_unknown_variable" | "guest_footer_forbidden_character") {
+  constructor(readonly code: GuestFooterErrorCode) {
     super(code);
   }
 }
 
-const FOOTER_PROBLEM_CODE = {
-  too_long: "guest_footer_too_long",
-  unknown_variable: "guest_footer_unknown_variable",
-  forbidden_character: "guest_footer_forbidden_character",
-} as const;
-
 /**
- * The footer of a body: `{ text, powered_by }` and nothing else. The text is kept as the page shows it (white space collapsed, ends trimmed), and a text
- * that is the default sentence is kept as the default (null), so it keeps following the product's own words. Null when the body is not that shape; a
+ * The footer of a body: `{ text, powered_by }` and nothing else, kept by the rules of ./guest-footer-input.ts. Null when the body is not that shape; a
  * `GuestFooterTextError` when the shape is right and the text is not one the rules keep.
  */
 function parseGuestFooterField(raw: unknown): GuestFooter | null {
@@ -61,12 +49,10 @@ function parseGuestFooterField(raw: unknown): GuestFooter | null {
   const poweredBy: unknown = Object.getOwnPropertyDescriptor(record, "powered_by")?.value;
   const text: unknown = Object.getOwnPropertyDescriptor(record, "text")?.value;
   if (typeof poweredBy !== "boolean") return null;
-  if (text === null) return { text: null, powered_by: poweredBy };
-  if (typeof text !== "string") return null;
-  const normalized = normalizeGuestFooterText(text);
-  const problem = guestFooterTextProblem(normalized);
-  if (problem !== null) throw new GuestFooterTextError(FOOTER_PROBLEM_CODE[problem]);
-  return { text: normalized === DEFAULT_GUEST_FOOTER_TEXT ? null : normalized, powered_by: poweredBy };
+  if (text !== null && typeof text !== "string") return null;
+  const kept = keepGuestFooter({ text, powered_by: poweredBy });
+  if ("code" in kept) throw new GuestFooterTextError(kept.code);
+  return kept.footer;
 }
 
 /** Read an optional string|null field; returns null on type mismatch. */

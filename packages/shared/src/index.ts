@@ -154,6 +154,7 @@ export {
   guestFooterTextProblem,
   normalizeGuestFooterText,
   parseGuestFooter,
+  resolveGuestFooter,
   type ContactLinePiece,
   type ContactLineValues,
   type GuestFooter,

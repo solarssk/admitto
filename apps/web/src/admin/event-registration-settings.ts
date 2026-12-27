@@ -22,7 +22,7 @@ import {
   type RegistrationAccessMethod,
   type RegistrationMode,
 } from "@admitto/db";
-import { resolveGuestOrigin, type CustomDomainCheckResult, type CustomDomainStatus, type GuestDomain } from "@admitto/shared";
+import { parseGuestFooter, resolveGuestOrigin, type CustomDomainCheckResult, type CustomDomainStatus, type GuestDomain, type GuestFooter } from "@admitto/shared";
 import { loadRegistrantFormFields, writeAdminAuditLog, type RegistrantFormField, type StaffActor } from "@admitto/tickets";
 import { normalizeHostname } from "../guest-host/guest-host.js";
 import { lockAndLoadLegalGateRows, loadLegalGateRows, publishedConsentKeys } from "../legal/registration-gate.js";
@@ -69,6 +69,8 @@ export type SettingsValues = {
   /** The company sign-in only: the identity provider guests of this event sign in with. `null` while none is chosen, and always
    * `null` for another way in. */
   sso_provider_id: string | null;
+  /** The footer of this event's guest pages and registration mails: its own, or `null` while it follows the organisation's (`organisation_footer`). */
+  guest_footer: GuestFooter | null;
 };
 
 /** What an event without a settings row has: registration off, and everything else as the columns default. A test keeps the
@@ -89,6 +91,7 @@ export function defaultSettings(): SettingsValues {
     sso_claim_name: null,
     sso_claim_values: [],
     sso_provider_id: null,
+    guest_footer: null,
   };
 }
 
@@ -127,6 +130,10 @@ export type RegistrationSettingsDto = SettingsValues & {
   readiness: RegistrationReadinessCheck[];
   /** The questions the form asks, in the order it asks them. */
   public_fields: PublicFieldDto[];
+  /** What the organisation says at the bottom of the guest pages, which the event follows while `guest_footer` is `null`. Read only here. */
+  organisation_footer: GuestFooter;
+  /** The name of the organisation: what a footer text may call {organisation}. */
+  organisation_name: string;
 };
 
 /** A change to the settings: only what is there is changed. */
@@ -174,6 +181,7 @@ const EVENT_SELECT = {
   event_hours_start: true,
   event_hours_end: true,
   timezone: true,
+  organization: { select: { name: true, guest_footer: true } },
 } as const satisfies Prisma.EventSelect;
 
 /** Deliberately without `password_hash`: whether there is one is asked of the database apart (see `readStoredSettings`). */
@@ -192,6 +200,7 @@ const SETTINGS_SELECT = {
   sso_claim_name: true,
   sso_claim_values: true,
   sso_provider_id: true,
+  guest_footer: true,
   // Not settings of this form (a superadmin sets the address, ./event-custom-domain-routes.ts), but what the address of the form is.
   custom_domain: true,
   custom_domain_verified_at: true,
@@ -220,6 +229,7 @@ function valuesOf(row: StoredRow): SettingsValues {
     sso_claim_name: row.sso_claim_values.length > 0 ? row.sso_claim_name : null,
     sso_claim_values: row.sso_claim_name === null ? [] : [...row.sso_claim_values],
     sso_provider_id: row.sso_provider_id,
+    guest_footer: row.guest_footer === null ? null : parseGuestFooter(row.guest_footer),
   };
 }
 
@@ -302,6 +312,7 @@ function mergeSettings(current: SettingsValues, patch: RegistrationSettingsPatch
     bot_protection_enabled: patch.bot_protection_enabled ?? current.bot_protection_enabled,
     keep_origin: patch.keep_origin ?? current.keep_origin,
     ticket_with_acceptance: patch.ticket_with_acceptance ?? current.ticket_with_acceptance,
+    guest_footer: patch.guest_footer === undefined ? current.guest_footer : patch.guest_footer,
     ...claimAfter(current, patch, accessMethods.includes("sso")),
     sso_provider_id: providerAfter(current, patch, accessMethods.includes("sso")),
   };
@@ -309,7 +320,13 @@ function mergeSettings(current: SettingsValues, patch: RegistrationSettingsPatch
 
 function sameValue(a: unknown, b: unknown): boolean {
   if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, index) => b.at(index) === item);
+  // A footer is two plain values: the same when both are (`null`, which follows the organisation, is only the same as `null`).
+  if (isFooterValue(a) && isFooterValue(b)) return a.text === b.text && a.powered_by === b.powered_by;
   return a === b;
+}
+
+function isFooterValue(value: unknown): value is GuestFooter {
+  return typeof value === "object" && value !== null && "text" in value && "powered_by" in value;
 }
 
 /** The settings that differ, by name and new value, in the order of the columns. */
@@ -427,10 +444,17 @@ function leavesPassword(before: SettingsValues, after: SettingsValues): boolean 
 
 type EventForSave = Prisma.EventGetPayload<{ select: typeof EVENT_SELECT }>;
 
+/** What the audit log keeps of a changed value: the new value of a switch, the mode (`off` for none), and of the footer only whose it is. Its words are not logged. */
+function auditValue(name: string, value: unknown): unknown {
+  if (name === "mode") return value ?? "off";
+  if (name === "guest_footer") return value === null ? "organisation" : "own";
+  return value;
+}
+
 /**
  * The entry of the central audit log: the event, the names of what changed with the new values of the switches and the
  * mode (`off` when registration was turned off), the consent keys and the ways in, and whether the move away from the
- * password cleared it. A password, a hash and an address are none of it.
+ * password cleared it. A password, a hash, an address and the words of a footer are none of it.
  */
 async function writeSettingsAudit(
   tx: Prisma.TransactionClient,
@@ -453,7 +477,7 @@ async function writeSettingsAudit(
       event_id: eventId,
       event_title: event.title,
       fields_changed: changed.map(([name]) => name),
-      ...Object.fromEntries(changed.map(([name, value]) => [name, name === "mode" ? (value ?? "off") : value])),
+      ...Object.fromEntries(changed.map(([name, value]) => [name, auditValue(name, value)])),
       ...(passwordCleared ? { password_cleared: true } : {}),
     },
   });
@@ -468,8 +492,9 @@ function toDto(args: {
   environment: ReadinessEnvironment;
   checks: RegistrationReadinessCheck[];
   fields: readonly RegistrantFormField[];
+  organisation: { name: string; guest_footer: unknown };
 }): RegistrationSettingsDto {
-  const { values, ssoProvider, passwordSet, domain, slug, environment, checks, fields } = args;
+  const { values, ssoProvider, passwordSet, domain, slug, environment, checks, fields, organisation } = args;
   return {
     ...values,
     sso_provider: ssoProvider,
@@ -484,6 +509,8 @@ function toDto(args: {
     own_address: ownAddressOf(domain),
     readiness: checks,
     public_fields: publicFieldsOf(fields),
+    organisation_footer: parseGuestFooter(organisation.guest_footer),
+    organisation_name: organisation.name,
   };
 }
 
@@ -508,7 +535,17 @@ export async function getEventRegistrationSettings(
     environment,
     event: { archived: event.archived_at !== null, ended: isOver(event, now), legalRows, fields },
   });
-  return toDto({ values: stored.values, ssoProvider, passwordSet: stored.passwordSet, domain: stored.domain, slug: event.slug, environment, checks, fields });
+  return toDto({
+    values: stored.values,
+    ssoProvider,
+    passwordSet: stored.passwordSet,
+    domain: stored.domain,
+    slug: event.slug,
+    environment,
+    checks,
+    fields,
+    organisation: event.organization,
+  });
 }
 
 type SaveRequest = {
@@ -552,7 +589,13 @@ async function saveSettings(tx: Prisma.TransactionClient, request: SaveRequest):
   const changed = changedValues(stored.values, after);
   const passwordCleared = stored.passwordSet && leavesPassword(stored.values, after);
   if (changed.length > 0) {
-    const data = { ...after, ...(passwordCleared ? { password_hash: null } : {}) };
+    // A footer that follows the organisation is NULL in the table, not a JSON null. The two keys are written out: an interface is not a JSON value to the client's types.
+    const { guest_footer: footer, ...columns } = after;
+    const data = {
+      ...columns,
+      guest_footer: footer === null ? Prisma.DbNull : { text: footer.text, powered_by: footer.powered_by },
+      ...(passwordCleared ? { password_hash: null } : {}),
+    };
     await tx.eventRegistrationSettings.upsert({
       where: { event_id: eventId },
       create: { event_id: eventId, ...data },
@@ -562,7 +605,17 @@ async function saveSettings(tx: Prisma.TransactionClient, request: SaveRequest):
   }
   return {
     kind: "saved",
-    settings: toDto({ values: after, ssoProvider, passwordSet: stored.passwordSet && !passwordCleared, domain: stored.domain, slug: event.slug, environment, checks, fields }),
+    settings: toDto({
+      values: after,
+      ssoProvider,
+      passwordSet: stored.passwordSet && !passwordCleared,
+      domain: stored.domain,
+      slug: event.slug,
+      environment,
+      checks,
+      fields,
+      organisation: event.organization,
+    }),
   };
 }
 

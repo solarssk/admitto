@@ -8,6 +8,7 @@ import {
   guestFooterTextProblem,
   normalizeGuestFooterText,
   parseGuestFooter,
+  resolveGuestFooter,
 } from "../src/guestFooter.js";
 
 const VALUES = { contact_name: "Anna Kowalska", contact_email: "events@nethervane.example", organisation: "Nethervane Partners" };
@@ -111,6 +112,32 @@ describe("parseGuestFooter", () => {
   it("is the sentence the product always had, with the Powered by line, for an organisation that never chose", () => {
     expect(DEFAULT_GUEST_FOOTER).toEqual({ text: null, powered_by: true });
     expect(DEFAULT_GUEST_FOOTER_TEXT).toBe("Questions? Contact {contact_name} at {contact_email}.");
+  });
+});
+
+describe("resolveGuestFooter", () => {
+  const ORGANISATION = { text: "Write to {contact_email}.", powered_by: false };
+  const OWN = { text: "Questions about parking?", powered_by: true };
+
+  it("is the footer the event wrote, whatever the organisation chose", () => {
+    expect(resolveGuestFooter(OWN, ORGANISATION)).toEqual(OWN);
+    expect(resolveGuestFooter({ text: "", powered_by: false }, ORGANISATION)).toEqual({ text: "", powered_by: false });
+    expect(resolveGuestFooter({ text: null, powered_by: true }, ORGANISATION)).toEqual({ text: null, powered_by: true });
+  });
+
+  it("follows the organisation while the event has none: NULL, and an event with no settings row", () => {
+    expect(resolveGuestFooter(null, ORGANISATION)).toEqual(ORGANISATION);
+    expect(resolveGuestFooter(undefined, ORGANISATION)).toEqual(ORGANISATION);
+  });
+
+  it("reads what the organisation has in the shapes parseGuestFooter reads", () => {
+    expect(resolveGuestFooter(null, { text: "Write to {phone}.", powered_by: true })).toEqual(DEFAULT_GUEST_FOOTER);
+    expect(resolveGuestFooter(null, "nonsense")).toEqual(DEFAULT_GUEST_FOOTER);
+  });
+
+  it("reads a footer of the event that is not the shape as the default, never as the organisation's: the event did choose something", () => {
+    expect(resolveGuestFooter({ text: 7 }, ORGANISATION)).toEqual(DEFAULT_GUEST_FOOTER);
+    expect(resolveGuestFooter("nonsense", ORGANISATION)).toEqual(DEFAULT_GUEST_FOOTER);
   });
 });
 

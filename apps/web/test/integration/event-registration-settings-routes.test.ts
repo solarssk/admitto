@@ -311,6 +311,7 @@ describe("reading the settings", () => {
       sso_claim_name: body.sso_claim_name,
       sso_claim_values: body.sso_claim_values,
       sso_provider_id: body.sso_provider_id,
+      guest_footer: body.guest_footer,
     }).toEqual(defaultSettings());
   });
 
@@ -352,6 +353,9 @@ describe("reading the settings", () => {
       sso_claim_name: null,
       sso_claim_values: [],
       sso_provider_id: null,
+      guest_footer: null,
+      organisation_footer: { text: null, powered_by: true },
+      organisation_name: expect.any(String),
       sso_provider: null,
       // Whatever providers other files of this worker left enabled: the list is checked on its own below.
       sso_providers: expect.any(Array),
@@ -385,11 +389,14 @@ describe("reading the settings", () => {
       "bot_protection",
       "bot_protection_enabled",
       "consent_keys",
+      "guest_footer",
       "guest_url",
       "instance_host",
       "keep_origin",
       "max_companions",
       "mode",
+      "organisation_footer",
+      "organisation_name",
       "own_address",
       "password_set",
       "public_fields",
@@ -1945,5 +1952,150 @@ describe("sending the ticket with the acceptance (ticket_with_acceptance)", () =
 
     expect((await put(event.id, { ticket_with_acceptance: "no" })).status).toBe(400);
     expect((await settingsRow(event.id))?.ticket_with_acceptance).toBe(true);
+  });
+});
+
+describe("the footer of the guest pages of the event (guest_footer)", () => {
+  const OWN = { text: "Questions about parking or the agenda? Write to {contact_email}.", powered_by: false };
+
+  it("follows the organisation for an event that exists, and for one with no settings row, and says what the organisation's footer is", async () => {
+    const event = await addEvent("gf-default");
+    const bare = await addEvent("gf-bare", { settings: null });
+
+    for (const id of [event.id, bare.id]) {
+      const body = await dto(await get(id));
+      expect(body.guest_footer).toBeNull();
+      expect(body.organisation_footer).toEqual({ text: null, powered_by: true });
+    }
+    expect((await settingsRow(event.id))?.guest_footer).toBeNull();
+  });
+
+  it("names the organisation and shows its own footer text, which the event follows until it writes its own", async () => {
+    const before = (await prisma.organization.findUniqueOrThrow({ where: { id: ORG }, select: { name: true, guest_footer: true } }));
+    await prisma.organization.update({ where: { id: ORG }, data: { guest_footer: { text: "Write to {contact_email}.", powered_by: false } } });
+    try {
+      const body = await dto(await get((await addEvent("gf-org")).id));
+
+      expect(body.organisation_footer).toEqual({ text: "Write to {contact_email}.", powered_by: false });
+      expect(body.organisation_name).toBe(before.name);
+      expect(body.guest_footer).toBeNull();
+    } finally {
+      await prisma.organization.update({ where: { id: ORG }, data: { guest_footer: before.guest_footer ?? undefined } });
+    }
+  });
+
+  it("is written by the administrator of the event, comes back in the answer and in the table, and is audited by whose it is, never by its words", async () => {
+    const event = await addEvent("gf-own");
+
+    const res = await put(event.id, { guest_footer: OWN }, cookies.admin);
+
+    expect(res.status).toBe(200);
+    expect((await dto(res)).guest_footer).toEqual(OWN);
+    expect((await settingsRow(event.id))?.guest_footer).toEqual(OWN);
+    expect((await dto(await get(event.id))).guest_footer).toEqual(OWN);
+    const audit = await auditOf(event.id);
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.metadata).toMatchObject({ fields_changed: ["guest_footer"], guest_footer: "own" });
+    expect(JSON.stringify(audit[0]?.metadata)).not.toContain("parking");
+  });
+
+  it("goes back to the organisation's footer with null, which is NULL in the table and not a JSON null", async () => {
+    const event = await addEvent("gf-back");
+    await put(event.id, { guest_footer: OWN });
+
+    const res = await put(event.id, { guest_footer: null });
+
+    expect(res.status).toBe(200);
+    expect((await dto(res)).guest_footer).toBeNull();
+    expect((await settingsRow(event.id))?.guest_footer).toBeNull();
+    const [{ is_sql_null }] = await prisma.$queryRaw<{ is_sql_null: boolean }[]>`SELECT "guest_footer" IS NULL AS is_sql_null FROM "EventRegistrationSettings" WHERE "event_id" = ${event.id}`;
+    expect(is_sql_null).toBe(true);
+    const audit = await auditOf(event.id);
+    expect(audit.at(-1)?.metadata).toMatchObject({ guest_footer: "organisation" });
+  });
+
+  it("creates the settings row of an event that has none, with the footer in it", async () => {
+    const bare = await addEvent("gf-create", { settings: null });
+
+    const res = await put(bare.id, { guest_footer: OWN });
+
+    expect(res.status).toBe(200);
+    expect((await settingsRow(bare.id))?.guest_footer).toEqual(OWN);
+  });
+
+  it("keeps the text as a guest page shows it: white space collapsed, the ends trimmed, and the default sentence kept as the default", async () => {
+    const event = await addEvent("gf-normalize");
+
+    const spaced = await dto(await put(event.id, { guest_footer: { text: "  Write\n  to   {contact_email}.  ", powered_by: true } }));
+    expect(spaced.guest_footer).toEqual({ text: "Write to {contact_email}.", powered_by: true });
+
+    const sentence = await dto(await put(event.id, { guest_footer: { text: "Questions? Contact {contact_name} at {contact_email}.", powered_by: true } }));
+    expect(sentence.guest_footer).toEqual({ text: null, powered_by: true });
+    expect((await settingsRow(event.id))?.guest_footer).toEqual({ text: null, powered_by: true });
+  });
+
+  it("keeps an empty text, which is no contact line, and the switch of the product line on its own", async () => {
+    const event = await addEvent("gf-empty");
+
+    expect((await dto(await put(event.id, { guest_footer: { text: "", powered_by: false } }))).guest_footer).toEqual({ text: "", powered_by: false });
+  });
+
+  it("is no change when it is sent as it is: nothing is written and nothing is audited", async () => {
+    const event = await addEvent("gf-same");
+    await put(event.id, { guest_footer: OWN });
+    const entries = (await auditOf(event.id)).length;
+
+    expect((await put(event.id, { guest_footer: { ...OWN, text: `  ${OWN.text}  ` } })).status).toBe(200);
+    expect((await dto(await put(event.id, { waitlist_enabled: true }))).guest_footer).toEqual(OWN);
+
+    expect(await auditOf(event.id)).toHaveLength(entries);
+  });
+
+  it.each([
+    ["a text over 160 characters", { text: "a".repeat(161), powered_by: true }, "guest_footer_too_long"],
+    ["a variable that does not exist", { text: "Write to {phone}.", powered_by: true }, "guest_footer_unknown_variable"],
+    ["a character that cannot be shown", { text: "Write\u200Bus.", powered_by: true }, "guest_footer_forbidden_character"],
+  ])("refuses %s with 422 and its code, and saves nothing", async (_name, footer, code) => {
+    const event = await addEvent(`gf-bad-${code}`);
+
+    const res = await put(event.id, { guest_footer: footer });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: code });
+    expect((await settingsRow(event.id))?.guest_footer).toBeNull();
+    expect(await auditOf(event.id)).toHaveLength(0);
+  });
+
+  it.each([
+    ["a footer with a key it does not know", { text: null, powered_by: true, html: "<b>" }],
+    ["a footer with no switch", { text: null }],
+    ["a footer with no text", { powered_by: true }],
+    ["a switch that is not a boolean", { text: null, powered_by: "yes" }],
+    ["a text that is a number", { text: 7, powered_by: true }],
+    ["a list", [{ text: null, powered_by: true }]],
+    ["a string", "Questions?"],
+  ])("refuses %s with 400", async (_name, footer) => {
+    const event = await addEvent("gf-shape");
+
+    expect((await put(event.id, { guest_footer: footer })).status).toBe(400);
+    expect((await settingsRow(event.id))?.guest_footer).toBeNull();
+  });
+
+  it("is refused to an operator and to the administrator of another organisation, as every other setting is", async () => {
+    const event = await addEvent("gf-access");
+
+    expect((await put(event.id, { guest_footer: OWN }, cookies.operator)).status).toBe(403);
+    expect((await put(event.id, { guest_footer: OWN }, cookies.otherAdmin)).status).toBe(403);
+    expect((await settingsRow(event.id))?.guest_footer).toBeNull();
+  });
+
+  it("is refused while the event is archived", async () => {
+    const event = await addEvent("gf-archived");
+    await prisma.event.update({ where: { id: event.id }, data: { archived_at: new Date() } });
+
+    const res = await put(event.id, { guest_footer: OWN });
+
+    expect(res.status).toBe(403);
+    expect((await settingsRow(event.id))?.guest_footer).toBeNull();
   });
 });
