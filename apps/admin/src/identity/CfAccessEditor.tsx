@@ -94,7 +94,7 @@ function CfAccessEditorForm({
     draft.enabled && !locks.enabled && !baseline.enabled ? (
       <Notice variant="warning" role="alert">
         <strong>Before you enable,</strong> run <strong>Test connection</strong>. A wrong team URL or token
-        can lock staff out until you fix it. Local break-glass accounts still work.
+        locks staff out. A local break-glass account works where no token is sent.
       </Notice>
     ) : null;
 
