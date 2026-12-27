@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import type { RegistrationSettingsDto } from "../../src/api/types.js";
-import { plain } from "../test-utils.js";
+import { isOff, plain } from "../test-utils.js";
 import { api } from "./accessApiMocks.js";
 import { PROVIDER_CLAIMS, PROVIDERS, settings, ssoEventSettings } from "./accessData.js";
 import { card, radio, resetApi, saveButton, toggle } from "./accessFixtures.js";
@@ -112,7 +112,7 @@ describe("Details from the company account, in Event settings", () => {
     pick("First name", "Given name (given_name)");
     fireEvent.click(saveButton());
 
-    await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_first_name_claim: "given_name" }));
+    await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_first_name_claim: "given_name", expected_sso_provider_id: "idp-entra" }));
     await waitFor(() => expect(trigger("First name").textContent).toContain("Given name (given_name)"));
     expect(saveButton().getAttribute("aria-disabled")).toBe("true");
   });
@@ -124,7 +124,7 @@ describe("Details from the company account, in Event settings", () => {
     pick("Last name", "Family name (family_name)");
     fireEvent.click(saveButton());
 
-    await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_last_name_claim: "family_name" }));
+    await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_last_name_claim: "family_name", expected_sso_provider_id: "idp-entra" }));
   });
 
   it("clears a field by choosing that it is not filled, which sends null", async () => {
@@ -134,7 +134,7 @@ describe("Details from the company account, in Event settings", () => {
     pick("Last name", NOT_FILLED);
     fireEvent.click(saveButton());
 
-    await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_last_name_claim: null }));
+    await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_last_name_claim: null, expected_sso_provider_id: "idp-entra" }));
   });
 
   it("greys Company and Department while the form does not ask for them, says which switch turns them on, and takes a claim once it is on", async () => {
@@ -167,6 +167,41 @@ describe("Details from the company account, in Event settings", () => {
         expect.objectContaining({ ask_company: true, ask_department: true, sso_company_claim: "company_name", sso_department_claim: "department" }),
       ),
     );
+  });
+
+  it("carries the provider the screen was made from with a save that changes a claim, so a provider changed meanwhile by somebody else refuses it", async () => {
+    await renderPanel(ssoEventSettings(), { superadmin: false });
+    api.saveRegistrationSettings.mockRejectedValue(new ApiError(409, "sso_provider_changed", "sso_provider_changed"));
+    api.fetchRegistrationSettings.mockResolvedValue(ssoEventSettings({ sso_provider_id: "idp-other", sso_provider: { id: "idp-other", state: "ready", display_name: "Other", kind: "generic", claims: [] } }));
+
+    pick("First name", "Given name (given_name)");
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_first_name_claim: "given_name", expected_sso_provider_id: "idp-entra" }));
+    // The form starts again from what is saved: the claim that was picked from the old provider's list is gone.
+    await waitFor(() => expect(trigger("First name").textContent).toContain(NOT_FILLED));
+    expect(isOff(saveButton())).toBe(true);
+  });
+
+  it("sends no provider with a save that changes no claim and no technical setting", async () => {
+    await renderPanel(ssoEventSettings());
+    api.saveRegistrationSettings.mockResolvedValue(ssoEventSettings({ waitlist_enabled: false }));
+
+    fireEvent.click(screen.getByRole("switch", { name: "Waiting list" }));
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { waitlist_enabled: false }));
+  });
+
+  it("keeps the claims that were picked when the provider that is chosen is chosen again, since that is no change of provider", async () => {
+    await renderPanel(ssoEventSettings());
+
+    pick("First name", "Given name (given_name)");
+    fireEvent.click(within(card("Company SSO")).getByRole("button", { name: /^Identity provider, / }));
+    fireEvent.click(screen.getByRole("button", { name: PROVIDERS[0]?.display_name }));
+
+    expect(trigger("First name").textContent).toContain("Given name (given_name)");
+    expect(isOff(saveButton())).toBe(false);
   });
 
   it("shows a claim the provider does not list any more as it is, marked, and says the form ignores it", async () => {

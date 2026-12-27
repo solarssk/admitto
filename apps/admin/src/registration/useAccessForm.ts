@@ -4,7 +4,7 @@ import { ApiError, fetchRegistrationSettings, saveRegistrationSettings } from ".
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { RegistrationSettingsDto } from "../api/types.js";
 import { redirectToLogin } from "../identity/loginRedirect.js";
-import { claimErrors, draftFromSettings, fieldClaimsOf, settingsPatch, technicalOf, technicalPatch, type AccessDraft } from "./accessSettings.js";
+import { claimErrors, draftFromSettings, FIELD_CLAIM_KEYS, fieldClaimsOf, settingsPatch, technicalOf, technicalPatch, type AccessDraft } from "./accessSettings.js";
 
 /** Why a save did not happen, shown at the form: the checks that are not met (from the keys of the server's answer), or a sentence. */
 export type AccessProblem = { kind: "not_ready"; blockers: readonly string[] } | { kind: "message"; text: string };
@@ -140,8 +140,12 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
     setProblem(null);
     try {
       // The provider the form was made from, not the one a later read found and not the one picked: a save made after somebody else
-      // changed it is refused.
-      const answer = await saveRegistrationSettings(eventId, Object.keys(technical).length > 0 ? { ...patch, expected_sso_provider_id: base.sso_provider_id } : patch);
+      // changed it is refused. A claim is picked from the list of that provider, so a save that changes one carries it too.
+      const picksClaim = FIELD_CLAIM_KEYS.some((key) => key in patch);
+      const answer = await saveRegistrationSettings(
+        eventId,
+        Object.keys(technical).length > 0 || picksClaim ? { ...patch, expected_sso_provider_id: base.sso_provider_id } : patch,
+      );
       const next = draftFromSettings(answer);
       addToast("Registration settings saved.", "success");
       // A read that started before this answer is older than it.
