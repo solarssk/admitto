@@ -2126,6 +2126,30 @@ describe("the claims the fields of the form are filled from", () => {
     expect(await claimsOf(event.id)).toEqual([null, "family_name", null, null]);
   });
 
+  it("judges a claim that is sent again with a new provider as a new one, since it was picked from the list of the old provider", async () => {
+    const event = await onSso("fc-resent", { sso_department_claim: "department" });
+
+    const refused = await put(event.id, { sso_provider_id: SECOND, sso_department_claim: "department" });
+
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toEqual({ error: "sso_field_claim_not_available" });
+    expect((await settingsRow(event.id))?.sso_provider_id).toBe(PROVIDER);
+    expect(await claimsOf(event.id)).toEqual([null, null, null, "department"]);
+
+    const kept = await put(event.id, { sso_provider_id: SECOND, sso_department_claim: "division" });
+    expect(kept.status).toBe(200);
+    expect(await claimsOf(event.id)).toEqual([null, null, null, "division"]);
+  });
+
+  it("still does not judge a claim the event has already when the provider stays, even when the same save sends it again", async () => {
+    const event = await onSso("fc-resent-same", { sso_company_claim: "dropped_claim" });
+
+    const res = await put(event.id, { sso_provider_id: PROVIDER, sso_company_claim: "dropped_claim", waitlist_enabled: false });
+
+    expect(res.status).toBe(200);
+    expect(await claimsOf(event.id)).toEqual([null, null, "dropped_claim", null]);
+  });
+
   it("are cleared by a move away from the company sign-in, and do not come back when the event returns to it", async () => {
     const event = await onSso("fc-away", { sso_first_name_claim: "given_name" });
 

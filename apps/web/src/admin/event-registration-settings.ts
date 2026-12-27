@@ -450,6 +450,8 @@ function refusalOf(args: {
  * `sso_field_claim_needs_sso`), and one that is new must be a claim the event's provider lists: its own claims for a person's name or one
  * of its extra claims, and nothing else of the token (422 `sso_field_claim_not_available`). A claim the event has already is not judged
  * again, so a provider that dropped it does not stop an administrator from saving something else: the form ignores it until it is picked anew.
+ * Except in a save that gives the event another provider: every claim that save sends is judged against the list of that provider, even one
+ * that is the same text as the claim the event has, since it was picked from the list of the old one.
  * The administrator of the event picks them (they are not a superadmin's, as the provider is): the superadmin decided what the list holds.
  */
 function fieldClaimRefusal(args: { patch: RegistrationSettingsPatch; before: SettingsValues; after: SettingsValues; provider: EventSsoProviderDto | null }): Refusal | null {
@@ -460,7 +462,8 @@ function fieldClaimRefusal(args: { patch: RegistrationSettingsPatch; before: Set
     [patch.sso_company_claim, before.sso_company_claim],
     [patch.sso_department_claim, before.sso_department_claim],
   ];
-  const named = picks.flatMap(([sent, stored]) => (typeof sent === "string" && sent !== stored ? [sent] : []));
+  const newProvider = changesProvider(before, after);
+  const named = picks.flatMap(([sent, stored]) => (typeof sent === "string" && (newProvider || sent !== stored) ? [sent] : []));
   if (named.length === 0) return null;
   if (!after.access_methods.includes("sso")) return "sso_field_claim_needs_sso";
   const listed = new Set((provider?.claims ?? []).map((entry) => entry.claim));

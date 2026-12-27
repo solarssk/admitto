@@ -154,6 +154,8 @@ function withFieldClaims(change: Partial<AccessDraft>, draft: AccessDraft, base:
   if (change.method === undefined && change.sso_provider_id === undefined) return change;
   const method = change.method === undefined ? draft.method : change.method;
   const providerId = change.sso_provider_id === undefined ? draft.sso_provider_id : change.sso_provider_id;
+  // Choosing what is chosen already is no transition (the picker reports it too): the claims that were picked stay.
+  if (method === draft.method && providerId === draft.sso_provider_id) return change;
   return { ...change, ...fieldClaimsFor(method, providerId, base) };
 }
 
