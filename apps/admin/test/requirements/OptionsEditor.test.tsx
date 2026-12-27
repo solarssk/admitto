@@ -23,14 +23,12 @@ function ControlledOptionsEditor({
 }
 
 beforeAll(() => {
-  // jsdom has no pointer-capture implementation at all (not even a no-op) - real browsers do,
-  // so this is a test-environment stand-in, not a behavior change.
-  if (!("setPointerCapture" in HTMLElement.prototype)) {
-    Object.defineProperty(HTMLElement.prototype, "setPointerCapture", {
-      value: () => {},
-      configurable: true,
-    });
-  }
+  // Real pointer capture needs an active pointer, which the synthetic events below never create
+  // (jsdom 31 throws NotFoundError for them, as a browser would). This is a test stand-in.
+  Object.defineProperty(HTMLElement.prototype, "setPointerCapture", {
+    value: () => {},
+    configurable: true,
+  });
 });
 
 afterEach(() => {
