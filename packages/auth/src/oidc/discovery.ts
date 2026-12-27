@@ -34,8 +34,8 @@ export function normalizeIssuerInput(issuer: string): string {
  */
 const BLOCKED_HINT = "A proxy or firewall in front of the provider may be blocking Admitto.";
 
-/** What an empty list of keys means: the provider signs with a shared secret or has no key, and Admitto accepts only keys it can check. */
-const NO_KEYS_HINT = "Set a signing key (RS256) on the provider. Admitto accepts only RS, ES and PS algorithms.";
+/** What an empty list of keys means: the provider publishes no signing key. The test checks only that the list has a key, not which algorithm it is for. */
+const NO_KEYS_HINT = "Set a signing key (RS256) on the provider.";
 
 /** The sentence that goes after the status an endpoint answered (with its full stop): for a 401 or a 403 only. */
 function statusHint(status: number): string {

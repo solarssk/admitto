@@ -14,7 +14,7 @@ const ENDPOINTS = {
 };
 
 const BLOCKED = "A proxy or firewall in front of the provider may be blocking Admitto.";
-const SIGNING_KEY = "Set a signing key (RS256) on the provider. Admitto accepts only RS, ES and PS algorithms.";
+const SIGNING_KEY = "Set a signing key (RS256) on the provider.";
 
 function answer(status: number, body: unknown = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });

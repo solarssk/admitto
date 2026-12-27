@@ -55,9 +55,11 @@ A local password always keeps working as a fallback, unless the account has no l
   - HTTPS is still required.
 - Have an approved test account and the identity provider values, supplied through a secure channel.
 - Check that your identity provider does three things, whichever provider it is (the names here are examples):
-  - **It signs tokens with a key.** Admitto accepts only RS, ES and PS signatures. A provider that signs with a shared secret (HS256) or has no signing key shows an empty key list, and sign-in fails. In Authentik, choose a signing key (a certificate) on the provider. Microsoft Entra ID already signs with RS256.
-  - **It sends the email address.** The `email` scope must return the person's address.
-  - **It does not send `email_verified` false.** Admitto refuses a sign-in when the provider says the address is not verified. A provider that sends no such claim, as Entra ID does, is accepted. Authentik 2025.10 and later send `false` from the default email mapping. Use a mapping that sends `true` only when your directory checks every address.
+  - **It signs tokens with a key.** Admitto accepts RS256, RS384, RS512, ES256, ES384, ES512 and PS256 signatures, and checks them against the keys the provider publishes. A provider with no signing key publishes an empty key list, and Test connection says so. In Authentik, choose a signing key (a certificate) on the provider. Microsoft Entra ID already signs with RS256.
+  - **It puts the email address in the ID token.** Admitto reads the address from the ID token and does not call the provider's UserInfo endpoint. The `email` scope alone is not enough where the provider returns the address only there. Map the claim that holds it.
+  - **It does not send `email_verified` false.** Guest registration refuses a sign-in when the provider says the address is not verified. A provider that sends no such claim, as Entra ID does, is accepted.
+    - Staff sign-in does not use such an address: a new account gets a placeholder address (see **Important decisions**).
+    - Authentik 2025.10 and later send `false` from the default email mapping. Use a mapping that sends `true` only when your directory checks every address.
 
 > [!CAUTION]
 > Keep the separate Superadmin session open while testing identity or Cloudflare Access changes. An incorrect configuration can block staff access.
@@ -190,7 +192,7 @@ Do this in Cloudflare's own dashboard first, then in Admitto:
   - For a LAN IdP, confirm the hostname or IP literal is on `SSO_PRIVATE_DESTINATION_ALLOWLIST` (app).
   - When using a hostname, also confirm that Docker DNS resolves it.
 - **Test connection says "JWKS endpoint returned HTTP 401" or "HTTP 403":** a proxy or firewall in front of the provider may be blocking Admitto. Let the app container fetch the discovery and key documents of the provider, then test again.
-- **Test connection says "JWKS document has no keys":** the provider has no signing key Admitto accepts. Set a signing key (RS256) on the provider. See **Before you start**.
+- **Test connection says "JWKS document has no keys":** the provider publishes no signing key. Set a signing key (RS256) on the provider. See **Before you start**.
 - **Issuer rejected as private / link-local:** production blocks private destinations unless the exact hostname or IP literal is listed in `SSO_PRIVATE_DESTINATION_ALLOWLIST`. This is separate from the mail allowlist.
 - **Sign-in redirects to an error at the identity provider ("redirect URI mismatch" or similar):** the callback registered at the provider must exactly match the **Redirect URI** shown in the provider editor (Instance URL + `/api/auth/oidc/<provider-id>/callback`).
   - Check for a trailing slash, `http` vs `https`, or the wrong provider id.
