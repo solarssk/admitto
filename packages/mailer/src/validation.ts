@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseAddressList } from "./senderUtils.js";
-import type { EmailProviderCapabilities, MailMessage } from "./types.js";
+import type { EmailProviderCapabilities, InlineImage, MailMessage } from "./types.js";
 
 /** Disallow SMTP/header injection via control characters. */
 export const NO_CONTROL_CHARS_RE = /[\r\n\0]/;
@@ -78,10 +78,30 @@ export const MAX_INLINE_IMAGES = 4;
 export const MAX_INLINE_IMAGE_BYTES = 256 * 1024;
 const INLINE_IMAGE_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
+const IMAGE_TYPE_LABEL: ReadonlyMap<string, string> = new Map([
+  ["image/png", "PNG"],
+  ["image/jpeg", "JPEG"],
+  ["image/webp", "WebP"],
+]);
+
+/** Whether the bytes start the way a file of this type does: a PNG's eight bytes, a JPEG's three, a WebP's RIFF container with "WEBP" at its eighth byte. */
+export function startsLikeInlineImage(type: InlineImage["contentType"], bytes: Buffer): boolean {
+  switch (type) {
+    case "image/png":
+      return bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE);
+    case "image/jpeg":
+      return bytes.subarray(0, JPEG_SIGNATURE.length).equals(JPEG_SIGNATURE);
+    case "image/webp":
+      return bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP";
+    default:
+      return false;
+  }
+}
 
 /**
- * Validate the pictures that travel inside the message: the transport can carry them, and there are a few, each with a plain id, a PNG that is
- * what it says it is, and small. A transport that cannot carry them refuses the message instead of sending it with a broken picture; the caller
+ * Validate the pictures that travel inside the message: the transport can carry them, and there are a few, each with a plain id, a PNG, JPEG or WebP
+ * that is what it says it is, and small. A transport that cannot carry them refuses the message instead of sending it with a broken picture; the caller
  * decides from `capabilities.supportsInlineImages` and keeps the link of the picture for such a transport.
  */
 function validateInlineImages(message: MailMessage, capabilities?: Pick<EmailProviderCapabilities, "supportsInlineImages">): string | undefined {
@@ -104,14 +124,14 @@ function validateInlineImages(message: MailMessage, capabilities?: Pick<EmailPro
       return "inlineImages contentId must be unique";
     }
     seen.add(image.contentId);
-    if (image.contentType !== "image/png") {
-      return "inlineImages contentType must be image/png";
+    if (image.contentType !== "image/png" && image.contentType !== "image/jpeg" && image.contentType !== "image/webp") {
+      return "inlineImages contentType must be image/png, image/jpeg or image/webp";
     }
     if (image.content.length === 0 || image.content.length > MAX_INLINE_IMAGE_BYTES) {
       return `inlineImages content must be between 1 and ${MAX_INLINE_IMAGE_BYTES} bytes`;
     }
-    if (!image.content.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
-      return "inlineImages content must be a PNG image";
+    if (!startsLikeInlineImage(image.contentType, image.content)) {
+      return `inlineImages content must be a ${IMAGE_TYPE_LABEL.get(image.contentType)} image`;
     }
   }
   return undefined;

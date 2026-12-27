@@ -15,6 +15,7 @@ import { MAIL_PROVIDER_LABELS } from "@admitto/shared";
 import { randomBytes } from "node:crypto";
 import type { MailDeliveryDeps } from "./send.js";
 import { sanitizeDeliveryError } from "./sanitizeError.js";
+import { prepareSystemMailPictures } from "./system-mail-pictures.js";
 
 const TRANSPORT_TEST_SUBJECT_PREFIX = "Admitto mail transport test";
 
@@ -255,20 +256,27 @@ async function sendTransportTestEmailWithConfig(
   mailConfig: MailerConfig,
   toAddress: string,
   deps: MailDeliveryDeps,
-  messageCtx: TransportTestMessageContext,
+  messageCtx: Omit<TransportTestMessageContext, "logoUrl" | "logoKind">,
+  /** The stored logo of the org or event: the header picture is chosen for the transport that sends the message. */
+  brandingLogoUrl: string | null | undefined,
+  env: NodeJS.ProcessEnv,
 ): Promise<SendResult> {
   const mailer = await createMailer(mailConfig, { exportSink: deps.exportSink });
-  const { subject, html } = buildTransportTestMessage(new Date(), {
-    ...messageCtx,
-    ...transportTestFieldsFromConfig(mailConfig, toAddress),
-    provider: messageCtx.provider ?? mailConfig.provider,
-  });
 
   try {
+    const pictures = await prepareSystemMailPictures({ brandingLogoUrl, capabilities: mailer.capabilities, env });
+    const { subject, html } = buildTransportTestMessage(new Date(), {
+      ...messageCtx,
+      logoUrl: pictures.logo?.url ?? null,
+      logoKind: pictures.logo?.kind,
+      ...transportTestFieldsFromConfig(mailConfig, toAddress),
+      provider: messageCtx.provider ?? mailConfig.provider,
+    });
     const result = await mailer.send({
       to: toAddress,
       subject,
       html,
+      ...(pictures.inlineImages.length > 0 ? { inlineImages: pictures.inlineImages } : {}),
     });
 
     if (result.error) {
@@ -295,14 +303,14 @@ export async function sendTransportTestEmail(
     where: { id: params.organizationId },
     select: { name: true, logo_url: true },
   });
-  const headerLogo = resolveEmailShellHeaderLogo(org?.logo_url, env);
-  return sendTransportTestEmailWithConfig(mailConfig, params.toAddress, deps, {
-    scope: "organization",
-    organizationName: org?.name ?? undefined,
-    logoUrl: headerLogo?.url ?? null,
-    logoKind: headerLogo?.kind,
-    provider: mailConfig.provider,
-  });
+  return sendTransportTestEmailWithConfig(
+    mailConfig,
+    params.toAddress,
+    deps,
+    { scope: "organization", organizationName: org?.name ?? undefined, provider: mailConfig.provider },
+    org?.logo_url,
+    env,
+  );
 }
 
 /**
@@ -322,15 +330,19 @@ export async function sendEventTransportTestEmail(
     select: { title: true, organization: { select: { name: true } } },
   });
   const branding = await resolveBranding(params.eventId, prisma);
-  const headerLogo = resolveEmailShellHeaderLogo(branding.logo_url, env);
-  return sendTransportTestEmailWithConfig(mailConfig, params.toAddress, deps, {
-    scope: "event",
-    eventTitle: event?.title ?? undefined,
-    organizationName: event?.organization.name ?? undefined,
-    logoUrl: headerLogo?.url ?? null,
-    logoKind: headerLogo?.kind,
-    provider: mailConfig.provider,
-  });
+  return sendTransportTestEmailWithConfig(
+    mailConfig,
+    params.toAddress,
+    deps,
+    {
+      scope: "event",
+      eventTitle: event?.title ?? undefined,
+      organizationName: event?.organization.name ?? undefined,
+      provider: mailConfig.provider,
+    },
+    branding.logo_url,
+    env,
+  );
 }
 
 /** Build a branded transport-test message for an event (shared by Send test + bounce probe). */

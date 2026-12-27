@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { prisma } from "@admitto/db";
 import { CliError as AuthCliError } from "@admitto/auth/cli-helpers";
+import { setMailUploadReader } from "@admitto/mail-delivery";
+import { getDefaultStorage } from "@admitto/storage";
 import { loadDotEnv } from "./loadDotEnv.js";
 import { CliError, hasFlag } from "./lib/args.js";
 import { printUsage } from "./lib/usage.js";
@@ -80,6 +82,9 @@ async function main(): Promise<void> {
   if (!process.env["DATABASE_URL"]) {
     throw new CliError("DATABASE_URL is required");
   }
+
+  // A system mail (the bounce probe, a notification) carries an uploaded logo inside itself, and reads it from the storage the app writes it to.
+  setMailUploadReader((key) => getDefaultStorage().get(key));
 
   const namespace = argv[0];
   const command = argv[1];

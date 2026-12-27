@@ -3,6 +3,8 @@ import { createServer as createHttpsServer } from "node:https";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import { prisma } from "@admitto/db";
+import { setMailUploadReader } from "@admitto/mail-delivery";
+import { getDefaultStorage } from "@admitto/storage";
 import { createApp } from "./app.js";
 import { validateCfAccessBootConfig } from "./config.js";
 import { devConsoleExportSink, warnExportOnlyProductionEnv } from "./dev-export-sink.js";
@@ -80,6 +82,8 @@ export function crashLogFields(reason: unknown): { message: string; stack?: stri
 async function main(): Promise<readonly CloseableServer[]> {
   await validateCfAccessBootConfig(prisma);
   warnExportOnlyProductionEnv();
+  // A system mail carries an uploaded logo inside itself, and reads it from the same storage the app writes it to.
+  setMailUploadReader((key) => getDefaultStorage().get(key));
 
   const isDevelopment = process.env.NODE_ENV === "development";
   const app = createApp(

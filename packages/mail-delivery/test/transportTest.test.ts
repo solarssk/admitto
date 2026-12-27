@@ -1,10 +1,12 @@
 import { PrismaClient } from "@admitto/db";
 import { createTestPrismaClient } from "@admitto/db/testing";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { setMailSettings } from "@admitto/mailer-config";
 import { EMAIL_ASSET_VERSION } from "@admitto/mail-templates";
-import type { ExportPayload, MailerConfig } from "@admitto/mailer";
+import { createMailer, type ExportPayload, type MailerAdapter, type MailerConfig, type MailMessage } from "@admitto/mailer";
+import { SMTP_CAPABILITIES } from "../../mailer/src/capabilities.js";
 import { resetDb } from "./resetDb.js";
+import { setMailUploadReader } from "../src/system-mail-pictures.js";
 import {
   absolutizeTransportTestLogo,
   buildEventTransportTestMessage,
@@ -14,6 +16,12 @@ import {
   sendTransportTestEmail,
   transportTestFieldsFromConfig,
 } from "../src/transportTest.js";
+
+// Every call goes to the real createMailer unless a test hands the next one a transport of its own.
+vi.mock("@admitto/mailer", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@admitto/mailer")>();
+  return { ...actual, createMailer: vi.fn(actual.createMailer) };
+});
 
 const prisma = createTestPrismaClient();
 const ORG_ID = "org-transport-test";
@@ -309,6 +317,67 @@ describe("sendEventTransportTestEmail (event-scoped)", () => {
     expect(exported).toHaveLength(1);
     expect(exported[0]?.sender.fromAddress).toBe("event-transport@example.com");
     expect(exported[0]?.message.html).toContain("https://cdn.example.com/event-logo.png");
+  });
+});
+
+describe("the pictures of the test mail, for a transport that carries them", () => {
+  const ENV = { NODE_ENV: "test", BASE_URL: "https://tickets.example.com" };
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("logo")]);
+  const sent: MailMessage[] = [];
+
+  /** A transport like SMTP: it says it carries pictures, and keeps what it is given. */
+  function carryingTransport(): MailerAdapter {
+    return {
+      provider: "smtp",
+      capabilities: SMTP_CAPABILITIES,
+      send: async (message) => {
+        sent.push(message);
+        return { status: "accepted", provider: "smtp" };
+      },
+      close: async () => {},
+    };
+  }
+
+  afterEach(() => {
+    sent.length = 0;
+    setMailUploadReader(null);
+  });
+
+  it("puts the uploaded logo of the organisation inside the mail, so it shows when the server is not on the internet", async () => {
+    setMailUploadReader(async (key) => (key === "default/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.png" ? PNG : Promise.reject(new Error("not found"))));
+    vi.mocked(createMailer).mockResolvedValueOnce(carryingTransport());
+
+    const result = await sendTransportTestEmail({ organizationId: ORG_ID, toAddress: "operator@example.com" }, prisma, ENV, {});
+
+    expect(result.status).toBe("accepted");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.html).toContain('src="cid:system-logo"');
+    expect(sent[0]!.html).not.toContain("tickets.example.com/uploads");
+    expect(sent[0]!.inlineImages).toEqual([{ contentId: "system-logo", contentType: "image/png", content: PNG }]);
+  });
+
+  it("keeps the link when the file cannot be read, and sends no picture", async () => {
+    vi.mocked(createMailer).mockResolvedValueOnce(carryingTransport());
+
+    await sendTransportTestEmail({ organizationId: ORG_ID, toAddress: "operator@example.com" }, prisma, ENV, {});
+
+    expect(sent[0]!.html).toContain("https://tickets.example.com/uploads/default/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.png");
+    expect(sent[0]!.inlineImages).toBeUndefined();
+  });
+
+  it("does the same for the event test and the bounce probe, which send through it: a logo at another address stays a link", async () => {
+    setMailUploadReader(async () => PNG);
+    vi.mocked(createMailer).mockResolvedValueOnce(carryingTransport());
+
+    await sendEventTransportTestEmail({ eventId: EVENT_OVERRIDE_ID, toAddress: "operator@example.com" }, prisma, ENV, {});
+
+    expect(sent[0]!.html).toContain("https://cdn.example.com/event-logo.png");
+    expect(sent[0]!.inlineImages).toBeUndefined();
+
+    vi.mocked(createMailer).mockResolvedValueOnce(carryingTransport());
+    await sendEventTransportTestEmail({ eventId: EVENT_ID, toAddress: "operator@example.com" }, prisma, ENV, {});
+    expect(sent[1]!.html).toContain('src="cid:system-logo"');
+    expect(sent[1]!.inlineImages).toHaveLength(1);
   });
 });
 
