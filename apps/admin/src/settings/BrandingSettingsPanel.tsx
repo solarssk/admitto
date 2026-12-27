@@ -41,6 +41,8 @@ const EMPTY_ORG_DRAFT: SetupOrgBrandingDto = {
 };
 const EMPTY_THEME_DRAFT: BrandingThemeDto = {};
 
+const sameGuestFooter = (a: SetupOrgBrandingDto["guest_footer"], b: SetupOrgBrandingDto["guest_footer"]): boolean => a.text === b.text && a.powered_by === b.powered_by;
+
 /** The cards of the panel, for its placeholder: the footer of the guest pages, the organisation's name and logo, and the theme with its fonts and surfaces. */
 const BRANDING_SKELETON_CARDS: ReadonlyArray<SettingsSkeletonCard> = [
   { id: "footer", title: "Guest page footer", intro: true, fields: 1, controlHeight: 62, rows: 1, rowHeight: 56 },
@@ -790,6 +792,9 @@ export function BrandingSettingsPanel() {
     setFooterError(null);
     setThemeFieldErrors({});
     setSaving(true);
+    // The footer goes with the save only when it was edited here. A save of the name or the theme must not put back an older footer that
+    // another superadmin saved after this panel was loaded (the answer below then shows the footer that is stored).
+    const footerEdited = !sameGuestFooter(orgDraft.guest_footer, orgSavedRef.current.guest_footer);
     try {
       const [orgResult, themeResult] = await Promise.allSettled([
         patchOrgBranding({
@@ -797,7 +802,7 @@ export function BrandingSettingsPanel() {
           logo_url: logo || null,
           logo_original_url: orgDraft.logo_original_url ?? null,
           logo_crop: orgDraft.logo_crop ?? null,
-          guest_footer: orgDraft.guest_footer,
+          ...(footerEdited ? { guest_footer: orgDraft.guest_footer } : {}),
         }),
         saveStaffTheme(brandingDraftForSave(themeDraft)),
       ]);

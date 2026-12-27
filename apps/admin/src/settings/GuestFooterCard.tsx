@@ -14,7 +14,7 @@ import { Card, Switch } from "@admitto/ui";
 import { keepLastWords } from "../utils/keep-last-words.js";
 import "./guest-footer-card.css";
 
-const INTRO = "The line at the bottom of the registration pages of every event.";
+const INTRO = "The line at the bottom of the registration pages of every event. Write nothing in it that must stay private.";
 const VARIABLES = GUEST_FOOTER_VARIABLES.map((name) => `{${name}}`).join(", ");
 const HINT = `Plain text, up to ${GUEST_FOOTER_TEXT_MAX} characters. Variables: ${VARIABLES}. Empty: no contact line.`;
 const POWERED_TITLE = "Show “Powered by Admitto”";
@@ -87,9 +87,16 @@ export function GuestFooterCard({
             // The default sentence typed out is the default: it keeps following the product's own words.
             onChange={(event) => onChange({ ...value, text: event.target.value === DEFAULT_GUEST_FOOTER_TEXT ? null : event.target.value })}
           />
-          <span id={noteId} className={`at-hint${error ? " at-hint--error" : ""}`}>
-            {error ?? keepLastWords(HINT)}
-          </span>
+          {/* The error is its own element with the alert role, so that a screen reader says it when a save is refused; the hint stays outside it. The keys make it a new element. */}
+          {error ? (
+            <span key="error" id={noteId} className="at-hint at-hint--error" role="alert">
+              {error}
+            </span>
+          ) : (
+            <span key="hint" id={noteId} className="at-hint">
+              {keepLastWords(HINT)}
+            </span>
+          )}
         </div>
         <output className="guest-footer__preview">
           <i className="ti ti-eye" aria-hidden="true" />
