@@ -2012,6 +2012,22 @@ describe("the claims the fields of the form are filled from", () => {
     ]);
   });
 
+  it("never offers the claim the provider maps to the address or the groups, even when it is listed again as an extra claim, and refuses to pick it", async () => {
+    await prisma.identityProvider.update({
+      where: { id: PROVIDER },
+      data: { extra_claims: [DEPARTMENT, { claim: "email", label: "Address" }, { claim: "groups", label: "Groups" }] },
+    });
+    const event = await onSso("fc-withheld");
+
+    const body = await dto(await get(event.id));
+    const refused = await put(event.id, { sso_company_claim: "groups" });
+
+    expect(body.sso_provider?.claims.map((entry) => entry.claim)).toEqual(["given_name", "family_name", "name", "department"]);
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toEqual({ error: "sso_field_claim_not_available" });
+    expect(await claimsOf(event.id)).toEqual([null, null, null, null]);
+  });
+
   it("lists no claim for an event that has no provider", async () => {
     const event = await addEvent("fc-no-provider", { settings: { access_methods: ["sso"] } });
 

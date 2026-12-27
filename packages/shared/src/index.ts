@@ -28,6 +28,7 @@ export {
   type SsoExtraClaim,
   type SsoExtraClaimProblem,
   type SsoFormClaim,
+  type SsoFormClaimProvider,
   type SsoFormField,
 } from "./ssoFormClaims.js";
 export {
