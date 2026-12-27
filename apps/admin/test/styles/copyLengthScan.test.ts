@@ -35,6 +35,30 @@ const c = <Input hint={\`Six \${name} seven\`} />;`);
     expect(copy!.words).toBe(8);
   });
 
+  it("takes the choice with more words, not the one with more characters", () => {
+    // The first choice has 8 words in 15 characters, the second 3 words in over 70: by characters the second would win and the guard would see 3 words.
+    const [copy] = scan(
+      `const a = <Notice>{isSa ? <>a b c d e f g h</> : <>Supercalifragilisticexpialidocious Pneumonoultramicroscopicsilicovolcanoconiosis Floccinaucinihilipilification</>}</Notice>;`,
+    );
+    expect(copy!.words).toBe(8);
+  });
+
+  it("reads a static hint written as an element of the class at-hint, whatever the tag", () => {
+    const copies = scan(`const a = <p className="at-hint">One two three</p>;
+const b = <span className="at-hint">Four five</span>;
+const c = <div className={"at-hint at-hint--error"}>Six seven eight nine</div>;
+const d = <p className={\`at-hint \${tone}\`}>Ten <strong>eleven</strong></p>;`);
+    expect(copies.map((c) => [c.kind, c.words, c.line])).toEqual([["hint", 3, 1], ["hint", 2, 2], ["hint", 4, 3], ["hint", 2, 4]]);
+  });
+
+  it("does not take a class that only looks like at-hint, an element with no static text, or a class that is not text", () => {
+    expect(scan(`const a = <p className="at-hinted">One two</p>;`)).toEqual([]);
+    expect(scan(`const a = <p className="my-at-hint">One two</p>;`)).toEqual([]);
+    expect(scan(`const a = <p className="at-hint">{hint}</p>;`)).toEqual([]);
+    expect(scan(`const a = <p className={cls}>One two</p>;`)).toEqual([]);
+    expect(scan(`const a = <p>One two</p>;`)).toEqual([]);
+  });
+
   it("ignores a hint that is not text, and other components", () => {
     expect(scan("const a = <Input hint={hint} />;")).toEqual([]);
     expect(scan("const a = <Banner>Plenty of words in here</Banner>;")).toEqual([]);

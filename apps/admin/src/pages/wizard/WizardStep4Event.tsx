@@ -184,6 +184,7 @@ export const WizardStep4Event = forwardRef<WizardStep4EventHandle, WizardStep4Ev
             disabled={submitting}
             showFindButton={false}
             placeholder="e.g. Warsaw, Poland"
+            hint="Search a venue or address. No match? Create the event and set the map pin later in Event settings."
             onChange={(text) => {
               setLocation(text);
               setLocationGeocode(null);

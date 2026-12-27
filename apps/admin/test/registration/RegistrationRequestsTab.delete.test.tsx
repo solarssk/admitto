@@ -113,9 +113,12 @@ describe("deleting the selected requests", () => {
     const dialog = await dialogNamed("Delete this request?");
     const warning = within(dialog).getByText(/This request is accepted, so the guest is an attendee/).closest(".at-notice") as HTMLElement;
     expect(warning.textContent).toContain("Deleting it also erases the attendee.");
-    expect(warning.textContent).toContain("Reports keep an anonymous entry.");
-    // Short: it says what is deleted and what stays, not what erasing means step by step (the Wiki does).
-    expect(warning.textContent!.split(/\s+/).length).toBeLessThanOrEqual(25);
+    // What erasing means is on screen before the confirmation, one fact to a line. None is dropped to keep the notice short.
+    expect(within(dialog).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "The ticket stops working, the wallet pass is removed and the personal data is erased, as with Erase personal data.",
+      "Reports keep an anonymous entry.",
+      "The seat is freed, unless the guest was checked in already or the event is archived.",
+    ]);
   });
 
   it("counts the accepted ones among several, in the singular and the plural", async () => {
@@ -445,15 +448,17 @@ describe("deleting everything a filter selects", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Search requests by name or email" }), { target: { value: "o" } });
     await waitFor(() => expect(deleteAllButton()).not.toBeNull());
     fireEvent.click(await deleteAllReady());
-    expect((await dialogNamed(/^Delete (all \d+ requests that match|the request that matches)\?/)).textContent).toContain(
-      "Some of these requests may be accepted. Deleting an accepted request also erases the attendee.",
-    );
+    const unsure = (await dialogNamed(/^Delete (all \d+ requests that match|the request that matches)\?/)).textContent;
+    expect(unsure).toContain("Some of these requests may be accepted. Deleting an accepted request also erases the attendee.");
+    expect(unsure).toContain("The seat is freed, unless the guest was checked in already or the event is archived.");
     cleanup();
 
     renderTab({ search: "?tab=requests&status=accepted" });
     await loaded();
     fireEvent.click(await deleteAllReady());
-    expect((await dialogNamed("Delete the request that matches?")).textContent).toContain("All of these requests are accepted. Deleting them also erases their attendees.");
+    const accepted = (await dialogNamed("Delete the request that matches?")).textContent;
+    expect(accepted).toContain("All of these requests are accepted. Deleting them also erases their attendees.");
+    expect(accepted).toContain("The ticket stops working, the wallet pass is removed and the personal data is erased, as with Erase personal data.");
     cleanup();
 
     renderTab({ search: REJECTED });

@@ -38,8 +38,8 @@ const fetchCfSummary = orLoginRedirect((signal: AbortSignal) => fetchCfAccessSum
 
 const CF_ACCESS_FALLTHROUGH_INFO = (
   <Notice variant="info">
-    Admitto trusts a valid Cloudflare Access token on protected admin paths. Without one, it shows the
-    normal login. Local superadmin accounts always work.
+    Admitto trusts a valid Cloudflare Access token on protected admin paths and refuses an invalid one.
+    With no token, normal login and local superadmins work.
   </Notice>
 );
 

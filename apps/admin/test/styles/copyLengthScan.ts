@@ -49,8 +49,9 @@ function textOf(node: unknown): string {
     case "JSXFragment":
       return (node.children as unknown[]).map(textOf).join("");
     case "ConditionalExpression": {
+      // By words, not characters: the guard is about words, and a text with more words can have fewer characters.
       const [consequent, alternate] = [textOf(node.consequent), textOf(node.alternate)];
-      return consequent.length >= alternate.length ? consequent : alternate;
+      return countWords(consequent) >= countWords(alternate) ? consequent : alternate;
     }
     case "LogicalExpression":
       return textOf(node.right);
@@ -69,7 +70,14 @@ function jsxName(name: unknown): string | undefined {
   return isNode(name) && name.type === "JSXIdentifier" ? (name.name as string) : undefined;
 }
 
-/** Every `<Notice>` and every `hint="..."` of a source, with the words it shows. */
+/** True for an element that carries the class `at-hint`, the grey line a field's hint is drawn in, whether it is a `<p>`, a `<span>` or any other tag. */
+function isHintElement(element: Node): boolean {
+  const attributes = (element.openingElement as { attributes: Node[] }).attributes;
+  const className = attributes.find((attribute) => attribute.type === "JSXAttribute" && jsxName(attribute.name) === "className");
+  return className?.value ? textOf(className.value).split(/\s+/).includes("at-hint") : false;
+}
+
+/** Every `<Notice>`, every `hint="..."` and every element of the class `at-hint` of a source, with the words it shows. */
 function copiesOf(source: string, file: string): Copy[] {
   const found: Copy[] = [];
   let ast: unknown;
@@ -89,6 +97,7 @@ function copiesOf(source: string, file: string): Copy[] {
     }
     if (!isNode(value)) return;
     if (value.type === "JSXElement" && jsxName((value.openingElement as Node).name) === "Notice") add("Notice", value, textOf(value));
+    if (value.type === "JSXElement" && isHintElement(value)) add("hint", value, textOf(value));
     if (value.type === "JSXAttribute" && jsxName(value.name) === "hint" && value.value) add("hint", value, textOf(value.value));
     for (const [key, child] of Object.entries(value)) if (!NOT_CHILDREN.has(key)) walk(child);
   };

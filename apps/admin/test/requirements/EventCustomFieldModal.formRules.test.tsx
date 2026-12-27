@@ -133,7 +133,7 @@ describe("EventCustomFieldModal: the icon", { timeout: 30_000 }, () => {
     expect(within(group("Icon")).getByRole("button", { name: "Food" }).getAttribute("aria-pressed")).toBe("true");
     expect(within(group("Icon")).getByRole("button", { name: "No icon" }).getAttribute("aria-pressed")).toBe("false");
     expect(
-      screen.getByText("The guest sees this icon on the registration form, next to optional Yes / No questions and next to one-line answers (Text, Date, Date and time, Phone)."),
+      screen.getByText("The guest sees this icon on the form, next to optional Yes / No questions and one-line answers (Text, Date, Date and time, Phone)."),
     ).toBeTruthy();
   });
 
@@ -311,7 +311,7 @@ describe("EventCustomFieldModal: an icon that the form does not draw", { timeout
     const notice = document.querySelector(".at-notice")!;
     expect(notice.tagName).toBe("OUTPUT");
     expect(group("Registration form").contains(notice)).toBe(true);
-    const hint = screen.getByText(/The guest sees this icon on the registration form, next to optional Yes/);
+    const hint = screen.getByText(/The guest sees this icon on the form, next to optional Yes/);
     expect(hint.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
