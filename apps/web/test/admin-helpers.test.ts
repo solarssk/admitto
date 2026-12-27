@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import type { PrismaClient } from "@admitto/db";
+import type { AuthContext } from "../src/auth-middleware.js";
 import {
+  actorContextFromRequest,
   countAttendeesByEvent,
   isValidCalendarDate,
   parseEventDateInput,
@@ -36,6 +38,30 @@ describe("resolveClientTimezone (Codecov review — previously untested)", () =>
   it("normalizes a legacy timezone header", async () => {
     const res = await appWithRequest({ "X-Client-Timezone": "Asia/Calcutta" });
     expect(await res.json()).toEqual({ timezone: "Asia/Kolkata" });
+  });
+});
+
+describe("actorContextFromRequest", () => {
+  function appWithAuth(auth: AuthContext) {
+    const app = new Hono();
+    app.use("*", async (c, next) => {
+      c.set("auth", auth);
+      await next();
+    });
+    app.get("/ctx", (c) => c.json(actorContextFromRequest(c)));
+    return app.request("/ctx");
+  }
+
+  it("says which session the change came from and how the request was let in", async () => {
+    const res = await appWithAuth({ userId: "user-1", sessionId: "session-1", authSource: "session" });
+
+    expect(await res.json()).toMatchObject({ sessionId: "session-1", source: "session" });
+  });
+
+  it("has no session for a request that came with none, such as one let in by Cloudflare Access", async () => {
+    const res = await appWithAuth({ userId: "user-1", authSource: "cloudflare-access" });
+
+    expect(await res.json()).toMatchObject({ sessionId: null, source: "cloudflare-access" });
   });
 });
 

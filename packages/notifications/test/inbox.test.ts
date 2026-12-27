@@ -16,6 +16,7 @@ const ROW = {
   severity: "error",
   title: "5 consecutive failed sign-in attempts",
   body: "5 consecutive failed sign-in attempts on admin@example.com.",
+  metadata: { streak: 5 } as unknown,
   created_at: new Date("2026-09-10T10:00:00Z"),
   read_at: null as Date | null,
 };
@@ -42,10 +43,36 @@ describe("describePersonalNotifications", () => {
         severity: "error",
         title: ROW.title,
         body: ROW.body,
+        metadata: { streak: 5 },
         createdAt: ROW.created_at,
         readAt: null,
       },
     ]);
+  });
+
+  it("asks for the stored metadata, which the message window turns into rows", async () => {
+    const db = createStubDb();
+    db.notification.findMany.mockResolvedValue([]);
+
+    await describePersonalNotifications(db as unknown as PrismaClient, "user-1");
+
+    expect(db.notification.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ select: expect.objectContaining({ metadata: true }) }),
+    );
+  });
+
+  it.each([
+    ["a row stored without metadata", null],
+    ["a list", ["a"]],
+    ["a text", "streak"],
+    ["a number", 5],
+  ])("gives null for %s", async (_name, metadata) => {
+    const db = createStubDb();
+    db.notification.findMany.mockResolvedValue([{ ...ROW, metadata }]);
+
+    const result = await describePersonalNotifications(db as unknown as PrismaClient, "user-1");
+
+    expect(result[0]!.metadata).toBeNull();
   });
 
   it("includes both read and unread rows", async () => {

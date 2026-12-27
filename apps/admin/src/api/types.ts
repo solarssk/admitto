@@ -2044,6 +2044,12 @@ export interface PatchNotificationPreferenceBody {
   enabled: boolean;
 }
 
+/** One row of the details of a message, built on the server from the same rules as the notification email. */
+export interface NotificationDetailDto {
+  label: string;
+  value: string;
+}
+
 export interface NotificationDto {
   id: string;
   organization_name: string | null;
@@ -2051,6 +2057,8 @@ export interface NotificationDto {
   severity: string;
   title: string;
   body: string;
+  /** Who made the change, how they signed in and from where, and what changed. Empty for a message with nothing more to say. */
+  details: NotificationDetailDto[];
   created_at: string;
   read_at: string | null;
 }

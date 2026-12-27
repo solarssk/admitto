@@ -80,7 +80,7 @@ This page lists **categories of third parties** that *may* process personal data
 ### Alert webhook
 
 - **Purpose:** team-wide delivery of security alerts.
-- **Data:** alert text that names the affected staff account (email or name), and details such as the sign-in IP, device, country or location, or the changed setting.
+- **Data:** alert text that names the affected staff account (email or name), and details such as the sign-in IP, device, country or location, the changed setting, or who made a change, how they signed in and from which IP address.
 - **Never attendee data.**
 
 ### Weather forecast

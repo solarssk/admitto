@@ -7,7 +7,7 @@ function baseParams(overrides: Partial<Parameters<typeof buildNotificationEmailB
     severity: "warn" as const,
     title: "Something happened",
     body: "A description of what happened.",
-    metadataLines: [],
+    details: [],
     ctaUrl: "https://tickets.example.com/account",
     ctaLabel: "Manage notifications",
     badgeImageUrl: "https://tickets.example.com/assets/notification-badge-warn.png",
@@ -25,27 +25,43 @@ describe("buildNotificationEmailBodyHtml", () => {
     expect(html).toContain("A &amp; B");
   });
 
-  it("omits the Details box entirely when metadataLines is empty", () => {
-    const html = buildNotificationEmailBodyHtml(baseParams({ metadataLines: [] }));
+  it("omits the Details box entirely when there are no rows", () => {
+    const html = buildNotificationEmailBodyHtml(baseParams({ details: [] }));
     expect(html).not.toContain("Details");
   });
 
-  it("shows the Details box with each metadata entry on its own line", () => {
+  it("shows the Details box as a two-column list, each row with its label in grey and its value in black", () => {
     const html = buildNotificationEmailBodyHtml(
-      baseParams({ metadataLines: ["IP address: 203.0.113.7", "Location: Poland"] }),
+      baseParams({
+        details: [
+          { label: "IP address", value: "203.0.113.7" },
+          { label: "Location", value: "Poland" },
+        ],
+      }),
     );
     expect(html).toContain("Details");
-    expect(html).toContain(
-      "<div style=\"font-size:12px;line-height:20px;color:#111827;overflow-wrap:anywhere;word-break:break-word;\">IP address: 203.0.113.7</div>",
+    expect(html).toContain('<table role="presentation"');
+    const rows = [...html.matchAll(/<tr><td valign="top" style="[^"]*color:#6b7280;">([^<]*)<\/td><td valign="top" style="[^"]*color:#111827;[^"]*">([^<]*)<\/td><\/tr>/g)].map(
+      (match) => [match[1], match[2]],
     );
-    expect(html).toContain(
-      "<div style=\"font-size:12px;line-height:20px;color:#111827;overflow-wrap:anywhere;word-break:break-word;\">Location: Poland</div>",
+    expect(rows).toEqual([
+      ["IP address", "203.0.113.7"],
+      ["Location", "Poland"],
+    ]);
+  });
+
+  it("escapes a label and a value, so a name that looks like markup is text", () => {
+    const html = buildNotificationEmailBodyHtml(
+      baseParams({ details: [{ label: "Made by", value: '<img src=x onerror=alert(1)> "Jane" & Co' }] }),
     );
+    expect(html).not.toContain("<img src=x");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(html).toContain("&amp; Co");
   });
 
   it("allows long unbroken text in the message and details to wrap instead of overflowing", () => {
     const html = buildNotificationEmailBodyHtml(
-      baseParams({ body: "x".repeat(240), metadataLines: ["y".repeat(240)] }),
+      baseParams({ body: "x".repeat(240), details: [{ label: "Made by", value: "y".repeat(240) }] }),
     );
 
     expect(html).toContain("overflow-wrap:anywhere;word-break:break-word;");

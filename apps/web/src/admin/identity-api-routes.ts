@@ -40,7 +40,7 @@ import {
   ssoExtraClaimProblems,
 } from "@admitto/shared";
 import { emitSystemLog, recordSystemLog } from "@admitto/shared/system-log";
-import { adminAuditFromContext } from "./admin-helpers.js";
+import { actorContextFromRequest, adminAuditFromContext } from "./admin-helpers.js";
 import { resolveInstanceOrganizationId } from "./instance-org.js";
 import { resolveOidcRedirectUri } from "./oidc-redirect-uri.js";
 
@@ -320,6 +320,7 @@ export async function handleApiCreateProvider(
     action: "create",
     targetId: provider.id,
     targetLabel: provider.display_name,
+    context: actorContextFromRequest(c),
   });
   const orgId = await resolveInstanceOrganizationId(db);
   const audit = adminAuditFromContext(c);
@@ -370,6 +371,7 @@ export async function handleApiUpdateProvider(
     actorUserId: actorUserId(c),
     resource: "oidc_provider",
     action: "update",
+    context: actorContextFromRequest(c),
     targetId: id,
     targetLabel: updated.display_name,
   });
@@ -408,6 +410,7 @@ export async function handleApiToggleProvider(c: Context, db: PrismaClient): Pro
     actorUserId: actorUserId(c),
     resource: "oidc_provider",
     action: provider.enabled ? "disable" : "enable",
+    context: actorContextFromRequest(c),
     targetId: id,
     targetLabel: provider.display_name,
   });
@@ -472,6 +475,7 @@ export async function handleApiDiscoverProvider(
     actorUserId: actorUserId(c),
     resource: "oidc_provider",
     action: "discover",
+    context: actorContextFromRequest(c),
     targetId: id,
     targetLabel: provider.display_name,
   });
@@ -704,6 +708,7 @@ export async function handleApiUpdateCfAccess(c: Context, db: PrismaClient): Pro
     actorUserId: actorUserId(c),
     resource: "cf_access",
     action: settingsAction,
+    context: actorContextFromRequest(c),
   });
   const orgId = await resolveInstanceOrganizationId(db);
   const audit = adminAuditFromContext(c);

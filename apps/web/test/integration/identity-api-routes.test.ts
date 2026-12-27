@@ -12,6 +12,7 @@ import {
   updateIdentityProvider,
   testOidcConnection,
   testCfAccessConnection,
+  logAuthSettingsChanged,
 } from "@admitto/auth";
 
 // Wrap the functions we need to override in error-path tests so vi.mocked()
@@ -26,6 +27,7 @@ vi.mock("@admitto/auth", async (importOriginal) => {
     updateIdentityProvider: vi.fn(orig.updateIdentityProvider),
     testOidcConnection: vi.fn(orig.testOidcConnection),
     testCfAccessConnection: vi.fn(orig.testCfAccessConnection),
+    logAuthSettingsChanged: vi.fn(orig.logAuthSettingsChanged),
   };
 });
 import { encryptTotpSecret, generateTotpSecret } from "@admitto/auth/testing";
@@ -47,6 +49,7 @@ let prisma: PrismaClient;
 let app: ReturnType<typeof createApp>;
 let rateLimitStore: InMemoryRateLimitStore;
 let superCookie: string;
+let superSessionId: string;
 let operatorCookie: string;
 let adminCookie: string;
 
@@ -102,6 +105,7 @@ beforeAll(async () => {
 
   const superSession = await createSession(prisma, { userId: SUPER_ID, stage: SESSION_STAGE.FULL });
   superCookie = `admitto_session=${superSession.rawToken}`;
+  superSessionId = superSession.session.id;
   const opSession = await createSession(prisma, { userId: OPERATOR_ID, stage: SESSION_STAGE.FULL });
   operatorCookie = `admitto_session=${opSession.rawToken}`;
   const adminSession = await createSession(prisma, { userId: ADMIN_ID, stage: SESSION_STAGE.FULL });
@@ -320,6 +324,72 @@ describe("identity providers API — toggle", () => {
         orderBy: { created_at: "desc" },
       }),
     ).toMatchObject({ metadata: { providerId: PROVIDER_ID, enabled: false } });
+  });
+});
+
+describe("identity providers API — the alert says who made the change", () => {
+  /** What the route told the alert about the actor, for the change it just made. */
+  const lastAlert = () => {
+    const call = vi.mocked(logAuthSettingsChanged).mock.calls.at(-1);
+    return call?.[1];
+  };
+
+  beforeEach(() => {
+    vi.mocked(logAuthSettingsChanged).mockClear();
+  });
+
+  it("passes the actor's own session and the address of the request when a provider is toggled", async () => {
+    await prisma.identityProvider.update({ where: { id: PROVIDER_ID }, data: { enabled: false } });
+
+    const res = await json(`/api/admin/identity/providers/${PROVIDER_ID}/toggle`, { method: "POST" });
+
+    expect(res.status).toBe(200);
+    expect(lastAlert()).toMatchObject({
+      actorUserId: SUPER_ID,
+      resource: "oidc_provider",
+      action: "enable",
+      targetLabel: "API Test IdP",
+      context: { sessionId: superSessionId, source: "session", ip: expect.any(String) },
+    });
+  });
+
+  it("passes it for every other change of a provider, and for Cloudflare Access", async () => {
+    const created = await json("/api/admin/identity/providers", {
+      method: "POST",
+      body: JSON.stringify({
+        display_name: "Created for the alert test",
+        issuer: "https://idp-alert-test.example.com/",
+        client_id: "alert-test-client",
+        client_secret: "alert-test-secret",
+        authorization_endpoint: "https://idp-alert-test.example.com/a",
+        token_endpoint: "https://idp-alert-test.example.com/t",
+        jwks_uri: "https://idp-alert-test.example.com/j",
+        enabled: false,
+      }),
+    });
+    expect(created.status).toBe(201);
+    const createdId = (await jsonAs<{ id: string }>(created)).id;
+    try {
+      expect(lastAlert()).toMatchObject({ action: "create", context: { sessionId: superSessionId } });
+
+      const updated = await json(`/api/admin/identity/providers/${createdId}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          display_name: "Created for the alert test",
+          issuer: "https://idp-alert-test.example.com/",
+          client_id: "alert-test-client",
+          authorization_endpoint: "https://idp-alert-test.example.com/a",
+          token_endpoint: "https://idp-alert-test.example.com/t",
+          jwks_uri: "https://idp-alert-test.example.com/j",
+          enabled: false,
+          mappings: [],
+        }),
+      });
+      expect(updated.status).toBe(200);
+      expect(lastAlert()).toMatchObject({ action: "update", context: { sessionId: superSessionId, source: "session" } });
+    } finally {
+      await prisma.identityProvider.deleteMany({ where: { id: createdId } });
+    }
   });
 });
 

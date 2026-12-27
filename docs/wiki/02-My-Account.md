@@ -175,10 +175,10 @@ Each has its own **Email** and **In-app** switch.
 **The bell icon** (top right of every page)
 
 - It shows how many in-app alerts are unread, and opens a short list of the most recent ones. Each is labelled with its organisation, if you have access to more than one.
-- The list shows only the first two lines of each alert. Click one to open a window with the full message, the organisation, and the exact time it arrived (in UTC and in your local time). Opening an unread alert marks it read.
+- The list shows only the first two lines of each alert. Click one to open a window with the full message, the organisation, the exact time it arrived (in UTC and in your local time) and the details of the alert, such as who made a change and from which IP address. Opening an unread alert marks it read.
 - The double-checkmark icon is **Mark all as read**.
 - The trash icon is **Clear all**. It asks for confirmation, then permanently deletes your own notification history. It removes only the in-app copy, not your organisation's security audit trail, and future alerts still arrive.
-- Anything you never clear yourself is deleted automatically after 30 days.
+- Anything you never clear yourself is deleted automatically after 30 days by default.
 
 **Alerts you cannot configure**
 
