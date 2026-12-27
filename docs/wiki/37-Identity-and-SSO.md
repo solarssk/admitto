@@ -56,8 +56,8 @@ A local password always keeps working as a fallback, unless the account has no l
 - Have an approved test account and the identity provider values, supplied through a secure channel.
 - Check that your identity provider does three things, whichever provider it is (the names here are examples):
   - **It signs tokens with a key.** Admitto accepts RS256, RS384, RS512, ES256, ES384, ES512 and PS256 signatures, and checks them against the keys the provider publishes. A provider with no signing key publishes an empty key list, and Test connection says so. In Authentik, choose a signing key (a certificate) on the provider. Microsoft Entra ID already signs with RS256.
-  - **It puts the email address in the ID token.** Admitto reads the address from the ID token and does not call the provider's UserInfo endpoint. The `email` scope alone is not enough where the provider returns the address only there. Map the claim that holds it.
-  - **It does not send `email_verified` false.** Guest registration refuses a sign-in when the provider says the address is not verified. A provider that sends no such claim, as Entra ID does, is accepted.
+  - **It puts the email address in the ID token.** Admitto reads the address from the ID token and does not call the provider's UserInfo endpoint. The `email` scope alone is not enough where the provider returns the address only there. Map the claim that holds it, and make sure it holds one plain address.
+  - **It sends `email_verified` only as true, or not at all.** Guest registration refuses a sign-in when `email_verified` has any other value, such as `false`, `"false"` or `null`. A provider that sends no such claim, as Entra ID does, is accepted.
     - Staff sign-in does not use such an address: a new account gets a placeholder address (see **Important decisions**).
     - Authentik 2025.10 and later send `false` from the default email mapping. Use a mapping that sends `true` only when your directory checks every address.
 
