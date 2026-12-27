@@ -118,6 +118,7 @@ const validDetail = {
   claim_given_name: "given_name",
   claim_family_name: "family_name",
   claim_phone: "phone_number",
+  extra_claims: [],
   enabled: true,
   login_button_label: "Continue with Google",
   mappings: [{ group: "admins", role: "admin", scope_type: "organization", scope_id: "org-1" }],

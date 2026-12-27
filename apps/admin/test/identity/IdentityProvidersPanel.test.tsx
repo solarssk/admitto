@@ -403,6 +403,7 @@ describe("IdentityProvidersPanel", () => {
       claim_given_name: "",
       claim_family_name: "",
       claim_phone: "",
+      extra_claims: [],
       enabled: true,
       login_button_label: null,
       mappings: [],
