@@ -2008,8 +2008,8 @@ describe("the footer of the guest pages of the event (guest_footer)", () => {
     expect(res.status).toBe(200);
     expect((await dto(res)).guest_footer).toBeNull();
     expect((await settingsRow(event.id))?.guest_footer).toBeNull();
-    const [{ is_sql_null }] = await prisma.$queryRaw<{ is_sql_null: boolean }[]>`SELECT "guest_footer" IS NULL AS is_sql_null FROM "EventRegistrationSettings" WHERE "event_id" = ${event.id}`;
-    expect(is_sql_null).toBe(true);
+    const rows = await prisma.$queryRaw<{ is_sql_null: boolean }[]>`SELECT "guest_footer" IS NULL AS is_sql_null FROM "EventRegistrationSettings" WHERE "event_id" = ${event.id}`;
+    expect(rows[0]?.is_sql_null).toBe(true);
     const audit = await auditOf(event.id);
     expect(audit.at(-1)?.metadata).toMatchObject({ guest_footer: "organisation" });
   });
