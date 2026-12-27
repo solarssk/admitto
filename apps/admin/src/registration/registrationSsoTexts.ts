@@ -5,3 +5,5 @@ export const EVENT_ADDRESS_HINT =
   "Also enter this address at the identity provider. It belongs to the event that uses Company SSO on its own address. Every event address needs its own entry at the identity provider.";
 export const UNVERIFIED_NOTE = " This address has not passed its check yet. Enter it now, so sign-in works as soon as the address passes.";
 export const GATEWAY_NOTE = "If a gateway such as Cloudflare Access stands in front of Admitto, it must let the paths /sso/callback, /r/* and /legal/* through without asking for a sign-in.";
+/** What any provider must do for a guest to get in: Admitto accepts only RS, ES and PS signatures, needs the email, and refuses a sign-in whose email the provider says is not verified. */
+export const PROVIDER_NOTE = "The identity provider must sign tokens with a key (RS256), send the guest's email address, and not mark it as unverified (email_verified false).";

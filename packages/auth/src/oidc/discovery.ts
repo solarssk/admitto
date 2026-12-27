@@ -28,6 +28,20 @@ export function normalizeIssuerInput(issuer: string): string {
   return issuer.trim().replace(WELL_KNOWN_SUFFIX_RE, "");
 }
 
+/**
+ * What a 401 or a 403 from an endpoint of the provider usually means: the request did not get through to the provider, and something on
+ * the way (a reverse proxy, a firewall) refused it. The words are fixed by the class of the answer: nothing of the answer itself is repeated.
+ */
+const BLOCKED_HINT = "A proxy or firewall in front of the provider may be blocking Admitto.";
+
+/** What an empty list of keys means: the provider signs with a shared secret or has no key, and Admitto accepts only keys it can check. */
+const NO_KEYS_HINT = "Set a signing key (RS256) on the provider. Admitto accepts only RS, ES and PS algorithms.";
+
+/** The sentence that goes after the status an endpoint answered (with its full stop): for a 401 or a 403 only. */
+function statusHint(status: number): string {
+  return status === 401 || status === 403 ? `. ${BLOCKED_HINT}` : "";
+}
+
 /** Fetch and parse OIDC discovery document. */
 export async function fetchOidcDiscovery(issuer: string): Promise<OidcDiscoveryDocument> {
   const base = normalizeIssuerInput(issuer);
@@ -40,7 +54,7 @@ export async function fetchOidcDiscovery(issuer: string): Promise<OidcDiscoveryD
   assertSafeOidcFetchUrl(url);
   const res = await safeOidcFetch(url, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) {
-    throw new Error(`OIDC discovery failed: HTTP ${res.status}`);
+    throw new Error(`OIDC discovery failed: HTTP ${res.status}${statusHint(res.status)}`);
   }
   const doc = (await res.json()) as Record<string, unknown>;
   const authorization_endpoint = doc["authorization_endpoint"];
@@ -120,11 +134,11 @@ export async function testOidcConnection(input: {
     assertSafeOidcFetchUrl(jwksUri);
     const res = await safeOidcFetch(jwksUri, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) {
-      return { ok: false, error: `JWKS endpoint returned HTTP ${res.status}` };
+      return { ok: false, error: `JWKS endpoint returned HTTP ${res.status}${statusHint(res.status)}` };
     }
     const body = (await res.json()) as { keys?: unknown };
     if (!Array.isArray(body.keys) || body.keys.length === 0) {
-      return { ok: false, error: "JWKS document has no keys" };
+      return { ok: false, error: `JWKS document has no keys. ${NO_KEYS_HINT}` };
     }
     return { ok: true };
   } catch (err) {

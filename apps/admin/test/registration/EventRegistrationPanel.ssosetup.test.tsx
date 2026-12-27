@@ -39,6 +39,7 @@ const REDIRECT_HINT =
 const EVENT_ADDRESS_HINT =
   "Also enter this address at the identity provider. It belongs to the event that uses Company SSO on its own address. Every event address needs its own entry at the identity provider.";
 const GATEWAY_NOTE = "If a gateway such as Cloudflare Access stands in front of Admitto, it must let the paths /sso/callback, /r/* and /legal/* through without asking for a sign-in.";
+const PROVIDER_NOTE = "The identity provider must sign tokens with a key (RS256), send the guest's email address, and not mark it as unverified (email_verified false).";
 
 const ssoSettings = (overrides: Partial<RegistrationSettingsDto> = {}) => settings({ access_methods: ["sso"], readiness: ssoChecks(), ...overrides });
 const css = () => readFileSync(join(__dirname, "../../src/registration/registration-access.css"), "utf8");
@@ -109,7 +110,7 @@ describe("the setup for IT in the Company SSO card", () => {
   it("says, in the shared sentences, to enter the return address of the instance and that a gateway must let the callback through", async () => {
     await renderPanel(ssoSettings());
 
-    expect(steps().map((step) => plain(step.querySelector("span")?.textContent ?? step.textContent))).toEqual([REDIRECT_HINT, GATEWAY_NOTE]);
+    expect(steps().map((step) => plain(step.querySelector("span")?.textContent ?? step.textContent))).toEqual([REDIRECT_HINT, GATEWAY_NOTE, PROVIDER_NOTE]);
     expect(field("Return address").value).toBe(INSTANCE.uri);
     expect(field("Return address").readOnly).toBe(true);
     expect(field("Return address").classList.contains("copy-field__input")).toBe(true);
@@ -118,7 +119,7 @@ describe("the setup for IT in the Company SSO card", () => {
   it("adds the return address of the event's own address, and no other event's", async () => {
     await renderPanel(ssoSettings({ own_address: OWN }), [INSTANCE, OTHER_EVENT, EVENT]);
 
-    expect(steps().map((step) => plain(step.querySelector("span")?.textContent ?? step.textContent))).toEqual([REDIRECT_HINT, EVENT_ADDRESS_HINT, GATEWAY_NOTE]);
+    expect(steps().map((step) => plain(step.querySelector("span")?.textContent ?? step.textContent))).toEqual([REDIRECT_HINT, EVENT_ADDRESS_HINT, GATEWAY_NOTE, PROVIDER_NOTE]);
     expect(field("Return address for summit.acme.example").value).toBe(EVENT.uri);
     expect(panel().textContent).not.toContain("other.acme.example");
   });
@@ -257,7 +258,7 @@ describe("the setup for IT in the Company SSO card", () => {
     cleanup();
 
     await renderPanel(ssoSettings());
-    expect(steps().map((step) => step.textContent)).toHaveLength(2);
+    expect(steps().map((step) => step.textContent)).toHaveLength(3);
     expect(panel().textContent).not.toContain("must send the claim");
   });
 
@@ -275,7 +276,8 @@ describe("the setup for IT in the Company SSO card", () => {
         "",
         `1. At the identity provider, add these allowed redirect (callback) addresses: ${INSTANCE.uri}, ${EVENT.uri}`,
         "2. If a gateway such as Cloudflare Access stands in front of Admitto, it must let the paths /sso/callback, /r/* and /legal/* through without asking for a sign-in.",
-        "3. The identity provider must send the claim tid with this value: aaa-111. Guests with other values cannot register.",
+        `3. ${PROVIDER_NOTE}`,
+        "4. The identity provider must send the claim tid with this value: aaa-111. Guests with other values cannot register.",
         "",
         "Report back when it is done.",
       ].join("\n"),

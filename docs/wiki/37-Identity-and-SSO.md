@@ -54,6 +54,10 @@ A local password always keeps working as a fallback, unless the account has no l
   - One allowlist covers every SSO provider that uses those hosts (OIDC today; the same variable is intended for future SAML).
   - HTTPS is still required.
 - Have an approved test account and the identity provider values, supplied through a secure channel.
+- Check that your identity provider does three things, whichever provider it is (the names here are examples):
+  - **It signs tokens with a key.** Admitto accepts only RS, ES and PS signatures. A provider that signs with a shared secret (HS256) or has no signing key shows an empty key list, and sign-in fails. In Authentik, choose a signing key (a certificate) on the provider. Microsoft Entra ID already signs with RS256.
+  - **It sends the email address.** The `email` scope must return the person's address.
+  - **It does not send `email_verified` false.** Admitto refuses a sign-in when the provider says the address is not verified. A provider that sends no such claim, as Entra ID does, is accepted. Authentik's default email mapping has sent `false` since version 2025.10. Use a mapping that sends `true` only when your directory checks every address.
 
 > [!CAUTION]
 > Keep the separate Superadmin session open while testing identity or Cloudflare Access changes. An incorrect configuration can block staff access.
@@ -185,6 +189,8 @@ Do this in Cloudflare's own dashboard first, then in Admitto:
 - **Discovery fails:** verify the HTTPS issuer and provider availability.
   - For a LAN IdP, confirm the hostname or IP literal is on `SSO_PRIVATE_DESTINATION_ALLOWLIST` (app).
   - When using a hostname, also confirm that Docker DNS resolves it.
+- **Test connection says "JWKS endpoint returned HTTP 401" or "HTTP 403":** a proxy or firewall in front of the provider may be blocking Admitto. Let the app container fetch the discovery and key documents of the provider, then test again.
+- **Test connection says "JWKS document has no keys":** the provider has no signing key Admitto accepts. Set a signing key (RS256) on the provider. See **Before you start**.
 - **Issuer rejected as private / link-local:** production blocks private destinations unless the exact hostname or IP literal is listed in `SSO_PRIVATE_DESTINATION_ALLOWLIST`. This is separate from the mail allowlist.
 - **Sign-in redirects to an error at the identity provider ("redirect URI mismatch" or similar):** the callback registered at the provider must exactly match the **Redirect URI** shown in the provider editor (Instance URL + `/api/auth/oidc/<provider-id>/callback`).
   - Check for a trailing slash, `http` vs `https`, or the wrong provider id.
