@@ -11,6 +11,7 @@ import { PanelLoadError } from "../settings/PanelLoadError.js";
 import { SettingsPanelSkeleton, type SettingsSkeletonCard } from "../settings/SettingsPanelSkeleton.js";
 import { Reveal } from "../components/Reveal.js";
 import { assertPresent } from "../utils/assert-present.js";
+import { AccessFooterCard } from "./AccessFooterCard.js";
 import { AccessAfterFormCard, AccessFormCard } from "./AccessFormCard.js";
 import { ProblemMessage } from "./AccessFormParts.js";
 import { AccessSsoClaim } from "./AccessSsoClaim.js";
@@ -38,6 +39,7 @@ export const REGISTRATION_SKELETON_CARDS: ReadonlyArray<SettingsSkeletonCard> = 
   { id: "method", title: "Access method", intro: 1, rows: 1, rowHeight: 40 },
   { id: "sso", title: "Company SSO", intro: 2, fields: 3, controlHeight: 38 },
   { id: "form", title: "Form", intro: 1, rows: 4, rowHeight: 64 },
+  { id: "footer", title: "Guest page footer", intro: 1, rows: 2, rowHeight: 56 },
   { id: "after", title: "Handling requests", intro: 1, rows: 5, rowHeight: 64 },
 ];
 
@@ -346,6 +348,15 @@ function EventRegistrationCards({
         )}
       </Reveal>
       <AccessFormCard eventId={eventId} draft={draft} disabled={off} onChange={form.edit} />
+      <AccessFooterCard
+        value={draft.guest_footer}
+        organisationFooter={server.organisation_footer}
+        organisationName={server.organisation_name}
+        error={form.footerError}
+        disabled={off}
+        resets={form.resets}
+        onChange={(guest_footer) => form.edit({ guest_footer })}
+      />
       <AccessAfterFormCard draft={draft} disabled={off} onChange={form.edit} />
       {problem && <ProblemMessage eventId={eventId} problem={problem} superadmin={superadmin} />}
       {!archived && <SettingsFooter hasUnsavedChanges={dirty} saving={saving} onReset={form.reset} onSave={form.save} />}

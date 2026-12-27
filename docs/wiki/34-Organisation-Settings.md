@@ -48,6 +48,7 @@ The Theme card has no preview block: the Admin panel colour and font change this
   - If a variable the text uses has no value (`{contact_email}` has none when neither the event nor the organisation has a contact email), the whole line is left out, never half written. An empty field means no contact line.
   - **Show “Powered by Admitto”** is on by default. The sign-in screen shows the product line only and holds no contact line. On the password screen the contact line is in the page, hidden like the form until the guest continues: the password protects the registration, not the page, so write nothing in it that must stay private.
   - The preview below the field uses a sample contact. Each event shows its own first contact, or the organisation's support contact.
+  - An event follows this footer until its administrator writes its own on the **Registration** tab of **Event settings**. See [Registration Access](14-Registration-Access).
 
 - **Theme by surface:** the Admin panel's colour and font pick are the instance's base.
   - The Ticket page can keep matching the Admin panel automatically (**Same as Admin panel**), or use its own colour and font, independently of each other.

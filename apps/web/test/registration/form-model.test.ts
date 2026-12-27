@@ -849,3 +849,69 @@ describe("the footer the organisation chose (J)", () => {
     expect(over.kind === "closed" ? over.page.footer.setting.text : null).toBe("Ask us.");
   });
 });
+
+describe("the footer the event wrote itself (J2)", () => {
+  const ORG_FOOTER = { text: "Write to the organisation.", powered_by: true };
+  const OWN_FOOTER = { text: "Questions about parking? Write to {contact_email}.", powered_by: false };
+  const withBoth = (eventFooter: unknown, organisationFooter: unknown = ORG_FOOTER) =>
+    ({
+      event: {
+        findUnique: vi.fn(async () => ({
+          ...row,
+          organization: { ...row.organization, guest_footer: organisationFooter },
+          registration_settings: { ...row.registration_settings, guest_footer: eventFooter },
+        })),
+      },
+    }) as unknown as PrismaClient;
+  const OVER_DATE = new Date("2099-05-15T12:00:00Z");
+
+  beforeEach(() => {
+    vi.mocked(resolveAccessMethodAvailability).mockResolvedValue(availability(true));
+  });
+
+  it("asks the database for the footer of the event with the rest of its settings, in the one read", async () => {
+    const fake = withBoth(null);
+
+    await loadRegistrationPage(fake, "nethervane-summit", NOW);
+
+    const calls = (fake as unknown as { event: { findUnique: { mock: { calls: unknown[][] } } } }).event.findUnique.mock.calls;
+    const select = (calls[0] as unknown as [{ select: { registration_settings: { select: Record<string, boolean> } } }])[0].select.registration_settings.select;
+    expect(select["guest_footer"]).toBe(true);
+  });
+
+  it("gives the form the footer the organisation chose while the event wrote none", async () => {
+    const state = await loadRegistrationPage(withBoth(null), "nethervane-summit", NOW);
+
+    expect(state.kind === "open" ? state.form.footer.setting : null).toEqual(ORG_FOOTER);
+  });
+
+  it("gives the form the footer the event wrote, its text and its switch, and not the organisation's", async () => {
+    const state = await loadRegistrationPage(withBoth(OWN_FOOTER), "nethervane-summit", NOW);
+
+    expect(state.kind === "open" ? state.form.footer : null).toEqual({ organisation: "Nethervane Partners", setting: OWN_FOOTER });
+  });
+
+  it("keeps an own footer of the event that is no contact line, which is not the organisation's line", async () => {
+    const state = await loadRegistrationPage(withBoth({ text: "", powered_by: false }), "nethervane-summit", NOW);
+
+    expect(state.kind === "open" ? state.form.footer.setting : null).toEqual({ text: "", powered_by: false });
+  });
+
+  it("reads an own footer of the event that is not the shape as today's sentence, not as the organisation's text and not as an error", async () => {
+    const state = await loadRegistrationPage(withBoth({ text: 7 }), "nethervane-summit", NOW);
+
+    expect(state.kind === "open" ? state.form.footer.setting : null).toEqual({ text: null, powered_by: true });
+  });
+
+  it("gives the page of an event that is over, and the pages of a confirmation link, the footer of the event", async () => {
+    const fake = withBoth(OWN_FOOTER);
+
+    const closed = await loadRegistrationPage(fake, "nethervane-summit", OVER_DATE);
+    const open = await resolveConfirmation(fake, "nethervane-summit", NOW);
+    const over = await resolveConfirmation(fake, "nethervane-summit", OVER_DATE);
+
+    expect(closed.kind === "closed" ? closed.page.footer.setting : null).toEqual(OWN_FOOTER);
+    expect(open.kind === "open" ? open.footer.setting : null).toEqual(OWN_FOOTER);
+    expect(over.kind === "closed" ? over.page.footer.setting : null).toEqual(OWN_FOOTER);
+  });
+});
