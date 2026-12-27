@@ -715,11 +715,8 @@ export const EventBounceIngestPanel = forwardRef<
             )}
 
             <Notice variant="highlight" role="note">
-              <strong>One-time setup in your mail app, not in Admitto:</strong> failure
-              replies must arrive in the mailbox configured above. Set the return address on
-              the sending mailbox to a sub-address such as{" "}
-              <code>you+admitto@example.com</code>, then add a rule that forwards those
-              failure messages into this mailbox.
+              <strong>Set this up in your mail app.</strong> Give the sending mailbox a return address like{" "}
+              <code>you+admitto@example.com</code> and forward failure messages to the mailbox above.
             </Notice>
           </div>
         </div>

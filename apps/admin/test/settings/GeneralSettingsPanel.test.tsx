@@ -206,7 +206,7 @@ describe("GeneralSettingsPanel", () => {
     mockFetch.mockResolvedValueOnce(emptySettings);
     renderWithToast(<GeneralSettingsPanel />);
     await waitFor(() => {
-      expect(screen.getByRole("alert").textContent).toContain("No instance URL configured");
+      expect(screen.getByRole("alert").textContent).toContain("No instance URL is set");
     });
   });
 

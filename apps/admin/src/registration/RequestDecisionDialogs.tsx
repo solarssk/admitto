@@ -84,13 +84,26 @@ function RejectDialog({ rows, busy, error, onConfirm, onCancel }: Readonly<Dialo
   );
 }
 
+/** What deleting an accepted request does besides deleting it: it erases the attendee, as Erase personal data does. A list, one fact to a line, so that none is dropped to keep a notice short. */
+const ACCEPTED_CONSEQUENCES = [
+  "The ticket stops working, the wallet pass is removed and the personal data is erased, as with Erase personal data.",
+  "Reports keep an anonymous entry.",
+  "The seat is freed, unless the guest was checked in already or the event is archived.",
+] as const;
+
 /** Said whenever accepted requests are among those to delete: it erases the attendee too, and what that means. */
 function AcceptedWarning({ lead }: Readonly<{ lead: string }>) {
   return (
-    <Notice variant="warning">
-      <strong>{lead}</strong> The ticket stops working, the wallet pass is removed and the personal data is erased, as with Erase personal data. Reports keep an
-      anonymous entry. The seat is freed, unless the guest was checked in already or the event is archived.
-    </Notice>
+    <>
+      <Notice variant="warning">
+        <strong>{lead}</strong>
+      </Notice>
+      <ul className="confirm-dialog__list">
+        {ACCEPTED_CONSEQUENCES.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </>
   );
 }
 

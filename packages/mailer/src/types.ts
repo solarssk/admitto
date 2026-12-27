@@ -31,7 +31,8 @@ export interface EmailProviderCapabilities {
 export interface InlineImage {
   /** The name the HTML uses for it: lower-case letters, digits and hyphens, up to 40 characters. */
   contentId: string;
-  contentType: "image/png";
+  /** The three types that an uploaded logo can have; the bytes must be what the type says (see `validateMailMessage`). */
+  contentType: "image/png" | "image/jpeg" | "image/webp";
   content: Buffer;
 }
 

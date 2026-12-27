@@ -120,6 +120,28 @@ describe("NotificationBell dropdown", () => {
     expect(await screen.findByText("You’re all caught up.")).toBeTruthy();
   });
 
+  it("shows no tooltip for the first control when the bell is opened with a pointer: the focus it gets by script has nothing to announce", async () => {
+    // jsdom answers `:focus-visible` from the last input event it saw, which an earlier test may have left behind.
+    const realMatches = Element.prototype.matches;
+    const spy = vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+      return selector === ":focus-visible" ? false : realMatches.call(this, selector);
+    });
+    try {
+      fetchAccountNotificationsUnreadCount.mockResolvedValue({ unread_count: 1 });
+      fetchAccountNotifications.mockResolvedValue({ notifications: [makeNotification()], unread_count: 1 });
+
+      renderWithToast(<NotificationBell />);
+      await act(async () => {});
+      openBell();
+      await screen.findByText("5 consecutive failed sign-in attempts");
+
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mark all as read" }));
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("lists notifications with their organization name and severity", async () => {
     fetchAccountNotificationsUnreadCount.mockResolvedValue({ unread_count: 1 });
     fetchAccountNotifications.mockResolvedValue({

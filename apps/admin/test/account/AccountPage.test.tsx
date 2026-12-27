@@ -2453,7 +2453,7 @@ describe("AccountPage: no role assigned", () => {
 
     renderWithToast(<AccountPage />);
     await waitFor(() => {
-      expect(screen.getByText(/doesn't have any role assigned yet/)).toBeTruthy();
+      expect(screen.getByText(/Your account has no role yet/)).toBeTruthy();
     });
     // Password/2FA still work with no role, the notice is informational, not a lockout.
     expect(screen.getByLabelText("Current password")).toBeTruthy();
@@ -2470,7 +2470,7 @@ describe("AccountPage: no role assigned", () => {
     await waitFor(() => {
       expect(screen.getByText("Role")).toBeTruthy();
     });
-    expect(screen.queryByText(/doesn't have any role assigned yet/)).toBeNull();
+    expect(screen.queryByText(/Your account has no role yet/)).toBeNull();
   });
 
   it("shows the notice for an admin assignment with no usable scope, even though roles is non-empty", async () => {
@@ -2485,7 +2485,7 @@ describe("AccountPage: no role assigned", () => {
 
     renderWithToast(<AccountPage />);
     await waitFor(() => {
-      expect(screen.getByText(/doesn't have any role assigned yet/)).toBeTruthy();
+      expect(screen.getByText(/Your account has no role yet/)).toBeTruthy();
     });
   });
 
@@ -2500,7 +2500,7 @@ describe("AccountPage: no role assigned", () => {
     await waitFor(() => {
       expect(screen.getByText("Role")).toBeTruthy();
     });
-    expect(screen.queryByText(/doesn't have any role assigned yet/)).toBeNull();
+    expect(screen.queryByText(/Your account has no role yet/)).toBeNull();
   });
 
   it("shows the notice for a superadmin assignment with the wrong scope type", async () => {
@@ -2512,7 +2512,7 @@ describe("AccountPage: no role assigned", () => {
 
     renderWithToast(<AccountPage />);
     await waitFor(() => {
-      expect(screen.getByText(/doesn't have any role assigned yet/)).toBeTruthy();
+      expect(screen.getByText(/Your account has no role yet/)).toBeTruthy();
     });
   });
 
@@ -2527,7 +2527,7 @@ describe("AccountPage: no role assigned", () => {
     await waitFor(() => {
       expect(screen.getByText("Role")).toBeTruthy();
     });
-    expect(screen.queryByText(/doesn't have any role assigned yet/)).toBeNull();
+    expect(screen.queryByText(/Your account has no role yet/)).toBeNull();
   });
 });
 

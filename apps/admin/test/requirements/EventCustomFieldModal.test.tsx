@@ -1391,7 +1391,7 @@ describe("EventCustomFieldModal: the format rules", () => {
   });
 
   describe("the warning about the answers already saved", () => {
-    const warning = () => screen.queryByText(/Answers already saved are not changed/);
+    const warning = () => screen.queryByText(/no longer fits the new type or rules/);
 
     it("is there once a field that exists is given another type, and goes when the type is put back", () => {
       renderModal(existingField({}));

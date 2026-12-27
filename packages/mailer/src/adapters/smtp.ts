@@ -7,6 +7,7 @@ import type { SmtpConfig } from "../config.js";
 import { SMTP_CAPABILITIES } from "../capabilities.js";
 import { extractSmtpCode, mapSmtpError } from "../errorMapping.js";
 import { logMailSent, rejectedSendResult } from "../adapterUtils.js";
+import { inlineImageFileName } from "../inlineImageName.js";
 import { formatFromHeader, parseAddressList, resolveReplyTo } from "../senderUtils.js";
 import { validateMailMessage } from "../validation.js";
 import { assertSafeMailDestination, MailDestinationError, resolveSafeMailDestination } from "../ssrfGuard.js";
@@ -19,7 +20,7 @@ function inlineAttachmentOptions(images: MailMessage["inlineImages"]): Pick<Send
   if (!images?.length) return {};
   return {
     attachments: images.map((image) => ({
-      filename: `${image.contentId}.png`,
+      filename: inlineImageFileName(image),
       content: image.content,
       contentType: image.contentType,
       cid: image.contentId,

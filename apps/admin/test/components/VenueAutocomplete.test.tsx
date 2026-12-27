@@ -319,7 +319,10 @@ describe("VenueAutocomplete", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Find on map" }));
 
-    expect(await screen.findByText(/No match found on OpenStreetMap/)).toBeTruthy();
+    const notice = (await screen.findByText(/No match found on OpenStreetMap/)).closest(".at-notice");
+    // An empty result is no error: the notice is the neutral one, not the red one.
+    expect(notice?.classList.contains("at-notice--info")).toBe(true);
+    expect(notice?.classList.contains("at-notice--error")).toBe(false);
     expect(mockSearch).toHaveBeenCalledWith("Nowhere Hall");
   });
 
@@ -341,7 +344,10 @@ describe("VenueAutocomplete", () => {
     fireEvent.change(input, { target: { value: "Nowhere Hall" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(await screen.findByText(/No match found on OpenStreetMap/)).toBeTruthy();
+    const notice = (await screen.findByText(/No match found on OpenStreetMap/)).closest(".at-notice");
+    // An empty result is no error: the notice is the neutral one, not the red one.
+    expect(notice?.classList.contains("at-notice--info")).toBe(true);
+    expect(notice?.classList.contains("at-notice--error")).toBe(false);
     expect(mockSearch).toHaveBeenCalledWith("Nowhere Hall");
   });
 

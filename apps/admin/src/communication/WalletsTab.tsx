@@ -81,9 +81,8 @@ export function WalletsTab({ event, eventId }: Readonly<WalletsTabProps>) {
       </div>
 
       <Notice variant="info">
-        Google Wallet allows at most 3 messages per pass every 24 hours; more are rejected until
-        it resets. Apple Wallet has no fixed limit, but throttles excessive pushes. Space out
-        repeat sends.
+        Google Wallet accepts at most 3 messages per pass every 24 hours. Apple Wallet throttles too many
+        pushes. Space out repeat sends.
       </Notice>
 
       <WalletsSendPanel event={event} eventId={eventId} text={text} />
