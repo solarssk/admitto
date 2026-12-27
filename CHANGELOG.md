@@ -81,7 +81,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Add "Tell the guest by email" to Revoke pass, for one attendee or a selection, with a new editable email Ticket: revoked ([#2171](https://github.com/solarssk/admitto/pull/2171))
 
 ### Changed
-- Show the company sign-in screen as a plain card, like the password screen, with no date, place or contact before sign-in
+- Show the company sign-in screen as a plain card, like the password screen, with no date, place or contact before sign-in ([#2224](https://github.com/solarssk/admitto/pull/2224))
 - Show the real screens in the Event Items, QR Tickets, Pass Statuses and Wallet Passes guides, and fix steps that did not match them ([#2183](https://github.com/solarssk/admitto/pull/2183))
 - Show the real screens in the three registration guides, and correct how Registration Access describes the page header ([#2182](https://github.com/solarssk/admitto/pull/2182))
 - Show the real screens in the six Communication guides, and fix steps that did not match them ([#2184](https://github.com/solarssk/admitto/pull/2184))
