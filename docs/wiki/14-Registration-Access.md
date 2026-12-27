@@ -124,6 +124,7 @@ These are personal data. Mention them in the privacy notice of the event. They a
 
 - The guest signs in with the identity provider chosen for the event. The form shows the email address from that sign-in, and the guest cannot change it. A sign-in without an email address cannot register.
 - A guest who signs in does not get an Admitto account and cannot open the staff screens.
+- The provider must sign tokens with a key (RS256), put the guest's email address in the ID token, and send `email_verified` only as true, or not at all. The **Setup for your IT team** card says so too, so you can pass it on. The same list is in [Identity and SSO](37-Identity-and-SSO).
 - The restriction compares the value in the sign-in with your list. It must match exactly, with capital letters as they are, and a match with any one value is enough. A list holds up to 20 values.
 - A claim that holds a list, such as `groups`, works too: a guest who is in any of the groups you list can register. If the provider sends no such claim for a guest (Microsoft Entra ID sends no group list for a person in too many groups), that guest cannot register.
 - Example: claim `tid` with the tenant ID of your company lets only people of that company register. Claim `groups` with two group IDs lets only members of those groups register.
@@ -215,7 +216,7 @@ When you turn registration off, guests can no longer open the form, and confirma
 | "One of the extra consents you chose is not published" | Someone took a text back meanwhile. Publish it again on the **Legal** tab, then switch **Asked** on or off as you want |
 | A phone question shows the browser's box | The question asks for digits only, or sets a shortest or longest length. A country code would break that rule. Remove the rule if the question should take a country |
 | A guest sees "This event is not open to your company account." | The sign-in does not hold one of your allowed values. Ask a Superadmin to check the claim and the values in **Event settings**, **Registration** |
-| A guest sees "Your company account did not give us a verified email address" | The identity provider sent no email address, or says the address is not verified. A Superadmin maps the email claim of the provider |
+| A guest sees "Your company account did not give us a verified email address" | The ID token has no usable email (missing, or not one plain address), or `email_verified` is anything but `true` or `"true"`, such as `false` or `null`. Ask a Superadmin to check the email claim of the provider. Authentik 2025.10 and later send `false` by default. See [Identity and SSO](37-Identity-and-SSO) |
 | Saving says "Only a superadmin can change the access method" or "Only a superadmin can change the restriction to one company" | The access method and the restriction to one company are a Superadmin's to set, in **Event settings → Registration**. Ask a Superadmin to change it |
 | The restriction says "The restriction to one company works with Company SSO only" | Choose **Company SSO** under **Access method** in **Event settings → Registration**, or clear both fields |
 | **Copy link** is grey while registration is on | The address of the instance is not set. Ask a Superadmin |

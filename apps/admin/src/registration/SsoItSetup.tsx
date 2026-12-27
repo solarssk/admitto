@@ -1,5 +1,5 @@
 import type { RegistrationRedirectUriDto } from "../api/types.js";
-import { EVENT_ADDRESS_HINT, GATEWAY_NOTE, REDIRECT_HINT, UNVERIFIED_NOTE } from "./registrationSsoTexts.js";
+import { EVENT_ADDRESS_HINT, GATEWAY_NOTE, PROVIDER_NOTE, REDIRECT_HINT, UNVERIFIED_NOTE } from "./registrationSsoTexts.js";
 import { RetryHint } from "../components/RetryHint.js";
 import { keepLastWords } from "../utils/keep-last-words.js";
 import { CopyField } from "../components/CopyField.js";
@@ -34,6 +34,7 @@ function ssoInstructionsText(addresses: readonly string[], claim: SavedClaim): s
   const steps = [
     ...(addresses.length === 0 ? [] : [`At the identity provider, add ${addresses.length === 1 ? "this allowed redirect (callback) address" : "these allowed redirect (callback) addresses"}: ${addresses.join(", ")}`]),
     "If a gateway such as Cloudflare Access stands in front of Admitto, it must let the paths /sso/callback, /r/* and /legal/* through without asking for a sign-in.",
+    PROVIDER_NOTE,
     ...(claim.name === null ? [] : [claimSentence({ ...claim, name: claim.name })]),
   ];
   return [
@@ -106,6 +107,7 @@ export function SsoItSetup({
         </li>
       )}
       <li>{keepLastWords(GATEWAY_NOTE)}</li>
+      <li>{keepLastWords(PROVIDER_NOTE)}</li>
       {claim.name !== null && <li>{keepLastWords(claimSentence({ ...claim, name: claim.name }))}</li>}
     </ItPanel>
   );

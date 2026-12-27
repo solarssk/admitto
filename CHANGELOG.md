@@ -179,6 +179,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Stop a button hint from showing at the top left of the screen when the Notifications menu opens, or any menu whose first button has a hint ([#2220](https://github.com/solarssk/admitto/pull/2220))
 - Shorten 18 long notices and hints in the admin, and show an empty venue search as a grey note, not a red one ([#2222](https://github.com/solarssk/admitto/pull/2222))
 - Answer a read of the staff API only when the admin app sent it or the address was opened by hand, not when another site did ([#2198](https://github.com/solarssk/admitto/pull/2198))
+- Say what to do when the single sign-on key check fails, and list what a provider must send in the Wiki and the IT setup card ([#2223](https://github.com/solarssk/admitto/pull/2223))
 - Give a new single sign-on staff account its placeholder address when the provider has not verified the e-mail or it is not one plain address ([#2197](https://github.com/solarssk/admitto/pull/2197))
 - Show the Live signal of Overview and Reports like the Live button of the logs: the same breathing antenna and colour ([#2092](https://github.com/solarssk/admitto/pull/2092))
 - Open a new mail template in Write, show each template's description in the picker, and keep the ticket email's name, icon and description fixed ([#2081](https://github.com/solarssk/admitto/pull/2081))
