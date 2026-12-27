@@ -52,8 +52,12 @@ function storedBrandingLogo(value: string | null | undefined): string {
   }
 }
 
-/** How long a mail waits for the file of an uploaded logo. A read that stalls (a storage over the network) must not hold the mail: the link goes instead. */
-export const UPLOAD_READ_DEADLINE_MS = 3_000;
+/**
+ * How long a mail waits for the file of an uploaded logo. The logo is optional and the wait comes out of the time a security alert has to be
+ * delivered (EMAIL_SEND_TIMEOUT_MS, 15 s), so it is short: a file on this server reads in milliseconds, and a read that stalls (a storage over the
+ * network) must not hold the mail. The link goes instead.
+ */
+export const UPLOAD_READ_DEADLINE_MS = 1_000;
 
 /** `work`, or a rejection once `ms` have passed. The timer is cleared when `work` settles first, and a later answer of `work` is already handled by the race. */
 function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
