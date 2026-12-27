@@ -168,11 +168,10 @@ export function Tooltip({ content, children, className, axis = "vertical", ancho
   // The trigger can move after the bubble is shown: a dropdown panel is parked at the top left of the screen until it is placed, a
   // microtask after it mounts, and its first control takes the focus before that. So every frame looks at the trigger's box, and a
   // change places the bubble again. Synchronously: an update made in a frame callback is drawn a frame late, and that frame would
-  // show the bubble in its old place.
+  // show the bubble in its old place. Nothing to follow while the bubble is not drawn: it is not, once the content is gone.
   useLayoutEffect(() => {
-    if (!visible || typeof requestAnimationFrame !== "function") return;
     const trigger = wrapperRef.current;
-    if (!trigger) return;
+    if (!visible || !content || !trigger) return;
     const boxOfTrigger = () => {
       const rect = (anchor ? trigger.querySelector(anchor) : null)?.getBoundingClientRect() ?? trigger.getBoundingClientRect();
       return `${rect.left} ${rect.top} ${rect.right} ${rect.bottom}`;
@@ -187,7 +186,7 @@ export function Tooltip({ content, children, className, axis = "vertical", ancho
       frame = requestAnimationFrame(follow);
     });
     return () => cancelAnimationFrame(frame);
-  }, [visible, anchor]);
+  }, [visible, content, anchor]);
 
   const show = () => content && setVisible(true);
   const showOnKeyboardFocus = (event: FocusEvent<HTMLElement>) => {

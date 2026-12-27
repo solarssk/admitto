@@ -116,10 +116,36 @@ describe("Tooltip", () => {
     expect(bubble.style.top).toBe(`${28 + 5}px`);
     expect(bubble.style.left).toBe("8px");
 
+    // A trigger that stays where it is leaves the bubble alone: two frames go by and nothing is placed again.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    expect(bubble.style.top).toBe(`${28 + 5}px`);
+
     triggerRect = { top: 66, bottom: 94, left: 1114, right: 1142, width: 28, height: 28 };
     await waitFor(() => expect(bubble.style.top).toBe(`${66 - 30 - 5}px`));
     expect(bubble.style.left).toBe(`${1142 - 100}px`);
     vi.unstubAllGlobals();
+  });
+
+  it("stops looking at its trigger once the content is gone while the bubble is shown (a button that drops its hint when its delay is over)", async () => {
+    const measure = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+    const { rerender } = render(
+      <Tooltip content="Available in 3 seconds">
+        <button>Do thing</button>
+      </Tooltip>,
+    );
+    fireEvent.mouseEnter(screen.getByRole("button", { name: "Do thing" }).parentElement as HTMLElement);
+    expect(screen.getByRole("tooltip")).toBeTruthy();
+
+    rerender(
+      <Tooltip content={undefined}>
+        <button>Do thing</button>
+      </Tooltip>,
+    );
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    const measured = measure.mock.calls.length;
+
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    expect(measure.mock.calls.length).toBe(measured);
   });
 
   it("shows the bubble on mouse hover too", () => {
