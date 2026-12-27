@@ -52,7 +52,7 @@ afterEach(() => {
 describe("Details from the company account, in Event settings", () => {
   it("is a card of its own, after Company SSO and before Form, and only while the event uses Company SSO", async () => {
     await renderPanel(ssoEventSettings());
-    expect(titlesOnScreen()).toEqual(["Access method", "Company SSO", TITLE, "Form", "Handling requests"]);
+    expect(titlesOnScreen()).toEqual(["Access method", "Company SSO", TITLE, "Form", "Guest page footer", "Handling requests"]);
     cleanup();
 
     await renderPanel(settings());
