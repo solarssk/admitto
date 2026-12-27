@@ -80,6 +80,15 @@ function readOptionalStringField(
   return { ok: true, value: raw };
 }
 
+/** Puts the guest footer of a body into the patch. False when it is not a footer; a footer with a bad text throws `GuestFooterTextError`. */
+function readGuestFooterInto(record: Record<string, unknown>, out: OrgBrandingPatch): boolean {
+  if (!("guest_footer" in record)) return true;
+  const footer = parseGuestFooterField(record.guest_footer);
+  if (footer === null) return false;
+  out.guest_footer = footer;
+  return true;
+}
+
 function parsePatchBody(body: unknown): OrgBrandingPatch | null {
   if (!body || typeof body !== "object") return null;
   const record = body as Record<string, unknown>;
@@ -107,11 +116,7 @@ function parsePatchBody(body: unknown): OrgBrandingPatch | null {
     }
   }
 
-  if ("guest_footer" in record) {
-    const footer = parseGuestFooterField(record.guest_footer);
-    if (footer === null) return null;
-    out.guest_footer = footer;
-  }
+  if (!readGuestFooterInto(record, out)) return null;
 
   if (Object.keys(out).length === 0) return null;
   return out;
