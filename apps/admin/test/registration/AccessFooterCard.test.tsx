@@ -165,6 +165,7 @@ describe("AccessFooterCard", () => {
     renderCard({ initial: { text: "a".repeat(161), powered_by: true }, error: "The contact line is too long. Use 160 characters or fewer." });
 
     expect(screen.getByText("The contact line is too long. Use 160 characters or fewer.")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("The contact line is too long. Use 160 characters or fewer.");
     expect(field()?.getAttribute("aria-invalid")).toBe("true");
   });
 
