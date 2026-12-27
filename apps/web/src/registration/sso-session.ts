@@ -8,7 +8,8 @@
  *   `state`, and two flows of one browser (two events in two tabs) never overwrite each other. It is read only by the
  *   callback, whose path it has, and it is deleted by every callback, whatever came of it.
  * - The SESSION cookie says who signed in: the provider, the provider's id of the person (`sub`), the address the provider
- *   gave, when, and which allowed value the claim of the event's restriction held. It is signed, so it cannot be made or
+ *   gave, when, which allowed value the claim of the event's restriction held, and what the account gave the fields the event
+ *   fills from it (./sso-details.ts: the field, the claim and the value, at most one for each of four fields). It is signed, so it cannot be made or
  *   changed by the guest, and it is the only thing the page and `POST /r/<slug>` trust about the person. It is NOT a row of
  *   the table of staff sessions and gives no access to anything but this one form: signing in creates no account, no
  *   session and no permission of staff.
@@ -25,7 +26,9 @@ import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { OIDC_AUTH_STATE_TTL_MS } from "@admitto/auth";
 import { getEncryptionKey } from "@admitto/crypto";
+import { SSO_CLAIM_NAME_MAX, SSO_FORM_FIELDS, type SsoFormField } from "@admitto/shared";
 import type { ClaimProof } from "./sso-claim.js";
+import { DETAIL_VALUE_MAX, type SsoDetail } from "./sso-details.js";
 import type { GuestSsoStateValue } from "./sso-state-value.js";
 
 /** The one address the provider sends every guest back to, on the host the guest began on. Not under `/r/`, so it can never
@@ -46,8 +49,10 @@ const SESSION_MAC_DOMAIN = "registration-sso-session:v1:";
 /** A clock that runs ahead of ours by this much is believed (several instances, none exactly right); further is a forgery. */
 const CLOCK_SKEW_MS = 60_000;
 
-/** A cookie is at most 4 KB; ours is a few hundred bytes. Anything longer is not ours. */
-const MAX_COOKIE_CHARS = 2_048;
+/** A cookie is at most 4 KB, name and attributes included; ours is a few hundred bytes, or a little over a kilobyte with the four values of the
+ * account at their longest. Anything longer is not ours. A sign-in whose cookie would be longer is given without the values of the account
+ * (`signGuestSsoSession`), so a long value never turns a sign-in away: the fields it was for stay open. */
+const MAX_COOKIE_CHARS = 3_600;
 
 const SUBJECT_MAX = 255;
 const EMAIL_MAX = 320;
@@ -65,7 +70,12 @@ export interface GuestSsoIdentity {
   issuedAt: number;
   /** Which allowed value the claim of the event's restriction held, when the event has one. */
   proof: ClaimProof | null;
+  /** What the account gave the fields the event fills from it: the field, the claim it was read from and the value. None for most events. */
+  details: SsoDetail[];
 }
+
+/** What a sign-in is given: the same as {@link GuestSsoIdentity} without the provider (the scope has it), and the details left out when there are none. */
+export type GuestSsoGrant = Omit<GuestSsoIdentity, "providerId" | "details"> & { details?: readonly SsoDetail[] };
 
 /** Where a sign-in is used: what the cookie must agree with, all of it read from the event and the settings by the caller. */
 export interface GuestSsoScope {
@@ -91,6 +101,8 @@ interface SessionPayload {
   /** The claim of the restriction and the value it held, together or not at all. */
   cn?: string;
   cv?: string;
+  /** What the account gave the fields of the form: `[field, claim, value]`, each field once. */
+  d?: Array<[SsoFormField, string, string]>;
 }
 
 const secure = (): boolean => process.env["NODE_ENV"] !== "development";
@@ -132,8 +144,25 @@ function mac(encodedPayload: string): Buffer {
   return createHmac("sha256", getEncryptionKey()).update(`${SESSION_MAC_DOMAIN}${encodedPayload}`).digest();
 }
 
+/** A non-empty string of at most `max` characters, counted as the validators of the fields count them: in code points, so that a value the field
+ * accepts (a name of 100 characters that need two UTF-16 units each) is not refused by the cookie. */
 function isBoundedString(value: unknown, max: number): value is string {
-  return typeof value === "string" && value.length > 0 && value.length <= max;
+  return typeof value === "string" && value.length > 0 && Array.from(value).length <= max;
+}
+
+/** `[field, claim, value]`: a field of the form, the claim of the provider it was filled from, and what it said. */
+function isDetail(entry: unknown): entry is [SsoFormField, string, string] {
+  if (!Array.isArray(entry) || entry.length !== 3) return false;
+  const [field, claim, value] = entry as unknown[];
+  return (SSO_FORM_FIELDS as readonly unknown[]).includes(field) && isBoundedString(claim, SSO_CLAIM_NAME_MAX) && isBoundedString(value, DETAIL_VALUE_MAX);
+}
+
+/** The details of a cookie: at most one for each field of the form, each well formed. Absent is none. */
+function hasDetails(record: Record<string, unknown>): boolean {
+  const details = record["d"];
+  if (details === undefined) return true;
+  if (!Array.isArray(details) || details.length > SSO_FORM_FIELDS.length || !details.every(isDetail)) return false;
+  return new Set(details.map(([field]) => field)).size === details.length;
 }
 
 function isPayload(value: unknown): value is SessionPayload {
@@ -149,12 +178,21 @@ function isPayload(value: unknown): value is SessionPayload {
     isBoundedString(record["em"], EMAIL_MAX) &&
     typeof record["iat"] === "number" &&
     Number.isFinite(record["iat"]) &&
-    (claimKeys === 0 || (claimKeys === 2 && isBoundedString(record["cn"], CLAIM_PART_MAX) && isBoundedString(record["cv"], CLAIM_PART_MAX)))
+    (claimKeys === 0 || (claimKeys === 2 && isBoundedString(record["cn"], CLAIM_PART_MAX) && isBoundedString(record["cv"], CLAIM_PART_MAX))) &&
+    hasDetails(record)
   );
 }
 
-/** The value of the session cookie for a sign-in: `base64url(payload).base64url(signature)`. */
-export function signGuestSsoSession(scope: GuestSsoScope, identity: Omit<GuestSsoIdentity, "providerId">): string {
+function signed(payload: SessionPayload): string {
+  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
+  return `${encoded}.${mac(encoded).toString("base64url")}`;
+}
+
+/**
+ * The value of the session cookie for a sign-in: `base64url(payload).base64url(signature)`. The values of the account are in it while the
+ * cookie stays within {@link MAX_COOKIE_CHARS}; past that they are left out (the fields they were for stay open) and the sign-in is as it was.
+ */
+export function signGuestSsoSession(scope: GuestSsoScope, identity: GuestSsoGrant): string {
   const payload: SessionPayload = {
     v: 1,
     ev: scope.eventId,
@@ -165,8 +203,10 @@ export function signGuestSsoSession(scope: GuestSsoScope, identity: Omit<GuestSs
     iat: identity.issuedAt,
     ...(identity.proof ? { cn: identity.proof.name, cv: identity.proof.value } : {}),
   };
-  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${encoded}.${mac(encoded).toString("base64url")}`;
+  const details = identity.details ?? [];
+  if (details.length === 0) return signed(payload);
+  const withDetails = signed({ ...payload, d: details.map(({ field, claim, value }) => [field, claim, value]) });
+  return withDetails.length <= MAX_COOKIE_CHARS ? withDetails : signed(payload);
 }
 
 /**
@@ -197,11 +237,12 @@ export function verifyGuestSsoSession(value: string | undefined, scope: GuestSso
     email: payload.em,
     issuedAt: payload.iat,
     proof: payload.cn !== undefined && payload.cv !== undefined ? { name: payload.cn, value: payload.cv } : null,
+    details: (payload.d ?? []).map(([field, claim, value]) => ({ field, claim, value })),
   };
 }
 
 /** Gives the browser the sign-in. */
-export function setGuestSsoSessionCookie(c: Context, scope: GuestSsoScope, identity: Omit<GuestSsoIdentity, "providerId">): void {
+export function setGuestSsoSessionCookie(c: Context, scope: GuestSsoScope, identity: GuestSsoGrant): void {
   setCookie(c, GUEST_SSO_SESSION_COOKIE, signGuestSsoSession(scope, identity), {
     httpOnly: true,
     secure: secure(),

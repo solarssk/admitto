@@ -197,6 +197,113 @@ describe("the form of a guest who signed in", () => {
   });
 });
 
+describe("the form of a guest whose account fills fields", () => {
+  const account = [
+    { field: "first_name" as const, value: "Ada" },
+    { field: "last_name" as const, value: "Halvorsen" },
+    { field: "company" as const, value: "Cavelmoor Ltd" },
+    { field: "department" as const, value: "Finance" },
+  ];
+  const withLocked = (locked: Array<{ field: "first_name" | "last_name" | "company" | "department"; value: string }>, model = {}) =>
+    renderRegistrationFormPage(ssoModel({ askCompany: true, askDepartment: true, ...model }), {
+      nonce: NONCE,
+      sso: { signedInAs: "ada.halvorsen@cavelmoor.example", locked },
+    });
+  const input = (document: ReturnType<typeof open>["document"], id: string) => document.querySelector(`#${id}`);
+
+  it("shows each field the account filled with its value, locked, with a lock for its icon and a note that says where it is from", () => {
+    const document = open(withLocked(account)).document;
+
+    for (const [id, value] of [["f-first_name", "Ada"], ["f-last_name", "Halvorsen"], ["f-company", "Cavelmoor Ltd"], ["f-department", "Finance"]] as const) {
+      const box = input(document, id);
+      expect(box?.getAttribute("value"), id).toBe(value);
+      expect(box?.hasAttribute("readonly"), id).toBe(true);
+      expect(box?.hasAttribute("disabled"), id).toBe(false);
+      expect(box?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href"), id).toBe("#i-lock");
+      expect(document.getElementById(`m-${id}`)?.textContent, id).toBe("From your company account.");
+    }
+  });
+
+  it("says once, above the form, what a lock means", () => {
+    const document = open(withLocked(account)).document;
+
+    const notices = [...document.querySelectorAll(".reg-notices .at-notice--info")].map((notice) => notice.textContent?.trim());
+    expect(notices.filter((text) => text?.startsWith("The details with a lock"))).toEqual([
+      "The details with a lock come from your company account. You cannot change them here.",
+    ]);
+  });
+
+  it("locks only the fields the account filled, and leaves the others as they are, open and with their own icon", () => {
+    const document = open(withLocked([account[0]!, account[3]!])).document;
+
+    expect([input(document, "f-first_name"), input(document, "f-last_name"), input(document, "f-company"), input(document, "f-department")].map((box) => box?.hasAttribute("readonly"))).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
+    expect(input(document, "f-last_name")?.getAttribute("value")).toBeNull();
+    expect(input(document, "f-last_name")?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href")).not.toBe("#i-lock");
+    expect(input(document, "f-company")?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href")).toBe("#i-building");
+    expect(document.getElementById("m-f-last_name")?.textContent ?? "").not.toContain("company account");
+  });
+
+  it("is the page of a guest whose account filled nothing, when no field is locked: no note, only the address locked", () => {
+    const none = withLocked([]);
+    const document = open(none).document;
+
+    expect(document.querySelector(".reg-notices")?.textContent).not.toContain("details with a lock");
+    expect(["f-first_name", "f-last_name", "f-company", "f-department"].map((id) => input(document, id)?.hasAttribute("readonly"))).toEqual([false, false, false, false]);
+    expect(input(document, "f-email")?.hasAttribute("readonly")).toBe(true);
+    expect(none).toBe(signedIn());
+  });
+
+  it("draws no box for a field the event does not ask for, even when the account filled it", () => {
+    const document = open(withLocked(account, { askCompany: false, askDepartment: false })).document;
+
+    expect([input(document, "f-company"), input(document, "f-department")]).toEqual([null, null]);
+    expect(input(document, "f-first_name")?.hasAttribute("readonly")).toBe(true);
+  });
+
+  it("escapes what the account gave into the value of the box, whatever it holds", () => {
+    const hostile = '"><img src=x onerror=alert(1)> & \'quoted\'';
+    const document = open(withLocked([{ field: "company", value: hostile }, { field: "first_name", value: hostile }])).document;
+
+    expect(input(document, "f-company")?.getAttribute("value")).toBe(hostile);
+    expect(input(document, "f-first_name")?.getAttribute("value")).toBe(hostile);
+    expect(document.querySelector("img[src='x']")).toBeNull();
+    expect(document.querySelectorAll("#f-company")).toHaveLength(1);
+  });
+
+  it("is not drawn on a page the guest has not signed in to, which holds no form and no value of an account", () => {
+    const html = renderRegistrationFormPage(ssoModel({ askCompany: true }), { nonce: NONCE, sso: { signedInAs: null, notice: null } });
+
+    expect(html).not.toContain("Cavelmoor Ltd");
+    expect(open(html).document.querySelector("form")).toBeNull();
+  });
+
+  it("has nothing for axe-core to report, with every field locked", async () => {
+    expect(await violations(open(withLocked(account)))).toEqual([]);
+  });
+
+  it("sends the locked values with the form, as the guest sees them, without a keystroke", async () => {
+    const window = open(withLocked(account));
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => ({ status: 200, json: async () => ({ ok: true }) }));
+    (window as unknown as { fetch: unknown }).fetch = fetchMock;
+    for (const script of window.document.querySelectorAll("script[nonce]")) (window as unknown as { eval: (code: string) => void }).eval(script.textContent ?? "");
+    const doc = window.document as Dom;
+    doc.getElementById("f-terms").checked = true;
+    doc.getElementById("f-q0").value = "Both days";
+    doc.getElementById("f-q4").value = "true";
+
+    doc.getElementById("reg-submit").click();
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), { timeout: 4000, interval: 10 });
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ first_name: "Ada", last_name: "Halvorsen", company: "Cavelmoor Ltd", department: "Finance", email: "ada.halvorsen@cavelmoor.example" });
+  });
+});
+
 describe("the small script of this way in", () => {
   /** The script run against a window of its own, whose `fetch` answers `status`. */
   function run(status: number) {

@@ -45,6 +45,7 @@ import { resolveAccessMethodAvailability } from "./access-methods.js";
 import { botProtectionApplies, getBotProtectionMode } from "./bot-protection-mode.js";
 import { canBeMet, canDrawQuestion, controllersByKey, type FormQuestionType } from "./form-fields.js";
 import { restrictionOf, type ClaimRestriction } from "./sso-claim.js";
+import { fieldClaimsOf, listedFieldClaims, type FieldClaim } from "./sso-details.js";
 import { resolveGuestSsoProvider } from "./sso-provider.js";
 import { resolveTurnstileKeys } from "./turnstile-settings.js";
 
@@ -170,8 +171,9 @@ export type RegistrationPageState =
 export type GuestAccess =
   | { method: "link" }
   | { method: "password"; passwordHash: string }
-  /** The company sign-in: the provider guests sign in with, and the restriction to one company the event has, if any. */
-  | { method: "sso"; providerId: string; restriction: ClaimRestriction | null };
+  /** The company sign-in: the provider guests sign in with, the restriction to one company the event has, if any, and the claims it fills the fields of the form
+   * from (./sso-details.ts), none for most events. */
+  | { method: "sso"; providerId: string; restriction: ClaimRestriction | null; fieldClaims: FieldClaim[] };
 
 /** {@link RegistrationPageState} with what the submit route (`POST /r/:slug`) needs besides the form: the id of the
  * event, the questions as they are stored and the way in with the hash of the password. The submit route and the page
@@ -220,6 +222,10 @@ const EVENT_SELECT = {
       sso_claim_name: true,
       sso_claim_values: true,
       sso_provider_id: true,
+      sso_first_name_claim: true,
+      sso_last_name_claim: true,
+      sso_company_claim: true,
+      sso_department_claim: true,
       guest_footer: true,
       custom_domain: true,
       custom_domain_verified_at: true,
@@ -365,7 +371,7 @@ function accessOf(settings: SettingsRow): GuestAccess | null {
   if (method !== "sso") return null;
   const providerId = settings.sso_provider_id;
   if (providerId === null) return null;
-  return { method, providerId, restriction: restrictionOf(settings.sso_claim_name, settings.sso_claim_values) };
+  return { method, providerId, restriction: restrictionOf(settings.sso_claim_name, settings.sso_claim_values), fieldClaims: fieldClaimsOf(settings) };
 }
 
 /** The form of an event that is not over, or `not_found` when something it needs is not in place. */
@@ -388,6 +394,8 @@ async function loadOpenForm(
     access.method === "sso" ? resolveGuestSsoProvider(db, access.providerId) : null,
   ]);
   const way = availability.find((entry) => entry.method === access.method);
+  // The claims the event fills fields from are the provider's NOW: one it has taken off its list since is no field's claim, for a sign-in that was made before too.
+  const current: GuestAccess = access.method === "sso" && provider?.state === "ready" ? { ...access, fieldClaims: listedFieldClaims(access.fieldClaims, provider.provider) } : access;
   const paths = legalPaths(row.slug, legal);
   const questions = drawQuestions(fields, "guest");
   // The link and the password need the bot check unless the superadmin set it to "not used"; the company sign-in never does,
@@ -398,7 +406,7 @@ async function loadOpenForm(
     kind: "open",
     eventId: row.id,
     fields,
-    access,
+    access: current,
     guestDomain: { custom_domain: settings.custom_domain, custom_domain_verified_at: settings.custom_domain_verified_at },
     form: {
       event,

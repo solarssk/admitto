@@ -40,7 +40,7 @@
  * rule would block a send in a way the server does not; the server is the one judge of an answer.
  * A control's `maxlength` is the longest raw text the server looks at, never less.
  */
-import { REGISTRATION_PASSWORD_MAX, type EventCustomFieldRules, type EventCustomFieldType, type ShowWhen } from "@admitto/shared";
+import { REGISTRATION_PASSWORD_MAX, type EventCustomFieldRules, type EventCustomFieldType, type ShowWhen, type SsoFormField } from "@admitto/shared";
 import {
   REGISTRANT_EMAIL_MAX,
   REGISTRANT_LONG_TEXT_MAX,
@@ -66,6 +66,7 @@ import { styledKindOf, type StyledKind } from "./form-controls.js";
 import { eventTimeNote } from "./event-place-name.js";
 import { checkTick, icon, type GuestIcon } from "./form-icons.js";
 import type { FormConsent, FormQuestion, RegistrationFormModel } from "./form-model.js";
+import type { LockedDetail } from "./sso-details.js";
 import { botChallengeCData } from "./bot-challenge.js";
 
 /** The kinds of answer the page can draw: the types a custom field can have. */
@@ -259,21 +260,63 @@ function pair(first: string, second: string): string {
   return `<div class="reg-row">${first}${second}</div>`;
 }
 
+/** What the page knows of a guest who signed in with the company's identity provider (D-C4): the address the provider gave, and the fields
+ * the event fills from the account with what the account gave them. */
+export interface SignedInGuest {
+  email: string;
+  /** The fields that are shown filled and locked (./sso-details.ts). A field the account gave nothing for is not here: the guest types it. */
+  locked: readonly LockedDetail[];
+}
+
+/** What stands under a field that the account filled. */
+const FROM_ACCOUNT = "From your company account.";
+
 /**
- * First and last name, the email, and the company and department when the event asks for them. `signedInEmail`: the guest signed
+ * First and last name, the email, and the company and department when the event asks for them. `signedIn`: the guest signed
  * in with the company's identity provider (D-C4), and the address the provider gave is the one the form shows, locked: it is
- * contact data from the provider, and the server takes it from the signed cookie and ignores what the body says.
+ * contact data from the provider, and the server takes it from the signed cookie and ignores what the body says. A field the event
+ * fills from the account (and the account gave a value) is locked too, with the value in the signed cookie, and the server ignores what the
+ * body says of it as well.
  */
-export function renderPersonalFields(model: RegistrationFormModel, signedInEmail: string | null = null): string {
-  const name = (id: string, errorKey: string, label: string, message: string, autocomplete: string) =>
-    renderTextField({ id, errorKey, kind: "name", label, required: true, message, note: null, maxLength: REGISTRANT_NAME_MAX, autocomplete });
-  const profile = (id: string, errorKey: string, label: string, leadingIcon: GuestIcon, autocomplete?: string) =>
-    renderTextField({ id, errorKey, kind: "text", label, required: false, message: "", note: null, maxLength: REGISTRANT_TEXT_MAX, leadingIcon, autocomplete });
+export function renderPersonalFields(model: RegistrationFormModel, signedIn: SignedInGuest | null = null): string {
+  const valueOf = (field: SsoFormField): string | undefined => signedIn?.locked.find((entry) => entry.field === field)?.value;
+  const name = (field: "first_name" | "last_name", id: string, errorKey: string, label: string, message: string, autocomplete: string) => {
+    const value = valueOf(field);
+    return renderTextField({
+      id,
+      errorKey,
+      kind: "name",
+      label,
+      required: true,
+      message,
+      note: value === undefined ? null : FROM_ACCOUNT,
+      maxLength: REGISTRANT_NAME_MAX,
+      autocomplete,
+      ...(value === undefined ? {} : { value, readOnly: true, leadingIcon: "lock" as const }),
+    });
+  };
+  const profile = (field: "company" | "department", id: string, errorKey: string, label: string, leadingIcon: GuestIcon, autocomplete?: string) => {
+    const value = valueOf(field);
+    return renderTextField({
+      id,
+      errorKey,
+      kind: "text",
+      label,
+      required: false,
+      message: "",
+      note: value === undefined ? null : FROM_ACCOUNT,
+      maxLength: REGISTRANT_TEXT_MAX,
+      leadingIcon: value === undefined ? leadingIcon : "lock",
+      autocomplete,
+      ...(value === undefined ? {} : { value, readOnly: true }),
+    });
+  };
+  const signedInEmail = signedIn?.email ?? null;
 
   const parts = [
     pair(
-      name("f-first_name", ERROR_KEY_FIRST_NAME, "First name", "Enter your first name.", "given-name"),
-      name("f-last_name", ERROR_KEY_LAST_NAME, "Last name", "Enter your last name.", "family-name"),
+      name("first_name", "f-first_name", ERROR_KEY_FIRST_NAME, "First name", "Enter your first name.", "given-name"),
+      name("last_name", "f-last_name", ERROR_KEY_LAST_NAME, "Last name", "Enter your last name.", "family-name"),
     ),
     renderTextField({
       id: "f-email",
@@ -291,8 +334,8 @@ export function renderPersonalFields(model: RegistrationFormModel, signedInEmail
       ...(signedInEmail === null ? {} : { value: signedInEmail, readOnly: true }),
     }),
   ];
-  const company = model.askCompany ? profile("f-company", ERROR_KEY_COMPANY, "Company", "building", "organization") : "";
-  const department = model.askDepartment ? profile("f-department", ERROR_KEY_DEPARTMENT, "Department", "users") : "";
+  const company = model.askCompany ? profile("company", "f-company", ERROR_KEY_COMPANY, "Company", "building", "organization") : "";
+  const department = model.askDepartment ? profile("department", "f-department", ERROR_KEY_DEPARTMENT, "Department", "users") : "";
   if (company && department) parts.push(pair(company, department));
   else parts.push(company || department);
   return parts.join("");
