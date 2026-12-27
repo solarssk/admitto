@@ -145,7 +145,7 @@ describe("Tooltip", () => {
     const measured = measure.mock.calls.length;
 
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-    expect(measure.mock.calls.length).toBe(measured);
+    expect(measure.mock.calls).toHaveLength(measured);
   });
 
   it("shows the bubble on mouse hover too", () => {
