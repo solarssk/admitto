@@ -283,7 +283,8 @@ interface ActorFacts {
   ip?: string;
 }
 
-/** How the session was signed in, in words: single sign-on with the provider's name, or a password. Nothing when the session is not the actor's or is gone. */
+/** How the session was signed in, in words: single sign-on with the provider's name, or the local account. A local session does not keep whether the first step
+ * was the password or a passkey, so it says both rather than guess. Nothing when the session is not the actor's or is gone. */
 async function resolveSignInLabel(db: Db, userId: string, sessionId: string): Promise<string | undefined> {
   try {
     const session = await db.session.findFirst({
@@ -291,7 +292,7 @@ async function resolveSignInLabel(db: Db, userId: string, sessionId: string): Pr
       select: { auth_method: true, oidc_provider: { select: { display_name: true } } },
     });
     if (!session) return undefined;
-    if (session.auth_method !== AUTH_METHOD.OIDC) return "Password";
+    if (session.auth_method !== AUTH_METHOD.OIDC) return "Password or passkey";
     const provider = session.oidc_provider?.display_name?.trim();
     return provider ? `Single sign-on (${provider})` : "Single sign-on";
   } catch {
@@ -932,6 +933,8 @@ export async function logAuthSettingsChanged(
     context?: ActorContext;
   },
 ): Promise<void> {
+  // The time of the change is taken here, before the lookups below, so a slow read does not move it later.
+  const at = new Date();
   emitAuditEvent("auth.settings.changed", {
     actor_fingerprint: fingerprint(input.actorUserId),
     resource: input.resource,
@@ -951,7 +954,7 @@ export async function logAuthSettingsChanged(
       action: input.action,
       target_id: input.targetId ?? null,
       target_label: input.targetLabel ?? null,
-      time: alertTime(),
+      time: alertTime(at),
       ...actorFacts,
     },
   });
@@ -1006,6 +1009,8 @@ export async function logRoleElevated(
     context?: ActorContext;
   },
 ): Promise<void> {
+  // The time of the grant is taken here, before the lookups below, so a slow read does not move it later.
+  const at = new Date();
   const actorLabel = input.actorUserId
     ? await resolveAccountLabel(db, input.actorUserId, undefined, "An admin")
     : "Automatic single sign-on sync";
@@ -1043,7 +1048,7 @@ export async function logRoleElevated(
       role: input.role,
       scope_type: input.scopeType,
       scope_id: input.scopeId,
-      time: alertTime(),
+      time: alertTime(at),
       ...actorFacts,
     },
   });

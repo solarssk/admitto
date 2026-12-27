@@ -1231,10 +1231,10 @@ describe("audit", () => {
       expect(db.session.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "sess-1", user_id: "user-1" } }));
     });
 
-    it("says Password for a local session", async () => {
+    it("says Password or passkey for a local session, which does not keep which of the two it was", async () => {
       await change(dbWithSession({ auth_method: "local", oidc_provider: null }), { sessionId: "sess-1" });
 
-      expect(await metadataOfLastAlert()).toMatchObject({ signed_in_with: "Password" });
+      expect(await metadataOfLastAlert()).toMatchObject({ signed_in_with: "Password or passkey" });
     });
 
     it.each([
@@ -1297,6 +1297,40 @@ describe("audit", () => {
       await change(dbWithSession(SESSION));
 
       expect(await metadataOfLastAlert()).toMatchObject({ time: "2026-12-27 14:05:12 UTC" });
+    });
+
+    /** A database whose session lookup takes two and a half minutes, as a slow read would, then answers `SESSION`. */
+    function dbWithSlowSession(): PrismaClient {
+      const findFirst = vi.fn(async () => {
+        vi.setSystemTime(new Date("2026-12-27T14:07:40.000Z"));
+        return SESSION;
+      });
+      return { ...fakeDb(vi.fn(), { email: "jane.admin@example.com", display_name: "Jane Admin" }), session: { findFirst } } as never;
+    }
+
+    it("takes the time of a settings change before the lookups behind the alert, so a slow read does not move it later", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-27T14:05:12.789Z"));
+
+      await change(dbWithSlowSession(), { sessionId: "sess-1" });
+
+      expect(await metadataOfLastAlert()).toMatchObject({ time: "2026-12-27 14:05:12 UTC", signed_in_with: "Single sign-on (Authentik)" });
+    });
+
+    it("takes the time of a role grant before the lookups behind the alert, too", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-27T14:05:12.789Z"));
+
+      await logRoleElevated(dbWithSlowSession(), {
+        actorUserId: "user-1",
+        targetUserId: "user-2",
+        role: "admin",
+        scopeType: "organization",
+        scopeId: "org-1",
+        context: { sessionId: "sess-1" },
+      });
+
+      expect(await metadataOfLastAlert()).toMatchObject({ time: "2026-12-27 14:05:12 UTC", signed_in_with: "Single sign-on (Authentik)" });
     });
 
     it.each([

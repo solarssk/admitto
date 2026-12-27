@@ -96,10 +96,10 @@ By default, each of these raises an in-app notification. Once the organisation's
 **The alert for a changed sign-in setting or a granted role in detail**
 
 - It says when it happened (UTC, with the date), who made the change (name and email), how they signed in and the IP address of the request.
-- How they signed in reads **Single sign-on** with the provider's name, **Cloudflare Access**, or **Password**. A role granted by the automatic single sign-on sync says so, with no sign-in and no address.
+- How they signed in reads **Single sign-on** with the provider's name, **Cloudflare Access**, or **Password or passkey** for the local account (Admitto does not keep which of the two was used). A role granted by the automatic single sign-on sync says so, with no sign-in and no address.
 - A fact Admitto cannot read is left out. It is never guessed.
 - The email shows these rows in a **Details** list. The in-app window shows the same rows after the organisation and the time it arrived.
-- The name, email address and IP address are personal data of the person who acted. They reach everyone who gets the alert, including the team webhook and any extra email address. The in-app copy is deleted after 30 days.
+- The name, email address and IP address are personal data of the person who acted. They reach everyone who gets the alert, including the team webhook and any extra email address. The in-app copy is deleted after 30 days by default (`NOTIFICATION_RETENTION_DAYS` sets another number), or when the person clears it.
 
 ### Nothing is sent: the log or a banner only
 
