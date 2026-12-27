@@ -261,8 +261,8 @@ export function GeneralSettingsPanel() {
 
             {showUrlWarning && (
               <Notice variant="warning" role="alert">
-                No instance URL configured. Email previews and sends may use localhost in development,
-                or fail in production until you set this value or BASE_URL in the environment.
+                No instance URL is set. Email previews and sends may use localhost, or fail in production, until you
+                set it here or in BASE_URL.
               </Notice>
             )}
           </div>

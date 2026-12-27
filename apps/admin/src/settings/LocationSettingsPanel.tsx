@@ -542,15 +542,13 @@ function LocationSettingsPanelBody({
             >
               {isSa ? (
                 <>
-                  No Support contact is configured for this organisation. Nominatim&apos;s usage
-                  policy asks for an identifiable contact for address lookups - they still work. Set
-                  one in Organisation settings → General (Support contact).
+                  Address lookups work, but Nominatim&apos;s policy asks for a Support contact, and this organisation has
+                  none. Set one in Organisation settings → General.
                 </>
               ) : (
                 <>
-                  No Support contact is configured for this organisation. Nominatim&apos;s usage
-                  policy asks for an identifiable contact for address lookups - they still work. Ask
-                  a superadmin to set one in Organisation settings → General.
+                  Address lookups work, but Nominatim&apos;s policy asks for a Support contact, and this organisation has
+                  none. Ask a superadmin to set one.
                 </>
               )}
             </Notice>
@@ -564,7 +562,7 @@ function LocationSettingsPanelBody({
               maxLength={LOCATION_LIMITS.VENUE_NAME_MAX_LENGTH}
               disabled={disabled}
               placeholder="e.g. Convention Center, or a full address"
-              hint="Search by venue or address, then choose a match to set the pin. You can also set a pin on the map and enter the venue name here."
+              hint="Search by venue or address and pick a match to set the pin. Or set a pin on the map and type a name."
               showFindButton={false}
               lookupResetKey={lookupResetKey}
               onChange={(text) => {
@@ -609,8 +607,8 @@ function LocationSettingsPanelBody({
             </div>
           ) : (
             <Notice variant="info">
-              Map display is disabled for this instance. Venue search above still works and sets
-              coordinates, but there is no map to click or drag a pin on.
+              The map is disabled for this instance. Venue search above still sets coordinates, but there is no map
+              to place a pin on.
             </Notice>
           )}
 

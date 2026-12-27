@@ -797,8 +797,7 @@ export function WalletsReport({ data, timezone, walletPlatforms, isActive, onEmp
     <>
       {data.passes_truncated && (
         <Notice variant="warning" className="wallets-truncated-notice">
-          This event has too many issued passes for one report to process at once, so most
-          numbers below are based on a partial sample, not every pass. Cumulative passes issued
+          Too many passes for one report: most numbers below come from a sample. Cumulative passes issued
           and admission rate by wallet status are exact.
         </Notice>
       )}

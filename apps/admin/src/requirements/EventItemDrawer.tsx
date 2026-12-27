@@ -205,8 +205,7 @@ export function EventItemDrawer({
             <form id="item-edit-form" className="event-item-modal__body" onSubmit={(e) => void handleSave(e)}>
               {isDefaultItem && (
                 <Notice variant="info">
-                  Badge is the default item used by "Issue badge at entry". It cannot be deleted, but you can turn it
-                  off when automatic badge issuing is not needed.
+                  Badge is the default item for "Issue badge at entry". It cannot be deleted, but you can turn it off.
                 </Notice>
               )}
               <div>
@@ -260,7 +259,7 @@ export function EventItemDrawer({
                 </p>
                 {offeredFields.length === 0 ? (
                   <Notice variant="info">
-                    No custom fields defined for this event yet. Add fields in the "Attendee fields" card
+                    No custom fields yet. Add them in the "Attendee fields" card
                     on the Fields tab of the Registration page, then link them here.
                   </Notice>
                 ) : (

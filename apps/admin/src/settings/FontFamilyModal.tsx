@@ -492,9 +492,10 @@ export function FontFamilyModal({ open, onClose, onSaved, initialFamily = null }
             />
           </label>
           <p className="at-hint" style={{ marginTop: 6, marginBottom: 0 }}>
-            We guess the weight and style from each file name. You can fix them below if we got it
-            wrong. Only Regular is required. If you skip a weight, the browser will fake it
-            instead of using the real font.
+            We guess the weight and style from each file name. Fix them below if we got it wrong.
+          </p>
+          <p className="at-hint" style={{ marginTop: 2, marginBottom: 0 }}>
+            Only Regular is required. If you skip a weight, the browser fakes it instead of using the real font.
           </p>
 
           {rows.length > 0 && (
