@@ -80,6 +80,9 @@ An event uses its dedicated transport only when one is configured. Otherwise, it
 - Power Automate uses a configured webhook. Its URL and key are secrets.
 - Selecting **Organization** again under **Mail transport** returns an event to the organisation settings and removes its dedicated override.
 - A successful transport test does not validate an event template. Send a template test too.
+- **System emails carry their pictures.** The test email, the bounce check and the notification emails show the logo and the severity icon even when Admitto is not on the internet, if they go through SMTP or Microsoft Graph.
+  - With Power Automate or export only, they link to the pictures on your Admitto server, so the reader's mail program must reach it.
+  - A logo kept at another web address stays a link. So does an uploaded logo that cannot be read in time, is over 256 KB or is not the picture its name says.
 - **A self-hosted mail server on your own private network is blocked by default in production.** This stops Admitto from being tricked into reaching internal systems.
   - Ops can allow specific trusted hostnames through the `MAIL_PRIVATE_DESTINATION_ALLOWLIST` environment variable, set on both the app and the background worker.
   - It is not an in-app setting. If your organisation runs its own private mail server and the transport test keeps failing, ask ops to add it to the allowlist.

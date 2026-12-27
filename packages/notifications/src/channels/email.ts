@@ -3,7 +3,6 @@ import {
   buildSystemEmailHtml,
   buildSystemEmailSubject,
   EMAIL_ASSET_VERSION,
-  resolveEmailShellHeaderLogo,
   resolvePublicBaseUrl,
 } from "@admitto/mail-templates";
 import {
@@ -15,7 +14,7 @@ import {
   type SendResult,
 } from "@admitto/mailer";
 import { resolveMailConfigForOrg } from "@admitto/mailer-config";
-import { clientSafeDeliveryError } from "@admitto/mail-delivery";
+import { clientSafeDeliveryError, prepareSystemMailPictures } from "@admitto/mail-delivery";
 import { awaitWithAbortSignal } from "@admitto/shared/ssrf-guard";
 import type { NotificationChannel, NotificationSendResult } from "../channel.js";
 import type { DispatchedNotification } from "../types.js";
@@ -373,7 +372,14 @@ export class EmailChannel implements NotificationChannel {
 
     try {
       const baseUrl = resolvePublicBaseUrl(this.options.env);
-      const headerLogo = resolveEmailShellHeaderLogo(org?.logo_url, this.options.env);
+      // The logo and the badge travel inside the mail for a transport that can carry them (SMTP, Graph), so they show when this server is not on the internet.
+      const pictures = await prepareSystemMailPictures({
+        brandingLogoUrl: org?.logo_url,
+        severity: event.severity,
+        capabilities: mailer.capabilities,
+        env: this.options.env,
+      });
+      const headerLogo = pictures.logo;
       // The org-staff footer/CTA copy below assumed every recipient held the admin/superadmin
       // role and could turn this alert off from /account - true for the 4 original org-staff
       // types, false for a self-audience type like account.auth_factor.changed, which reaches
@@ -395,7 +401,7 @@ export class EmailChannel implements NotificationChannel {
         metadataLines: buildNotificationEmailDetails(event, org?.name),
         ctaUrl: `${baseUrl}${NOTIFICATION_CTA_PATH}`,
         ctaLabel,
-        badgeImageUrl: `${baseUrl}/assets/notification-badge-${event.severity}.png?v=${EMAIL_ASSET_VERSION}`,
+        badgeImageUrl: pictures.badgeUrl ?? `${baseUrl}/assets/notification-badge-${event.severity}.png?v=${EMAIL_ASSET_VERSION}`,
       });
       const html = buildSystemEmailHtml({
         titleText: NOTIFICATION_EMAIL_TITLE,
@@ -429,6 +435,7 @@ export class EmailChannel implements NotificationChannel {
         // reply to an automated system notice anyway. See MailMessage.suppressReplyTo's own doc
         // comment (PO report: a real "you signed in from a new location" alert landed in Spam).
         suppressReplyTo: true,
+        ...(pictures.inlineImages.length > 0 ? { inlineImages: pictures.inlineImages } : {}),
       }));
 
       // Bounded concurrency (EMAIL_SEND_CONCURRENCY), Promise.allSettled result shape: SmtpAdapter

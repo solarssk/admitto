@@ -10,7 +10,7 @@ export { PowerAutomateAdapter } from "./adapters/powerAutomate.js";
 export { ExportOnlyAdapter, type ExportSink } from "./adapters/exportOnly.js";
 export { MockAdapter } from "./adapters/mock.js";
 export { configFromEnv } from "./configFromEnv.js";
-export { validateMailMessage } from "./validation.js";
+export { validateMailMessage, startsLikeInlineImage, MAX_INLINE_IMAGE_BYTES } from "./validation.js";
 export {
   MailDestinationError,
   assertSafeMailDestination,
