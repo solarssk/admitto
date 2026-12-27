@@ -99,6 +99,17 @@ export function startsLikeInlineImage(type: InlineImage["contentType"], bytes: B
   }
 }
 
+/** What is wrong with one picture, or undefined: its type, its size, and whether its bytes are what the type says. */
+function inlineImageProblem(image: InlineImage): string | undefined {
+  if (image.contentType !== "image/png" && image.contentType !== "image/jpeg" && image.contentType !== "image/webp") {
+    return "inlineImages contentType must be image/png, image/jpeg or image/webp";
+  }
+  if (image.content.length === 0 || image.content.length > MAX_INLINE_IMAGE_BYTES) {
+    return `inlineImages content must be between 1 and ${MAX_INLINE_IMAGE_BYTES} bytes`;
+  }
+  return startsLikeInlineImage(image.contentType, image.content) ? undefined : `inlineImages content must be a ${IMAGE_TYPE_LABEL.get(image.contentType)} image`;
+}
+
 /**
  * Validate the pictures that travel inside the message: the transport can carry them, and there are a few, each with a plain id, a PNG, JPEG or WebP
  * that is what it says it is, and small. A transport that cannot carry them refuses the message instead of sending it with a broken picture; the caller
@@ -124,15 +135,8 @@ function validateInlineImages(message: MailMessage, capabilities?: Pick<EmailPro
       return "inlineImages contentId must be unique";
     }
     seen.add(image.contentId);
-    if (image.contentType !== "image/png" && image.contentType !== "image/jpeg" && image.contentType !== "image/webp") {
-      return "inlineImages contentType must be image/png, image/jpeg or image/webp";
-    }
-    if (image.content.length === 0 || image.content.length > MAX_INLINE_IMAGE_BYTES) {
-      return `inlineImages content must be between 1 and ${MAX_INLINE_IMAGE_BYTES} bytes`;
-    }
-    if (!startsLikeInlineImage(image.contentType, image.content)) {
-      return `inlineImages content must be a ${IMAGE_TYPE_LABEL.get(image.contentType)} image`;
-    }
+    const problem = inlineImageProblem(image);
+    if (problem) return problem;
   }
   return undefined;
 }

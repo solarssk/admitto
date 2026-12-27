@@ -34,12 +34,11 @@ export interface SystemMailPictures {
   inlineImages: InlineImage[];
 }
 
-function uploadContentType(path: string): InlineImage["contentType"] | null {
+/** The type of a validated upload path: `validateBrandingUrl` lets through no other extension than png, jpg, jpeg and webp. */
+function uploadContentType(path: string): InlineImage["contentType"] {
   const lower = path.toLowerCase();
-  if (lower.endsWith(".png")) return "image/png";
   if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
-  if (lower.endsWith(".webp")) return "image/webp";
-  return null;
+  return lower.endsWith(".webp") ? "image/webp" : "image/png";
 }
 
 /** The stored branding logo, as the link logic reads it: "" for none, and for one that is not a valid address. */
@@ -56,7 +55,7 @@ function storedBrandingLogo(value: string | null | undefined): string {
 /** An uploaded logo as a picture for the message, or null when it cannot be read, is too large, or is not the picture its name says: a mail does not fail for its logo. */
 async function readUploadedLogo(path: string): Promise<InlineImage | null> {
   const contentType = uploadContentType(path);
-  if (!uploadReader || !contentType) return null;
+  if (!uploadReader) return null;
   try {
     const content = await uploadReader(path.slice("/uploads/".length));
     const usable = content.length > 0 && content.length <= MAX_INLINE_IMAGE_BYTES && startsLikeInlineImage(contentType, content);

@@ -262,16 +262,16 @@ async function sendTransportTestEmailWithConfig(
   env: NodeJS.ProcessEnv,
 ): Promise<SendResult> {
   const mailer = await createMailer(mailConfig, { exportSink: deps.exportSink });
+  const pictures = await prepareSystemMailPictures({ brandingLogoUrl, capabilities: mailer.capabilities, env });
+  const { subject, html } = buildTransportTestMessage(new Date(), {
+    ...messageCtx,
+    logoUrl: pictures.logo?.url ?? null,
+    logoKind: pictures.logo?.kind,
+    ...transportTestFieldsFromConfig(mailConfig, toAddress),
+    provider: messageCtx.provider ?? mailConfig.provider,
+  });
 
   try {
-    const pictures = await prepareSystemMailPictures({ brandingLogoUrl, capabilities: mailer.capabilities, env });
-    const { subject, html } = buildTransportTestMessage(new Date(), {
-      ...messageCtx,
-      logoUrl: pictures.logo?.url ?? null,
-      logoKind: pictures.logo?.kind,
-      ...transportTestFieldsFromConfig(mailConfig, toAddress),
-      provider: messageCtx.provider ?? mailConfig.provider,
-    });
     const result = await mailer.send({
       to: toAddress,
       subject,
@@ -303,14 +303,11 @@ export async function sendTransportTestEmail(
     where: { id: params.organizationId },
     select: { name: true, logo_url: true },
   });
-  return sendTransportTestEmailWithConfig(
-    mailConfig,
-    params.toAddress,
-    deps,
-    { scope: "organization", organizationName: org?.name ?? undefined, provider: mailConfig.provider },
-    org?.logo_url,
-    env,
-  );
+  return sendTransportTestEmailWithConfig(mailConfig, params.toAddress, deps, {
+    scope: "organization",
+    organizationName: org?.name ?? undefined,
+    provider: mailConfig.provider,
+  }, org?.logo_url, env);
 }
 
 /**
@@ -330,19 +327,12 @@ export async function sendEventTransportTestEmail(
     select: { title: true, organization: { select: { name: true } } },
   });
   const branding = await resolveBranding(params.eventId, prisma);
-  return sendTransportTestEmailWithConfig(
-    mailConfig,
-    params.toAddress,
-    deps,
-    {
-      scope: "event",
-      eventTitle: event?.title ?? undefined,
-      organizationName: event?.organization.name ?? undefined,
-      provider: mailConfig.provider,
-    },
-    branding.logo_url,
-    env,
-  );
+  return sendTransportTestEmailWithConfig(mailConfig, params.toAddress, deps, {
+    scope: "event",
+    eventTitle: event?.title ?? undefined,
+    organizationName: event?.organization.name ?? undefined,
+    provider: mailConfig.provider,
+  }, branding.logo_url, env);
 }
 
 /** Build a branded transport-test message for an event (shared by Send test + bounce probe). */

@@ -258,6 +258,36 @@ describe("sendTransportTestEmail (org-scoped)", () => {
     expect(after).toBe(before);
   });
 
+  it("shows the word Admitto in the header when no address can be built for the logo (no BASE_URL) and the transport links its pictures", async () => {
+    exported.length = 0;
+
+    await sendTransportTestEmail(
+      { organizationId: ORG_ID, toAddress: "operator@example.com" },
+      prisma,
+      { NODE_ENV: "test" },
+      { exportSink: (p) => exported.push(p) },
+    );
+
+    const html = exported[0]!.message.html;
+    expect(html).not.toContain("<img");
+    expect(html).toContain(">Admitto</span>");
+  });
+
+  it("still sends when the organisation is not found: no name, and the Admitto logo", async () => {
+    exported.length = 0;
+
+    const result = await sendTransportTestEmail(
+      { organizationId: "org-that-is-not-there", toAddress: "operator@example.com" },
+      prisma,
+      { NODE_ENV: "test", BASE_URL: "https://tickets.example.com", EMAIL_PROVIDER: "export_only", MAIL_FROM_ADDRESS: "noreply@example.com" },
+      { exportSink: (p) => exported.push(p) },
+    );
+
+    expect(result.status).toBe("accepted");
+    expect(exported[0]!.message.html).toContain("/assets/admitto-logo.png");
+    expect(exported[0]!.message.subject).toMatch(/^\[Admitto\] mail transport test/);
+  });
+
   it("uses a unique subject/body on each send so relays do not suppress duplicates", async () => {
     exported.length = 0;
     const deps = { exportSink: (p: ExportPayload) => exported.push(p) };

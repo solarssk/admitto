@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const NAMES = ["admitto-logo", "notification-badge-info", "notification-badge-warn", "notification-badge-error"];
 
-const lines = NAMES.map((name) => `  "${name}": "${readFileSync(join(root, "apps/web/src/assets", `${name}.png`)).toString("base64")}",`);
+const lines = NAMES.map((name) => `  "${name}": "${readFileSync(join(root, "apps/web/src/assets", name + ".png")).toString("base64")}",`);
 const target = join(root, "packages/mail-delivery/src/email-pictures.generated.ts");
 writeFileSync(
   target,

@@ -85,6 +85,7 @@ describe("prepareSystemMailPictures", () => {
     it.each([
       ["png", PNG, "image/png"],
       ["jpg", JPEG, "image/jpeg"],
+      ["jpeg", JPEG, "image/jpeg"],
       ["webp", WEBP, "image/webp"],
     ] as const)("puts an uploaded .%s logo inside the mail, read by its key", async (extension, bytes, contentType) => {
       const reader = vi.fn(async () => bytes);
