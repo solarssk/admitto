@@ -5,6 +5,7 @@ import {
   SSO_CLAIM_VALUES_MAX,
   ssoClaimNameProblem,
   ssoClaimValueProblem,
+  type GuestFooter,
   type SsoClaimNameProblem,
   type SsoClaimValueProblem,
 } from "@admitto/shared";
@@ -37,6 +38,8 @@ export interface AccessDraft {
   sso_claim_values: string;
   /** The company SSO only: the id of the identity provider guests of the event sign in with, or null while none is chosen. */
   sso_provider_id: string | null;
+  /** The footer of the guest pages of the event: its own, or null while it follows the organisation's. */
+  guest_footer: GuestFooter | null;
 }
 
 /** The way in an event has chosen, when it is exactly one that this screen offers. Any other state is no choice, as it is to the server. */
@@ -61,7 +64,14 @@ export function draftFromSettings(settings: RegistrationSettingsDto): AccessDraf
     sso_claim_name: settings.sso_claim_name ?? "",
     sso_claim_values: settings.sso_claim_values.join("\n"),
     sso_provider_id: settings.sso_provider_id,
+    guest_footer: settings.guest_footer === null ? null : { ...settings.guest_footer },
   };
+}
+
+/** Whether two footers say the same: both follow the organisation, or both have the same words and the same switch. */
+export function sameFooter(a: GuestFooter | null, b: GuestFooter | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.text === b.text && a.powered_by === b.powered_by;
 }
 
 /** The restriction a form holds, read from what was typed: the name without its spaces, the values one to a line, none empty, none twice. */
@@ -162,6 +172,7 @@ export function settingsPatch(draft: AccessDraft, base: AccessDraft): SaveRegist
   if (draft.companion !== base.companion) patch.max_companions = draft.companion ? 1 : 0;
   if (draft.keep_origin !== base.keep_origin) patch.keep_origin = draft.keep_origin;
   if (draft.ticket_with_acceptance !== base.ticket_with_acceptance) patch.ticket_with_acceptance = draft.ticket_with_acceptance;
+  if (!sameFooter(draft.guest_footer, base.guest_footer)) patch.guest_footer = draft.guest_footer;
   return patch;
 }
 

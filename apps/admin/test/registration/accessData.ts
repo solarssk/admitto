@@ -72,6 +72,9 @@ export function settings(overrides: Partial<RegistrationSettingsDto> = {}): Regi
     own_address: null,
     readiness: checks(),
     public_fields: [{ key: "parking", label: "Do you need a parking space?", type: "boolean", required: false }],
+    guest_footer: null,
+    organisation_footer: { text: null, powered_by: true },
+    organisation_name: "Nethervane Partners",
     ...overrides,
   };
 }

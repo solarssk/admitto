@@ -1743,6 +1743,12 @@ export interface RegistrationSettingsDto {
   own_address: RegistrationOwnAddressDto | null;
   readiness: RegistrationReadinessCheckDto[];
   public_fields: RegistrationPublicFieldDto[];
+  /** The footer of this event's guest pages and registration mails: its own, or null while it follows the organisation's (`organisation_footer`). */
+  guest_footer: GuestFooter | null;
+  /** What the organisation says at the bottom of the guest pages, which the event follows while `guest_footer` is null. Read only here. */
+  organisation_footer: GuestFooter;
+  /** The name of the organisation: what a footer text may call {organisation}. */
+  organisation_name: string;
 }
 
 /** The identity provider an event chose for the company SSO. `state`: `ready` (enabled), `disabled` (switched off: the form stays
@@ -1790,6 +1796,9 @@ export interface SaveRegistrationSettingsBody {
   bot_protection_enabled?: boolean;
   keep_origin?: boolean;
   ticket_with_acceptance?: boolean;
+  /** The footer of this event's guest pages and registration mails, or `null` to follow the organisation's. A text that breaks the rules is a 422
+   * (`guest_footer_too_long`, `guest_footer_unknown_variable`, `guest_footer_forbidden_character`). Any administrator of the event may change it. */
+  guest_footer?: GuestFooter | null;
   /** Sent together with `sso_claim_values`: both set, or `null` and `[]` to remove the restriction. A restriction for an event
    * whose way in is not the company SSO is refused (422 `sso_claim_needs_sso`). Only a superadmin may change it (403
    * `sso_claim_superadmin_only`). */

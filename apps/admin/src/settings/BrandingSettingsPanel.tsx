@@ -28,7 +28,8 @@ import {
   type BrandingFieldErrors,
 } from "./brandingValidation.js";
 import { FontFamilyModal, styleLabel } from "./FontFamilyModal.js";
-import { GuestFooterCard, guestFooterTextError } from "./GuestFooterCard.js";
+import { GuestFooterCard } from "./GuestFooterCard.js";
+import { guestFooterTextError } from "./guestFooterText.js";
 import { PanelLoadError } from "./PanelLoadError.js";
 import { SettingsPanelSkeleton, type SettingsSkeletonCard } from "./SettingsPanelSkeleton.js";
 

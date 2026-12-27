@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_GUEST_FOOTER_TEXT, type GuestFooter } from "@admitto/shared";
 import { CODE_MESSAGES } from "../../src/api/operator-api-error.js";
-import { GUEST_FOOTER_PROBLEM_MESSAGE, GuestFooterCard, guestFooterPreview, guestFooterTextError } from "../../src/settings/GuestFooterCard.js";
+import { GuestFooterCard } from "../../src/settings/GuestFooterCard.js";
+import { GUEST_FOOTER_PROBLEM_MESSAGE, guestFooterPreview, guestFooterTextError } from "../../src/settings/guestFooterText.js";
 
 afterEach(() => cleanup());
 

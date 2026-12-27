@@ -56,7 +56,7 @@ describe("RegistrationAccessTab: the first read", () => {
 
     const held = placeholder() as HTMLElement;
     expect(held.classList.contains("at-loading-hold")).toBe(true);
-    for (const title of ["Access method", "Company SSO", "Form", "Handling requests"]) expect(within(held).getByText(title)).toBeTruthy();
+    for (const title of ["Access method", "Company SSO", "Form", "Guest page footer", "Handling requests"]) expect(within(held).getByText(title)).toBeTruthy();
     // The shapes are decoration; nothing claims that there is nothing yet.
     expect(held.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
     expect(screen.queryByRole("switch")).toBeNull();
@@ -199,7 +199,7 @@ describe("RegistrationAccessTab: the two cards of the form", () => {
     await renderLoaded();
 
     const titles = Array.from(document.querySelectorAll(".at-card__title")).map((node) => node.textContent);
-    expect(titles).toEqual(["Access method", "Company SSO", "Form", "Handling requests"]);
+    expect(titles).toEqual(["Access method", "Company SSO", "Form", "Guest page footer", "Handling requests"]);
     for (const title of titles) expect(card(title as string).querySelector(".settings-card-intro")).not.toBeNull();
     expect(card("Form").querySelector(".settings-card-intro")?.textContent).toBe("The questions on the form.");
     expect(switchNames(card("Form"))).toEqual(["Ask for the company", "Ask for the department", "Guests can bring one person"]);
