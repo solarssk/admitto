@@ -37,6 +37,38 @@ export interface AccessDraft {
   sso_claim_values: string;
   /** The company SSO only: the id of the identity provider guests of the event sign in with, or null while none is chosen. */
   sso_provider_id: string | null;
+  /** The company SSO only: the claim of the provider a field of the form is filled from, or null when the guest types it. */
+  sso_first_name_claim: string | null;
+  sso_last_name_claim: string | null;
+  sso_company_claim: string | null;
+  sso_department_claim: string | null;
+}
+
+/** The fields of the form that can take their value from the company account, as the draft names the claim of each. */
+export const FIELD_CLAIM_KEYS = ["sso_first_name_claim", "sso_last_name_claim", "sso_company_claim", "sso_department_claim"] as const;
+export type FieldClaimKey = (typeof FIELD_CLAIM_KEYS)[number];
+export type FieldClaims = Pick<AccessDraft, FieldClaimKey>;
+
+export const NO_FIELD_CLAIMS: FieldClaims = { sso_first_name_claim: null, sso_last_name_claim: null, sso_company_claim: null, sso_department_claim: null };
+
+/** The claims of the form as the draft holds them. */
+export function fieldClaimsOf(draft: AccessDraft): FieldClaims {
+  return {
+    sso_first_name_claim: draft.sso_first_name_claim,
+    sso_last_name_claim: draft.sso_last_name_claim,
+    sso_company_claim: draft.sso_company_claim,
+    sso_department_claim: draft.sso_department_claim,
+  };
+}
+
+/**
+ * The claims the fields are filled from, for the way in and the provider the form holds now. A claim is picked from the list of one provider
+ * and means nothing to another, so only a form that holds the saved provider (with the company SSO saved as the way in) keeps the saved
+ * claims, and every other form has none. Going away from the provider and back to it gives the saved claims back.
+ */
+export function fieldClaimsFor(method: AccessMethod | null, providerId: string | null, base: AccessDraft): FieldClaims {
+  const sameProvider = method === "sso" && base.method === "sso" && providerId !== null && providerId === base.sso_provider_id;
+  return sameProvider ? fieldClaimsOf(base) : NO_FIELD_CLAIMS;
 }
 
 /** The way in an event has chosen, when it is exactly one that this screen offers. Any other state is no choice, as it is to the server. */
@@ -61,6 +93,10 @@ export function draftFromSettings(settings: RegistrationSettingsDto): AccessDraf
     sso_claim_name: settings.sso_claim_name ?? "",
     sso_claim_values: settings.sso_claim_values.join("\n"),
     sso_provider_id: settings.sso_provider_id,
+    sso_first_name_claim: settings.sso_first_name_claim,
+    sso_last_name_claim: settings.sso_last_name_claim,
+    sso_company_claim: settings.sso_company_claim,
+    sso_department_claim: settings.sso_department_claim,
   };
 }
 
@@ -148,12 +184,25 @@ function providerPatch(draft: AccessDraft, base: AccessDraft): Pick<SaveRegistra
 }
 
 /**
+ * The claims the fields of the form are filled from, when they changed. Only the company SSO has them: the server clears them when the way in
+ * changes to another, so none is sent then. The administrator of the event picks them (the superadmin decided what the provider lists).
+ */
+function fieldClaimPatch(draft: AccessDraft, base: AccessDraft): Pick<SaveRegistrationSettingsBody, FieldClaimKey> {
+  const patch: Pick<SaveRegistrationSettingsBody, FieldClaimKey> = {};
+  if (draft.method !== "sso") return patch;
+  for (const key of FIELD_CLAIM_KEYS) {
+    if (draft[key] !== base[key]) patch[key] = draft[key];
+  }
+  return patch;
+}
+
+/**
  * What a save sends of the form: the settings that differ between the form and the settings it was made from (`base`), and no
  * others. A setting the person did not touch is not sent, so a save never writes back what somebody else changed in the meantime.
  * How guests open the form is a superadmin's (`technicalPatch`) and is never sent from here.
  */
 export function settingsPatch(draft: AccessDraft, base: AccessDraft): SaveRegistrationSettingsBody {
-  const patch: SaveRegistrationSettingsBody = {};
+  const patch: SaveRegistrationSettingsBody = fieldClaimPatch(draft, base);
   if (draft.mode !== base.mode) patch.mode = draft.mode;
   if (draft.waitlist_enabled !== base.waitlist_enabled) patch.waitlist_enabled = draft.waitlist_enabled;
   if (draft.verify_email !== base.verify_email) patch.verify_email = draft.verify_email;

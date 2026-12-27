@@ -9,6 +9,7 @@
  */
 import { findEnabledOidcProviders, findOidcProviderById } from "@admitto/auth";
 import type { IdentityProvider, Prisma, PrismaClient } from "@admitto/db";
+import { ssoFormClaimsOf, type SsoFormClaim } from "@admitto/shared";
 
 type ProviderDb = PrismaClient | Prisma.TransactionClient;
 
@@ -32,19 +33,28 @@ export async function resolveGuestSsoProvider(db: ProviderDb, providerId: string
 /**
  * The provider an event chose, as an organiser may see it: the id, the name staff gave it, its kind and where it stands. Null for
  * no choice. A provider that is gone, or is not an OIDC one, keeps its id and has neither name nor kind. No endpoint, no client, no secret.
+ * `claims` are the claims the event may fill the fields of its form from (the names of claims and the names staff gave them), none for a
+ * provider that is gone.
  */
 export type EventSsoProviderDto = {
   id: string;
   state: Exclude<GuestSsoProviderState, "not_selected">;
   display_name: string | null;
   kind: SsoProviderKind | null;
+  claims: SsoFormClaim[];
 };
 
 export async function loadEventSsoProvider(db: ProviderDb, providerId: string | null): Promise<EventSsoProviderDto | null> {
   if (providerId === null) return null;
   const provider = await findOidcProviderById(db, providerId);
-  if (!provider) return { id: providerId, state: "missing", display_name: null, kind: null };
-  return { id: providerId, state: provider.enabled ? "ready" : "disabled", display_name: provider.display_name, kind: ssoProviderKind(provider.issuer) };
+  if (!provider) return { id: providerId, state: "missing", display_name: null, kind: null, claims: [] };
+  return {
+    id: providerId,
+    state: provider.enabled ? "ready" : "disabled",
+    display_name: provider.display_name,
+    kind: ssoProviderKind(provider.issuer),
+    claims: ssoFormClaimsOf(provider),
+  };
 }
 
 export type SsoProviderKind = "entra" | "google" | "generic";

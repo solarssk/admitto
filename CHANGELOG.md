@@ -9,6 +9,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 ## [Unreleased]
 
 ### Added
+- Add a Details from the company account card to Event settings, where an event picks which claim of the provider fills each form field
 - Let a superadmin list the extra claims an identity provider sends, such as a department, in a new Extra claims card of the provider editor ([#2225](https://github.com/solarssk/admitto/pull/2225))
 - Autosave a legal text on the server while it is written, and offer to restore it when the text is opened again after a closed tab or on another computer ([#2043](https://github.com/solarssk/admitto/pull/2043))
 - Warn when two people write the autosaved copy of the same legal text, and let the editor keep their own version or take the other one ([#2044](https://github.com/solarssk/admitto/pull/2044))

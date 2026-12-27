@@ -69,6 +69,12 @@ export type SettingsValues = {
   /** The company sign-in only: the identity provider guests of this event sign in with. `null` while none is chosen, and always
    * `null` for another way in. */
   sso_provider_id: string | null;
+  /** The company sign-in only: for each field of the form that can take its value from the company account, the claim of the provider
+   * it is filled from, or `null` when the guest types it. Always `null` for another way in. Only a claim the provider lists can be picked. */
+  sso_first_name_claim: string | null;
+  sso_last_name_claim: string | null;
+  sso_company_claim: string | null;
+  sso_department_claim: string | null;
 };
 
 /** What an event without a settings row has: registration off, and everything else as the columns default. A test keeps the
@@ -89,6 +95,10 @@ export function defaultSettings(): SettingsValues {
     sso_claim_name: null,
     sso_claim_values: [],
     sso_provider_id: null,
+    sso_first_name_claim: null,
+    sso_last_name_claim: null,
+    sso_company_claim: null,
+    sso_department_claim: null,
   };
 }
 
@@ -148,6 +158,8 @@ export type RegistrationSettingsPatch = Partial<Omit<SettingsValues, "access_met
  * - `sso_provider_changed`: the save carries the provider its screen showed (`expected_sso_provider_id`), and the event has another now;
  * - `sso_provider_needs_sso`: the save names a provider, and the way in it leaves the event with is another;
  * - `sso_provider_not_available`: the provider named is not one of the enabled OIDC providers (unknown, switched off, not OIDC);
+ * - `sso_field_claim_needs_sso`: the save picks a claim for a field of the form, and the way in it leaves the event with is another;
+ * - `sso_field_claim_not_available`: the save picks a claim that the event's provider does not list (or the event has no provider);
  * - `access_method_superadmin_only`: the save changes the way in, and the caller is not a superadmin;
  * - `bot_protection_superadmin_only`: the save turns the bot check of the event on or off, and the caller is not a superadmin;
  * - `sso_provider_superadmin_only`: the save changes the provider of the company sign-in, and the caller is not a superadmin;
@@ -155,7 +167,7 @@ export type RegistrationSettingsPatch = Partial<Omit<SettingsValues, "access_met
  */
 export type SettingsUpdate =
   | { kind: "saved"; settings: RegistrationSettingsDto }
-  | { kind: "not_found" | "archived" | "consent_not_published" | "sso_claim_needs_sso" | "sso_claim_superadmin_only" | "sso_provider_changed" | "sso_provider_needs_sso" | "sso_provider_not_available" | "sso_provider_superadmin_only" | "access_method_superadmin_only" | "bot_protection_superadmin_only" }
+  | { kind: "not_found" | "archived" | "consent_not_published" | "sso_claim_needs_sso" | "sso_claim_superadmin_only" | "sso_provider_changed" | "sso_provider_needs_sso" | "sso_provider_not_available" | "sso_provider_superadmin_only" | "sso_field_claim_needs_sso" | "sso_field_claim_not_available" | "access_method_superadmin_only" | "bot_protection_superadmin_only" }
   | { kind: "not_ready"; blockers: RegistrationReadinessKey[] };
 
 export interface SettingsOptions {
@@ -192,6 +204,10 @@ const SETTINGS_SELECT = {
   sso_claim_name: true,
   sso_claim_values: true,
   sso_provider_id: true,
+  sso_first_name_claim: true,
+  sso_last_name_claim: true,
+  sso_company_claim: true,
+  sso_department_claim: true,
   // Not settings of this form (a superadmin sets the address, ./event-custom-domain-routes.ts), but what the address of the form is.
   custom_domain: true,
   custom_domain_verified_at: true,
@@ -220,6 +236,10 @@ function valuesOf(row: StoredRow): SettingsValues {
     sso_claim_name: row.sso_claim_values.length > 0 ? row.sso_claim_name : null,
     sso_claim_values: row.sso_claim_name === null ? [] : [...row.sso_claim_values],
     sso_provider_id: row.sso_provider_id,
+    sso_first_name_claim: row.sso_first_name_claim,
+    sso_last_name_claim: row.sso_last_name_claim,
+    sso_company_claim: row.sso_company_claim,
+    sso_department_claim: row.sso_department_claim,
   };
 }
 
@@ -287,9 +307,35 @@ function providerAfter(current: SettingsValues, patch: RegistrationSettingsPatch
   return patch.sso_provider_id === undefined ? current.sso_provider_id : patch.sso_provider_id;
 }
 
+/** One field's claim after a save: what the save sends (`null` clears it), else what the event had. */
+function pickedClaim(sent: string | null | undefined, stored: string | null, providerChanged: boolean): string | null {
+  if (sent !== undefined) return sent;
+  // A claim is picked from the list of one provider, and means nothing to another.
+  return providerChanged ? null : stored;
+}
+
+type FieldClaims = Pick<SettingsValues, "sso_first_name_claim" | "sso_last_name_claim" | "sso_company_claim" | "sso_department_claim">;
+
+/**
+ * The claims the fields of the form are filled from after a save. They are for the company sign-in alone, as its restriction and its
+ * provider are, so an event that does not have it has none, and one that waits for the way in does not get them back by itself. A new
+ * provider clears the ones the event had, unless the same save picks them again.
+ */
+function fieldClaimsAfter(current: SettingsValues, patch: RegistrationSettingsPatch, hasSso: boolean, providerChanged: boolean): FieldClaims {
+  if (!hasSso) return { sso_first_name_claim: null, sso_last_name_claim: null, sso_company_claim: null, sso_department_claim: null };
+  return {
+    sso_first_name_claim: pickedClaim(patch.sso_first_name_claim, current.sso_first_name_claim, providerChanged),
+    sso_last_name_claim: pickedClaim(patch.sso_last_name_claim, current.sso_last_name_claim, providerChanged),
+    sso_company_claim: pickedClaim(patch.sso_company_claim, current.sso_company_claim, providerChanged),
+    sso_department_claim: pickedClaim(patch.sso_department_claim, current.sso_department_claim, providerChanged),
+  };
+}
+
 /** The settings with the patch laid over them. A list given twice is kept once. */
 function mergeSettings(current: SettingsValues, patch: RegistrationSettingsPatch): SettingsValues {
   const accessMethods = patch.access_methods ?? current.access_methods;
+  const hasSso = accessMethods.includes("sso");
+  const provider = providerAfter(current, patch, hasSso);
   return {
     mode: patch.mode === undefined ? current.mode : patch.mode,
     access_methods: accessMethods,
@@ -302,8 +348,9 @@ function mergeSettings(current: SettingsValues, patch: RegistrationSettingsPatch
     bot_protection_enabled: patch.bot_protection_enabled ?? current.bot_protection_enabled,
     keep_origin: patch.keep_origin ?? current.keep_origin,
     ticket_with_acceptance: patch.ticket_with_acceptance ?? current.ticket_with_acceptance,
-    ...claimAfter(current, patch, accessMethods.includes("sso")),
-    sso_provider_id: providerAfter(current, patch, accessMethods.includes("sso")),
+    ...claimAfter(current, patch, hasSso),
+    sso_provider_id: provider,
+    ...fieldClaimsAfter(current, patch, hasSso, provider !== current.sso_provider_id),
   };
 }
 
@@ -395,7 +442,29 @@ function refusalOf(args: {
   if (patch.sso_claim_name && !after.access_methods.includes("sso")) return "sso_claim_needs_sso";
   // Who may let in the people of one company is a superadmin's to say (the administrator of the event only keeps what is there).
   if (!canChange && changesSsoClaim(before, after)) return "sso_claim_superadmin_only";
-  return providerRefusal({ patch, before, after, provider, canChange });
+  return providerRefusal({ patch, before, after, provider, canChange }) ?? fieldClaimRefusal({ patch, before, after, provider });
+}
+
+/**
+ * What, if anything, refuses the claims a save picks for the fields of the form. A claim is sent for the company sign-in alone (422
+ * `sso_field_claim_needs_sso`), and one that is new must be a claim the event's provider lists: its own claims for a person's name or one
+ * of its extra claims, and nothing else of the token (422 `sso_field_claim_not_available`). A claim the event has already is not judged
+ * again, so a provider that dropped it does not stop an administrator from saving something else: the form ignores it until it is picked anew.
+ * The administrator of the event picks them (they are not a superadmin's, as the provider is): the superadmin decided what the list holds.
+ */
+function fieldClaimRefusal(args: { patch: RegistrationSettingsPatch; before: SettingsValues; after: SettingsValues; provider: EventSsoProviderDto | null }): Refusal | null {
+  const { patch, before, after, provider } = args;
+  const picks: Array<[string | null | undefined, string | null]> = [
+    [patch.sso_first_name_claim, before.sso_first_name_claim],
+    [patch.sso_last_name_claim, before.sso_last_name_claim],
+    [patch.sso_company_claim, before.sso_company_claim],
+    [patch.sso_department_claim, before.sso_department_claim],
+  ];
+  const named = picks.flatMap(([sent, stored]) => (typeof sent === "string" && sent !== stored ? [sent] : []));
+  if (named.length === 0) return null;
+  if (!after.access_methods.includes("sso")) return "sso_field_claim_needs_sso";
+  const listed = new Set((provider?.claims ?? []).map((entry) => entry.claim));
+  return named.every((claim) => listed.has(claim)) ? null : "sso_field_claim_not_available";
 }
 
 /**

@@ -1729,6 +1729,12 @@ export interface RegistrationSettingsDto {
   /** The company SSO only: the id of the identity provider guests of this event sign in with, or null while none is chosen
    * (and always null for another way in). */
   sso_provider_id: string | null;
+  /** The company SSO only: for each field of the form that can take its value from the company account, the claim of the provider it is
+   * filled from, or null when the guest types it. Always null for another way in. */
+  sso_first_name_claim: string | null;
+  sso_last_name_claim: string | null;
+  sso_company_claim: string | null;
+  sso_department_claim: string | null;
   /** The provider the event chose, with its name, kind and state; null while none is chosen. A provider that was deleted
    * (or is not an OIDC one) has no name and no kind. */
   sso_provider: EventSsoProviderDto | null;
@@ -1751,6 +1757,15 @@ export interface EventSsoProviderDto {
   state: "ready" | "disabled" | "missing";
   display_name: string | null;
   kind: "entra" | "google" | "generic" | null;
+  /** The claims the event may fill the fields of its form from: the provider's claims for a person's name, then its extra claims. */
+  claims: EventSsoClaimDto[];
+}
+
+/** A claim an event may fill a field of its form from: its name in the token, the name a person reads, and where it comes from. */
+export interface EventSsoClaimDto {
+  claim: string;
+  label: string;
+  kind: "standard" | "extra";
 }
 
 /** How the event's own address for guests stands, for every administrator of the event to read. `verified`: a check found it
@@ -1799,6 +1814,13 @@ export interface SaveRegistrationSettingsBody {
    * superadmin may change it (403 `sso_provider_superadmin_only`), and only a superadmin changes `access_methods` (403
    * `access_method_superadmin_only`); a value sent as it already is, is no change. */
   sso_provider_id?: string | null;
+  /** The company SSO only: the claim of the provider a field of the form is filled from, or `null` for none (the guest types it). A new claim
+   * must be one the event's provider lists (422 `sso_field_claim_not_available`), and is refused for another way in (422
+   * `sso_field_claim_needs_sso`). The administrator of the event picks them. */
+  sso_first_name_claim?: string | null;
+  sso_last_name_claim?: string | null;
+  sso_company_claim?: string | null;
+  sso_department_claim?: string | null;
   /** The provider the screen showed (`sso_provider_id` of the settings it read). When it differs from the one stored, nothing is saved
    * (409 `sso_provider_changed`); left out, no check is made. */
   expected_sso_provider_id?: string | null;

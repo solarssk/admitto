@@ -311,6 +311,10 @@ describe("reading the settings", () => {
       sso_claim_name: body.sso_claim_name,
       sso_claim_values: body.sso_claim_values,
       sso_provider_id: body.sso_provider_id,
+      sso_first_name_claim: body.sso_first_name_claim,
+      sso_last_name_claim: body.sso_last_name_claim,
+      sso_company_claim: body.sso_company_claim,
+      sso_department_claim: body.sso_department_claim,
     }).toEqual(defaultSettings());
   });
 
@@ -352,6 +356,10 @@ describe("reading the settings", () => {
       sso_claim_name: null,
       sso_claim_values: [],
       sso_provider_id: null,
+      sso_first_name_claim: null,
+      sso_last_name_claim: null,
+      sso_company_claim: null,
+      sso_department_claim: null,
       sso_provider: null,
       // Whatever providers other files of this worker left enabled: the list is checked on its own below.
       sso_providers: expect.any(Array),
@@ -396,9 +404,13 @@ describe("reading the settings", () => {
       "readiness",
       "sso_claim_name",
       "sso_claim_values",
-    "sso_provider",
-    "sso_provider_id",
-    "sso_providers",
+      "sso_company_claim",
+      "sso_department_claim",
+      "sso_first_name_claim",
+      "sso_last_name_claim",
+      "sso_provider",
+      "sso_provider_id",
+      "sso_providers",
       "ticket_with_acceptance",
       "verify_email",
       "waitlist_enabled",
@@ -1945,5 +1957,201 @@ describe("sending the ticket with the acceptance (ticket_with_acceptance)", () =
 
     expect((await put(event.id, { ticket_with_acceptance: "no" })).status).toBe(400);
     expect((await settingsRow(event.id))?.ticket_with_acceptance).toBe(true);
+  });
+});
+
+describe("the claims the fields of the form are filled from", () => {
+  const PROVIDER = "reg-fc-idp";
+  const SECOND = "reg-fc-second";
+  const DEPARTMENT = { claim: "department", label: "Department" };
+  const COMPANY = { claim: "company_name", label: "Company" };
+
+  const makeProvider = (id: string, extra: Array<{ claim: string; label: string }>) =>
+    prisma.identityProvider.create({
+      data: {
+        id,
+        issuer: `https://${id}.example.com/`,
+        client_id: `${id}-client`,
+        authorization_endpoint: `https://${id}.example.com/authorize`,
+        token_endpoint: `https://${id}.example.com/token`,
+        jwks_uri: `https://${id}.example.com/jwks`,
+        display_name: `Name of ${id}`,
+        enabled: true,
+        extra_claims: extra,
+      },
+    });
+  const onSso = (label: string, settings: Record<string, unknown> = {}) =>
+    addEvent(label, { settings: { access_methods: ["sso"], sso_provider_id: PROVIDER, ...settings } });
+  const claimsOf = async (eventId: string) => {
+    const row = await settingsRow(eventId);
+    return [row?.sso_first_name_claim, row?.sso_last_name_claim, row?.sso_company_claim, row?.sso_department_claim];
+  };
+
+  beforeEach(async () => {
+    await prisma.identityProvider.deleteMany({ where: { id: { in: [PROVIDER, SECOND] } } });
+    await makeProvider(PROVIDER, [DEPARTMENT, COMPANY]);
+    await makeProvider(SECOND, [{ claim: "division", label: "Division" }]);
+  });
+
+  afterAll(async () => {
+    await prisma.identityProvider.deleteMany({ where: { id: { in: [PROVIDER, SECOND] } } });
+  });
+
+  it("are none for an event that has not picked any, and the provider lists what can be picked: its name claims, then its extra claims", async () => {
+    const event = await onSso("fc-list");
+
+    const body = await dto(await get(event.id));
+
+    expect([body.sso_first_name_claim, body.sso_last_name_claim, body.sso_company_claim, body.sso_department_claim]).toEqual([null, null, null, null]);
+    expect(body.sso_provider?.claims).toEqual([
+      { claim: "given_name", label: "Given name", kind: "standard" },
+      { claim: "family_name", label: "Family name", kind: "standard" },
+      { claim: "name", label: "Full name", kind: "standard" },
+      { claim: "department", label: "Department", kind: "extra" },
+      { claim: "company_name", label: "Company", kind: "extra" },
+    ]);
+  });
+
+  it("lists no claim for an event that has no provider", async () => {
+    const event = await addEvent("fc-no-provider", { settings: { access_methods: ["sso"] } });
+
+    expect((await dto(await get(event.id))).sso_provider).toBeNull();
+  });
+
+  it("are picked by the administrator of the event, said back, stored, and audited by name and value", async () => {
+    const event = await onSso("fc-pick");
+
+    const res = await put(event.id, { sso_first_name_claim: "given_name", sso_department_claim: "department" }, cookies.admin);
+    const body = await dto(res);
+
+    expect(res.status).toBe(200);
+    expect([body.sso_first_name_claim, body.sso_last_name_claim, body.sso_company_claim, body.sso_department_claim]).toEqual(["given_name", null, null, "department"]);
+    expect(await claimsOf(event.id)).toEqual(["given_name", null, null, "department"]);
+    const [entry] = await auditOf(event.id);
+    expect(entry?.metadata).toMatchObject({
+      fields_changed: ["sso_first_name_claim", "sso_department_claim"],
+      sso_first_name_claim: "given_name",
+      sso_department_claim: "department",
+    });
+  });
+
+  it("take every kind of claim the provider lists, and are cleared one at a time by null", async () => {
+    const event = await onSso("fc-clear");
+    await put(event.id, { sso_first_name_claim: "given_name", sso_last_name_claim: "family_name", sso_company_claim: "company_name", sso_department_claim: "department" });
+
+    const res = await put(event.id, { sso_last_name_claim: null }, cookies.admin);
+
+    expect(res.status).toBe(200);
+    expect(await claimsOf(event.id)).toEqual(["given_name", null, "company_name", "department"]);
+  });
+
+  it("a claim sent as it is changes nothing and audits nothing, and the claim of the name is a claim too", async () => {
+    const event = await onSso("fc-same", { sso_first_name_claim: "name" });
+
+    const res = await put(event.id, { sso_first_name_claim: "name", waitlist_enabled: true });
+
+    expect(res.status).toBe(200);
+    expect(await auditOf(event.id)).toHaveLength(0);
+  });
+
+  it.each([
+    ["the address", "email"],
+    ["the groups", "groups"],
+    ["the phone number", "phone_number"],
+    ["the subject", "sub"],
+    ["a claim of another provider", "division"],
+    ["a claim nobody lists", "unlisted"],
+  ])("refuses %s, which the provider does not list, with a 422 and stores nothing", async (_name, claim) => {
+    const event = await onSso("fc-refuse");
+
+    const res = await put(event.id, { sso_company_claim: claim });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: "sso_field_claim_not_available" });
+    expect(await claimsOf(event.id)).toEqual([null, null, null, null]);
+    expect(await auditOf(event.id)).toHaveLength(0);
+  });
+
+  it("refuses a claim for an event that has no provider chosen", async () => {
+    const event = await addEvent("fc-no-idp", { settings: { access_methods: ["sso"] } });
+
+    const res = await put(event.id, { sso_first_name_claim: "given_name" });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toEqual({ error: "sso_field_claim_not_available" });
+  });
+
+  it("refuses a claim for an event whose way in is not the company sign-in, and the save that moves it to the company sign-in may pick", async () => {
+    const event = await addEvent("fc-needs-sso");
+
+    const refused = await put(event.id, { sso_first_name_claim: "given_name" });
+    const moved = await put(event.id, { access_methods: ["sso"], sso_provider_id: PROVIDER, sso_department_claim: "department" });
+
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toEqual({ error: "sso_field_claim_needs_sso" });
+    expect(moved.status).toBe(200);
+    expect(await claimsOf(event.id)).toEqual([null, null, null, "department"]);
+  });
+
+  it.each([
+    ["an empty name", ""],
+    ["a name with a space", "my claim"],
+    ["a name over 100 characters", "a".repeat(101)],
+    ["a number", 3],
+  ])("refuses %s with a 400", async (_name, value) => {
+    const event = await onSso("fc-bad");
+
+    expect((await put(event.id, { sso_first_name_claim: value })).status).toBe(400);
+    expect(await claimsOf(event.id)).toEqual([null, null, null, null]);
+  });
+
+  it("does not judge a claim the event has already, so a provider that dropped it does not stop an unrelated save, and the claim stays", async () => {
+    const event = await onSso("fc-stale", { sso_company_claim: "dropped_claim" });
+
+    const res = await put(event.id, { waitlist_enabled: false, sso_company_claim: "dropped_claim" }, cookies.admin);
+
+    expect(res.status).toBe(200);
+    expect(await claimsOf(event.id)).toEqual([null, null, "dropped_claim", null]);
+  });
+
+  it("are cleared by a new provider, unless the same save picks them again", async () => {
+    const event = await onSso("fc-new-idp", { sso_first_name_claim: "given_name", sso_department_claim: "department" });
+
+    const cleared = await put(event.id, { sso_provider_id: SECOND });
+    expect(cleared.status).toBe(200);
+    expect(await claimsOf(event.id)).toEqual([null, null, null, null]);
+
+    const again = await put(event.id, { sso_provider_id: PROVIDER, sso_last_name_claim: "family_name" });
+    expect(again.status).toBe(200);
+    expect(await claimsOf(event.id)).toEqual([null, "family_name", null, null]);
+  });
+
+  it("are cleared by a move away from the company sign-in, and do not come back when the event returns to it", async () => {
+    const event = await onSso("fc-away", { sso_first_name_claim: "given_name" });
+
+    const away = await put(event.id, { access_methods: ["link"] });
+    const back = await put(event.id, { access_methods: ["sso"], sso_provider_id: PROVIDER });
+
+    expect([away.status, back.status]).toEqual([200, 200]);
+    expect(await claimsOf(event.id)).toEqual([null, null, null, null]);
+  });
+
+  it("is held to the company sign-in by the database too: no row keeps a claim while its way in is another", async () => {
+    const event = await addEvent("fc-db");
+
+    await expect(prisma.eventRegistrationSettings.update({ where: { event_id: event.id }, data: { sso_first_name_claim: "given_name" } })).rejects.toThrow();
+    await expect(
+      prisma.eventRegistrationSettings.update({ where: { event_id: event.id }, data: { access_methods: ["sso"], sso_first_name_claim: "" } }),
+    ).rejects.toThrow();
+    expect(await claimsOf(event.id)).toEqual([null, null, null, null]);
+  });
+
+  it("is a thing an operator or an administrator of another organisation cannot pick", async () => {
+    const event = await onSso("fc-roles");
+
+    for (const cookie of [cookies.operator, cookies.otherAdmin]) {
+      expect((await put(event.id, { sso_first_name_claim: "given_name" }, cookie)).status).toBe(403);
+    }
+    expect(await claimsOf(event.id)).toEqual([null, null, null, null]);
   });
 });

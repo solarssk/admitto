@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { SSO_CLAIM_NAME_MAX, SSO_CLAIM_VALUE_MAX, SSO_CLAIM_VALUES_MAX } from "@admitto/shared";
 import {
+  NO_FIELD_CLAIMS,
   chosenMethod,
   claimErrors,
   draftFromSettings,
+  fieldClaimsFor,
+  fieldClaimsOf,
   missingChecks,
   parseClaim,
   settingsPatch,
@@ -48,7 +51,19 @@ describe("draftFromSettings", () => {
       sso_claim_name: "",
       sso_claim_values: "",
       sso_provider_id: null,
+      sso_first_name_claim: null,
+      sso_last_name_claim: null,
+      sso_company_claim: null,
+      sso_department_claim: null,
     });
+  });
+
+  it("holds the claims the fields of the form are filled from", () => {
+    const draft = draftFromSettings(
+      settings({ access_methods: ["sso"], sso_provider_id: "idp-a", sso_first_name_claim: "given_name", sso_department_claim: "department" }),
+    );
+
+    expect([draft.sso_first_name_claim, draft.sso_last_name_claim, draft.sso_company_claim, draft.sso_department_claim]).toEqual(["given_name", null, null, "department"]);
   });
 
   it("holds the identity provider of the event", () => {
@@ -249,5 +264,63 @@ describe("missingChecks", () => {
   it("names the checks that are not met, in order, and none when all are", () => {
     expect(missingChecks(checks("mail_provider", "legal_documents"))).toEqual(["legal_documents", "mail_provider"]);
     expect(missingChecks(checks())).toEqual([]);
+  });
+});
+
+describe("the claims the fields of the form are filled from", () => {
+  const sso = (overrides: Partial<AccessDraft> = {}) => base({ method: "sso", sso_provider_id: "idp-a", ...overrides });
+
+  it("are sent by a save when they changed, for the company SSO, and nothing else is sent with them", () => {
+    const patch = settingsPatch(sso({ sso_first_name_claim: "given_name", sso_department_claim: "department" }), sso());
+
+    expect(patch).toEqual({ sso_first_name_claim: "given_name", sso_department_claim: "department" });
+  });
+
+  it("are cleared by a null, one at a time, and a claim that is the same as saved is not sent", () => {
+    const saved = sso({ sso_first_name_claim: "given_name", sso_last_name_claim: "family_name" });
+
+    expect(settingsPatch({ ...saved, sso_last_name_claim: null }, saved)).toEqual({ sso_last_name_claim: null });
+    expect(settingsPatch({ ...saved }, saved)).toEqual({});
+  });
+
+  it("are never sent for a way in other than the company SSO, where the server would refuse them", () => {
+    const saved = base({ method: "link" });
+
+    expect(settingsPatch({ ...saved, sso_first_name_claim: "given_name" }, saved)).toEqual({});
+  });
+
+  it("are sent by an administrator who is not a superadmin: they are part of the form, not of how guests open it", () => {
+    const saved = sso();
+
+    expect(technicalPatch({ ...saved, sso_first_name_claim: "given_name" }, saved)).toEqual({});
+    expect(settingsPatch({ ...saved, sso_first_name_claim: "given_name" }, saved)).toEqual({ sso_first_name_claim: "given_name" });
+  });
+
+  it("are read from a draft by fieldClaimsOf, and none of them is NO_FIELD_CLAIMS", () => {
+    expect(fieldClaimsOf(sso({ sso_company_claim: "company_name" }))).toEqual({ ...NO_FIELD_CLAIMS, sso_company_claim: "company_name" });
+    expect(Object.values(NO_FIELD_CLAIMS)).toEqual([null, null, null, null]);
+  });
+
+  describe("fieldClaimsFor: which ones a form holds for the way in and the provider it has now", () => {
+    const saved = sso({ sso_first_name_claim: "given_name", sso_department_claim: "department" });
+
+    it("gives the saved ones for the provider that is saved, with the company SSO as the way in", () => {
+      expect(fieldClaimsFor("sso", "idp-a", saved)).toEqual(fieldClaimsOf(saved));
+    });
+
+    it("gives none for another provider, which has its own list", () => {
+      expect(fieldClaimsFor("sso", "idp-b", saved)).toEqual(NO_FIELD_CLAIMS);
+    });
+
+    it("gives none for another way in, and none for a form with no provider", () => {
+      expect(fieldClaimsFor("link", null, saved)).toEqual(NO_FIELD_CLAIMS);
+      expect(fieldClaimsFor("sso", null, saved)).toEqual(NO_FIELD_CLAIMS);
+    });
+
+    it("gives none when the company SSO is not what is saved, however the form was changed since", () => {
+      const savedLink = base({ method: "link", sso_provider_id: "idp-a", sso_first_name_claim: "given_name" });
+
+      expect(fieldClaimsFor("sso", "idp-a", savedLink)).toEqual(NO_FIELD_CLAIMS);
+    });
   });
 });

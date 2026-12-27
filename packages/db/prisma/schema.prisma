@@ -922,6 +922,14 @@ model EventRegistrationSettings {
   // in migration SQL). Deleting the provider sets it null (the form closes, nothing is deleted); switching it off keeps the id.
   sso_provider_id            String?
   sso_provider               IdentityProvider? @relation(fields: [sso_provider_id], references: [id], onDelete: SetNull)
+  // Company sign-in only: for each field of the guest form that can take its value from the company account, the name of the claim of the
+  // provider's token it is filled from (one of the provider's own name claims or one of its extra claims), or null when the guest types it.
+  // Always null for another way in (CHECK EventRegistrationSettings_sso_field_claims_check in migration SQL; the lengths have their own CHECK).
+  // Read at sign-in only while the claim is still one the provider lists. Claim names: not personal data.
+  sso_first_name_claim       String?
+  sso_last_name_claim        String?
+  sso_company_claim          String?
+  sso_department_claim       String?
   // The event's own address for guests (D-C6): a bare lower-case host name, set only by a superadmin (never an organiser: a wrong
   // host would receive ticket tokens). Guests' links use it only once custom_domain_verified_at is set. Not personal data.
   // CHECKs in migration SQL: EventRegistrationSettings_custom_domain_check, _custom_domain_status_check, _custom_domain_verified_check.

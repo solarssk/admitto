@@ -350,3 +350,36 @@ span.access-check__remedy {
   align-items: center;
   min-width: 9.5rem;
 }
+
+/* The rows of Details from the company account: the field at the left, the claim it is filled from at the right (a picker of a set width, the full width on a phone). */
+.access-claim-row__controls {
+  width: min(100%, 22rem);
+}
+
+.access-claim-row__controls .searchable-select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.access-claim-row__fixed {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+
+/* The field and the picker stand level, whatever lines sit under the name (a reason, a note). On a phone the row is a column, as every settings row is. */
+@media (min-width: 641px) {
+  .access-claim-row {
+    align-items: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .access-claim-row__controls {
+    width: 100%;
+  }
+
+  .access-claim-row__fixed {
+    margin-left: 0;
+  }
+}
