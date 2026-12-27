@@ -152,7 +152,7 @@ function isBoundedString(value: unknown, max: number): value is string {
 function isDetail(entry: unknown): entry is [SsoFormField, string, string] {
   if (!Array.isArray(entry) || entry.length !== 3) return false;
   const [field, claim, value] = entry as unknown[];
-  return SSO_FORM_FIELDS.some((known) => known === field) && isBoundedString(claim, SSO_CLAIM_NAME_MAX) && isBoundedString(value, DETAIL_VALUE_MAX);
+  return (SSO_FORM_FIELDS as readonly unknown[]).includes(field) && isBoundedString(claim, SSO_CLAIM_NAME_MAX) && isBoundedString(value, DETAIL_VALUE_MAX);
 }
 
 /** The details of a cookie: at most one for each field of the form, each well formed. Absent is none. */
