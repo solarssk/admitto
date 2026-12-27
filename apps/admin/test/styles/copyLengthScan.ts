@@ -70,11 +70,20 @@ function jsxName(name: unknown): string | undefined {
   return isNode(name) && name.type === "JSXIdentifier" ? (name.name as string) : undefined;
 }
 
-/** True for an element that carries the class `at-hint`, the grey line a field's hint is drawn in, whether it is a `<p>`, a `<span>` or any other tag. */
+/** Every piece of text written inside a piece of code, in all of its branches: a class name that a condition chooses, or that is built from a list, is found whichever way it goes. */
+function stringsIn(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(stringsIn);
+  if (!isNode(node)) return [];
+  if (node.type === "Literal") return typeof node.value === "string" ? [node.value] : [];
+  if (node.type === "TemplateElement") return [(node.value as { cooked: string }).cooked];
+  return Object.entries(node).flatMap(([key, child]) => (NOT_CHILDREN.has(key) ? [] : stringsIn(child)));
+}
+
+/** True for an element that can carry the class `at-hint`, the grey line a field's hint is drawn in, whether it is a `<p>`, a `<span>` or any other tag, and whatever way its class name is put together. */
 function isHintElement(element: Node): boolean {
   const attributes = (element.openingElement as { attributes: Node[] }).attributes;
   const className = attributes.find((attribute) => attribute.type === "JSXAttribute" && jsxName(attribute.name) === "className");
-  return className?.value ? textOf(className.value).split(/\s+/).includes("at-hint") : false;
+  return className?.value ? stringsIn(className.value).some((text) => text.split(/\s+/).includes("at-hint")) : false;
 }
 
 /** Every `<Notice>`, every `hint="..."` and every element of the class `at-hint` of a source, with the words it shows. */

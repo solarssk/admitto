@@ -51,6 +51,16 @@ const d = <p className={\`at-hint \${tone}\`}>Ten <strong>eleven</strong></p>;`)
     expect(copies.map((c) => [c.kind, c.words, c.line])).toEqual([["hint", 3, 1], ["hint", 2, 2], ["hint", 4, 3], ["hint", 2, 4]]);
   });
 
+  it("finds the class at-hint in every branch of a condition, in a list and in a call that builds a class name", () => {
+    // 26 words under a class that a condition chooses: taking the branch with more words would pick the other class and skip this hint.
+    const words = Array.from({ length: 26 }, (_, index) => `w${index + 1}`).join(" ");
+    const copies = scan(`const a = <p className={hideLabel ? "settings-card-intro" : "at-hint"}>${words}</p>;
+const b = <p className={["at-hint", muted && "at-hint--muted"].filter(Boolean).join(" ")}>One two</p>;
+const c = <p className={cx("field", loud && "at-hint")}>Three four five</p>;
+const d = <p className={ready ? "other" : "again"}>Six</p>;`);
+    expect(copies.map((c) => [c.kind, c.words, c.line])).toEqual([["hint", 26, 1], ["hint", 2, 2], ["hint", 3, 3]]);
+  });
+
   it("does not take a class that only looks like at-hint, an element with no static text, or a class that is not text", () => {
     expect(scan(`const a = <p className="at-hinted">One two</p>;`)).toEqual([]);
     expect(scan(`const a = <p className="my-at-hint">One two</p>;`)).toEqual([]);
