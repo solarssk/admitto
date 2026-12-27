@@ -39,8 +39,12 @@ describe("the sign-in screen", () => {
   it("is a page with the event, what to do, one button that leaves for the provider and the privacy notice: no form, no script, no widget", () => {
     const document = open(signedOut()).document;
 
-    expect(document.querySelector("h1")?.textContent).toBe("Nethervane Partner Summit 2027");
-    expect(document.querySelector("#reg-sign-in h2")?.textContent).toBe("Sign in to register");
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
+    expect(document.querySelector("#reg-sign-in h1")?.textContent).toBe("Nethervane Partner Summit 2027");
+    expect(document.querySelector("h2")).toBeNull();
+    expect(document.querySelector("#reg-sign-in > p")?.textContent).toBe(
+      "This registration is for people with a company account. Sign in with it to continue.",
+    );
     const link = document.querySelector("#reg-sign-in-link");
     expect(link?.getAttribute("href")).toBe("/r/nethervane-summit/sso/start");
     expect(link?.textContent).toBe("Sign in");
@@ -100,8 +104,8 @@ describe("the sign-in screen", () => {
   });
 
   it("carries the rules of this way in and no other page does", () => {
-    expect(signedOut()).toContain(".reg-center h2");
-    expect(renderRegistrationFormPage(formModel(), { nonce: NONCE })).not.toContain(".reg-center h2");
+    expect(signedOut()).toContain(".reg-center .at-notice");
+    expect(renderRegistrationFormPage(formModel(), { nonce: NONCE })).not.toContain(".reg-center .at-notice");
   });
 });
 
@@ -161,7 +165,7 @@ describe("the form of a guest who signed in", () => {
     // The form's own script, the one of its own boxes, and Cloudflare's widget: not the small script of the company sign-in.
     expect(document.querySelectorAll("script")).toHaveLength(3);
     expect(link).not.toContain("window.fetch = function");
-    expect(link).not.toContain(".reg-center h2");
+    expect(link).not.toContain(".reg-center .at-notice");
   });
 
   it("has nothing for axe-core to report", async () => {
