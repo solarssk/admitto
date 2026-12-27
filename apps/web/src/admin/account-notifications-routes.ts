@@ -133,7 +133,7 @@ async function serializePersonalNotifications(db: PrismaClient, userId: string) 
       details: buildNotificationDetails({
         type: n.notificationType,
         metadata: n.metadata,
-        organizationName: orgNameById.get(n.organizationId) ?? null,
+        organizationName: orgNameById.get(n.organizationId),
         withTime: false,
       }),
       created_at: n.createdAt.toISOString(),
