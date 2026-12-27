@@ -9,7 +9,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 ## [Unreleased]
 
 ### Added
-- Fill the name, company and department fields of the form from the company account of a guest who signs in, and lock them
+- Fill the name, company and department fields of the form from the company account of a guest who signs in, and lock them ([#2227](https://github.com/solarssk/admitto/pull/2227))
 - Add a Details from the company account card to Event settings, where an event picks which claim of the provider fills each form field ([#2226](https://github.com/solarssk/admitto/pull/2226))
 - Let a superadmin list the extra claims an identity provider sends, such as a department, in a new Extra claims card of the provider editor ([#2225](https://github.com/solarssk/admitto/pull/2225))
 - Autosave a legal text on the server while it is written, and offer to restore it when the text is opened again after a closed tab or on another computer ([#2043](https://github.com/solarssk/admitto/pull/2043))
