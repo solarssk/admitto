@@ -21,10 +21,15 @@ export {
 export {
   SSO_EXTRA_CLAIMS_MAX,
   SSO_EXTRA_CLAIM_LABEL_MAX,
+  SSO_FORM_FIELDS,
   parseSsoExtraClaims,
   ssoExtraClaimProblems,
+  ssoFormClaimsOf,
   type SsoExtraClaim,
   type SsoExtraClaimProblem,
+  type SsoFormClaim,
+  type SsoFormClaimProvider,
+  type SsoFormField,
 } from "./ssoFormClaims.js";
 export {
   CUSTOM_DOMAIN_CHECK_RESULTS,

@@ -49,12 +49,20 @@ export const MAX_REGISTRATION_SETTINGS_BODY_BYTES = 4_096;
  *   moving an event away from that way in removes it. How guests open the form is technical: only a superadmin may change the way
  *   in (403 `access_method_superadmin_only`) or the provider (403 `sso_provider_superadmin_only`); a value sent as it already is,
  *   is no change. The other settings stay with the administrator of the event;
+ * - `sso_first_name_claim`, `sso_last_name_claim`, `sso_company_claim` and `sso_department_claim`: for the company sign-in, the claim of the
+ *   provider's token a field of the form is filled from (`null` clears it: the guest types it). A new claim must be one the event's provider
+ *   lists, its own claims for a person's name or one of its extra claims (422 `sso_field_claim_not_available`), and is sent for the company
+ *   sign-in alone (422 `sso_field_claim_needs_sso`). A new provider clears the ones the event had, and so does a move away from the company
+ *   sign-in. The administrator of the event picks them: the superadmin decided what the provider lists;
  * - `bot_protection_enabled`: the bot check (Turnstile) of the link and password forms of this event, on by default. It counts only while the
  *   organisation's own switch is on. Only a superadmin may change it (403 `bot_protection_superadmin_only`; a value sent as it already is,
  *   is no change). Turning it on is judged like a change of the access method when registration is on (the keys must be saved);
  * - `expected_sso_provider_id`: the provider the caller's screen showed (an id or `null`). When it differs from the one stored, once the
  *   save holds its locks, nothing is saved and the answer is a 409 `sso_provider_changed`. Left out, no check is made.
  */
+/** The claim a field of the form is filled from: the name of one claim, or `null` for none. Whether the provider lists it is judged by the save. */
+const fieldClaim = z.string().trim().min(1).refine((name) => ssoClaimNameProblem(name) === null).nullable().optional();
+
 const putBodySchema = z
   .object({
     mode: z.enum(REGISTRATION_MODE).nullable().optional(),
@@ -72,6 +80,10 @@ const putBodySchema = z
     // The provider of the company sign-in, a cuid of an identity provider: its existence and state are judged by the save.
     sso_provider_id: z.string().trim().min(1).max(64).nullable().optional(),
     expected_sso_provider_id: z.string().trim().min(1).max(64).nullable().optional(),
+    sso_first_name_claim: fieldClaim,
+    sso_last_name_claim: fieldClaim,
+    sso_company_claim: fieldClaim,
+    sso_department_claim: fieldClaim,
     sso_claim_values: z
       .array(
         z
@@ -147,6 +159,10 @@ export async function handlePutEventRegistrationSettings(c: Context, db: PrismaC
       return c.json({ error: "sso_provider_not_available" }, 422);
     case "sso_provider_superadmin_only":
       return c.json({ error: "sso_provider_superadmin_only" }, 403);
+    case "sso_field_claim_needs_sso":
+      return c.json({ error: "sso_field_claim_needs_sso" }, 422);
+    case "sso_field_claim_not_available":
+      return c.json({ error: "sso_field_claim_not_available" }, 422);
     case "not_ready":
       // The keys of the checks that are not met, and nothing else: no text, no value, no name of anybody.
       return c.json({ error: "registration_not_ready", blockers: result.blockers }, 409);

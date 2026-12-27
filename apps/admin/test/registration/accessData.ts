@@ -1,5 +1,6 @@
 import type {
   EventDto,
+  EventSsoClaimDto,
   LegalDocumentDto,
   LegalDocumentsListResponse,
   RegistrationReadinessCheckDto,
@@ -17,12 +18,21 @@ export const PROVIDERS: RegistrationSettingsDto["sso_providers"] = [
   { id: "idp-google", display_name: "Cavelmoor Google", kind: "google" },
 ];
 
+/** The claims the first provider lists for the fields of a form: its claims for a person's name, and two extra ones. */
+export const PROVIDER_CLAIMS: EventSsoClaimDto[] = [
+  { claim: "given_name", label: "Given name", kind: "standard" },
+  { claim: "family_name", label: "Family name", kind: "standard" },
+  { claim: "name", label: "Full name", kind: "standard" },
+  { claim: "department", label: "Department", kind: "extra" },
+  { claim: "company_name", label: "Company", kind: "extra" },
+];
+
 /** The settings of an event whose way in is the company SSO with the first of the providers chosen, and ready to be used. */
 export function ssoEventSettings(overrides: Partial<RegistrationSettingsDto> = {}): RegistrationSettingsDto {
   return settings({
     access_methods: ["sso"],
     sso_provider_id: "idp-entra",
-    sso_provider: { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra" },
+    sso_provider: { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra", claims: PROVIDER_CLAIMS },
     readiness: ssoChecks(),
     ...overrides,
   });
@@ -64,6 +74,10 @@ export function settings(overrides: Partial<RegistrationSettingsDto> = {}): Regi
     sso_claim_name: null,
     sso_claim_values: [],
     sso_provider_id: null,
+    sso_first_name_claim: null,
+    sso_last_name_claim: null,
+    sso_company_claim: null,
+    sso_department_claim: null,
     sso_provider: null,
     sso_providers: PROVIDERS,
     password_set: false,

@@ -179,6 +179,8 @@ export const CODE_MESSAGES: Record<string, string> = {
   sso_claim_needs_sso:
     "The restriction to one company works with Company SSO only. Choose Company SSO under Access method, or leave the restriction out.",
   sso_claim_superadmin_only: "Only a superadmin can change the restriction to one company.",
+  sso_field_claim_needs_sso: "Details from the company account work with Company SSO only. Choose Company SSO under Access method first.",
+  sso_field_claim_not_available: "The identity provider does not list one of these claims. Choose again.",
   sso_provider_changed: "The identity provider of this event was changed meanwhile. Reload the page and check the restriction.",
   sso_provider_needs_sso: "Choose Company SSO first.",
   sso_provider_not_available: "This identity provider is not available. Choose another one.",

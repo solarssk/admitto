@@ -4,7 +4,7 @@ import { ApiError, fetchRegistrationSettings, saveRegistrationSettings } from ".
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { RegistrationSettingsDto } from "../api/types.js";
 import { redirectToLogin } from "../identity/loginRedirect.js";
-import { claimErrors, draftFromSettings, settingsPatch, technicalOf, technicalPatch, type AccessDraft } from "./accessSettings.js";
+import { claimErrors, draftFromSettings, FIELD_CLAIM_KEYS, fieldClaimsOf, settingsPatch, technicalOf, technicalPatch, type AccessDraft } from "./accessSettings.js";
 
 /** Why a save did not happen, shown at the form: the checks that are not met (from the keys of the server's answer), or a sentence. */
 export type AccessProblem = { kind: "not_ready"; blockers: readonly string[] } | { kind: "message"; text: string };
@@ -81,7 +81,9 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
     try {
       const latest = await fetchRegistrationSettings(eventId);
       if (mine !== newestRead.current) return;
-      const next = technicalOf(draftFromSettings(latest));
+      // The claims of the fields go with the provider: they were picked from the list of the one that is saved now.
+      const latestDraft = draftFromSettings(latest);
+      const next = { ...technicalOf(latestDraft), ...fieldClaimsOf(latestDraft) };
       // Registration may have been turned off (or its mode changed) by somebody else meanwhile. A form that has not touched the mode takes
       // what is saved, and one that has keeps its edit, unless registration is off: then the mode is not a choice, and a Save that sent
       // the old one would turn registration on again without the activation of the Registration page.
@@ -108,7 +110,13 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
     // These answers say that what the screen shows is out of date (the event lost something, a text was withdrawn, the event was
     // archived): read it again, and let the answer be the truth.
     if (hasApiErrorCode(err, "sso_provider_changed")) void startAgain();
-    else if (hasApiErrorCode(err, "registration_not_ready") || hasApiErrorCode(err, "sso_provider_not_available")) void refresh();
+    else if (
+      hasApiErrorCode(err, "registration_not_ready") ||
+      hasApiErrorCode(err, "sso_provider_not_available") ||
+      // The provider lists other claims than the screen showed: the list is read again, and the pick that was refused shows as not listed.
+      hasApiErrorCode(err, "sso_field_claim_not_available")
+    )
+      void refresh();
     if (hasApiErrorCode(err, "event_archived")) eventArchived();
     // Only a 409 `registration_not_ready` carries `blockers`: the keys of the checks that are not met, which the screen words itself.
     const blockers = err instanceof ApiError ? err.blockers : undefined;
@@ -132,8 +140,12 @@ export function useAccessForm({ eventId, settings, refreshEvent, superadmin }: A
     setProblem(null);
     try {
       // The provider the form was made from, not the one a later read found and not the one picked: a save made after somebody else
-      // changed it is refused.
-      const answer = await saveRegistrationSettings(eventId, Object.keys(technical).length > 0 ? { ...patch, expected_sso_provider_id: base.sso_provider_id } : patch);
+      // changed it is refused. A claim is picked from the list of that provider, so a save that changes one carries it too.
+      const picksClaim = FIELD_CLAIM_KEYS.some((key) => key in patch);
+      const answer = await saveRegistrationSettings(
+        eventId,
+        Object.keys(technical).length > 0 || picksClaim ? { ...patch, expected_sso_provider_id: base.sso_provider_id } : patch,
+      );
       const next = draftFromSettings(answer);
       addToast("Registration settings saved.", "success");
       // A read that started before this answer is older than it.

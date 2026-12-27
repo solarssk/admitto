@@ -46,6 +46,48 @@ export function ssoExtraClaimProblems(rows: readonly SsoExtraClaim[]): Array<Sso
   });
 }
 
+/** The fields of the guest form that can take their value from the company account, in the order the form has them. The address is not one:
+ * it always comes from the sign-in. */
+export const SSO_FORM_FIELDS = ["first_name", "last_name", "company", "department"] as const;
+export type SsoFormField = (typeof SSO_FORM_FIELDS)[number];
+
+/** A claim an event may fill a field from: its name in the token, the name a person reads, and whether it is one of the provider's own claims
+ * for a person's name or one of its extra claims. */
+export type SsoFormClaim = { claim: string; label: string; kind: "standard" | "extra" };
+
+/** What the catalog reads of a provider: the claims it names for a person's name, the ones it maps to something else, and its extra claims. */
+export type SsoFormClaimProvider = {
+  claim_given_name: string;
+  claim_family_name: string;
+  claim_name: string;
+  claim_email: string;
+  claim_groups: string;
+  claim_phone: string;
+  extra_claims: unknown;
+};
+
+/**
+ * What a provider lets an event fill the fields of its form from: the claims the provider's own mapping names for a person's name (given,
+ * family and full name), then its extra claims. Never the claim the provider maps to the address (which the form takes from the sign-in
+ * itself), to the groups or to the phone number, even when a superadmin lists it again as an extra claim, and never a claim that is not
+ * listed: this list is what decides which parts of a token can reach a form. A claim is listed once, by its first entry, and a name that
+ * no claim could have (empty, too long, with a space) is left out.
+ */
+export function ssoFormClaimsOf(provider: SsoFormClaimProvider): SsoFormClaim[] {
+  const withheld = new Set([provider.claim_email, provider.claim_groups, provider.claim_phone].map((name) => name.trim()));
+  const listed: SsoFormClaim[] = [];
+  const add = (name: string, label: string, kind: SsoFormClaim["kind"]) => {
+    const claim = name.trim();
+    if (claim === "" || withheld.has(claim) || ssoClaimNameProblem(claim) !== null || listed.some((entry) => entry.claim === claim)) return;
+    listed.push({ claim, label: label.trim(), kind });
+  };
+  add(provider.claim_given_name, "Given name", "standard");
+  add(provider.claim_family_name, "Family name", "standard");
+  add(provider.claim_name, "Full name", "standard");
+  for (const extra of parseSsoExtraClaims(provider.extra_claims)) add(extra.claim, extra.label, "extra");
+  return listed;
+}
+
 /**
  * The rows a provider holds in its `extra_claims` column. A value that is not a list gives none, and a row that is not well formed is
  * left out. The application is the only writer of the column, so this is a guard and not a repair.

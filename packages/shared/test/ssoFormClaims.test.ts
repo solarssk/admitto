@@ -3,8 +3,10 @@ import { SSO_CLAIM_NAME_MAX } from "../src/ssoClaim.js";
 import {
   SSO_EXTRA_CLAIMS_MAX,
   SSO_EXTRA_CLAIM_LABEL_MAX,
+  SSO_FORM_FIELDS,
   parseSsoExtraClaims,
   ssoExtraClaimProblems,
+  ssoFormClaimsOf,
 } from "../src/ssoFormClaims.js";
 
 describe("the limits of the extra claims of a provider", () => {
@@ -93,5 +95,94 @@ describe("parseSsoExtraClaims", () => {
       { claim: "department", label: "Department" },
       { claim: "company_name", label: "Company" },
     ]);
+  });
+});
+
+describe("SSO_FORM_FIELDS", () => {
+  it("are the fields of the guest form that can take their value from the account, in the order of the form, and the address is not one", () => {
+    expect([...SSO_FORM_FIELDS]).toEqual(["first_name", "last_name", "company", "department"]);
+  });
+});
+
+describe("ssoFormClaimsOf", () => {
+  const standard = {
+    claim_given_name: "given_name",
+    claim_family_name: "family_name",
+    claim_name: "name",
+    claim_email: "email",
+    claim_groups: "groups",
+    claim_phone: "phone_number",
+  };
+
+  it("lists the claims of a person's name first, then the extra claims, each with the name a person reads", () => {
+    expect(ssoFormClaimsOf({ ...standard, extra_claims: [{ claim: "department", label: " Department " }] })).toEqual([
+      { claim: "given_name", label: "Given name", kind: "standard" },
+      { claim: "family_name", label: "Family name", kind: "standard" },
+      { claim: "name", label: "Full name", kind: "standard" },
+      { claim: "department", label: "Department", kind: "extra" },
+    ]);
+  });
+
+  it("lists the names the provider maps, not the defaults", () => {
+    const listed = ssoFormClaimsOf({ ...standard, claim_given_name: "firstName", claim_family_name: "lastName", claim_name: "displayName", extra_claims: [] });
+
+    expect(listed.map((entry) => entry.claim)).toEqual(["firstName", "lastName", "displayName"]);
+  });
+
+  it("never lists the address, the groups or the phone number: the provider's other claims are not for a form field", () => {
+    const listed = ssoFormClaimsOf({ ...standard, extra_claims: [] }).map((entry) => entry.claim);
+
+    expect(listed).not.toContain("email");
+    expect(listed).not.toContain("groups");
+    expect(listed).not.toContain("phone_number");
+  });
+
+  it("never lists them either when a superadmin lists the claim again as an extra claim, or maps it to a name, under the names the provider uses", () => {
+    const provider = { ...standard, claim_email: "mail", claim_groups: "memberOf", claim_phone: "tel" };
+
+    const asExtra = ssoFormClaimsOf({
+      ...provider,
+      extra_claims: [
+        { claim: "mail", label: "Address" },
+        { claim: " memberOf ", label: "Groups" },
+        { claim: "tel", label: "Phone" },
+        { claim: "department", label: "Department" },
+      ],
+    });
+    const asName = ssoFormClaimsOf({ ...provider, claim_given_name: "mail", claim_family_name: "memberOf", extra_claims: [] });
+
+    expect(asExtra.map((entry) => entry.claim)).toEqual(["given_name", "family_name", "name", "department"]);
+    expect(asName.map((entry) => entry.claim)).toEqual(["name"]);
+  });
+
+  it("lists a claim that is called like the address on another provider but is not what this provider maps to the address", () => {
+    const listed = ssoFormClaimsOf({ ...standard, claim_email: "mail", extra_claims: [{ claim: "email", label: "Work email" }] });
+
+    expect(listed.map((entry) => entry.claim)).toContain("email");
+  });
+
+  it("lists a claim once, by its first entry, even when an extra claim has the name of a claim of the provider", () => {
+    expect(ssoFormClaimsOf({ ...standard, extra_claims: [{ claim: "name", label: "Other" }, { claim: "department", label: "Department" }] })).toEqual([
+      { claim: "given_name", label: "Given name", kind: "standard" },
+      { claim: "family_name", label: "Family name", kind: "standard" },
+      { claim: "name", label: "Full name", kind: "standard" },
+      { claim: "department", label: "Department", kind: "extra" },
+    ]);
+  });
+
+  it("leaves out a name that no claim could have: empty, with a space, or over the limit", () => {
+    const listed = ssoFormClaimsOf({
+      ...standard,
+      claim_given_name: "  ",
+      claim_family_name: "family name",
+      claim_name: "a".repeat(101),
+      extra_claims: [{ claim: "department", label: "Department" }],
+    });
+
+    expect(listed).toEqual([{ claim: "department", label: "Department", kind: "extra" }]);
+  });
+
+  it("takes a stored list that is not one as none", () => {
+    expect(ssoFormClaimsOf({ ...standard, extra_claims: "department" }).map((entry) => entry.kind)).toEqual(["standard", "standard", "standard"]);
   });
 });

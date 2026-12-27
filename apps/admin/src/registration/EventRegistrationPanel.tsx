@@ -9,14 +9,16 @@ import { orLoginRedirect, redirectToLogin } from "../identity/loginRedirect.js";
 import { SettingsFooter } from "../settings/mailTransportFormParts.js";
 import { PanelLoadError } from "../settings/PanelLoadError.js";
 import { SettingsPanelSkeleton, type SettingsSkeletonCard } from "../settings/SettingsPanelSkeleton.js";
+import { Reveal } from "../components/Reveal.js";
 import { assertPresent } from "../utils/assert-present.js";
 import { AccessAfterFormCard, AccessFormCard } from "./AccessFormCard.js";
 import { ProblemMessage } from "./AccessFormParts.js";
 import { AccessSsoClaim } from "./AccessSsoClaim.js";
+import { AccessSsoFields } from "./AccessSsoFields.js";
 import { AccessSsoProvider } from "./AccessSsoProvider.js";
 import { AccessWayInCard } from "./AccessWayInCard.js";
 import { EventBotProtectionRow } from "./EventBotProtectionRow.js";
-import { claimErrors, missingChecks, parseClaim, type AccessDraft, type Technical } from "./accessSettings.js";
+import { claimErrors, fieldClaimsFor, missingChecks, parseClaim, type AccessDraft, type Technical } from "./accessSettings.js";
 import { hasStopped, stoppedWarning } from "./ownAddress.js";
 import { registrationTabPath } from "./registrationTabs.js";
 import { methodEdit } from "./ssoProviderChoice.js";
@@ -142,6 +144,19 @@ function EventRegistrationBody({ eventId, archived, superadmin, refreshEvent, on
 function claimNote(usesSso: boolean, readOnly: boolean): string | undefined {
   if (readOnly) return usesSso ? SUPERADMIN_ONLY_NOTE : `This event does not use Company SSO. ${SUPERADMIN_ONLY_NOTE}`;
   return usesSso ? undefined : NOT_USED_NOTE;
+}
+
+/**
+ * A change of the way in or of the identity provider takes the claims of the fields of the form with it: they were picked from the list of the provider the
+ * form held, so another provider has none of them, and going back to the saved provider gives the saved ones back.
+ */
+function withFieldClaims(change: Partial<AccessDraft>, draft: AccessDraft, base: AccessDraft): Partial<AccessDraft> {
+  if (change.method === undefined && change.sso_provider_id === undefined) return change;
+  const method = change.method === undefined ? draft.method : change.method;
+  const providerId = change.sso_provider_id === undefined ? draft.sso_provider_id : change.sso_provider_id;
+  // Choosing what is chosen already is no transition (the picker reports it too): the claims that were picked stay.
+  if (method === draft.method && providerId === draft.sso_provider_id) return change;
+  return { ...change, ...fieldClaimsFor(method, providerId, base) };
 }
 
 /** The card of Company SSO: the identity provider, the claim and its values. The Save of the tab saves it. While the event uses another method the fields are grey; for anybody but a superadmin they show what is set. */
@@ -297,7 +312,7 @@ function EventRegistrationCards({
         disabled={off || readOnly}
         // Pressing the method that is chosen already changes nothing: not the provider, not the claim.
         onMethodChange={(method) => {
-          if (method !== draft.method) form.edit(methodEdit(method, base.sso_provider_id, server.sso_providers));
+          if (method !== draft.method) form.edit(withFieldClaims(methodEdit(method, base.sso_provider_id, server.sso_providers), draft, base));
         }}
         onPasswordChanged={form.passwordChanged}
         onArchived={form.eventArchived}
@@ -323,8 +338,13 @@ function EventRegistrationCards({
             />
           )
         }
-        onChange={form.edit}
+        onChange={(change) => form.edit(withFieldClaims(change, draft, base))}
       />
+      <Reveal open={draft.method === "sso"}>
+        {draft.method === "sso" && (
+          <AccessSsoFields draft={draft} provider={server.sso_provider} savedProviderId={base.sso_provider_id} disabled={off} onChange={form.edit} />
+        )}
+      </Reveal>
       <AccessFormCard eventId={eventId} draft={draft} disabled={off} onChange={form.edit} />
       <AccessAfterFormCard draft={draft} disabled={off} onChange={form.edit} />
       {problem && <ProblemMessage eventId={eventId} problem={problem} superadmin={superadmin} />}
