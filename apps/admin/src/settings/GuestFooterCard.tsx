@@ -91,10 +91,10 @@ export function GuestFooterCard({
             {error ?? keepLastWords(HINT)}
           </span>
         </div>
-        <div className="guest-footer__preview" role="status">
+        <output className="guest-footer__preview">
           <i className="ti ti-eye" aria-hidden="true" />
           <span>{preview === null ? "Preview: no contact line." : `Preview: ${preview}`}</span>
-        </div>
+        </output>
         <div className="settings-row settings-row--switch">
           <div className="settings-row__text">
             <strong>{POWERED_TITLE}</strong>
