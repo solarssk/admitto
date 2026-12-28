@@ -12,7 +12,7 @@ interface Played {
   node: Dom;
   keyframes: Record<string, string | number>[];
   options: { duration: number; easing: string; fill?: string };
-  run: { onfinish: (() => void) | null; oncancel: (() => void) | null; finish: () => void };
+  run: { onfinish: (() => void) | null; oncancel: (() => void) | null; finish: () => void; progress: number };
 }
 
 interface MotionOptions {
@@ -25,6 +25,28 @@ interface MotionOptions {
 }
 
 const QUESTIONS: FormQuestion[] = panelModel().questions;
+
+/** A choice with a follow-up for two of its options, in one panel: f-q0 the choice, f-q1 "Hotel name" (for "Both days"), f-q2 "Train ticket" (for "Day 1 only"), the panel f-q0-reveal. */
+const DAYS: FormQuestion[] = [
+  question({ key: "day", label: "Which days will you attend?", type: "select", options: ["Both days", "Day 1 only", "Day 2 only"] }),
+  question({ key: "hotel", label: "Hotel name", type: "text", showWhen: { field: "day", value: "Both days" } }),
+  question({ key: "train", label: "Train ticket", type: "text", showWhen: { field: "day", value: "Day 1 only" } }),
+];
+
+/** What a browser measures for every block: 100 px high, 10 px of padding, 1 px of border, and a gap of 8 px in the grid. jsdom measures nothing. */
+const sized = (doc: Dom) => {
+  doc.defaultView.getComputedStyle = () => ({
+    height: "100px",
+    paddingTop: "10px",
+    paddingBottom: "10px",
+    marginTop: "0px",
+    marginBottom: "0px",
+    borderTopWidth: "1px",
+    borderBottomWidth: "1px",
+    rowGap: "8px",
+    getPropertyValue: () => "",
+  });
+};
 
 /** The page of `questions` with the stubs the motion needs, and the list of what it was asked to play. */
 function motionPage(questions: readonly FormQuestion[] = QUESTIONS, options: MotionOptions = {}) {
@@ -39,8 +61,11 @@ function motionPage(questions: readonly FormQuestion[] = QUESTIONS, options: Mot
       win.Element.prototype.getClientRects = () => (options.drawn === false ? [] : [{}]);
       win.Element.prototype.animate = function animate(this: Dom, keyframes: Played["keyframes"], timing: Played["options"]) {
         const run = {
+          /** How far the run has got, after the easing: the test sets it. */
+          progress: 0,
           onfinish: null as (() => void) | null,
           oncancel: null as (() => void) | null,
+          effect: { getComputedTiming: () => ({ progress: run.progress }) },
           finish() {
             run.onfinish?.();
           },
@@ -163,12 +188,12 @@ describe("what comes in and goes out of the form on a condition", () => {
     await flush();
 
     const ghost = page.played[0]!.node;
-    expect(ghost.querySelector("[data-show-when-field]").hidden).toBe(false);
+    expect(ghost.querySelector("[data-field]").hidden).toBe(false);
     // What was hidden before stays hidden in it.
     expect(ghost.querySelectorAll("[hidden]")).toHaveLength(0);
   });
 
-  it("plays a question of a panel that stays when another question of the panel is still asked, and not the panel", async () => {
+  it("plays the one panel of two questions that come in together, and not the questions", async () => {
     const both = [
       question({ key: "c", label: "Controller", type: "boolean" }),
       question({ key: "a", label: "First follow-up", type: "text", showWhen: { field: "c", value: true } }),
@@ -179,6 +204,25 @@ describe("what comes in and goes out of the form on a condition", () => {
     await flush();
     // Both questions come in with their one panel: the panel is played.
     expect(page.played.map((entry) => entry.node)).toEqual([page.doc.getElementById("f-q0-reveal")]);
+  });
+
+  it("plays the question that changes inside a panel that stays open, and not the panel: one comes in and a copy of the other goes out", async () => {
+    const page = motionPage(DAYS);
+    chooseOption(page, "f-q0", "Both days");
+    await flush();
+    page.played.forEach((entry) => entry.run.finish());
+    page.played.length = 0;
+
+    chooseOption(page, "f-q0", "Day 1 only");
+    await flush();
+
+    const panel = page.doc.getElementById("f-q0-reveal");
+    const playedOn = page.played.map((entry) => entry.node);
+    expect(panel.hidden).toBe(false);
+    expect(playedOn).toHaveLength(2);
+    expect(playedOn).not.toContain(panel);
+    expect(playedOn).toContain(field(page, "f-q2"));
+    expect(playedOn.some((node) => node.nextElementSibling === field(page, "f-q1") && node !== field(page, "f-q1"))).toBe(true);
   });
 
   it("plays the panel of the companion when the guest brings one, and a copy of it when they do not", async () => {
@@ -280,6 +324,123 @@ describe("what comes in and goes out of the form on a condition", () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     expect(ghost.isConnected).toBe(false);
+  });
+
+  it("sends a block that goes out while it is still coming in from how far it had come, not from its full size", async () => {
+    const page = motionPage(QUESTIONS, { before: sized });
+    tickBox(page, "f-q2");
+    await flush();
+    // Half way, after the easing: half of the height, of the padding and of the border, and half of the gap that went with it.
+    page.played[0]!.run.progress = 0.5;
+    page.played.length = 0;
+
+    tickBox(page, "f-q2", false);
+    await flush();
+
+    expect(page.played).toHaveLength(1);
+    expect(page.played[0]!.keyframes[0]).toMatchObject({ opacity: 0.5, height: "50px", paddingTop: "5px", paddingBottom: "5px", marginTop: "-4px", borderTopWidth: "0.5px" });
+    expect(page.played[0]!.keyframes[1]).toMatchObject({ opacity: 0, height: "0px" });
+  });
+
+  it("grows a block that comes back while its copy is still going out from how far the copy had shrunk", async () => {
+    const page = motionPage(QUESTIONS, { before: sized });
+    tickBox(page, "f-q2");
+    await flush();
+    page.played[0]!.run.finish();
+    tickBox(page, "f-q2", false);
+    await flush();
+    // The copy has gone a quarter of the way from its size to nothing.
+    page.played[page.played.length - 1]!.run.progress = 0.25;
+    page.played.length = 0;
+
+    tickBox(page, "f-q2");
+    await flush();
+
+    expect(page.played).toHaveLength(1);
+    expect(page.played[0]!.node).toBe(page.doc.getElementById("f-q2-reveal"));
+    expect(page.played[0]!.keyframes[0]).toMatchObject({ opacity: 0.75, height: "75px", paddingTop: "7.5px", marginTop: "-2px" });
+    expect(page.played[0]!.keyframes[1]).toMatchObject({ opacity: 1, height: "100px" });
+  });
+
+  it("starts from the whole look when the browser does not say how far a run has got: nothing is read that is not there", async () => {
+    const page = motionPage(QUESTIONS, {
+      before: (doc) => {
+        sized(doc);
+        const animate = doc.defaultView.Element.prototype.animate;
+        doc.defaultView.Element.prototype.animate = function (this: Dom, ...args: unknown[]) {
+          const run = animate.apply(this, args);
+          run.effect = undefined;
+          return run;
+        };
+      },
+    });
+    tickBox(page, "f-q2");
+    await flush();
+    page.played[0]!.run.progress = 0.5;
+    page.played.length = 0;
+
+    tickBox(page, "f-q2", false);
+    await flush();
+
+    expect(page.played[0]!.keyframes[0]).toMatchObject({ opacity: 1, height: "100px" });
+  });
+
+  it("does not let a run that was stopped clear the clipping of the run that took its place", async () => {
+    const page = motionPage();
+    tickBox(page, "f-q2");
+    await flush();
+    const first = page.played[0]!;
+    tickBox(page, "f-q2", false);
+    await flush();
+    tickBox(page, "f-q2");
+    await flush();
+    const panel = page.doc.getElementById("f-q2-reveal");
+    const second = page.played[page.played.length - 1]!;
+    expect(second.node).toBe(panel);
+    expect(panel.style.overflow).toBe("hidden");
+
+    // The browser tells the first run that it was cancelled a frame after the second one began.
+    first.run.oncancel?.();
+    expect(panel.style.overflow).toBe("hidden");
+
+    second.run.finish();
+    expect(panel.style.overflow).toBe("");
+  });
+
+  it("gives the copy none of the attributes by which the form picks out its blocks, on the copy and on all it holds", async () => {
+    const page = motionPage();
+    tickBox(page, "f-q2");
+    await flush();
+    page.played[0]!.run.finish();
+    page.played.length = 0;
+
+    tickBox(page, "f-q2", false);
+    await flush();
+
+    const marks = "[data-show-when-field], [data-reveal], [data-companion-panel]";
+    const ghost = page.played[0]!.node;
+    expect(ghost.matches(marks)).toBe(false);
+    expect(ghost.querySelectorAll(marks)).toHaveLength(0);
+    // The page keeps its own.
+    expect(page.doc.getElementById("f-q2-reveal").hasAttribute("data-reveal")).toBe(true);
+    expect(field(page, "f-q3").hasAttribute("data-show-when-field")).toBe(true);
+  });
+
+  it("hides the panel as soon as no question of it is asked, though the copy of an earlier question is still going out", async () => {
+    const page = motionPage(DAYS);
+    chooseOption(page, "f-q0", "Both days");
+    await flush();
+    page.played.forEach((entry) => entry.run.finish());
+    // Three choices in a row, within the time a copy takes to go: arrow keys on a list do it. Nothing finishes in between.
+    chooseOption(page, "f-q0", "Day 1 only");
+    await flush();
+    chooseOption(page, "f-q0", "Day 2 only");
+    await flush();
+
+    const panel = page.doc.getElementById("f-q0-reveal");
+    expect(field(page, "f-q1").hidden).toBe(true);
+    expect(field(page, "f-q2").hidden).toBe(true);
+    expect(panel.hidden).toBe(true);
   });
 });
 

@@ -71,11 +71,11 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  * its panel and the panel of the companion with a slide and a fade instead of at once, so the script, and with it every page, is longer.)
  */
 const NATIVE_HASH = {
-  script: "a96e61b673a69de6-37869",
-  default: "2d2a73049239b5fc-60092",
-  panels: "8a17a219663cb535-61326",
-  gate: "a15f09c06e0b14e8-64908",
-  required: "f8d5f7ae6f395fd2-54867",
+  script: "6d78eced037a4b31-40370",
+  default: "41e1d073b88ca965-62593",
+  panels: "8e4f50c99bd8420a-63827",
+  gate: "3c9263fd7d99a981-67409",
+  required: "70fea1ffc6be151f-57368",
 } as const;
 
 describe("the page of a form with no question that an own box takes over", () => {
@@ -147,9 +147,9 @@ const STYLED_HASH = {
   css: "9036c763940f6130-1469",
   styleSheet: "c0268750618bdb34-67705",
   phoneKit: "d72fe234ef011226-13580",
-  phone: "c93ad747dbcf3a64-85080",
-  phoneRequired: "35ba54c336c6cb91-85152",
-  companionPhone: "b6596d14a962eeec-86870",
+  phone: "7582d3f4b8b2b187-87581",
+  phoneRequired: "575ad3fd4b86284c-87653",
+  companionPhone: "9d75de3588167a5f-89371",
 } as const;
 
 describe("the page of a form with a phone and no date or time", () => {

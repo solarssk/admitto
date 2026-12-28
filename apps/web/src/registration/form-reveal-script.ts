@@ -16,6 +16,11 @@
  *   a timer, so a tab that does not play animations cannot leave it behind. The element itself is never delayed, so the page script sees
  *   the state it set.
  * - Only the outermost block of a change is played: a question that comes in with its panel is part of the panel.
+ * - A block that goes out while it is still coming in goes out from how far it had come, and a block that comes back while its copy is still
+ *   going out grows from how far the copy had shrunk: the look of a run at this moment is read from how far it has got (`revealReached`),
+ *   so the rest of the form does not jump when a guest changes their mind within the 240 ms.
+ * - The copy has none of the attributes by which the form picks out these blocks (`revealUnmark`). The form counts the questions of a panel
+ *   that are not hidden, and a copy that still waited for a condition would count as one that is asked.
  * - What counts is the net change since the last look, so a block that was ticked and unticked in one turn does not move.
  * - Nothing is played while the page loads (the watcher starts after the first look at the form), for a guest who asked for less motion
  *   (`noMotion`), where the browser has no Web Animations, or where the block is not drawn at all (the form is behind the password
@@ -32,6 +37,11 @@ export const REVEAL_SCRIPT = `
   var revealItems = Array.prototype.slice.call(form.querySelectorAll("[data-show-when-field], [data-reveal], [data-companion-panel]"));
   var revealShown = revealItems.map(function (node) { return !node.hidden; });
   var revealGhosts = revealItems.map(function () { return null; });
+  // The run that is playing for each block, with its first and its last look: what comes in plays on the block, what goes out on its copy.
+  var revealRuns = revealItems.map(function () { return null; });
+  // The attributes by which the form picks out these blocks. The form counts the questions of a panel that are not hidden, so a copy that
+  // kept them would be one more question that is asked: the copy has none.
+  var REVEAL_MARKS = ["data-show-when-field", "data-reveal", "data-companion-panel"];
 
   function revealRendered(node) {
     return !!node && node.getClientRects().length > 0;
@@ -71,6 +81,28 @@ export const REVEAL_SCRIPT = `
     };
   }
 
+  function revealUnmark(copy) {
+    REVEAL_MARKS.forEach(function (mark) { copy.removeAttribute(mark); });
+  }
+
+  // The look a run has at this moment: between its first and its last look, as far as it has got (its progress is the one after the easing,
+  // which is how far the look has moved). Nothing when there is no run, or when the browser does not say how far it is.
+  function revealReached(record) {
+    var effect = record && record.run.effect;
+    if (!effect || typeof effect.getComputedTiming !== "function") return null;
+    var progress = effect.getComputedTiming().progress;
+    if (typeof progress !== "number") return null;
+    var look = {};
+    for (var key in record.from) {
+      var from = parseFloat(record.from[key]);
+      var to = parseFloat(record.to[key]);
+      if (isNaN(from) || isNaN(to)) return null;
+      var value = from + (to - from) * progress;
+      look[key] = key === "opacity" ? value : value + "px";
+    }
+    return look;
+  }
+
   function revealStop(node) {
     if (node.getAnimations) node.getAnimations().forEach(function (run) { run.cancel(); });
   }
@@ -79,27 +111,42 @@ export const REVEAL_SCRIPT = `
     var ghost = revealGhosts[index];
     if (ghost && ghost.parentNode) ghost.parentNode.removeChild(ghost);
     revealGhosts[index] = null;
+    revealRuns[index] = null;
   }
 
-  // What comes in is in the layout already: it grows from nothing to the size it has, and fades in.
+  // What comes in is in the layout already: it grows from nothing to the size it has, and fades in. When its copy was still going out, it
+  // grows from how far the copy had shrunk, so that nothing jumps. It lets the clipping go only when its own run is the one that ended: a
+  // run that was cancelled is told so a frame later, when a newer run may have begun.
   function revealIn(index) {
     var node = revealItems[index];
+    var back = revealReached(revealRuns[index]);
     revealForget(index);
     if (!revealRendered(node)) return;
     revealStop(node);
     var size = revealSize(node);
     node.style.overflow = "hidden";
-    var run = node.animate([revealLook(0, revealShut(node)), revealLook(1, size)], { duration: REVEAL_MS, easing: REVEAL_EASE });
-    var settle = function () { node.style.overflow = ""; };
+    var first = back || revealLook(0, revealShut(node));
+    var last = revealLook(1, size);
+    var run = node.animate([first, last], { duration: REVEAL_MS, easing: REVEAL_EASE });
+    var record = { run: run, from: first, to: last };
+    revealRuns[index] = record;
+    var settle = function () {
+      if (revealRuns[index] !== record) return;
+      revealRuns[index] = null;
+      node.style.overflow = "";
+    };
     run.onfinish = settle;
     run.oncancel = settle;
   }
 
   // What goes out is out of the layout already: a copy of how it looked takes its place, shrinks and fades, and is thrown away. The list
-  // leaving is everything that went out in this turn, so that a block inside the copy that went out with it is drawn in the copy.
+  // leaving is everything that went out in this turn, so that a block inside the copy that went out with it is drawn in the copy. A block
+  // that was still coming in goes out from how far it had come: its run is read before it is stopped.
   function revealOut(index, leaving) {
     var node = revealItems[index];
+    var reached = revealReached(revealRuns[index]);
     revealStop(node);
+    revealRuns[index] = null;
     node.style.overflow = "";
     if (!revealRendered(node.parentNode)) return;
     revealForget(index);
@@ -107,9 +154,11 @@ export const REVEAL_SCRIPT = `
     var originals = node.querySelectorAll("*");
     var copies = ghost.querySelectorAll("*");
     ghost.hidden = false;
+    revealUnmark(ghost);
     for (var i = 0; i < originals.length; i++) {
       var copy = copies[i];
       if (leaving.indexOf(originals[i]) !== -1) copy.hidden = false;
+      revealUnmark(copy);
       copy.removeAttribute("id");
       copy.removeAttribute("name");
       copy.removeAttribute("for");
@@ -127,11 +176,16 @@ export const REVEAL_SCRIPT = `
     revealGhosts[index] = ghost;
     var size = revealSize(ghost);
     ghost.style.overflow = "hidden";
+    var first = reached || revealLook(1, size);
+    var last = revealLook(0, revealShut(ghost));
+    var run = ghost.animate([first, last], { duration: REVEAL_MS, easing: REVEAL_EASE, fill: "forwards" });
+    var record = { run: run, from: first, to: last };
+    revealRuns[index] = record;
     var drop = function () {
       if (revealGhosts[index] === ghost) revealGhosts[index] = null;
+      if (revealRuns[index] === record) revealRuns[index] = null;
       if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
     };
-    var run = ghost.animate([revealLook(1, size), revealLook(0, revealShut(ghost))], { duration: REVEAL_MS, easing: REVEAL_EASE, fill: "forwards" });
     run.onfinish = drop;
     run.oncancel = drop;
     setTimeout(drop, REVEAL_MS + 200);
