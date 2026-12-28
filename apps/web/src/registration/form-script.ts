@@ -46,6 +46,10 @@
  * - sends `time_zone`, the IANA zone the browser reports, when the form carries data-keep-origin (the event keeps where a request
  *   came from). It is not something the guest typed and is not shown. A form without the attribute sends no key for it.
  *
+ * - gives a guest who signed in with the company account the button "Edit name" (`data-edit-name`, only on that page), when the account gave the
+ *   first or the last name. It opens both names for typing and marks the form (`data-names-edited`), so that the body says `names_edited` and the
+ *   server takes the two names from it. Without the button the script does nothing of this.
+ *
  * Nothing the guest typed is put in an address, and the page has no cookie.
  *
  * A form with a question that an own box takes over (D-E9) gets a second script after this one (./form-controls-script.ts). This one does
@@ -336,6 +340,7 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
       var zone = browserTimeZone();
       if (zone) body.time_zone = zone;
     }
+    if (form.hasAttribute("data-names-edited")) body.names_edited = true;
     return body;
   }
 
@@ -753,6 +758,36 @@ ${FLOAT_PANEL_SCRIPT}
     pickers.push({ box: wrap.closest("[data-field]"), close: close, refresh: refresh });
   }
   Array.prototype.slice.call(form.querySelectorAll("[data-picker]")).forEach(setUpPicker);
+
+  // "Edit name": a guest who signed in with the company account and whose first or last name the account gave sees them locked, and may not agree
+  // with them (a provider that has only a full name puts it all in the first name). The button opens both names for typing, as the form draws them
+  // when nothing is locked: no readonly, no lock, the plain box. From then on the form says so (names_edited), and the server takes the two names
+  // from the body. The address, the company and the department stay locked. Only the page of that guest has the button.
+  var editName = form.querySelector("[data-edit-name]");
+  if (editName) {
+    editName.addEventListener("click", function () {
+      ["f-first_name", "f-last_name"].forEach(function (id) {
+        var input = document.getElementById(id);
+        if (!input) return;
+        input.removeAttribute("readonly");
+        var group = input.parentNode;
+        if (group && group.classList && group.classList.contains("at-inputgroup")) {
+          var plain = document.createElement("div");
+          plain.className = "at-control";
+          group.parentNode.insertBefore(plain, group);
+          plain.appendChild(input);
+          group.parentNode.removeChild(group);
+        }
+      });
+      form.setAttribute("data-names-edited", "");
+      editName.parentNode.removeChild(editName);
+      var first = document.getElementById("f-first_name");
+      if (first) {
+        first.focus();
+        first.select();
+      }
+    });
+  }
 
   // The state a browser restores into the form (a reload, the way back) can leave a choice made and a condition met.
   function restore() {

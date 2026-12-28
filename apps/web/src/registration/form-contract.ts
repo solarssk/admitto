@@ -72,6 +72,11 @@ export interface RegistrationSubmitBody {
    * where a request came from. The server reads it for such an event only, judges it against the zones it knows, and ignores it without an
    * error when it is not one (or when the event does not keep the origin), so a body that carries it is never refused for it. */
   time_zone?: string;
+  /** `true` when a guest who signed in with the company account chose "Edit name" and so typed the first and last name themselves. Only that makes
+   * the server take these two names from the body instead of the signed cookie, where the event fills them from the account (./sso-details.ts);
+   * the address, the company and the department stay the account's. Left out otherwise. Any other value reads as left out, and an event
+   * without the company sign-in ignores it, so a body that carries it is never refused for it. */
+  names_edited?: boolean;
   /** The Cloudflare Turnstile token. Single use. */
   challenge: string;
   /** The shared password of the event, typed on the page's password screen, for an event whose way in is the password

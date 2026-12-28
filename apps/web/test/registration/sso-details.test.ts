@@ -300,4 +300,28 @@ describe("lockedBody: what a request is judged by for the locked fields", () => 
   it("is empty for a form that locks nothing", () => {
     expect(lockedBody([])).toEqual({});
   });
+
+  describe("when the guest chose Edit name", () => {
+    const all = [
+      { field: "first_name", value: "Ada Halvorsen" },
+      { field: "last_name", value: "Halvorsen" },
+      { field: "company", value: "Cavelmoor Ltd" },
+      { field: "department", value: "Finance" },
+    ] as const;
+
+    it("lets go of the two names and of nothing else: the company and the department stay the account's", () => {
+      expect(lockedBody(all, { namesEdited: true })).toEqual({ company: "Cavelmoor Ltd", department: "Finance" });
+    });
+
+    it("holds every field as before when the guest did not (nothing, false, or an option left out)", () => {
+      const held = { first_name: "Ada Halvorsen", last_name: "Halvorsen", company: "Cavelmoor Ltd", department: "Finance" };
+      expect(lockedBody(all)).toEqual(held);
+      expect(lockedBody(all, {})).toEqual(held);
+      expect(lockedBody(all, { namesEdited: false })).toEqual(held);
+    });
+
+    it("is empty for a form that locks nothing, as it was", () => {
+      expect(lockedBody([], { namesEdited: true })).toEqual({});
+    });
+  });
 });

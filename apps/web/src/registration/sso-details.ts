@@ -97,9 +97,17 @@ export function detailsFromToken(
 /**
  * What a request is judged by for the locked fields: the value the account gave, whatever the body said of them. The page draws these fields
  * `readonly`, but a request is not the page: a form post made by hand, or with a field changed, carries any value, and it is not read.
+ *
+ * The one way out is the guest's own choice of "Edit name" (`namesEdited`, the `names_edited` of the body): the first and the last name are then
+ * the guest's, typed and judged like any typed name, because the name an account gives can be wrong (a provider that has only a full name puts
+ * it all in the first name). Nothing else is released by it: the company and the department stay the account's, and so does the address, which
+ * the route takes from the cookie before this.
  */
-export function lockedBody(locked: readonly LockedDetail[]): { first_name?: string; last_name?: string; company?: string; department?: string } {
-  const valueOf = (field: SsoFormField) => locked.find((entry) => entry.field === field)?.value;
+export function lockedBody(
+  locked: readonly LockedDetail[],
+  options: { namesEdited?: boolean } = {},
+): { first_name?: string; last_name?: string; company?: string; department?: string } {
+  const valueOf = (field: SsoFormField) => (options.namesEdited === true && (field === "first_name" || field === "last_name") ? undefined : locked.find((entry) => entry.field === field)?.value);
   const [firstName, lastName, company, department] = [valueOf("first_name"), valueOf("last_name"), valueOf("company"), valueOf("department")];
   return {
     ...(firstName === undefined ? {} : { first_name: firstName }),

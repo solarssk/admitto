@@ -264,6 +264,13 @@ const DARK_INK = "#1d273b";
 export const REGISTRATION_SSO_CSS = `
 /* The address a company sign-in gave: shown, not editable. It reads as a value that is there, not as a box waiting for text. */
 .reg-form .at-input[readonly] { background: var(--surface-sunken); color: var(--text-secondary); cursor: default; }
+/* "Edit name": a small pencil at the right end of the label row of the two names, with its words in a tooltip above it (the look of the product's tooltip; it shows on hover and on keyboard focus). It takes the room of the label row, so it adds no row and nothing moves when it goes. */
+.reg-row { position: relative; }
+.reg-edit-name { position: absolute; top: -2px; right: -4px; display: inline-grid; place-items: center; width: 24px; height: 24px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--text-link); font-family: inherit; font-size: 16px; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out); }
+.reg-edit-name:hover { background: var(--surface-hover); }
+.reg-edit-name:focus-visible { outline: none; box-shadow: var(--ring); }
+.reg-edit-name::after { content: attr(data-tip); position: absolute; right: 4px; bottom: calc(100% + 5px); width: max-content; max-width: 220px; padding: 4px 8px; border-radius: 4px; background: var(--text-primary); color: var(--surface-card); font-size: 11px; font-weight: 400; line-height: 1.3; text-align: left; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity var(--dur-fast) var(--ease-out), visibility 0s linear var(--dur-fast); z-index: var(--z-tooltip); }
+.reg-edit-name:hover::after, .reg-edit-name:focus-visible::after { opacity: 1; visibility: visible; transition-delay: 0s; }
 /* The sign-in screen: the sentence of a refused sign-in is as wide as the button and does not fade in (the notices of the form do not either). */
 .reg-center .at-notice { width: 100%; max-width: 360px; text-align: left; animation: none; }
 `;

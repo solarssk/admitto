@@ -255,10 +255,15 @@ function emailNote(model: RegistrationFormModel, locked: boolean): string {
   return model.verifyEmail ? "We send a confirmation link to this address." : "We send our messages to this address.";
 }
 
-/** Two fields side by side on a wide screen, one under the other on a phone. */
-function pair(first: string, second: string): string {
-  return `<div class="reg-row">${first}${second}</div>`;
+/** Two fields side by side on a wide screen, one under the other on a phone. `extra` stands in the row beside them (out of the flow of the grid). */
+function pair(first: string, second: string, extra = ""): string {
+  return `<div class="reg-row">${first}${second}${extra}</div>`;
 }
+
+/** The small pencil that opens the two names for typing, for a guest whose name the company account gave and who does not agree with it (the script of
+ * the form does it, see `data-edit-name` in ./form-script.ts). It stands at the right end of the label row of the pair, so it adds no row. The words
+ * "Edit name" are its name for a screen reader and the text of its tooltip (`data-tip`, drawn by the stylesheet of this way in, ./form-style.ts). */
+const EDIT_NAME = `<button type="button" class="reg-edit-name" data-edit-name data-tip="Edit name" aria-label="Edit name">${icon("pencil")}</button>`;
 
 /** What the page knows of a guest who signed in with the company's identity provider (D-C4): the address the provider gave, and the fields
  * the event fills from the account with what the account gave them. */
@@ -273,7 +278,8 @@ export interface SignedInGuest {
  * in with the company's identity provider (D-C4), and the address the provider gave is the one the form shows, locked: it is
  * contact data from the provider, and the server takes it from the signed cookie and ignores what the body says. A field the event
  * fills from the account (and the account gave a value) is locked too, with the value in the signed cookie, and the server ignores what the
- * body says of it as well.
+ * body says of it as well. When a name is locked the row of the two names carries a pencil ("Edit name" in its tooltip), the one way out: the names can be wrong (a
+ * provider that has only a full name puts it all in the first name), and the guest may type them themselves.
  */
 export function renderPersonalFields(model: RegistrationFormModel, signedIn: SignedInGuest | null = null): string {
   const valueOf = (field: SsoFormField): string | undefined => signedIn?.locked.find((entry) => entry.field === field)?.value;
@@ -310,10 +316,12 @@ export function renderPersonalFields(model: RegistrationFormModel, signedIn: Sig
   };
   const signedInEmail = signedIn?.email ?? null;
 
+  const namesLocked = valueOf("first_name") !== undefined || valueOf("last_name") !== undefined;
   const parts = [
     pair(
       name("first_name", "f-first_name", ERROR_KEY_FIRST_NAME, "First name", "Enter your first name.", "given-name"),
       name("last_name", "f-last_name", ERROR_KEY_LAST_NAME, "Last name", "Enter your last name.", "family-name"),
+      namesLocked ? EDIT_NAME : "",
     ),
     renderTextField({
       id: "f-email",
