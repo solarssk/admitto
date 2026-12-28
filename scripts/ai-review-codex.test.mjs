@@ -21,6 +21,15 @@ test('only a fresh official connector result for the expected commit is a clean 
   }
   assert.equal(assess([{...clean, body: 'To use Codex here, connect.'}]).reason, 'connector_not_linked')
 })
+test('marked Codex receipts retain the same identity and commit checks', async () => {
+  const receipt = {...clean, body: `<!-- codex-review-receipt:v1 -->\n\n${clean.body}`}
+  assert.equal(assess([receipt]).status, 'candidate')
+  assert.equal(assess([{...receipt, user: {...user, id: 1}}]).status, 'pending')
+  assert.equal(assess([{...receipt, body: receipt.body.replace(head.slice(0, 10), 'b'.repeat(10))}]).status, 'pending')
+  assert.equal(assess([receipt], [review]).status, 'findings')
+  assert.equal((await runCodexFallback(harness({comments: [receipt]}).config)).status, 'clean')
+})
+
 test('review findings override a clean comment; stale and foreign reviews do not', () => {
   assert.equal(assess([clean], [review]).status, 'findings')
   assert.equal(assess([clean], [{...review, state: 'CHANGES_REQUESTED'}]).status, 'findings')
