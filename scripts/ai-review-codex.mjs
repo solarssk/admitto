@@ -8,13 +8,13 @@ function fromConnector(item) {
   return item.user?.id === connectorId && item.user.login === connectorLogin && item.user.type === 'Bot'
 }
 
-export function assessCodexResult({ comments, reviews, head, requestedAt }) {
+export function assessCodexResult({ comments, reviews, head, requestedAt, requestId }) {
   const findings = reviews.find((review) => fromConnector(review) && review.commit_id === head &&
     review.submitted_at >= requestedAt && ['COMMENTED', 'CHANGES_REQUESTED'].includes(review.state))
   if (findings) return { status: 'findings', reason: '', resultId: findings.id, resultKind: 'review' }
-  const fresh = comments.filter((comment) => fromConnector(comment) && comment.created_at >= requestedAt)
+  const fresh = comments.filter((comment) => fromConnector(comment) && comment.created_at >= requestedAt && comment.id > requestId)
   for (const comment of fresh) {
-    const match = /^Codex Review: Didn't find any major issues\.[^\n]*\n\n\*\*Reviewed commit:\*\* `([a-f0-9]{10,40})`\n/.exec(comment.body ?? '')
+    const match = /^(?:<!-- codex-review-receipt:v1 -->\n\n)?Codex Review: Didn't find any major issues\.[^\n]*\n\n\*\*Reviewed commit:\*\* `([a-f0-9]{10,40})`\n/.exec(comment.body ?? '')
     if (match && head.startsWith(match[1])) {
       return { status: 'candidate', reason: '', resultId: comment.id, resultKind: 'comment', commitRef: match[1] }
     }
@@ -25,15 +25,15 @@ export function assessCodexResult({ comments, reviews, head, requestedAt }) {
   return { status: 'pending', reason: '', resultId: '', resultKind: '' }
 }
 
-function currentOwnerPr(pr, repository, head, allowDependabot) {
-  return pr.state === 'open' && pr.head?.sha === head && pr.head.repo?.full_name === repository &&
+function currentOwnerPr(pr, repository, head, base, allowDependabot) {
+  return pr.state === 'open' && pr.head?.sha === head && pr.head.repo?.full_name === repository && pr.base?.sha === base &&
     (pr.user?.login === repository.split('/')[0] || (allowDependabot && pr.user?.login === 'dependabot[bot]'))
 }
 
-export async function runCodexFallback({ repository, number, head, triggerToken, readToken,
+export async function runCodexFallback({ repository, number, head, base, triggerToken, readToken,
   api, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), attempts = 48, allowDependabot = false }) {
   if (!triggerToken) return { status: 'unavailable', reason: 'trigger_not_configured' }
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repository) || !/^\d+$/.test(String(number)) || !/^[a-f0-9]{40}$/.test(head)) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository) || !/^\d+$/.test(String(number)) || !/^[a-f0-9]{40}$/.test(head) || !/^[a-f0-9]{40}$/.test(base)) {
     throw new Error('Invalid request')
   }
   const root = `/repos/${repository}`
@@ -41,12 +41,12 @@ export async function runCodexFallback({ repository, number, head, triggerToken,
   const commentPath = `${root}/issues/${number}/comments`
   const requester = await api('/user', triggerToken)
   if (requester.login !== repository.split('/')[0]) throw new Error('Trigger identity must be repository owner')
-  if (!currentOwnerPr(await api(prPath, readToken), repository, head, allowDependabot)) return { status: 'stale', reason: '' }
-  const body = `@codex review\n\n<!-- admitto-codex-fallback:${head} -->`
+  if (!currentOwnerPr(await api(prPath, readToken), repository, head, base, allowDependabot)) return { status: 'stale', reason: '' }
+  const body = `@codex review\n\n<!-- admitto-codex-fallback:${head}:${base} -->`
   const existing = await api(commentPath, readToken, 'GET', undefined, true)
   const request = existing.find((comment) => comment.user?.id === requester.id && comment.body === body) ??
     await api(commentPath, triggerToken, 'POST', { body })
-  return waitForCodex({api, readToken, root, prPath, commentPath, repository, head, request, attempts, sleep, allowDependabot})
+  return waitForCodex({api, readToken, root, prPath, commentPath, repository, head, base, request, attempts, sleep, allowDependabot})
 }
 
 function waitForCodex(config) {
@@ -54,17 +54,20 @@ function waitForCodex(config) {
 }
 
 async function pollCodex(config, attempt) {
-  const {api, readToken, root, prPath, commentPath, repository, head, request, attempts, sleep, deadline, allowDependabot} = config
+  const {api, readToken, root, prPath, commentPath, repository, head, base, request, attempts, sleep, deadline, allowDependabot} = config
   if (attempt >= attempts || Date.now() >= deadline) return { status: 'unavailable', reason: 'review_timeout' }
-  if (!currentOwnerPr(await api(prPath, readToken), repository, head, allowDependabot)) return { status: 'stale', reason: '' }
+  if (!currentOwnerPr(await api(prPath, readToken), repository, head, base, allowDependabot)) return { status: 'stale', reason: '' }
   const [comments, reviews] = await Promise.all([
     api(commentPath, readToken, 'GET', undefined, true),
     api(`${prPath}/reviews`, readToken, 'GET', undefined, true),
   ])
-  const result = assessCodexResult({ comments, reviews, head, requestedAt: request.created_at })
+  const result = assessCodexResult({ comments, reviews, head, requestedAt: request.created_at, requestId: request.id })
   if (result.status === 'candidate') {
     const commit = await api(`${root}/commits/${result.commitRef}`, readToken)
-    if (commit.sha === head) return { status: 'clean', reason: '', resultId: result.resultId, resultKind: 'comment' }
+    if (commit.sha === head) {
+      if (!currentOwnerPr(await api(prPath, readToken), repository, head, base, allowDependabot)) return { status: 'stale', reason: '' }
+      return { status: 'clean', reason: '', resultId: result.resultId, resultKind: 'comment' }
+    }
   } else if (result.status !== 'pending') return result
   await sleep(10000)
   return pollCodex(config, attempt + 1)
@@ -92,7 +95,7 @@ export async function githubApi(path, token, method, body, paginated = false) {
 export async function main(env = process.env, api = githubApi) {
   try {
     const result = await runCodexFallback({ repository: env.GITHUB_REPOSITORY,
-      number: env.PR_NUMBER, head: env.HEAD_SHA,
+      number: env.PR_NUMBER, head: env.HEAD_SHA, base: env.BASE_SHA,
       triggerToken: env.CODEX_REVIEW_TRIGGER_TOKEN, readToken: env.GH_TOKEN, api,
       allowDependabot: env.ALLOW_DEPENDABOT === 'true' })
     const outputs = ['status', 'reason', 'resultId', 'resultKind'].map((key) => `${key}=${result[key] ?? ''}`).join('\n')
