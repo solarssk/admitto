@@ -29,11 +29,12 @@ describe("the form's structure follows the mockup, with the product's own classe
     expect(textOf(doc.querySelector(".ticket__top small"))).toBe("Registration");
     expect(textOf(doc.querySelector("h1.reg-hero__title"))).toBe("Nethervane Partner Summit 2027");
     expect([...doc.querySelectorAll(".reg-meta span")].map(textOf)).toEqual(["14 May 2027, 09:00 - 17:00 CEST", "Expo Centre, Warsaw"]);
+    expect([...doc.querySelectorAll(".reg-how span")].map(textOf)).toEqual(["Ticket by email once the organisers approve"]);
     expect(textOf(doc.querySelector(".reg-foot-line"))).toBe("Questions? Contact Anna Kowalska at events@nethervane.example");
     expect(textOf(doc.querySelector(".ticket__foot > div"))).toBe("Powered by Admitto");
   });
 
-  it("uses at-field, at-label, at-input, at-select, at-check, at-btn, at-notice and at-hint", () => {
+  it("uses at-field, at-label, at-input, at-select, at-check, at-btn, at-notice (for an error only) and at-hint", () => {
     for (const selector of [
       ".at-field > .at-label",
       ".at-field .at-control > .at-input",
@@ -43,7 +44,6 @@ describe("the form's structure follows the mockup, with the product's own classe
       ".at-field > textarea.at-textarea",
       "label.at-check > input[type=checkbox] + .at-check__box",
       "button.at-btn.at-btn--primary.at-btn--block.at-btn--lg[type=submit]",
-      ".at-notice.at-notice--info",
       ".at-notice.at-notice--error",
       "p.at-hint.reg-slot",
     ]) {
@@ -401,11 +401,30 @@ describe("the fixed fields follow the event's settings", () => {
     expect(documentOf(render({ askCompany: true, askDepartment: false, questions: [] })).querySelectorAll(".reg-row")).toHaveLength(1);
   });
 
-  it("says what happens next, by mode and by whether the address is confirmed first", () => {
-    const note = (overrides: Parameters<typeof formModel>[0]) => textOf(documentOf(render(overrides)).querySelector(".at-notice--info .at-notice__body"));
-    expect(note({ mode: "approval" })).toBe("The organisers review every registration. You will get an email with their decision.");
-    expect(note({ mode: "automatic", verifyEmail: true })).toBe("We email your ticket as soon as you confirm your address.");
-    expect(note({ mode: "automatic", verifyEmail: false })).toBe("We email your ticket as soon as you send this form.");
+  it("says what happens next in a few words with an icon, by mode and by whether the address is confirmed first", () => {
+    const fact = (overrides: Parameters<typeof formModel>[0]) => {
+      const span = documentOf(render(overrides)).querySelector(".reg-how span");
+      return [textOf(span), span?.querySelector("use")?.getAttribute("href")];
+    };
+    expect(fact({ mode: "approval" })).toEqual(["Ticket by email once the organisers approve", "#i-hourglass"]);
+    expect(fact({ mode: "automatic", verifyEmail: true })).toEqual(["Ticket by email after you confirm your address", "#i-mail"]);
+    expect(fact({ mode: "automatic", verifyEmail: false })).toEqual(["Ticket by email right after you register", "#i-mail"]);
+  });
+
+  it("has no notice but the error the script fills in and the answer for a browser without scripts: what is true of the registration is said in the hero", () => {
+    for (const overrides of [{ mode: "approval" as const }, { mode: "automatic" as const, verifyEmail: true }, { mode: "automatic" as const, verifyEmail: false }]) {
+      const doc = documentOf(render(overrides));
+
+      expect(doc.querySelectorAll(".at-notice:not(.at-notice--error)"), JSON.stringify(overrides)).toHaveLength(0);
+      expect(doc.querySelectorAll(".at-notice--error").length).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps the facts of the registration, in their own row, under the date and the place and above the lead line", () => {
+    const hero = documentOf(render()).querySelector(".reg-hero") as Dom;
+    const order = [...hero.children].map((el: Dom) => el.className || el.tagName);
+
+    expect(order).toEqual(["reg-hero__title", "reg-meta", "reg-how", "reg-lede"]);
   });
 
   it("labels the button by mode", () => {

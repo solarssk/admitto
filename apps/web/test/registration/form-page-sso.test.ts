@@ -110,7 +110,7 @@ describe("the sign-in screen", () => {
 });
 
 describe("the form of a guest who signed in", () => {
-  it("shows the address the provider gave, locked, with a lock for its icon and a note that says where it is from", () => {
+  it("shows the address the provider gave, locked, with a lock for its icon and one short line about where mail goes", () => {
     const document = open(signedIn()).document;
 
     const email = document.querySelector("#f-email");
@@ -119,7 +119,7 @@ describe("the form of a guest who signed in", () => {
     expect(email?.hasAttribute("disabled")).toBe(false);
     expect(email?.getAttribute("type")).toBe("email");
     expect(email?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href")).toBe("#i-lock");
-    expect(document.querySelector("#m-f-email")?.textContent).toContain("address from your company sign-in");
+    expect(document.querySelector("#m-f-email")?.textContent).toBe("We send our messages to this address.");
     expect(document.querySelector("#reg-sign-in")).toBeNull();
   });
 
@@ -141,10 +141,10 @@ describe("the form of a guest who signed in", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 
-  it("says there is no confirmation link, in the note of the form and in the screen after the send", () => {
+  it("says there is no confirmation link, in the facts of the form and in the screen after the send", () => {
     const document = open(signedIn()).document;
 
-    expect(document.querySelector(".reg-notices")?.textContent).not.toContain("confirm");
+    expect(document.querySelector(".reg-how")?.textContent).not.toContain("confirm");
     expect(document.querySelector("#reg-done")?.textContent).not.toContain("24 hours");
     expect(document.querySelector("#reg-done")?.textContent).toContain("It tells you what happens next.");
   });
@@ -211,7 +211,7 @@ describe("the form of a guest whose account fills fields", () => {
     });
   const input = (document: ReturnType<typeof open>["document"], id: string) => document.querySelector(`#${id}`);
 
-  it("shows each field the account filled with its value, locked, with a lock for its icon and a note that says where it is from", () => {
+  it("shows each field the account filled with its value, locked, with a lock for its icon and no caption of its own", () => {
     const document = open(withLocked(account)).document;
 
     for (const [id, value] of [["f-first_name", "Ada"], ["f-last_name", "Halvorsen"], ["f-company", "Cavelmoor Ltd"], ["f-department", "Finance"]] as const) {
@@ -220,17 +220,30 @@ describe("the form of a guest whose account fills fields", () => {
       expect(box?.hasAttribute("readonly"), id).toBe(true);
       expect(box?.hasAttribute("disabled"), id).toBe(false);
       expect(box?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href"), id).toBe("#i-lock");
-      expect(document.getElementById(`m-${id}`)?.textContent, id).toBe("From your company account.");
+      // The slot under a field stays for an error the script writes there; it says nothing of where the value came from.
+      expect(document.getElementById(`m-${id}`)?.textContent ?? "", id).toBe("");
     }
   });
 
-  it("says once, above the form, what a lock means", () => {
+  it("says once, in the facts under the title, where the details come from: an icon and a few words, not a notice", () => {
     const document = open(withLocked(account)).document;
 
-    const notices = [...document.querySelectorAll(".reg-notices .at-notice--info")].map((notice) => notice.textContent?.trim());
-    expect(notices.filter((text) => text?.startsWith("The details with a lock"))).toEqual([
-      "The details with a lock come from your company account. You cannot change them here.",
-    ]);
+    const facts = [...document.querySelectorAll(".reg-how span")];
+    expect(facts.map((fact) => fact.textContent?.trim())).toEqual(["Ticket by email once the organisers approve", "Locked fields come from your company account"]);
+    expect(facts[1]?.querySelector("use")?.getAttribute("href")).toBe("#i-lock");
+    expect(document.querySelectorAll(".at-notice:not(.at-notice--error)")).toHaveLength(0);
+  });
+
+  it("says it for a guest who is signed in, also when the account filled nothing, since the address is locked", () => {
+    const document = open(signedIn()).document;
+
+    expect([...document.querySelectorAll(".reg-how span")].map((fact) => fact.textContent?.trim())).toContain("Locked fields come from your company account");
+  });
+
+  it("does not say it on the sign-in screen, which has no form and no account yet", () => {
+    const document = open(signedOut()).document;
+
+    expect(document.querySelector(".reg-how")).toBeNull();
   });
 
   it("locks only the fields the account filled, and leaves the others as they are, open and with their own icon", () => {
@@ -245,14 +258,13 @@ describe("the form of a guest whose account fills fields", () => {
     expect(input(document, "f-last_name")?.getAttribute("value")).toBeNull();
     expect(input(document, "f-last_name")?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href")).not.toBe("#i-lock");
     expect(input(document, "f-company")?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href")).toBe("#i-building");
-    expect(document.getElementById("m-f-last_name")?.textContent ?? "").not.toContain("company account");
+    expect(document.getElementById("m-f-last_name")?.textContent ?? "").toBe("");
   });
 
-  it("is the page of a guest whose account filled nothing, when no field is locked: no note, only the address locked", () => {
+  it("is the page of a guest whose account filled nothing, when no field is locked: only the address locked", () => {
     const none = withLocked([]);
     const document = open(none).document;
 
-    expect(document.querySelector(".reg-notices")?.textContent).not.toContain("details with a lock");
     expect(["f-first_name", "f-last_name", "f-company", "f-department"].map((id) => input(document, id)?.hasAttribute("readonly"))).toEqual([false, false, false, false]);
     expect(input(document, "f-email")?.hasAttribute("readonly")).toBe(true);
     expect(none).toBe(signedIn());

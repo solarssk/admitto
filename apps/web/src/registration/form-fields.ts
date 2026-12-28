@@ -251,7 +251,7 @@ function renderTextField(spec: TextFieldSpec): string {
 }
 
 function emailNote(model: RegistrationFormModel, locked: boolean): string {
-  if (locked) return "This is the address from your company sign-in. We send our messages to it.";
+  if (locked) return "We send our messages to this address.";
   return model.verifyEmail ? "We send a confirmation link to this address." : "We send our messages to this address.";
 }
 
@@ -267,9 +267,6 @@ export interface SignedInGuest {
   /** The fields that are shown filled and locked (./sso-details.ts). A field the account gave nothing for is not here: the guest types it. */
   locked: readonly LockedDetail[];
 }
-
-/** What stands under a field that the account filled. */
-const FROM_ACCOUNT = "From your company account.";
 
 /**
  * First and last name, the email, and the company and department when the event asks for them. `signedIn`: the guest signed
@@ -289,7 +286,7 @@ export function renderPersonalFields(model: RegistrationFormModel, signedIn: Sig
       label,
       required: true,
       message,
-      note: value === undefined ? null : FROM_ACCOUNT,
+      note: null,
       maxLength: REGISTRANT_NAME_MAX,
       autocomplete,
       ...(value === undefined ? {} : { value, readOnly: true, leadingIcon: "lock" as const }),
@@ -304,7 +301,7 @@ export function renderPersonalFields(model: RegistrationFormModel, signedIn: Sig
       label,
       required: false,
       message: "",
-      note: value === undefined ? null : FROM_ACCOUNT,
+      note: null,
       maxLength: REGISTRANT_TEXT_MAX,
       leadingIcon: value === undefined ? leadingIcon : "lock",
       autocomplete,

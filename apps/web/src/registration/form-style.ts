@@ -33,9 +33,10 @@ export const REGISTRATION_PAGE_CSS = `
 .ticket--registration { width: min(560px, 100%); }
 .reg-hero { padding: 20px 24px 4px; text-align: center; }
 .reg-hero__title { margin: 0; font-size: var(--fs-h2); letter-spacing: var(--ls-normal); line-height: 1.3; overflow-wrap: anywhere; }
-.reg-meta { margin: 8px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; font-size: var(--fs-sm); color: var(--text-secondary); }
-.reg-meta span { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
-.reg-meta .ic { color: var(--text-muted); font-size: 15px; }
+.reg-meta, .reg-how { margin: 8px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; font-size: var(--fs-sm); color: var(--text-secondary); }
+/* The icon is part of the line of text, in the colour of the text and close to the first word: a fact that wraps keeps its icon at its first line, and the gap between two facts is wider than the one inside a fact. The first row is the event (date, place), the second the registration (what happens next, where the details come from). */
+.reg-meta span, .reg-how span { overflow-wrap: anywhere; }
+.reg-meta .ic, .reg-how .ic { display: inline-block; margin-right: 4px; font-size: 15px; vertical-align: -0.2em; }
 .reg-lede { margin: 8px 0 0; font-size: var(--fs-body); color: var(--text-secondary); }
 .reg-notices { display: grid; gap: 8px; padding: 14px 24px 0; }
 .reg-notices .at-notice { animation: none; }
@@ -130,9 +131,9 @@ export const REGISTRATION_PAGE_CSS = `
 /* The field of the password screen: as wide as the button under it, and set from the left whatever the screen centres. Its sentence for a wrong password takes two lines at that width, so the slot under it keeps two, and the button does not move when the sentence comes. */
 .reg-center .at-field { width: 100%; max-width: 320px; text-align: left; }
 .reg-center .reg-slot { min-height: 2rem; }
-.reg-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-sunken); font-size: var(--fs-sm); color: var(--text-secondary); }
-.reg-facts span { display: inline-flex; align-items: center; gap: 6px; }
-.reg-facts .ic { color: var(--text-muted); font-size: 15px; }
+.reg-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-sunken); font-size: var(--fs-sm); color: var(--text-secondary); }
+.reg-facts span { overflow-wrap: anywhere; }
+.reg-facts .ic { display: inline-block; margin-right: 4px; font-size: 15px; vertical-align: -0.2em; }
 .reg-foot-line { margin: 0 0 3px; font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; }
 .reg-foot-line b { color: var(--text-secondary); font-weight: var(--fw-semibold); }
 /* The contact is a link: the colour of a link, and the name in it keeps that colour. */

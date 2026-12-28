@@ -131,8 +131,10 @@ describe("the form of a guest whose account fills fields", () => {
       expect(input(document, id)?.hasAttribute("disabled"), id).toBe(false);
       expect(input(document, id)?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href"), id).toBe("#i-lock");
     }
-    expect(document.getElementById("m-f-first_name")?.textContent).toBe("From your company account.");
-    expect(document.querySelector(".reg-notices")?.textContent).toContain("The details with a lock come from your company account. You cannot change them here.");
+    // Said once, in the facts under the title (an icon and a few words); no caption under each field and no notice.
+    expect(document.getElementById("m-f-first_name")?.textContent ?? "").toBe("");
+    expect([...document.querySelectorAll(".reg-how span")].map((fact) => fact.textContent?.trim())).toContain("Locked fields come from your company account");
+    expect(document.querySelectorAll(".at-notice:not(.at-notice--error)")).toHaveLength(0);
   });
 
   it("leaves a field open when the account has no value for it, and locks the others", async () => {
@@ -152,7 +154,8 @@ describe("the form of a guest whose account fills fields", () => {
 
     for (const id of ["f-first_name", "f-last_name", "f-company", "f-department"]) expect(locked(document, id), id).toBe(false);
     expect(locked(document, "f-email")).toBe(true);
-    expect(document.querySelector(".reg-notices")?.textContent).not.toContain("details with a lock");
+    // The address is locked all the same, and the facts still say where it comes from.
+    expect([...document.querySelectorAll(".reg-how span")].map((fact) => fact.textContent?.trim())).toContain("Locked fields come from your company account");
   });
 
   it("fills only the fields the event picked a claim for", async () => {
