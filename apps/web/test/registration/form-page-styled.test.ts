@@ -69,13 +69,15 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  * of the page is longer.)
  * (And once more, for "Edit name": the script carries the click that opens the two names of a guest whose name the company account gave, and the sprite the
  * pencil of its button, so every page is longer; the button and its rules are on the page of that guest only.)
+ * (And once more, for the motion of what a condition shows: the script carries the part of ./form-reveal-script.ts, which opens and closes a question,
+ * its panel and the panel of the companion with a slide and a fade instead of at once, so the script, and with it every page, is longer.)
  */
 const NATIVE_HASH = {
-  script: "7b9f69b0a1bb8d4e-33693",
-  default: "04535abfe10b46c9-56050",
-  panels: "25f7b8f0dfced6ac-57284",
-  gate: "c39853d8fb39f329-60866",
-  required: "c3a3ed505f9d6fb5-50825",
+  script: "ffd5d56f965a01ad-41938",
+  default: "de31ea7e6b58a54e-64295",
+  panels: "8753ef4713e94621-65529",
+  gate: "607e363a0f996aae-69111",
+  required: "a63846da1dbb376a-59070",
 } as const;
 
 describe("the page of a form with no question that an own box takes over", () => {
@@ -147,9 +149,9 @@ const STYLED_HASH = {
   css: "9036c763940f6130-1469",
   styleSheet: "c0268750618bdb34-67705",
   phoneKit: "d72fe234ef011226-13580",
-  phone: "24571f712eacdbc7-81038",
-  phoneRequired: "0fa5f69f4d83b3be-81110",
-  companionPhone: "979dc826f71135db-82828",
+  phone: "c6376aeeb0d4a2f6-89283",
+  phoneRequired: "4aa5ed5d05cd4519-89355",
+  companionPhone: "4f8b633d7d819f1a-91073",
 } as const;
 
 describe("the page of a form with a phone and no date or time", () => {

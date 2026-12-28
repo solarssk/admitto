@@ -22,7 +22,10 @@
  *   The answer to a Yes/No is "true" when it is ticked or Yes, else none; a choice is the text of its option. It is
  *   not that function's code and the page has no copy of its logic: it compares two strings, and a test runs this
  *   script against `isQuestionShown` for every case. A question that is not asked is not checked and not sent, and
- *   what the guest typed in it is kept, so it is there again when the question comes back;
+ *   what the guest typed in it is kept, so it is there again when the question comes back. A question, a panel of such
+ *   questions and the panel of the companion open and close for 240 ms (a slide of the height and a fade) and not at once:
+ *   the code is in ./form-reveal-script.ts, and it only watches the `hidden` attribute that this script sets, so it changes
+ *   no decision of it. Nothing moves while the page loads or for a guest who asked for less motion;
  * - gives a text box that has suggestions (`data-combo`) a list under it: it filters the rows the server wrote by
  *   what is typed, marks the match, and picks with the mouse, a tap or the keys. It is an ARIA combobox with a
  *   listbox. A pick writes the text of the suggestion into the box, and any other text stays as it was typed;
@@ -60,6 +63,7 @@ import { esc } from "../ticket-page.js";
 import type { StyledNeeds } from "./form-controls.js";
 import { registrationStyledControlsScript } from "./form-controls-script.js";
 import { FLOAT_PANEL_SCRIPT } from "./form-float-script.js";
+import { REVEAL_SCRIPT } from "./form-reveal-script.js";
 
 /** The script, without its `<script>` tag. */
 export const REGISTRATION_FORM_SCRIPT = String.raw`
@@ -793,6 +797,7 @@ ${FLOAT_PANEL_SCRIPT}
   }
   restore();
   window.addEventListener("pageshow", restore);
+${REVEAL_SCRIPT}
   if (gate) {
     gateGo.addEventListener("click", goOn);
     gateInput.addEventListener("keydown", function (event) {
