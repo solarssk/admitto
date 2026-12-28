@@ -113,11 +113,15 @@ function modeFact(model: RegistrationFormModel): Fact {
   return { icon: "mail", text: model.verifyEmail ? "Ticket by email after you confirm your address" : "Ticket by email right after you register" };
 }
 
-function renderHero(event: FormEvent, gate: string, facts: readonly Fact[] = []): string {
+/** One fact as the line of an icon and a few words, the way the date and the place above it are. */
+function renderFact(fact: Fact): string {
+  return `<span>${icon(fact.icon)}${esc(fact.text)}</span>`;
+}
+
+function renderHero(event: FormEvent, gate: string, facts: readonly Fact[]): string {
   const venue = event.venue ? `<span>${icon("pin")}${esc(event.venue)}</span>` : "";
   // The rows say what is true of the event, then what is true of the registration, each in the same way: an icon and a few words.
-  const how = facts.length > 0 ? `<p class="reg-how">${facts.map((fact) => `<span>${icon(fact.icon)}${esc(fact.text)}</span>`).join("")}</p>` : "";
-  return `<div class="reg-hero" data-hide-when-done${gate}><h1 class="reg-hero__title">${esc(event.title)}</h1><p class="reg-meta"><span>${icon("calendar")}${esc(event.when)}</span>${venue}</p>${how}<p class="reg-lede">Fill in your details to register for this event.</p></div>`;
+  return `<div class="reg-hero" data-hide-when-done${gate}><h1 class="reg-hero__title">${esc(event.title)}</h1><p class="reg-meta"><span>${icon("calendar")}${esc(event.when)}</span>${venue}</p><p class="reg-how">${facts.map(renderFact).join("")}</p><p class="reg-lede">Fill in your details to register for this event.</p></div>`;
 }
 
 /** The answer for a browser without scripts: the page needs its script to send the form, and to get past the password. */
