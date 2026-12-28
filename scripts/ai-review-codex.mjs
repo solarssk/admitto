@@ -14,7 +14,7 @@ export function assessCodexResult({ comments, reviews, head, requestedAt }) {
   if (findings) return { status: 'findings', reason: '', resultId: findings.id, resultKind: 'review' }
   const fresh = comments.filter((comment) => fromConnector(comment) && comment.created_at >= requestedAt)
   for (const comment of fresh) {
-    const match = /^Codex Review: Didn't find any major issues\.[^\n]*\n\n\*\*Reviewed commit:\*\* `([a-f0-9]{10,40})`\n/.exec(comment.body ?? '')
+    const match = /^(?:<!-- codex-review-receipt:v1 -->\n\n)?Codex Review: Didn't find any major issues\.[^\n]*\n\n\*\*Reviewed commit:\*\* `([a-f0-9]{10,40})`\n/.exec(comment.body ?? '')
     if (match && head.startsWith(match[1])) {
       return { status: 'candidate', reason: '', resultId: comment.id, resultKind: 'comment', commitRef: match[1] }
     }
