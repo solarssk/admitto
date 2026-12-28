@@ -3,19 +3,20 @@ import test from 'node:test'
 import { assessCodexResult, runCodexFallback, githubApi, main } from './ai-review-codex.mjs'
 
 const head = 'a'.repeat(40)
+const base = 'c'.repeat(40)
 const user = { id: 199175422, login: 'chatgpt-codex-connector[bot]', type: 'Bot' }
 const date = '2026-01-01T12:00:00Z'
-const clean = { id: 10, user, created_at: date,
+const clean = { id: 40, user, created_at: date,
   body: `Codex Review: Didn't find any major issues. Good.\n\n**Reviewed commit:** \`${head.slice(0, 10)}\`\n\n<details>Help</details>` }
 const review = { id: 20, user, commit_id: head, submitted_at: date, state: 'COMMENTED' }
 function assess(comments = [clean], reviews = []) {
-  return assessCodexResult({ comments, reviews, head, requestedAt: date })
+  return assessCodexResult({ comments, reviews, head, requestedAt: date, requestId: 30 })
 }
 
 test('only a fresh official connector result for the expected commit is a clean candidate', () => {
   assert.equal(assess().status, 'candidate')
   for (const patch of [{user: {...user, id: 1}}, {user: {...user, type: 'User'}},
-    {user: {...user, login: 'other-bot'}}, {created_at: '2025-01-01T12:00:00Z'},
+    {user: {...user, login: 'other-bot'}}, {id: 29}, {created_at: '2025-01-01T12:00:00Z'},
     {body: clean.body.replace(head.slice(0, 10), 'b'.repeat(10))}, {body: '👍'}, {body: 'arbitrary message'}]) {
     assert.equal(assess([{...clean, ...patch}]).status, 'pending')
   }
@@ -43,20 +44,25 @@ function harness(options = {}) {
   const calls = []
   let prReads = 0
   const owner = {login: 'example', id: 1}
-  const pr = {state: 'open', head: {sha: head, repo: {full_name: 'example/repo'}}, user: options.author ?? owner}
-  return { calls, config: { repository: 'example/repo', number: '1', head,
+  const pr = {state: 'open', head: {sha: head, repo: {full_name: 'example/repo'}}, base: {sha: base}, user: options.author ?? owner}
+  return { calls, config: { repository: 'example/repo', number: '1', head, base,
     triggerToken: 'trigger-token', readToken: 'read-token', attempts: 1, sleep: async () => {},
     api: async (path, token, method = 'GET', body) => {
       calls.push({path, token, method, body})
       if (options.error) throw new Error('Secret-shaped details must never be published')
       if (path === '/user') return options.owner ?? owner
-      if (path.endsWith('/pulls/1')) return (++prReads > 1 && options.stale) ? {...pr, state: 'closed'} : pr
+      if (path.endsWith('/pulls/1')) {
+        prReads++
+        if (prReads > 1 && options.stale) return {...pr, state: 'closed'}
+        if (options.changedBaseAt && prReads >= options.changedBaseAt) return {...pr, base: {sha: 'd'.repeat(40)}}
+        return pr
+      }
       if (path.includes('/commits/')) return {sha: options.resolvedHead ?? head}
       if (method === 'POST') return {id: 30, created_at: date}
       if (path.endsWith('/reviews')) return options.reviews ?? []
       if (path.endsWith('/comments')) {
-        const existing = options.existing ? [{id: 30, user: owner, created_at: date,
-          body: `@codex review\n\n<!-- admitto-codex-fallback:${head} -->`}] : []
+        const existing = options.existing || options.oldBase ? [{id: 30, user: owner, created_at: date,
+          body: `@codex review\n\n<!-- admitto-codex-fallback:${head}:${options.oldBase ? 'd'.repeat(40) : base} -->`}] : []
         return [...existing, ...(options.comments ?? [clean])]
       }
       throw new Error('Unexpected API route')
@@ -73,12 +79,24 @@ test('request uses the linked owner token, polling uses Actions, full commit res
   assert.equal(calls.find((call) => call.path.includes('/commits/')).token, 'read-token')
   assert.ok(calls.filter((call) => call.method === 'GET' && call.path !== '/user').every((call) => call.token === 'read-token'))
 })
-test('duplicate requests reuse the same commit; findings do not approve', async () => {
+test('duplicate requests reuse the same head and base; findings do not approve', async () => {
   const reuse = harness({existing: true})
   assert.equal((await runCodexFallback(reuse.config)).status, 'clean')
   assert.equal(reuse.calls.filter((call) => call.method === 'POST').length, 0)
   assert.equal((await runCodexFallback(harness({reviews: [review]}).config)).status, 'findings')
 })
+test('base change requires a new request and rejects an old receipt or a changed target', async () => {
+  const prior = harness({oldBase: true, comments: [{...clean, id: 29}]})
+  assert.equal((await runCodexFallback(prior.config)).reason, 'review_timeout')
+  assert.equal(prior.calls.filter(call => call.method === 'POST').length, 1)
+  assert.match(prior.calls.find(call => call.method === 'POST').body.body, new RegExp(head + ':' + base))
+  for (const changedBaseAt of [1, 2, 3]) {
+    const changed = harness({changedBaseAt})
+    assert.equal((await runCodexFallback(changed.config)).status, 'stale')
+  }
+  await assert.rejects(runCodexFallback({...harness().config, base: 'malformed'}))
+})
+
 test('Dependabot fallback requires the explicit manual opt-in and still checks identity during polling', async () => {
   const author = { login: 'dependabot[bot]' }
   const automatic = harness({ author })
@@ -139,7 +157,7 @@ test('entrypoint writes fixed outputs and sanitizes setup/API failures', async (
   const dir = mkdtempSync(join(tmpdir(), 'codex-fallback-'))
   try {
     const env = {GITHUB_OUTPUT: join(dir, 'outputs'), GITHUB_REPOSITORY: 'example/repo',
-      PR_NUMBER: '1', HEAD_SHA: head, GH_TOKEN: 'read-token', CODEX_REVIEW_TRIGGER_TOKEN: 'trigger-token'}
+      PR_NUMBER: '1', HEAD_SHA: head, BASE_SHA: base, GH_TOKEN: 'read-token', CODEX_REVIEW_TRIGGER_TOKEN: 'trigger-token'}
     assert.equal(await main(env, harness().config.api), 0)
     assert.match(readFileSync(env.GITHUB_OUTPUT, 'utf8'), /status=clean/)
     assert.equal(await main(env, harness({error: true}).config.api), 1)
