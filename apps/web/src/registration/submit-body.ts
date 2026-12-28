@@ -50,13 +50,15 @@ const BODY_KEYS: Readonly<Record<keyof RegistrationSubmitBody, true>> = {
   challenge: true,
   password: true,
   time_zone: true,
+  names_edited: true,
 };
 
 /** The body as it came, key by key. Nothing is judged yet: a value of the wrong type is the problem of its field.
  * Only `custom_data` has a shape already, because `readEnvelope` refuses a body whose `custom_data` is anything but an
  * object or nothing. `password` is read for every event and judged for only one whose way in is the password
  * (./submit-route.ts): the field checks below never look at it. `time_zone` is read for every event too and used by the route for
- * an event that keeps where a request came from; a value that is not a known zone is ignored, never refused. */
+ * an event that keeps where a request came from; a value that is not a known zone is ignored, never refused. `names_edited` is read for every
+ * event and used by the route for a company sign-in only; a value that is not `true` is ignored, never refused. */
 export type SubmissionEnvelope = {
   readonly [K in Exclude<keyof RegistrationSubmitBody, "custom_data">]: unknown;
 } & { readonly custom_data: Record<string, unknown> | null | undefined };
@@ -95,6 +97,7 @@ export function readEnvelope(raw: unknown): SubmissionEnvelope | null {
     challenge: ownValue(raw, "challenge"),
     password: ownValue(raw, "password"),
     time_zone: ownValue(raw, "time_zone"),
+    names_edited: ownValue(raw, "names_edited"),
   };
 }
 

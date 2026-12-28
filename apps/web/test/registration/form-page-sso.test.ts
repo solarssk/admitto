@@ -156,6 +156,14 @@ describe("the form of a guest who signed in", () => {
     expect(scripts[2]?.textContent).toBe(REGISTRATION_SSO_SCRIPT);
   });
 
+  it("draws the words of the pencil as a tooltip that shows on hover and on keyboard focus alike, and only the page of this way in has the rules", () => {
+    const signedInPage = signedIn();
+
+    expect(signedInPage).toContain(".reg-edit-name::after { content: attr(data-tip);");
+    expect(signedInPage).toContain(".reg-edit-name:hover::after, .reg-edit-name:focus-visible::after { opacity: 1; visibility: visible;");
+    expect(renderRegistrationFormPage(formModel(), { nonce: NONCE })).not.toContain("reg-edit-name");
+  });
+
   it("is a page of its own kind, whatever the fields: the page of an event of the link has none of it", () => {
     const link = renderRegistrationFormPage(formModel(), { nonce: NONCE });
     const document = open(link).document;

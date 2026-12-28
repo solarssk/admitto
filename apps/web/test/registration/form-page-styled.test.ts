@@ -67,13 +67,15 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  * notice, and an icon is part of the line of its text, so the page gained the row and the stylesheet the rules of it.)
  * (And once more, for the words of those notes: each says what it means for a person who fills the form in, with its subject and its source, so the row
  * of the page is longer.)
+ * (And once more, for "Edit name": the script carries the click that opens the two names of a guest whose name the company account gave, and the sprite the
+ * pencil of its button, so every page is longer; the button and its rules are on the page of that guest only.)
  */
 const NATIVE_HASH = {
-  script: "a505488c22f06da2-32125",
-  default: "575c4d47f0866130-54348",
-  panels: "558127bebc429d55-55582",
-  gate: "cd7c86e7aadf070c-59164",
-  required: "86d1166a42b582ca-49123",
+  script: "7b9f69b0a1bb8d4e-33693",
+  default: "04535abfe10b46c9-56050",
+  panels: "25f7b8f0dfced6ac-57284",
+  gate: "c39853d8fb39f329-60866",
+  required: "c3a3ed505f9d6fb5-50825",
 } as const;
 
 describe("the page of a form with no question that an own box takes over", () => {
@@ -145,9 +147,9 @@ const STYLED_HASH = {
   css: "9036c763940f6130-1469",
   styleSheet: "c0268750618bdb34-67705",
   phoneKit: "d72fe234ef011226-13580",
-  phone: "c0839070fc558e24-79336",
-  phoneRequired: "bc8bf723bf8d615d-79408",
-  companionPhone: "6ba9861b8833b0dc-81126",
+  phone: "24571f712eacdbc7-81038",
+  phoneRequired: "0fa5f69f4d83b3be-81110",
+  companionPhone: "979dc826f71135db-82828",
 } as const;
 
 describe("the page of a form with a phone and no date or time", () => {

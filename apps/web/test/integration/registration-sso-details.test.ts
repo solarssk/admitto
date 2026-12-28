@@ -242,6 +242,78 @@ describe("a form sent by a guest whose account fills fields", () => {
   });
 });
 
+describe("a guest who chose Edit name", () => {
+  it("registers the names that were typed, and still the company and the department of the account", async () => {
+    const slug = await addEvent("edit-name");
+    const jar = await signedIn(slug, { ...CLAIMS, given_name: "Ada Halvorsen", family_name: undefined });
+
+    const res = await post(slug, jar, bodyOf({ first_name: "Ada", last_name: "Halvorsen", company: "Typed Corp", department: "Typed Dept", names_edited: true }));
+
+    expect(res.status).toBe(200);
+    expect(await registrations(slug)).toMatchObject([{ first_name: "Ada", last_name: "Halvorsen", company: "Cavelmoor Ltd", department: "Finance" }]);
+  });
+
+  it("still takes the address from the sign-in, whatever the body says of it", async () => {
+    const slug = await addEvent("edit-name-email");
+    const jar = await signedIn(slug);
+
+    await post(slug, jar, bodyOf({ first_name: "Ada", last_name: "Halvorsen", names_edited: true }));
+
+    expect(await registrations(slug)).toMatchObject([{ email: EMAIL }]);
+  });
+
+  it("judges the typed names like any typed name: an empty last name is refused, and nothing is registered", async () => {
+    const slug = await addEvent("edit-name-empty");
+    const jar = await signedIn(slug);
+
+    const res = await post(slug, jar, bodyOf({ first_name: "Ada", last_name: "", names_edited: true }));
+
+    expect(res.status).toBe(422);
+    expect(await registrations(slug)).toHaveLength(0);
+  });
+
+  it.each([["the string true", "true"], ["1", 1], ["false", false], ["null", null], ["an object", {}]])("holds the names of the account when the flag is %s, not the boolean true", async (_name, flag) => {
+    const slug = await addEvent("edit-name-flag");
+    const jar = await signedIn(slug);
+
+    const res = await post(slug, jar, bodyOf({ first_name: "Typed", last_name: "Typed", names_edited: flag }));
+
+    expect(res.status).toBe(200);
+    expect(await registrations(slug)).toMatchObject([{ first_name: "Ada", last_name: "Halvorsen" }]);
+  });
+
+  it("changes nothing for an event that does not fill the names from the account: they were typed", async () => {
+    const slug = await addEvent("edit-name-open", { ...FILLS_ALL, sso_first_name_claim: null, sso_last_name_claim: null });
+    const jar = await signedIn(slug);
+
+    await post(slug, jar, bodyOf({ first_name: "Ada", last_name: "Typed", names_edited: true }));
+
+    expect(await registrations(slug)).toMatchObject([{ first_name: "Ada", last_name: "Typed", company: "Cavelmoor Ltd" }]);
+  });
+});
+
+describe("the button that opens the names", () => {
+  it("is on the page of a guest whose account gave a name, once", async () => {
+    const slug = await addEvent("edit-name-button");
+    const jar = await signedIn(slug);
+
+    const document = await dom(await page(slug, jar));
+
+    expect(document.querySelectorAll("[data-edit-name]")).toHaveLength(1);
+    expect(document.querySelector("[data-edit-name]")?.getAttribute("aria-label")).toBe("Edit name");
+    expect(document.querySelector(".reg-row [data-edit-name]")).not.toBeNull();
+  });
+
+  it("is not on the page when the account gave no name for the fields, and the guest types them", async () => {
+    const slug = await addEvent("edit-name-none", { ...FILLS_ALL, sso_first_name_claim: null, sso_last_name_claim: null });
+    const jar = await signedIn(slug);
+
+    const document = await dom(await page(slug, jar));
+
+    expect(document.querySelector("[data-edit-name]")).toBeNull();
+  });
+});
+
 describe("what the account never fills", () => {
   it("leaves a field open when the value is one the form would refuse, and the guest types it", async () => {
     const slug = await addEvent("refused");

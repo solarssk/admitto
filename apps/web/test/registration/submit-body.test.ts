@@ -86,6 +86,12 @@ describe("readEnvelope", () => {
     for (const raw of ["Europe/Warsaw", 12, null, ["a"], "x".repeat(500)]) expect(readEnvelope({ time_zone: raw })?.time_zone).toEqual(raw);
   });
 
+  it("reads whether the guest opened the names (names_edited) as it came, and does not judge it: the route takes only the boolean true, and only for a company sign-in", () => {
+    expect(readEnvelope({ names_edited: true })?.names_edited).toBe(true);
+    for (const raw of [false, "true", 1, null, ["a"], { a: 1 }]) expect(readEnvelope({ names_edited: raw })?.names_edited).toEqual(raw);
+    expect(Object.hasOwn(readEnvelope({}) ?? {}, "names_edited")).toBe(true);
+  });
+
   it("reads the password as it came, a text or not, with its spaces, and does not judge it: that is for the route of an event that has one", () => {
     expect(readEnvelope({ password: "  test password  " })?.password).toBe("  test password  ");
     for (const raw of [12, null, true, ["a"], { a: 1 }, "x".repeat(70_000)]) expect(readEnvelope({ password: raw })?.password).toEqual(raw);

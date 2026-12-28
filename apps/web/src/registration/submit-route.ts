@@ -425,9 +425,10 @@ async function submit(c: Context, deps: RegistrationSubmitDeps): Promise<Respons
   if (refused) return refused;
 
   // The address of a company sign-in is the provider's, from the signed cookie: what the body says of it is not read. Nor is what the body says of
-  // a field the event fills from the account (and the account gave a value for): the value is the account's, from the cookie.
+  // a field the event fills from the account (and the account gave a value for): the value is the account's, from the cookie. Except the two names,
+  // when the guest chose "Edit name": then they are what the guest typed.
   const judged = identity
-    ? { ...envelope, email: identity.email, ...lockedBody(lockedDetails(identity.details, claims)) }
+    ? { ...envelope, email: identity.email, ...lockedBody(lockedDetails(identity.details, claims), { namesEdited: envelope.names_edited === true }) }
     : envelope;
   const checked = checkSubmission(judged, rulesOf(open, now));
   if (checked.kind === "malformed") return malformed(c);
