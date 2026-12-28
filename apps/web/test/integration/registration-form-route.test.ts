@@ -202,7 +202,7 @@ describe("an open form", () => {
   it("says what the mode and the address check mean", async () => {
     await addEvent("reg94b-auto", { settings: { mode: "automatic", verify_email: false } });
     const doc = documentOf(await (await get("/r/reg94b-auto")).text());
-    expect(doc.querySelector(".at-notice--info .at-notice__body").textContent).toBe("We email your ticket as soon as you send this form.");
+    expect(doc.querySelector(".reg-how").textContent).toBe("Ticket by email right after you register");
     expect(doc.querySelector("#reg-submit-label").textContent).toBe("Register");
     expect(doc.querySelector("[data-field=company]")).toBeNull();
     expect(doc.querySelector("[data-field=department]")).toBeNull();

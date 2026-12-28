@@ -159,13 +159,14 @@ describe("the page of an event with the company sign-in", () => {
     expect(document.querySelector("#reg-sign-in")).toBeNull();
   });
 
-  it("says in the note that no link is sent: the provider vouches for the address, whatever the event's setting says", async () => {
+  it("says nothing of a link: the provider vouches for the address, whatever the event's setting says", async () => {
     const slug = await addEvent("page-note", { settings: { verify_email: true } });
     const jar = await signedIn(slug);
 
     const text = (await dom(await page(slug, jar))).body.textContent ?? "";
 
-    expect(text).toContain("This is the address from your company sign-in");
+    expect(text).toContain("We send our messages to this address.");
+    expect(text).toContain("Locked fields come from your company account");
     expect(text).not.toContain("confirmation link");
     expect(text).not.toContain("confirm your address");
   });

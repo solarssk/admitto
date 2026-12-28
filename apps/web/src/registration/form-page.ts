@@ -33,7 +33,7 @@ import { TURNSTILE_ORIGIN } from "../registration-page-security.js";
 import { esc } from "../ticket-page.js";
 import { renderStyledControls, styledNeedsOf, type StyledNeeds } from "./form-controls.js";
 import { legalLink, renderAgreement, renderCompanion, renderPasswordField, renderPersonalFields, renderQuestions, type SignedInGuest } from "./form-fields.js";
-import { icon, renderIconSprite } from "./form-icons.js";
+import { icon, renderIconSprite, type GuestIcon } from "./form-icons.js";
 import type { ClosedFormModel, FormContact, FormEvent, FormFooter, RegistrationFormModel } from "./form-model.js";
 import { renderFormScript } from "./form-script.js";
 import { renderSsoScript } from "./sso-page-script.js";
@@ -101,17 +101,23 @@ function behindPassword(model: Pick<RegistrationFormModel, "needsPassword">): st
   return model.needsPassword ? " data-after-password hidden" : "";
 }
 
-function renderHero(event: FormEvent, gate: string): string {
-  const venue = event.venue ? `<span>${icon("pin")}${esc(event.venue)}</span>` : "";
-  return `<div class="reg-hero" data-hide-when-done${gate}><h1 class="reg-hero__title">${esc(event.title)}</h1><p class="reg-meta"><span>${icon("calendar")}${esc(event.when)}</span>${venue}</p><p class="reg-lede">Fill in your details to register for this event.</p></div>`;
+/** One thing the page tells a guest about the registration: an icon and a few words, like the date and the place above it. */
+interface Fact {
+  icon: GuestIcon;
+  text: string;
 }
 
-/** What happens after the send, in a sentence (D-B1, D-C5). */
-function modeNote(model: RegistrationFormModel): string {
-  if (model.mode === "approval") return "The organisers review every registration. You will get an email with their decision.";
-  return model.verifyEmail
-    ? "We email your ticket as soon as you confirm your address."
-    : "We email your ticket as soon as you send this form.";
+/** What happens after the send (D-B1, D-C5). */
+function modeFact(model: RegistrationFormModel): Fact {
+  if (model.mode === "approval") return { icon: "hourglass", text: "Ticket by email once the organisers approve" };
+  return { icon: "mail", text: model.verifyEmail ? "Ticket by email after you confirm your address" : "Ticket by email right after you register" };
+}
+
+function renderHero(event: FormEvent, gate: string, facts: readonly Fact[] = []): string {
+  const venue = event.venue ? `<span>${icon("pin")}${esc(event.venue)}</span>` : "";
+  // The rows say what is true of the event, then what is true of the registration, each in the same way: an icon and a few words.
+  const how = facts.length > 0 ? `<p class="reg-how">${facts.map((fact) => `<span>${icon(fact.icon)}${esc(fact.text)}</span>`).join("")}</p>` : "";
+  return `<div class="reg-hero" data-hide-when-done${gate}><h1 class="reg-hero__title">${esc(event.title)}</h1><p class="reg-meta"><span>${icon("calendar")}${esc(event.when)}</span>${venue}</p>${how}<p class="reg-lede">Fill in your details to register for this event.</p></div>`;
 }
 
 /** The answer for a browser without scripts: the page needs its script to send the form, and to get past the password. */
@@ -119,15 +125,10 @@ function renderNoScript(): string {
   return `<noscript><div class="at-notice at-notice--error">${icon("alert", "ic at-notice__icon")}<div class="at-notice__body">This form needs JavaScript. Turn it on in your browser, then reload the page.</div></div></noscript>`;
 }
 
-/** The note about the mode, the error notice the script fills in, and the answer for a browser without scripts. */
-function renderNotices(model: RegistrationFormModel, hasLocked: boolean): string {
-  const note = `<div class="at-notice at-notice--info">${icon("info", "ic at-notice__icon")}<div class="at-notice__body">${esc(modeNote(model))}</div></div>`;
-  // Said once, above the form, when the account filled any field: the lock icon is the sign, and this is what it means.
-  const locks = hasLocked
-    ? `<div class="at-notice at-notice--info">${icon("info", "ic at-notice__icon")}<div class="at-notice__body">The details with a lock come from your company account. You cannot change them here.</div></div>`
-    : "";
+/** The error notice the script fills in, and the answer for a browser without scripts. Nothing else is a notice: the rest is said in the hero. */
+function renderNotices(model: RegistrationFormModel): string {
   const error = `<div class="at-notice at-notice--error" id="reg-error" role="alert" tabindex="-1" hidden>${icon("alert", "ic at-notice__icon")}<div class="at-notice__body" id="reg-error-text"></div></div>`;
-  return `<div class="reg-notices" data-hide-when-done${behindPassword(model)}>${note}${locks}${error}${renderNoScript()}</div>`;
+  return `<div class="reg-notices" data-hide-when-done${behindPassword(model)}>${error}${renderNoScript()}</div>`;
 }
 
 /**
@@ -284,8 +285,8 @@ export function renderRegistrationFormPage(model: RegistrationFormModel, options
   const content = [
     renderHeader(model.event),
     model.needsPassword ? renderPasswordScreen(model) : "",
-    renderHero(model.event, gate),
-    renderNotices(model, (signedIn?.locked.length ?? 0) > 0),
+    renderHero(model.event, gate, [modeFact(model), ...(signedIn === null ? [] : [{ icon: "lock" as const, text: "Locked fields come from your company account" }])]),
+    renderNotices(model),
     form,
     renderStyledControls(model),
     renderInbox(model),

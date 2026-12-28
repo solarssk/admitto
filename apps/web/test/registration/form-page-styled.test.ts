@@ -63,13 +63,17 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  * a choice floats and opens upward when there is no room below, the Send button waits for the event terms, a screen changes with a short fade, and the
  * contact in the footer is a link; the stylesheet gained the motion of the lists, and the rules of that fade. After the review of that PR the form
  * stays busy until it has faded out, so a key pressed in the fade sends nothing a second time.)
+ * (And once more, for the notes of the form: what is true of the registration is a row of icons with a few words under the date and the place, not a
+ * notice, and an icon is part of the line of its text, so the page gained the row and the stylesheet the rules of it.)
+ * (And once more, for the words of those notes: each says what it means for a person who fills the form in, with its subject and its source, so the row
+ * of the page is longer.)
  */
 const NATIVE_HASH = {
   script: "a505488c22f06da2-32125",
-  default: "ac1dc49dbdc8623c-54444",
-  panels: "4b3a3c8420adbee1-55678",
-  gate: "4aeb2115d9a47b82-59235",
-  required: "188006ca84b2522e-49219",
+  default: "575c4d47f0866130-54348",
+  panels: "558127bebc429d55-55582",
+  gate: "cd7c86e7aadf070c-59164",
+  required: "86d1166a42b582ca-49123",
 } as const;
 
 describe("the page of a form with no question that an own box takes over", () => {
@@ -133,16 +137,17 @@ const STYLED_PHONE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFor
  * purpose twice: the box of a field with an icon wraps, so a control that a browser extension adds beside the input goes below it; and a text area
  * lost its monospace default, which the form had overridden anyway. A third time: the entrance of a screen keeps no fill once it has run, so a form that
  * came back is not the frame of the lists above it. The script of the page changed with the form staying busy until it has faded out. The product part of the stylesheet
- * grew with the staff app's calendar rules, which the month of the date box is drawn with.)
+ * grew with the staff app's calendar rules, which the month of the date box is drawn with. The page and its stylesheet changed with the notes of the form:
+ * a row of icons with a few words under the date and the place in place of the notice about the mode, and the icon of such a line inside its text.)
  */
 const STYLED_HASH = {
   script: "986ac263a9189cf9-18907",
   css: "9036c763940f6130-1469",
-  styleSheet: "490a0f327efa3c41-67329",
+  styleSheet: "c0268750618bdb34-67705",
   phoneKit: "d72fe234ef011226-13580",
-  phone: "97e9259b74419528-79432",
-  phoneRequired: "49957848d231a2a9-79504",
-  companionPhone: "ec209d96a5e665c8-81222",
+  phone: "c0839070fc558e24-79336",
+  phoneRequired: "bc8bf723bf8d615d-79408",
+  companionPhone: "6ba9861b8833b0dc-81126",
 } as const;
 
 describe("the page of a form with a phone and no date or time", () => {
