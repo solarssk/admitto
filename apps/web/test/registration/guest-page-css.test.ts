@@ -385,6 +385,8 @@ describe("the colours of the form, by the tokens, read well", () => {
     ["the text of the send button", "--text-on-primary", "--primary"],
     ["a link", "--text-link", "--surface-card"],
     ["a link in the footer", "--text-link", "--surface-sunken"],
+    ["the words of the tooltip of the pencil", "--surface-card", "--text-primary"],
+    ["the pencil under the pointer", "--text-link", "--surface-hover"],
   ])("%s reaches 4.5 to 1", (_what, foreground, background) => {
     expect(contrastRatio(color(foreground), color(background)), `${foreground} on ${background}`).toBeGreaterThanOrEqual(4.5);
   });
