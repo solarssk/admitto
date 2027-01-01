@@ -95,6 +95,15 @@ function renderPage() {
   );
 }
 
+/**
+ * Freezes the clock for a test where the page stamps the removal time itself, so the date it shows is
+ * known. Only `Date` is faked: `findBy*` and `waitFor` keep their real timers.
+ */
+function freezeToday() {
+  setPreferredLocale("en-GB");
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2031-03-15T12:00:00.000Z") });
+}
+
 function renderPageAt(search: string) {
   return renderWithToast(
     <MemoryRouter initialEntries={[`/admin/events/evt-1/attendees/att-1${search}`]}>
@@ -128,6 +137,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
@@ -319,6 +329,7 @@ describe("AttendeeDetailPage: Erase personal data", () => {
   });
 
   it("shows the pass as deleted at once when the erasure deleted it at the provider, while the page still waits", async () => {
+    freezeToday();
     eraseAttendee.mockResolvedValueOnce({ erased: 1, already_erased: 0, not_found: 0, wallet_pending: 0, wallet_removed_ids: ["att-1"] });
     mockLoad(baseDetail({ wallet_pass: pass() }));
     loadAttendeeDetailData.mockReturnValueOnce(new Promise(() => undefined));
@@ -329,7 +340,7 @@ describe("AttendeeDetailPage: Erase personal data", () => {
 
     expect(await screen.findByRole("heading", { name: /Erased attendee/ })).toBeTruthy();
     const row = screen.getByText("Pass at the wallet provider").parentElement as HTMLElement;
-    expect(within(row).getByText(/^Deleted on .*2026/)).toBeTruthy();
+    expect(within(row).getByText("Deleted on 15 Mar 2031")).toBeTruthy();
     expect(screen.getByText("Pass removed")).toBeTruthy();
     expect(screen.queryByText(/Not deleted yet/)).toBeNull();
   });
@@ -771,6 +782,7 @@ describe("AttendeeDetailPage: the page of an erased attendee", () => {
   });
 
   it("shows the pass as deleted at once when Try again worked, even if the reload that follows fails", async () => {
+    freezeToday();
     await openErasedPage({ wallet_pass: pass(), wallet_pass_delete_pending: true });
     const row = screen.getByText("Pass at the wallet provider").parentElement as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: "Try again" }));
@@ -782,7 +794,7 @@ describe("AttendeeDetailPage: the page of an erased attendee", () => {
 
     expect(await screen.findByText("Wallet pass deleted")).toBeTruthy();
     expect(await screen.findByText("Could not load attendee.")).toBeTruthy();
-    expect(screen.getByText(/^Deleted on .*2026/)).toBeTruthy();
+    expect(screen.getByText("Deleted on 15 Mar 2031")).toBeTruthy();
     expect(screen.queryByText(/Not deleted yet/)).toBeNull();
   });
 
