@@ -21,6 +21,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Bump `css-what` to 8.1.0 and the semgrep `wcmatch` and `opentelemetry` pins past moderate advisories ([#2109](https://github.com/solarssk/admitto/pull/2109))
 - Bump `semver` to 7.8.6 (moderate ReDoS in range parsing), and `semgrep` to 1.190.0 with the `mcp` and `wcmatch` hand-pins kept ([#2130](https://github.com/solarssk/admitto/pull/2130))
 - Bump `es-toolkit`, `postcss-selector-parser` and the semgrep `wcmatch` pin, and run the full dependency audit daily and for releases instead of on every PR, with dated exceptions ([#2158](https://github.com/solarssk/admitto/pull/2158))
+- Bump `minimatch`, `glob`, the fuzzing toolchain's `tar` and related packages past open security advisories.
 
 ## [0.7.7] - 2026-10-18
 
