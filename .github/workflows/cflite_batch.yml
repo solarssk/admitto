@@ -3,8 +3,10 @@ name: ClusterFuzzLite batch fuzzing
 # Longer, continuous-mode fuzzing run against the two harnesses under .clusterfuzzlite/fuzz/ -
 # this (plus .clusterfuzzlite/Dockerfile existing at all) is what OpenSSF Scorecard's Fuzzing
 # check looks for. Daily, not Google's own 6-hourly example cadence: two small, pure-function
-# targets with a modest input space don't need that frequency, and this still accumulates and
-# persists a corpus across runs (GitHub Actions cache, no extra config) the same way.
+# targets with a modest input space don't need that frequency.
+#
+# Known gap: with the `coverage` sanitizer run_fuzzers switches to its coverage mode, so this job
+# does not fuzz and builds no corpus yet, despite `mode: "batch"` below.
 on:
   schedule:
     - cron: "0 3 * * *"
@@ -31,8 +33,8 @@ jobs:
           language: javascript
           sanitizer: coverage
 
-      # No output-sarif here - see cflite_pr.yml's own comment: it never actually uploads
-      # anything, it only writes a local file inside the container that this workflow never reads.
+      # No output-sarif here: it never uploads anything, it only writes a local file inside the
+      # container that this workflow never reads.
       - name: Run fuzzers
         id: run
         uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1  # v1
