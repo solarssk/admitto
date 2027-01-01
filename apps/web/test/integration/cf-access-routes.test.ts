@@ -674,7 +674,7 @@ describe("CF Access admin collision point", () => {
     // Admitto's own pre-auth accepts a valid CF Access identity here, not that Cloudflare will
     // actually forward one for /api/checkin out of the box. That still requires the operator to
     // add /api/checkin to the real Cloudflare Access application's own path match, separately
-    // from Admitto's Protected URL paths setting - see docs/wiki/Cloudflare-Access-Identity-Linking.md.
+    // from Admitto's Protected URL paths setting - see docs/wiki/38-Cloudflare-Access-Identity-Linking.md.
     const token = await signCfAccessJwt(mock, {
       sub: "cf-checkin-sub",
       email: SUPER_EMAIL,

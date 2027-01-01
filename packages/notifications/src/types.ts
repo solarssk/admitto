@@ -101,3 +101,9 @@ export type DispatchedNotification = NotificationEvent & {
   type: string;
   severity: NotificationSeverity;
 };
+
+/** One label and value of the "Details" box of a notification: the rows of the mail and of the in-app window (./details.ts). */
+export interface NotificationDetail {
+  label: string;
+  value: string;
+}

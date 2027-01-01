@@ -8,6 +8,7 @@ import { createTestPrismaClient } from "@admitto/db/testing";
 import { hashPassword } from "@admitto/auth";
 import { drainImportJobs } from "@admitto/import";
 import { querySystemLogs } from "@admitto/shared/system-log";
+import { SYNTHETIC_COMPANIES } from "@admitto/shared/synthetic-data";
 import { createUnderAttendeeJobQueueLock, lockAttendeeJobQueue } from "@admitto/tickets";
 import { getDefaultStorage, resetDefaultStorageForTests, sweepOrphanedJobFiles } from "@admitto/storage";
 import * as xlsxToCsv from "../../src/admin/xlsx-to-csv.js";
@@ -313,6 +314,34 @@ describe("POST /api/admin/events/:eventId/import/preview", () => {
     expect(body.parse.invalidRows[0]!.reason).toBe("Duplicate email in file");
     expect(body.parse.invalidRows[0]!.reason).not.toContain("dup@example.com");
     expect(body.parse.invalidRows[0]!.reason).not.toMatch(/@/);
+  });
+
+  it("lists a company or a department over 200 characters as an invalid row and counts it out of the new attendees", async () => {
+    // The admin API takes 200 characters: the catalog holds a value of exactly that length, one more is derived.
+    const atTheLimit = SYNTHETIC_COMPANIES.max200;
+    const overTheLimit = `${SYNTHETIC_COMPANIES.max200}x`;
+    const csv = [
+      "first_name,last_name,email,company,department",
+      `Ann,One,long-company@example.com,${overTheLimit},`,
+      `Bob,Two,long-department@example.com,,${overTheLimit}`,
+      `Cy,Three,fits-the-limit@example.com,${atTheLimit},${atTheLimit}`,
+    ].join("\n");
+    const res = await postImport(
+      `/api/admin/events/${EVENT_A}/import/preview`,
+      csvFormData(csv),
+      adminCookie,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      parse: { validCount: number; invalidRows: { rowIndex: number; reason: string }[] };
+      summary: { toCreate: number };
+    };
+    expect(body.parse.validCount).toBe(1);
+    expect(body.summary.toCreate).toBe(1);
+    expect(body.parse.invalidRows).toEqual([
+      { rowIndex: 1, reason: "Company is longer than 200 characters" },
+      { rowIndex: 2, reason: "Department is longer than 200 characters" },
+    ]);
   });
 
   it.each(["Synthetic Private 5550100 private@example.com.csv", "batch.csv"])(

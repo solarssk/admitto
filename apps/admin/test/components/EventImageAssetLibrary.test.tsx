@@ -821,7 +821,7 @@ describe("EventImageAssetLibrary on the loading standard", () => {
     fireEvent.change(screen.getByLabelText("Image name"), { target: { value: "sponsor_logo" } });
     await pickImageAndApply(new File(["x"], "sponsor.png", { type: "image/png" }));
     fireEvent.click(screen.getByRole("button", { name: "Add image" }));
-    await screen.findByRole("button", { name: "Adding…" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add image" }).getAttribute("aria-busy")).toBe("true"));
 
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     expect(fileInput.disabled).toBe(true);
@@ -836,7 +836,7 @@ describe("EventImageAssetLibrary on the loading standard", () => {
     await act(async () => created.resolve(asset));
   });
 
-  it("shows Add image busy as 'Adding…' while the image is added, keeps its focus, ignores a second click, and only then clears the form", async () => {
+  it("shows Add image busy while the image is added, keeps its focus, ignores a second click, and only then clears the form", async () => {
     mockFetch.mockResolvedValueOnce([]);
     const created = deferred<EventImageAssetDto>();
     mockCreate.mockReturnValueOnce(created.promise);
@@ -848,7 +848,8 @@ describe("EventImageAssetLibrary on the loading standard", () => {
     add.focus();
 
     fireEvent.click(add);
-    const busy = await screen.findByRole("button", { name: "Adding…" });
+    await waitFor(() => expect(add.getAttribute("aria-busy")).toBe("true"));
+    const busy = add;
     expect(busy).toBe(add);
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(busy.hasAttribute("disabled")).toBe(false);

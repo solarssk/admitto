@@ -71,7 +71,7 @@ function bounceResponse(
 function renderPanel(isArchived = false) {
   const ref = createRef<EventBounceIngestPanelHandle>();
   const result = renderWithToast(
-    <EventBounceIngestPanel ref={ref} eventId="evt-1" isArchived={isArchived} />,
+    <EventBounceIngestPanel ref={ref} eventId="evt-1" timezone="Europe/Warsaw" isArchived={isArchived} />,
   );
   return { ...result, ref };
 }
@@ -202,7 +202,7 @@ describe("EventBounceIngestPanel", () => {
 
     expect(isDisabled(screen.getByLabelText("IMAP host"))).toBe(true);
     expect(isDisabled(screen.getByLabelText("Port"))).toBe(true);
-    expect(isDisabled(screen.getByRole("switch", { name: "On" }))).toBe(true);
+    expect(isDisabled(screen.getByRole("switch", { name: "Bounce detection" }))).toBe(true);
     expect(isDisabled(screen.getByRole("button", { name: "Test connection" }))).toBe(true);
     expect(screen.getByText("This event is archived.")).toBeTruthy();
   });
@@ -404,7 +404,8 @@ describe("EventBounceIngestPanel", () => {
   it("shows Off when saved enabled is false even if the draft toggle is on", async () => {
     mockFetch.mockResolvedValueOnce(bounceResponse({ enabled: false, lastRun: null }));
     renderPanel();
-    const toggle = await screen.findByRole("switch", { name: "Off" });
+    const toggle = await screen.findByRole("switch", { name: "Bounce detection" });
+    expect((toggle as HTMLInputElement).checked).toBe(false);
     fireEvent.click(toggle);
     expect(
       screen.getByText(/Turn bounce detection on and save\. Automatic checks will appear here/),
@@ -434,7 +435,7 @@ describe("EventBounceIngestPanel", () => {
     expect(screen.getByText(/1 bounced/)).toBeTruthy();
   });
 
-  it("shows the time of the last check and of each recent check in UTC", async () => {
+  it("shows the time of the last check and of each recent check on the event's clock", async () => {
     setPreferredLocale("en-GB");
     try {
       const run = (at: string, messagesSeen: number) => ({
@@ -453,9 +454,10 @@ describe("EventBounceIngestPanel", () => {
       mockFetch.mockResolvedValueOnce(bounceResponse({ enabled: true, lastRun: newer, recentRuns: [newer, older] }));
       renderPanel();
 
-      expect(await screen.findByText("OK · 06 Aug 2026, 11:30 UTC")).toBeTruthy();
+      // The event is in Warsaw: 11:30 UTC is 13:30 there in August.
+      expect(await screen.findByText("OK · 06 Aug 2026, 13:30 UTC+2")).toBeTruthy();
       expect(document.querySelector(".event-bounce-ingest__recent-run-meta")?.textContent).toBe(
-        "06 Aug 2026, 10:00 UTC · 1 seen · 0 bounced · 0 errors",
+        "06 Aug 2026, 12:00 UTC+2 · 1 seen · 0 bounced · 0 errors",
       );
     } finally {
       setPreferredLocale(null);
@@ -548,8 +550,10 @@ describe("EventBounceIngestPanel", () => {
     renderPanel();
     await screen.findByLabelText("IMAP host");
 
-    fireEvent.click(screen.getByRole("switch", { name: "On" }));
-    expect(screen.getByRole("switch", { name: "Off" })).toBeTruthy();
+    const toggle = screen.getByRole("switch", { name: "Bounce detection" }) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
 
     fireEvent.change(screen.getByLabelText("Username"), {
       target: { value: "bounce-edited@example.com" },
@@ -993,7 +997,7 @@ describe("EventBounceIngestPanel on the loading standard", () => {
     test.focus();
 
     fireEvent.click(test);
-    const busy = await screen.findByRole("button", { name: "Testing…" });
+    const busy = await waitFor(() => { const b = screen.getAllByRole("button", { name: "Test connection" }).find((x) => x.getAttribute("aria-busy") === "true"); if (!b) throw new Error("not busy"); return b; });
     expect(busy).toBe(test);
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(busy.hasAttribute("disabled")).toBe(false);

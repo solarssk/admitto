@@ -5,8 +5,8 @@ import { operatorApiErrorMessage } from "../api/operator-api-error.js";
 import type { EventDto } from "../api/types.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { isSuperadmin } from "../auth/capabilities.js";
-import { formatEventDateTime, formatUtcDateTime } from "../utils/event-dates.js";
 import { ConfirmDialog } from "./ConfirmDialog.js";
+import { EventTime } from "./EventTime.js";
 import "./archived-event-notice.css";
 
 interface ArchivedEventNoticeProps {
@@ -82,9 +82,7 @@ export function ArchivedEventNotice({ event, refreshEvent }: Readonly<ArchivedEv
           }
         >
           This event is archived. Data is kept, but editing and check-in are locked. Archived on{" "}
-          {event.archived_by_timezone
-            ? formatEventDateTime(event.archived_at, event.archived_by_timezone)
-            : formatUtcDateTime(event.archived_at)}
+          <EventTime iso={event.archived_at} eventZone={event.timezone} actor={{ zone: event.archived_by_timezone, label: "Actor's zone" }} />
           .{canRestore ? "" : " Ask a superadmin to restore it."}
         </Notice>
       </div>

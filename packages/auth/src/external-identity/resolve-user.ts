@@ -172,9 +172,12 @@ export async function resolveOrCreateUserFromExternalIdentity(
       return { user, isNew: false, linked: true, groupsChanged: true };
     }
 
-    if (claims.email) {
+    // An address the provider did not verify never becomes an account's address, but it still must not open a second
+    // account next to the one that owns it: the person links the provider from that account, as for a verified address.
+    const claimedEmail = claims.email ?? claims.unverifiedEmail;
+    if (claimedEmail) {
       const emailOwner = await tx.user.findUnique({
-        where: { email: normalizeEmail(claims.email) },
+        where: { email: normalizeEmail(claimedEmail) },
       });
       if (emailOwner) {
         throw new ExternalIdentityLinkError("email_already_exists");

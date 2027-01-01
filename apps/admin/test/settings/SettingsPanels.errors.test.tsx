@@ -138,7 +138,7 @@ describe("AuditLogPanel operator errors", () => {
   it("shows operator-safe load failure", async () => {
     vi.mocked(fetchAuditLog).mockRejectedValueOnce(new ApiError(500, "secret_internal"));
     vi.mocked(fetchAdminEvents).mockResolvedValueOnce([]);
-    renderWithToast(<AuditLogPanel />);
+    renderWithToastAndRouter(<AuditLogPanel />);
     // AuditLogPanel now opens on the System view by default - switch to Audit to see this.
     fireEvent.click(screen.getByRole("radio", { name: "Audit" }));
     await waitFor(() => {
@@ -157,6 +157,7 @@ describe("BrandingSettingsPanel operator errors", () => {
       logo_url: null,
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     vi.mocked(fetchStaffTheme).mockResolvedValueOnce({ theme: { primary: "#112233" } });
     vi.mocked(patchOrgBranding).mockRejectedValueOnce(new ApiError(500, "secret_internal"));
@@ -180,6 +181,7 @@ describe("BrandingSettingsPanel operator errors", () => {
       logo_url: null,
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     vi.mocked(fetchStaffTheme).mockResolvedValueOnce({ theme: { primary: "#112233" } });
     vi.mocked(patchOrgBranding).mockResolvedValueOnce({
@@ -187,6 +189,7 @@ describe("BrandingSettingsPanel operator errors", () => {
       logo_url: null,
       logo_original_url: null,
       logo_crop: null,
+      guest_footer: { text: null, powered_by: true },
     });
     vi.mocked(saveStaffTheme).mockRejectedValueOnce(new ApiError(500, "secret_internal"));
     renderWithToast(<BrandingSettingsPanel />);

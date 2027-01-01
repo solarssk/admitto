@@ -1,4 +1,5 @@
 import type { IdentityProvider, Prisma, PrismaClient } from "@admitto/db";
+import { parseSsoExtraClaims, type SsoExtraClaim } from "@admitto/shared";
 import { encryptClientSecret, hasClientSecret } from "./provider-secret.js";
 import { PROVIDER_TYPE_OIDC } from "./constants.js";
 import { normalizeSsoLoginButtonLabelInput } from "./login-button-label.js";
@@ -26,6 +27,9 @@ export interface IdentityProviderInput {
   claim_given_name?: string;
   claim_family_name?: string;
   claim_phone?: string;
+  /** The extra claims forms may fill a field from (see `SsoExtraClaim`). The caller has judged them with
+   * `ssoExtraClaimProblems`. Undefined keeps what is stored (every caller that does not edit them); a list replaces it. */
+  extra_claims?: SsoExtraClaim[];
   enabled?: boolean;
   provider_type?: string;
   login_button_label?: string | null;
@@ -49,6 +53,7 @@ export interface IdentityProviderFormView {
   claim_given_name: string;
   claim_family_name: string;
   claim_phone: string;
+  extra_claims: SsoExtraClaim[];
   enabled: boolean;
   login_button_label: string | null;
 }
@@ -72,6 +77,7 @@ export function toProviderFormView(provider: IdentityProvider): IdentityProvider
     claim_given_name: provider.claim_given_name,
     claim_family_name: provider.claim_family_name,
     claim_phone: provider.claim_phone,
+    extra_claims: parseSsoExtraClaims(provider.extra_claims),
     enabled: provider.enabled,
     login_button_label: provider.login_button_label,
   };
@@ -182,6 +188,7 @@ export function createIdentityProviderWithEndpoints(
       claim_given_name: input.claim_given_name ?? "given_name",
       claim_family_name: input.claim_family_name ?? "family_name",
       claim_phone: input.claim_phone ?? "phone_number",
+      extra_claims: input.extra_claims ?? [],
       enabled: input.enabled ?? false,
       login_button_label:
         input.login_button_label === undefined
@@ -228,6 +235,7 @@ export function updateIdentityProviderWithEndpoints(
       claim_given_name: input.claim_given_name ?? existing.claim_given_name,
       claim_family_name: input.claim_family_name ?? existing.claim_family_name,
       claim_phone: input.claim_phone ?? existing.claim_phone,
+      ...(input.extra_claims === undefined ? {} : { extra_claims: input.extra_claims }),
       enabled: input.enabled ?? existing.enabled,
       login_button_label:
         input.login_button_label === undefined

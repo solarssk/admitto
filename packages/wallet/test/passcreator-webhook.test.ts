@@ -134,7 +134,7 @@ describe("parseWebhookData", () => {
       JSON.stringify({
         uniqueIdentifier: "apdvqjfes1bgoc71136a7dd12769122",
         operatingSystem: "iOS",
-        passTemplate: "Cybersecurity Awareness Month 2026",
+        passTemplate: "Valdrenn Safety Week 2026",
         userProvidedId: "admitto:evt-1:att-1",
         noOfActivePasses: 0,
         noOfInactivePasses: 2,

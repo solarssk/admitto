@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotificationBell, resetNotificationBellCache } from "../../src/components/NotificationBell.js";
 import type { NotificationDto } from "../../src/api/types.js";
-import { renderWithToast } from "../test-utils.js";
+import { renderWithToast, timeText } from "../test-utils.js";
 
 const fetchAccountNotifications = vi.fn();
 const fetchAccountNotificationsUnreadCount = vi.fn();
@@ -31,6 +31,7 @@ function makeNotification(overrides: Partial<NotificationDto> = {}): Notificatio
     severity: "error",
     title: "5 consecutive failed sign-in attempts",
     body: "5 consecutive failed sign-in attempts on admin@example.com.",
+    details: [],
     created_at: "2026-09-10T10:00:00.000Z",
     read_at: null,
     ...overrides,
@@ -118,6 +119,28 @@ describe("NotificationBell dropdown", () => {
     openBell();
 
     expect(await screen.findByText("You’re all caught up.")).toBeTruthy();
+  });
+
+  it("shows no tooltip for the first control when the bell is opened with a pointer: the focus it gets by script has nothing to announce", async () => {
+    // jsdom answers `:focus-visible` from the last input event it saw, which an earlier test may have left behind.
+    const realMatches = Element.prototype.matches;
+    const spy = vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+      return selector === ":focus-visible" ? false : realMatches.call(this, selector);
+    });
+    try {
+      fetchAccountNotificationsUnreadCount.mockResolvedValue({ unread_count: 1 });
+      fetchAccountNotifications.mockResolvedValue({ notifications: [makeNotification()], unread_count: 1 });
+
+      renderWithToast(<NotificationBell />);
+      await act(async () => {});
+      openBell();
+      await screen.findByText("5 consecutive failed sign-in attempts");
+
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Mark all as read" }));
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("lists notifications with their organization name and severity", async () => {
@@ -932,7 +955,7 @@ describe("Notification detail dialog", () => {
     expect(within(dialog).getByText("Demo Org")).toBeTruthy();
     expect(within(dialog).getByText("Received")).toBeTruthy();
     // Same standard as Sessions and the Audit log: UTC on top, the viewer's local time beneath.
-    expect(within(dialog).getByText("2026-09-10 10:00:00 UTC")).toBeTruthy();
+    expect(within(dialog).getByText(timeText("2026-09-10 10:00:00 UTC"))).toBeTruthy();
     expect(within(dialog).getByText(/Your local time:/)).toBeTruthy();
   });
 

@@ -891,13 +891,15 @@ describe("AttendeeDetailPage — Wallet pass actions (Void / Restore / Push upda
     beforeEach(() => setPreferredLocale("en-GB"));
     afterEach(() => setPreferredLocale(null));
 
-    it("formats a well-shaped provider timestamp in UTC", async () => {
+    it("formats a well-shaped provider timestamp on the event's clock, with UTC in the tooltip", async () => {
       mockLoad(baseDetail({ wallet_pass: walletPass({ first_downloaded_at: "2026-08-01 10:00:00" }) }));
       renderPage();
       await screen.findByRole("heading", { name: "Anna" });
 
+      // The provider's value is UTC; the fixture event is in Warsaw, UTC+2 in August.
       const row = screen.getByText("First downloaded").closest(".attendee-detail-row");
-      expect(row?.textContent).toContain("01 Aug 2026, 10:00 UTC");
+      expect(row?.textContent).toContain("01 Aug 2026, 12:00 UTC+2");
+      expect(row?.querySelector("time")?.getAttribute("title")).toBe("01 Aug 2026, 10:00 UTC");
     });
 
     it("falls back to the raw provider string when it doesn't match the expected shape", async () => {
@@ -923,11 +925,12 @@ describe("AttendeeDetailPage — Wallet pass actions (Void / Restore / Push upda
         .getAllByText(label)
         .map((el) => el.closest(".attendee-detail-row"))
         .find(Boolean)
-        ?.querySelector(".mono")?.textContent;
+        ?.querySelector(".time-text")?.textContent;
 
     // Pass created is the first tap on Add to Wallet (a mail scanner can make it), the rest are admin or
-    // worker actions with no stored zone, so each row is UTC: the same text wherever the viewer is.
-    it.each(["Pacific/Honolulu", "Asia/Kolkata", "Europe/Warsaw"])("shows every time in UTC with the viewer's browser in %s", async (viewerZone) => {
+    // worker actions with no stored zone, so each row reads on the event's clock (Warsaw: UTC+2 in August, UTC+1 in winter) and names UTC
+    // in its tooltip: the same text wherever the viewer is.
+    it.each(["Pacific/Honolulu", "Asia/Kolkata", "Europe/Warsaw"])("shows every time on the event's clock with the viewer's browser in %s", async (viewerZone) => {
       mockViewerZone = viewerZone;
       mockLoad(
         baseDetail({
@@ -945,12 +948,13 @@ describe("AttendeeDetailPage — Wallet pass actions (Void / Restore / Push upda
       renderPage();
       await screen.findByRole("heading", { name: "Anna" });
 
-      expect(rowValue("First downloaded")).toBe("01 Aug 2026, 10:00 UTC");
-      expect(rowValue("Pass created")).toBe("01 Jan 2026, 00:00 UTC");
-      expect(rowValue("Voided")).toBe("01 Feb 2026, 00:00 UTC");
-      expect(rowValue("Removed from provider")).toBe("04 Feb 2026, 23:30 UTC");
-      expect(rowValue("Last updated")).toBe("02 Feb 2026, 12:42 UTC");
-      expect(rowValue("Last system status update")).toBe("03 Feb 2026, 08:15 UTC");
+      expect(rowValue("First downloaded")).toBe("01 Aug 2026, 12:00 UTC+2");
+      expect(rowValue("Pass created")).toBe("01 Jan 2026, 01:00 UTC+1");
+      expect(rowValue("Voided")).toBe("01 Feb 2026, 01:00 UTC+1");
+      // 23:30 UTC on the 4th is half past midnight on the 5th in Warsaw: the day moves with the clock.
+      expect(rowValue("Removed from provider")).toBe("05 Feb 2026, 00:30 UTC+1");
+      expect(rowValue("Last updated")).toBe("02 Feb 2026, 13:42 UTC+1");
+      expect(rowValue("Last system status update")).toBe("03 Feb 2026, 09:15 UTC+1");
     });
   });
 

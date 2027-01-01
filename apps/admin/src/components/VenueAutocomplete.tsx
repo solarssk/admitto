@@ -234,7 +234,7 @@ export function VenueAutocomplete({
   };
 
   return (
-    <div className="venue-autocomplete">
+    <div className="venue-autocomplete at-flow at-flow--top">
       <div className={showFindButton ? "venue-autocomplete__row" : undefined}>
         <div className="venue-autocomplete__field" ref={fieldRef}>
           <Input
@@ -249,7 +249,8 @@ export function VenueAutocomplete({
             icon={<i className="ti ti-map-pin" aria-hidden="true" />}
             autoComplete="off"
             aria-expanded={visible}
-            aria-describedby={showFindButton && hint ? `${id}-hint` : undefined}
+            /* With the Find button the hint is drawn below the row (below), so the link is made here. Without it the field draws and links its own hint: an `aria-describedby` of `undefined` would remove that link. */
+            {...(showFindButton && hint ? { "aria-describedby": `${id}-hint` } : {})}
             onChange={(e) => handleChange(e.target.value)}
             onKeyDown={handleKeyDown}
             onBlur={handleBlur}
@@ -301,14 +302,12 @@ export function VenueAutocomplete({
         </span>
       )}
       {noMatch && (
-        <Notice variant="error" role="status" className="venue-autocomplete__notice">
-          No match found on OpenStreetMap. Try a street address with city or country. On the
-          Location tab you can also double-click the map to drop a pin and type the venue display
-          name manually.
+        <Notice variant="info" role="status">
+          No match found on OpenStreetMap. Try a street address with city or country.
         </Notice>
       )}
       {searchError && (
-        <Notice variant="error" role="alert" className="venue-autocomplete__notice">
+        <Notice variant="error" role="alert">
           {searchError}
         </Notice>
       )}

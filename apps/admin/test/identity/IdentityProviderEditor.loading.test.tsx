@@ -57,6 +57,7 @@ const detail: ProviderDetailDto = {
   claim_given_name: "given_name",
   claim_family_name: "family_name",
   claim_phone: "phone_number",
+  extra_claims: [],
   enabled: true,
   login_button_label: null,
   mappings: [],

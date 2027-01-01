@@ -241,14 +241,14 @@ describe("resolveThemeVars", () => {
           variants: [
             { weight: 400, style: "normal", url: "https://cdn.example.com/regular.woff2" },
             { weight: 950, style: "normal", url: "https://cdn.example.com/bad-weight.woff2" },
-            { weight: 700, style: "normal", url: "http://insecure.com/bold.woff2" },
+            { weight: 700, style: "normal", url: "http://insecure.example.com/bold.woff2" },
           ],
         },
       ],
     });
     expect(vars.fontFaceCss).toContain("regular.woff2");
     expect(vars.fontFaceCss).not.toContain("bad-weight.woff2");
-    expect(vars.fontFaceCss).not.toContain("insecure.com");
+    expect(vars.fontFaceCss).not.toContain("insecure.example.com");
   });
 
   it("declares the correct format() per file extension", () => {

@@ -1,0 +1,127 @@
+/* The sensitive questions of one person (SensitiveAnswers): a mask for each answer and one button for the person. */
+/* A section of its own, named by the blue label with its rule (SectionLabel), with "Show" at the end of that rule: no box. Its answers read as the facts around it (below). */
+.sensitive-answers {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Under other facts it keeps a space of its own; alone in its card it starts where the card's text starts. */
+* + .sensitive-answers {
+  margin-top: var(--space-3);
+}
+
+/* After a row of an attendee's card the row's own padding is the space. */
+.attendee-detail-row + .sensitive-answers {
+  margin-top: 0;
+}
+
+/* The row above it ends without its own rule: the label's rule is the one line between them. */
+.attendee-detail-row:has(+ .sensitive-answers) {
+  border-bottom: 0;
+}
+
+.sensitive-answers__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The label and its rule take the row; the button sits at the end of the rule. */
+.sensitive-answers__title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The button's text, not its padding, ends where the values below end. */
+.sensitive-answers__head > .at-btn {
+  margin-right: calc(-1 * var(--space-2));
+}
+
+/* The questions as the facts of an attendee's card: the question in grey on the left, the answer (or its mask) on the right, a rule between rows. */
+.sensitive-answers__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.sensitive-answers__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
+}
+
+.sensitive-answers__row:last-child {
+  border-bottom: 0;
+}
+
+.sensitive-answers__row dt {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.sensitive-answers__row dd {
+  margin: 0;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  white-space: pre-wrap;
+}
+
+/* In a record window the facts are a small label over the answer, so these are too. */
+.delivery-modal .sensitive-answers__row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0;
+  border-bottom: 0;
+}
+
+.delivery-modal .sensitive-answers__list {
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.delivery-modal .sensitive-answers__row dt {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.delivery-modal .sensitive-answers__row dd {
+  text-align: left;
+}
+
+/* The lock and the word stay on one line, so that a long question wraps instead of the lock standing over "Hidden". */
+.sensitive-answers__mask {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+/* Show and Hide swap the mask and the answer: the new one fades in instead of jumping. */
+.sensitive-answers__mask,
+.sensitive-answers__value,
+.sensitive-answers__none {
+  animation: sensitive-answers-fade 0.2s ease-out;
+}
+
+@keyframes sensitive-answers-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sensitive-answers__mask,
+  .sensitive-answers__value,
+  .sensitive-answers__none {
+    animation: none;
+  }
+}

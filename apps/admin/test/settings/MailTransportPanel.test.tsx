@@ -599,7 +599,7 @@ describe("MailTransportPanel — busy test buttons", () => {
     const button = await screen.findByRole("button", { name: "Test connection" });
     button.focus();
     fireEvent.click(button);
-    const busy = await screen.findByRole("button", { name: "Testing…" });
+    const busy = await waitFor(() => { const b = screen.getAllByRole("button", { name: "Test connection" }).find((x) => x.getAttribute("aria-busy") === "true"); if (!b) throw new Error("not busy"); return b; });
     expect(busy.getAttribute("aria-busy")).toBe("true");
     expect(isDisabled(busy)).toBe(false);
     expect(document.activeElement).toBe(busy);

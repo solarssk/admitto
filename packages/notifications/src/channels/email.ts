@@ -3,7 +3,6 @@ import {
   buildSystemEmailHtml,
   buildSystemEmailSubject,
   EMAIL_ASSET_VERSION,
-  resolveEmailShellHeaderLogo,
   resolvePublicBaseUrl,
 } from "@admitto/mail-templates";
 import {
@@ -15,10 +14,11 @@ import {
   type SendResult,
 } from "@admitto/mailer";
 import { resolveMailConfigForOrg } from "@admitto/mailer-config";
-import { clientSafeDeliveryError } from "@admitto/mail-delivery";
+import { clientSafeDeliveryError, prepareSystemMailPictures } from "@admitto/mail-delivery";
 import { awaitWithAbortSignal } from "@admitto/shared/ssrf-guard";
 import type { NotificationChannel, NotificationSendResult } from "../channel.js";
-import type { DispatchedNotification } from "../types.js";
+import type { DispatchedNotification, NotificationDetail } from "../types.js";
+import { buildNotificationDetails } from "../details.js";
 import { getNotificationTypeDef } from "../registry.js";
 import { buildNotificationEmailBodyHtml } from "./emailContent.js";
 
@@ -110,141 +110,12 @@ export interface EmailChannelOptions {
   exportSink?: ExportSink;
 }
 
-/** Own-property lookups only: indexing a plain object would also answer for inherited names such
- * as "constructor", and is what security/detect-object-injection flags. */
-function labelMap(labels: Record<string, string>): ReadonlyMap<string, string> {
-  return new Map(Object.entries(labels));
-}
-
-const ROLE_LABEL = labelMap({
-  admin: "Administrator",
-  superadmin: "Superadmin",
-});
-
-const AUTH_SETTINGS_RESOURCE_LABEL = labelMap({
-  oidc_provider: "Single sign-on provider",
-  cf_access: "Cloudflare Access",
-});
-
-const AUTH_SETTINGS_ACTION_LABEL = labelMap({
-  create: "Created",
-  update: "Updated",
-  enable: "Enabled",
-  disable: "Disabled",
-  discover: "Configuration refreshed",
-});
-
-const BREAK_GLASS_ACTION_LABEL = labelMap({
-  reset_mfa: "Two-factor authentication reset",
-  generate_emergency_recovery: "Emergency recovery code generated",
-});
-
-function metadataValue(metadata: Record<string, unknown>, key: string): unknown {
-  return Object.getOwnPropertyDescriptor(metadata, key)?.value;
-}
-
-function stringMetadata(metadata: Record<string, unknown>, key: string): string | undefined {
-  const value = metadataValue(metadata, key);
-  return typeof value === "string" && value.trim().length > 0 ? value : undefined;
-}
-
-function numberMetadata(metadata: Record<string, unknown>, key: string): number | undefined {
-  const value = metadataValue(metadata, key);
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
-function textLine(prefix: string, value: string | undefined): string | undefined {
-  return value === undefined ? undefined : `${prefix}: ${value}`;
-}
-
-/** "Prefix: Label" when `key` has a designed label, otherwise nothing (never the raw key). */
-function labelLine(
-  prefix: string,
-  labels: ReadonlyMap<string, string>,
-  key: string | undefined,
-): string | undefined {
-  return textLine(prefix, key === undefined ? undefined : labels.get(key));
-}
-
-function roleScopeLine(
-  scopeType: string | undefined,
-  organizationName: string | null | undefined,
-): string | undefined {
-  if (scopeType === "instance") return "Scope: Entire Admitto instance";
-  if (scopeType !== "organization") return undefined;
-  return `Scope: ${organizationName || "This organisation"}`;
-}
-
-function locationLabel(country: string | undefined, city: string | undefined): string | undefined {
-  if (country === undefined) return undefined;
-  return city === undefined ? country : `${city}, ${country}`;
-}
-
-function definedLines(lines: Array<string | undefined>): string[] {
-  return lines.filter((line): line is string => line !== undefined);
-}
-
-function failedSignInDetails(metadata: Record<string, unknown>): string[] {
-  const streak = numberMetadata(metadata, "streak");
-  return streak === undefined ? [] : [`Failed sign-in attempts: ${streak}`];
-}
-
-function settingsChangedDetails(metadata: Record<string, unknown>): string[] {
-  return definedLines([
-    labelLine("Changed", AUTH_SETTINGS_RESOURCE_LABEL, stringMetadata(metadata, "resource")),
-    labelLine("Action", AUTH_SETTINGS_ACTION_LABEL, stringMetadata(metadata, "action")),
-    textLine("Provider", stringMetadata(metadata, "target_label")),
-  ]);
-}
-
-function roleElevatedDetails(
-  metadata: Record<string, unknown>,
-  organizationName: string | null | undefined,
-): string[] {
-  return definedLines([
-    labelLine("Role", ROLE_LABEL, stringMetadata(metadata, "role")),
-    roleScopeLine(stringMetadata(metadata, "scope_type"), organizationName),
-  ]);
-}
-
-function signInLocationDetails(metadata: Record<string, unknown>): string[] {
-  const location = locationLabel(stringMetadata(metadata, "country"), stringMetadata(metadata, "city"));
-  return definedLines([
-    textLine("Location", location),
-    textLine("Device", stringMetadata(metadata, "device")),
-    textLine("IP address", stringMetadata(metadata, "ip")),
-    textLine("Time", stringMetadata(metadata, "time")),
-  ]);
-}
-
-/**
- * The notification body is the account of what happened; this box adds only useful, human-facing
- * context. In particular, never dump the event metadata here: fields such as actor_user_id,
- * target_user_id and scope_id are durable audit references, not something an email recipient can
- * identify or act on. Unknown types deliberately get no details until their own reader-facing
- * labels have been designed.
- */
+/** The rows of the "Details" box of a notification mail: the shared builder (../details.ts), with the time of the event, which the mail has no other cue for. */
 export function buildNotificationEmailDetails(
   event: DispatchedNotification,
   organizationName: string | null | undefined,
-): string[] {
-  const metadata = event.metadata ?? {};
-
-  switch (event.type) {
-    case "auth.login.repeated_failures":
-      return failedSignInDetails(metadata);
-    case "auth.mfa.break_glass":
-      return definedLines([labelLine("Action", BREAK_GLASS_ACTION_LABEL, stringMetadata(metadata, "action"))]);
-    case "auth.settings.changed":
-      return settingsChangedDetails(metadata);
-    case "auth.role.elevated":
-      return roleElevatedDetails(metadata, organizationName);
-    case "auth.login.new_country":
-    case "account.login.new_location":
-      return signInLocationDetails(metadata);
-    default:
-      return [];
-  }
+): NotificationDetail[] {
+  return buildNotificationDetails({ type: event.type, metadata: event.metadata, organizationName, withTime: true });
 }
 
 /** extra_email_recipients entries are {email, description, added_at, added_by_*} objects
@@ -373,7 +244,14 @@ export class EmailChannel implements NotificationChannel {
 
     try {
       const baseUrl = resolvePublicBaseUrl(this.options.env);
-      const headerLogo = resolveEmailShellHeaderLogo(org?.logo_url, this.options.env);
+      // The logo and the badge travel inside the mail for a transport that can carry them (SMTP, Graph), so they show when this server is not on the internet.
+      const pictures = await prepareSystemMailPictures({
+        brandingLogoUrl: org?.logo_url,
+        severity: event.severity,
+        capabilities: mailer.capabilities,
+        env: this.options.env,
+      });
+      const headerLogo = pictures.logo;
       // The org-staff footer/CTA copy below assumed every recipient held the admin/superadmin
       // role and could turn this alert off from /account - true for the 4 original org-staff
       // types, false for a self-audience type like account.auth_factor.changed, which reaches
@@ -392,10 +270,10 @@ export class EmailChannel implements NotificationChannel {
         severity: event.severity,
         title: event.title,
         body: event.body,
-        metadataLines: buildNotificationEmailDetails(event, org?.name),
+        details: buildNotificationEmailDetails(event, org?.name),
         ctaUrl: `${baseUrl}${NOTIFICATION_CTA_PATH}`,
         ctaLabel,
-        badgeImageUrl: `${baseUrl}/assets/notification-badge-${event.severity}.png?v=${EMAIL_ASSET_VERSION}`,
+        badgeImageUrl: pictures.badgeUrl ?? `${baseUrl}/assets/notification-badge-${event.severity}.png?v=${EMAIL_ASSET_VERSION}`,
       });
       const html = buildSystemEmailHtml({
         titleText: NOTIFICATION_EMAIL_TITLE,
@@ -429,6 +307,7 @@ export class EmailChannel implements NotificationChannel {
         // reply to an automated system notice anyway. See MailMessage.suppressReplyTo's own doc
         // comment (PO report: a real "you signed in from a new location" alert landed in Spam).
         suppressReplyTo: true,
+        ...(pictures.inlineImages.length > 0 ? { inlineImages: pictures.inlineImages } : {}),
       }));
 
       // Bounded concurrency (EMAIL_SEND_CONCURRENCY), Promise.allSettled result shape: SmtpAdapter

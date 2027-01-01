@@ -29,14 +29,15 @@ import type {
   EventContactDto,
   EventRecentActivityEntry,
   EventResourceDto,
+  RegistrationCountsDto,
   TicketTypeDto,
 } from "../api/types.js";
+import { otherClocks } from "../components/EventTime.js";
 import {
   calendarDateInZone,
-  formatActorTime,
   formatEventDate,
+  formatEventDateTime,
   formatRelativeTime as formatRelativeTimeShared,
-  getBrowserTimeZone,
 } from "../utils/event-dates.js";
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
 import {
@@ -56,7 +57,6 @@ import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { TicketTypeBadge } from "../attendees/ticketTypeBadge.js";
 import { NO_AUTOFILL_PROPS } from "../settings/mailTransportFormParts.js";
 import { PhoneCountrySelect } from "../components/PhoneCountrySelect.js";
-import { composePhoneE164, splitPhoneForPicker } from "../utils/phoneCountries.js";
 import {
   CONTACT_EMAIL_MAX_LENGTH,
   CONTACT_PHONE_MAX_LENGTH,
@@ -64,12 +64,18 @@ import {
   isValidContactPhone,
   sanitizeContactPhoneInput,
 } from "@admitto/shared";
+import { composePhoneE164, splitPhoneForPicker } from "@admitto/shared/phone-countries";
 import { isValidEmailFormat } from "../utils/email.js";
 import { mailtoHref, telHref } from "../utils/contactLinks.js";
 import { assertPresent } from "../utils/assert-present.js";
-import { OverviewKpiTile } from "../overview/OverviewKpiTile.js";
+import { peopleOnSiteBreakdown } from "../utils/peopleOnSite.js";
+import { StatTile } from "../components/StatTile.js";
 import { OverviewSkeleton } from "../overview/OverviewSkeleton.js";
 import { PanelLoadError } from "../settings/PanelLoadError.js";
+import { registrationReadiness } from "../registration/registrationReadiness.js";
+import { useRegistrationCounts } from "../registration/useRegistrationCounts.js";
+import { LiveIndicator } from "../components/LiveToggleButton.js";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 const OVERVIEW_REFRESH_MS = 30_000;
 /** The region the page, its placeholder and its error sit in: where the focus goes when a Retry that held it works. */
@@ -112,17 +118,6 @@ function formatRelativeTime(iso: string | null): string {
 }
 
 /** "13:00" -> "13:00–14:00" for the check-in progress card's busiest-hour glance stat. */
-/** Decorative live signal in card headers. Active look (not a disabled button) with a
- * breathing dot; Overview/Reports have no pause toggle. */
-function LiveStatusIndicator() {
-  return (
-    <output className="overview-live-indicator" aria-label="Live">
-      <span className="overview-live-indicator__dot" aria-hidden="true" />
-      <span>Live</span>
-    </output>
-  );
-}
-
 function formatBusiestHourRange(hour: string): string {
   const [hh, mm = "00"] = hour.split(":");
   const h = Number(hh);
@@ -191,7 +186,11 @@ function ticketsSentReadiness(overview: EventOverviewDto): Pick<ReadinessItem, "
 
 // Extracted out of SetupChecklistCard (SonarCloud S3776: keeps the branching/pluralization logic
 // out of the component's own cognitive-complexity count, which the JSX below also contributes to).
-function buildReadinessItems(overview: EventOverviewDto, eventId: string): ReadinessItem[] {
+function buildReadinessItems(
+  overview: EventOverviewDto,
+  eventId: string,
+  registration: ReadinessItem | null,
+): ReadinessItem[] {
   const eventPath = `/admin/events/${eventId}`;
   const failed = overview.email_failed + overview.email_bounced;
   const ticketsSent = ticketsSentReadiness(overview);
@@ -213,6 +212,8 @@ function buildReadinessItems(overview: EventOverviewDto, eventId: string): Readi
     overview.requirements_count > 0 ? `${overview.requirements_count} configured.` : "None configured.";
 
   return [
+    // Only for an event that takes registrations: requests come before the attendees they become.
+    ...(registration ? [registration] : []),
     {
       label: "Attendees imported",
       status: overview.attendee_count > 0 ? "ok" : "warn",
@@ -246,7 +247,7 @@ function buildReadinessItems(overview: EventOverviewDto, eventId: string): Readi
       status: "neutral",
       detail: eventItemsDetail,
       icon: "package",
-      to: `${eventPath}/requirements`,
+      to: `${eventPath}/event-items`,
     },
   ];
 }
@@ -272,11 +273,19 @@ function checklistTone(items: ReadinessItem[]): "ok" | "warn" | "error" {
 function SetupChecklistCard({
   overview,
   eventId,
+  registration,
 }: Readonly<{
   overview: EventOverviewDto;
   eventId: string;
+  /** The numbers of the event's guest requests; the "Registrations" row is there only while registration is on. */
+  registration: RegistrationCountsDto | null;
 }>) {
-  const items = buildReadinessItems(overview, eventId);
+  // The seats come with the overview, so a refresh of the page refreshes them: the layout's copy of the event is read once.
+  const registrationRow = registrationReadiness(registration, `/admin/events/${eventId}`, {
+    used: overview.seats_in_use,
+    capacity: overview.event.capacity,
+  });
+  const items = buildReadinessItems(overview, eventId, registrationRow);
   const okCount = items.filter((i) => i.status === "ok").length;
   const total = items.filter((i) => i.status !== "neutral").length;
   const tone = checklistTone(items);
@@ -320,6 +329,25 @@ function SetupChecklistCard({
   );
 }
 
+/** The people on site: the guests checked in and the companions let in with them. The ring and the checked-in figure
+ * stay on the guests (the heads); this tile adds the companions, and tells the two apart. */
+function PeopleOnSiteTile({ guests, companions }: Readonly<{ guests: number; companions: number }>) {
+  return (
+    <div className="overview-glance__tile overview-glance__tile--wide">
+      <span className="overview-glance__icon" aria-hidden="true">
+        <i className="ti ti-users" />
+      </span>
+      <span className="overview-glance__text">
+        <span className="overview-glance__label">People on site</span>
+        <span className="overview-glance__value">
+          {guests + companions}{" "}
+          <span className="overview-glance__aside">({peopleOnSiteBreakdown(guests, companions)})</span>
+        </span>
+      </span>
+    </div>
+  );
+}
+
 /** Check-in progress card: the ring and the one number that matters (how many are in, and how
  * many are not), plus two small facts. The second fact is the wallet install count when the event
  * uses wallets, otherwise the busiest hour. Anything more detailed (by ticket type, by hour)
@@ -336,6 +364,7 @@ function CheckInProgressCard({
 }>) {
   const total = overview.attendee_count;
   const admitted = Math.min(admittedCount, total);
+  const companions = overview.companions_admitted;
   const notYet = Math.max(total - admitted, 0);
   const pct = total > 0 ? Math.round((admitted / total) * 100) : 0;
   // --border-strong (~1.5:1 against white) rather than a --text-muted-based mix: a clearly lighter,
@@ -415,6 +444,8 @@ function CheckInProgressCard({
               </span>
             </div>
           )}
+          {/* Only once a companion has been let in: an event without companions looks as it always did. */}
+          {companions > 0 && <PeopleOnSiteTile guests={admitted} companions={companions} />}
         </div>
       </div>
     );
@@ -463,8 +494,8 @@ function ActivityIcon({ entry }: Readonly<{ entry: DisplayActivityEntry }>) {
 
 /** Live SSE check-ins reshaped to look like a `recent_activity` row so they can render in the
  * same timeline immediately, ahead of the next overview poll (#373). The stream carries no zone
- * of its own, and it also carries other operators' scans, so each row is stamped with this
- * browser's zone: the reader's own clock, like the feed's "Today" (standards/admin-spa/time-display.md). */
+ * of its own, and it also carries other operators' scans, so a row has no actor zone: like every
+ * row of the feed it reads on the event's clock (standards/admin-spa/time-display.md). */
 function liveCheckinsAsActivity(checkins: StreamCheckinEvent[]): DisplayActivityEntry[] {
   return checkins.map((c) => ({
     id: `live-checkin:${c.attendeeId}-${c.admittedAt}`,
@@ -474,7 +505,7 @@ function liveCheckinsAsActivity(checkins: StreamCheckinEvent[]): DisplayActivity
     attendee_id: c.attendeeId,
     message: "checked in",
     occurred_at: c.admittedAt,
-    actor_timezone: getBrowserTimeZone(),
+    actor_timezone: null,
     ticketType: c.ticketType,
   }));
 }
@@ -602,7 +633,7 @@ function RecentActivityCard({
           {/* Decorative success Live button (role=status), matching Org Settings Logs —
            * a static design element, not gated on the SSE handshake, but not shown for an
            * archived event, which has no live feed. */}
-          {!archived && <LiveStatusIndicator />}
+          {!archived && <LiveIndicator />}
         </>
       }
     >
@@ -651,12 +682,16 @@ function RecentActivityCard({
                      * this follows the closest established convention instead, the two-line
                      * stacked time cell from AttendeesTable's CheckInCell (bold/primary line over
                      * a smaller muted line). */}
-                    <time className="overview-activity__time" dateTime={entry.occurred_at}>
+                    <time
+                      className="overview-activity__time"
+                      dateTime={entry.occurred_at}
+                      title={otherClocks(entry.occurred_at, timezone, { zone: entry.actor_timezone, label: "Actor's zone" })}
+                    >
                       <span className="overview-activity__time-relative">
                         {formatRelativeTime(entry.occurred_at)}
                       </span>
                       <span className="overview-activity__time-absolute">
-                        {formatActorTime(entry.occurred_at, entry.actor_timezone)}
+                        {formatEventDateTime(entry.occurred_at, timezone)}
                       </span>
                     </time>
                   </li>
@@ -722,11 +757,12 @@ function OverviewModal({
     <dialog open className="overview-modal" aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div ref={panelRef} className="overview-modal__panel">
-        <h2 id={titleId} className="overview-modal__title">
-          <i className={`ti ${iconClass}`} aria-hidden="true" />
-          {title}
-        </h2>
-        <p className="overview-modal__subtitle">{description}</p>
+        <DialogHeader
+          titleId={titleId}
+          title={title}
+          icon={<i className={`ti ${iconClass}`} />}
+          description={description}
+        />
         <div className="overview-modal__body">{children}</div>
         <div className="overview-modal__footer">{footer}</div>
       </div>
@@ -1523,6 +1559,12 @@ function EventOverviewPageBody() {
   const overview = list.data;
   const pollOverview = list.poll;
 
+  // The numbers of the guest requests are an extra with a read of their own, as on the Registration page: one that is slow,
+  // stalls or fails leaves the "Registrations" row out (or as the last answer had it) and never holds the overview back.
+  const requestCounts = useRegistrationCounts(event.id);
+  const registration = requestCounts.data;
+  const pollRequestCounts = requestCounts.poll;
+
   // Bounded, not a plain reset-on-every-call debounce: a pending timer is left alone rather than
   // restarted, so a steady stream of signals (busy handout desk issuing items back-to-back) still
   // reconciles within ~3s of the *first* one instead of only after a quiet gap - important since
@@ -1644,6 +1686,11 @@ function EventOverviewPageBody() {
     };
   }, [pollOverview]);
 
+  useEffect(() => {
+    const intervalId = setInterval(() => void pollRequestCounts(), OVERVIEW_REFRESH_MS);
+    return () => clearInterval(intervalId);
+  }, [pollRequestCounts]);
+
   const eventTimezone = overview?.event.timezone ?? event.timezone;
   const eventDateIso = overview?.event.date ?? event.date;
   const countdownLabel = useCountdown(eventDateIso, eventTimezone);
@@ -1694,8 +1741,8 @@ function EventOverviewPageBody() {
     body = (
       // What replaces the placeholder fades in; the wrapper is a column of its own with the stack's rhythm.
       <div className="overview-stack__page at-fade-in">
-        <div className="overview-stats">
-          <OverviewKpiTile
+        <div className="overview-stats stat-tiles">
+          <StatTile
             tone="primary"
             icon={<i className="ti ti-users" aria-hidden="true" />}
             label="Attendees"
@@ -1704,7 +1751,7 @@ function EventOverviewPageBody() {
             // 5 -> 4) the instant the real active-only overview count arrived.
             value={String(overview.attendee_count)}
           />
-          <OverviewKpiTile
+          <StatTile
             tone="info"
             icon={<i className="ti ti-mail-check" aria-hidden="true" />}
             label="Tickets sent"
@@ -1717,13 +1764,13 @@ function EventOverviewPageBody() {
            * below, so this slot now carries information the KPI row didn't have yet. Reuses the
            * existing event-countdown util (computeLabel/useCountdown, added for #160, previously
            * wired into the now-merged EventInfoCard) rather than reimplementing the date math. */}
-          <OverviewKpiTile
+          <StatTile
             tone="ok"
             icon={<i className="ti ti-calendar-event" aria-hidden="true" />}
             label={daysToEventLabel}
             value={countdownValue}
           />
-          <OverviewKpiTile
+          <StatTile
             tone="error"
             icon={<i className="ti ti-alert-triangle" aria-hidden="true" />}
             label="Failed delivery"
@@ -1743,12 +1790,12 @@ function EventOverviewPageBody() {
               activity={overview.recent_activity}
               liveCheckins={recentCheckins}
               ticketTypes={ticketTypes}
-              timezone={getBrowserTimeZone()}
+              timezone={event.timezone}
               archived={isEventArchived(event)}
             />
           </div>
           <div className="overview-row overview-row--stretch">
-            <SetupChecklistCard overview={overview} eventId={event.id} />
+            <SetupChecklistCard overview={overview} eventId={event.id} registration={registration} />
             <NotesAndContactsCard
               pinnedNote={pinnedNote}
               archived={!!event.archived_at}

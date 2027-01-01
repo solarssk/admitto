@@ -3,6 +3,7 @@ import { ExportOnlyAdapter } from "../src/adapters/exportOnly.js";
 import { createMailer } from "../src/index.js";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
 import { resetMailSentThrottleForTest } from "../src/adapterUtils.js";
+import { TICKET_QR_HTML, TICKET_QR_IMAGE } from "./inlineImageFixture.js";
 
 beforeEach(() => {
   resetSystemLogBufferForTest();
@@ -27,6 +28,19 @@ describe("ExportOnlyAdapter", () => {
       message,
       sender: { fromAddress: "events@example.com", fromName: "Events" },
     });
+  });
+
+  it("refuses a message with a picture inside it, as it cannot carry one, and exports nothing", async () => {
+    const sink = vi.fn();
+    const adapter = new ExportOnlyAdapter({ provider: "export_only", fromAddress: "events@example.com" }, sink);
+    const res = await adapter.send({
+      to: "jan@example.com",
+      subject: "Hi",
+      html: TICKET_QR_HTML,
+      inlineImages: [TICKET_QR_IMAGE],
+    });
+    expect(res).toMatchObject({ status: "rejected", retryable: false, error: "this transport cannot carry inline images" });
+    expect(sink).not.toHaveBeenCalled();
   });
 
   it("returns failed when exportSink throws (sync)", async () => {

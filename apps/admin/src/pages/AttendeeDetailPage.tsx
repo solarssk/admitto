@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
 import {
   WALLET_RELEVANT_ATTENDEE_FIELDS,
@@ -45,9 +45,10 @@ import {
   updateAttendeeNote,
   voidWalletPass,
   type EventFullMeta,
+  revealAttendeeSensitive,
 } from "../api/client.js";
 import { hasApiErrorCode, operatorApiErrorMessage } from "../api/operator-api-error.js";
-import type { AttendeeDetailDto, DeliveryDto, EraseAttendeesResponse, EventDto, NoteAuthorRole, RsvpStatus, TicketTypeDto, UpdateAttendeePatch, WalletPassActionDto } from "../api/types.js";
+import type { AttendeeDetailDto, DeliveryDto, EraseAttendeesResponse, EventDto, NoteAuthorRole, RsvpStatus, TicketTypeDto, UpdateAttendeePatch, UpdateAttendeeResponse, WalletPassActionDto } from "../api/types.js";
 import {
   loadAttendeeDetailData,
   mergeFormAfterReload,
@@ -62,9 +63,7 @@ import { useRetryKeepingError } from "../hooks/useRetryKeepingError.js";
 import { loadWithTimeout, rejectOnAbort } from "../utils/load-timeout.js";
 import { LOAD_TIMEOUT_MESSAGE, SLOW_NOTICE_MS } from "../utils/loading-timing.js";
 import {
-  formatActorTime,
   formatAdmissionDisplayParts,
-  formatUtcDateTime,
   type AdmissionDisplayParts,
 } from "../utils/event-dates.js";
 import {
@@ -76,6 +75,10 @@ import {
   getTimelineTone,
   humanizeFieldKey,
 } from "../attendees/attendeeTimeline.js";
+import { CompanionCard } from "../attendees/CompanionCard.js";
+import { GuestNoticeOption } from "../attendees/GuestNoticeOption.js";
+import { AttendeeSensitiveAnswers, sensitiveQuestions } from "../attendees/SensitiveAnswers.js";
+import { guestAnswers } from "../attendees/useSensitiveReveal.js";
 import { EraseAttendeeDialog, EraseWalletResultDialog } from "../attendees/EraseDialogs.js";
 import { ErasedAttendeeView } from "../attendees/ErasedAttendeeView.js";
 import {
@@ -98,11 +101,14 @@ import { hasWalletStatusChip } from "../attendees/walletStatusChip.js";
 import { walletRegistrationLabel } from "../attendees/walletRegistrationLabel.js";
 import { TicketTypeBadge } from "../attendees/ticketTypeBadge.js";
 import { CustomDataFieldInput } from "../attendees/CustomDataFieldInput.js";
+import { SectionLabel } from "../attendees/SectionLabel.js";
 import {
   allCustomDataEntries,
   customDataApiErrorMessage,
   fetchAttendeeCustomFields,
+  isLongAnswer,
   readCustomDataField,
+  shownCustomFields,
   validateCustomFieldsForm,
 } from "../attendees/customData.js";
 import type { CustomDataFieldDef } from "../attendees/customData.js";
@@ -125,15 +131,21 @@ import { PaginationFooter } from "../components/PaginationFooter.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { canRevokeCheckIn } from "../checkin/revokeEligibility.js";
 import { ROLE_BADGE_VARIANT, ROLE_LABELS } from "../auth/role-labels.js";
-import { formatDeliveryHistoryTimeParts, deliveryHistoryIcon, deliveryStatusBadgeKey, rowTimestamp, countDeliveryOutcomes } from "../communication/delivery-format.js";
+import { SENDER_CLOCK, deliveryHistoryTimeParts, deliveryHistoryIcon, deliveryStatusBadgeKey, rowTimestamp, countDeliveryOutcomes } from "../communication/delivery-format.js";
 import { DeliveryRowMenu } from "../communication/DeliveryRowMenu.js";
 import { SentMessagePreviewModal } from "../communication/SentMessagePreviewModal.js";
 import { DeliveryDetailsModal } from "../communication/DeliveryDetailsModal.js";
-import { NO_AUTOFILL_PROPS } from "../settings/mailTransportFormParts.js";
+import { attendeeFieldAttrs } from "../utils/no-autofill.js";
 import { useAuth } from "../auth/AuthProvider.js";
 import { isOrgAdmin, isSuperadmin } from "../auth/capabilities.js";
 import { ACTIVITY_PAGE_SIZE_OPTIONS, useActivityLog } from "../attendees/useActivityLog.js";
 import "../attendees/attendees.css";
+import "../attendees/attendee-fields-grid.css";
+import { EventTime, otherClocks } from "../components/EventTime.js";
+import { DialogHeader } from "../components/DialogHeader.js";
+
+/** Names the clock of the person who acted in the tooltip of a time (components/EventTime.tsx). */
+const ACTOR_CLOCK = "Actor's zone";
 
 const TAB_IDS = ["overview", "activity", "notes"] as const;
 type TabId = (typeof TAB_IDS)[number];
@@ -239,6 +251,7 @@ function MoreActionsMenu({
   onDeleteWallet: () => void;
   onRemoveWallet: () => void;
 }>) {
+  const moreIsDesktop = useIsDesktop();
   const { open, setOpen, panelStyle, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>({
     align: "end",
   });
@@ -264,9 +277,10 @@ function MoreActionsMenu({
         hasMenu
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label="More actions"
         onClick={() => setOpen((o) => !o)}
       >
-        More actions
+        {moreIsDesktop ? "More actions" : "More"}
       </Button>
       {open && (
         <div className="more-actions-menu__panel at-scroll" role="menu" ref={panelRef} style={panelStyle}>
@@ -864,16 +878,16 @@ function walletTone(pass: WalletPassActionDto | null): ChipTone {
  * UTC by cross-checking a live pass's raw value against PassCreator's own dashboard, which shows
  * the same moment already converted to the viewer's local time (PO review, 2026-08-13). It is the
  * ATTENDEE's own action on their own device, in a timezone PassCreator's API does not expose, so it
- * is shown in UTC like every other time on the Wallet card. Appending "Z" makes it a real ISO
- * instant so it goes through the same formatUtcDateTime as the other rows instead of being shown
- * as an unparsed raw string. */
-function formatFirstDownloadedAt(raw: string): string {
+ * is read on the event's clock like every other time on the page, with UTC in the tooltip.
+ * Appending "Z" makes it a real ISO instant, so it goes through the same EventTime as the other
+ * rows instead of being shown as an unparsed raw string. */
+function FirstDownloaded({ raw, eventZone }: Readonly<{ raw: string; eventZone: string }>) {
   const iso = `${raw.replace(" ", "T")}Z`;
   // A value that doesn't match the expected "YYYY-MM-DD HH:MM:SS" shape (already has an offset,
   // uses a different separator, ...) would otherwise silently become an Invalid Date with no
   // fallback - show the raw provider string instead of that.
-  if (Number.isNaN(new Date(iso).getTime())) return raw;
-  return formatUtcDateTime(iso);
+  if (Number.isNaN(new Date(iso).getTime())) return <span>{raw}</span>;
+  return <EventTime iso={iso} eventZone={eventZone} />;
 }
 
 function itemStateLabel(state: string): string {
@@ -886,7 +900,7 @@ function itemStateLabel(state: string): string {
  * per-attendee "nothing to do" gates as the Attendees list's bulk version
  * (bulkRevokeItemsTooltip), just singular. */
 function revokeItemsMenuTooltip(itemCount: number, canRevokeItems: boolean): string | undefined {
-  if (itemCount === 0) return "No items configured for this event. Add some in Requirements.";
+  if (itemCount === 0) return "No items configured for this event. Add some in Event items.";
   if (!canRevokeItems) return "Nothing issued to revoke for this attendee.";
   return undefined;
 }
@@ -928,7 +942,11 @@ function itemStateTone(state: string): "ok" | "muted" {
  * custom data) — extracted out of the component (SonarCloud S3776: keeps the comparison chain out
  * of the component's own cognitive-complexity count, the same way EventOverviewPage.tsx extracts
  * buildReadinessItems). */
-function isAttendeeFormDirty(form: AttendeeFormState | null, baseline: AttendeeFormState | null): boolean {
+function isAttendeeFormDirty(
+  form: AttendeeFormState | null,
+  baseline: AttendeeFormState | null,
+  attributeFields: CustomDataFieldDef[],
+): boolean {
   if (form === null || baseline === null) return false;
   return (
     form.first_name !== baseline.first_name ||
@@ -938,7 +956,12 @@ function isAttendeeFormDirty(form: AttendeeFormState | null, baseline: AttendeeF
     form.department !== baseline.department ||
     form.ticket_type !== baseline.ticket_type ||
     form.rsvp_status !== baseline.rsvp_status ||
-    JSON.stringify(form.customFields) !== JSON.stringify(baseline.customFields)
+    // An answer typed for a question that a condition now hides is not an edit: it is not saved.
+    shownCustomFields(attributeFields, form.customFields).some(
+      // A custom field is always in the form and in the baseline with an answer; the fallbacks are for the type only.
+      /* v8 ignore next */
+      (field) => (form.customFields[field.source_field] ?? "") !== (baseline.customFields[field.source_field] ?? ""),
+    )
   );
 }
 
@@ -974,6 +997,9 @@ function AttendeeOverviewTab({
   ticketTypes,
   attendeeSource,
   customDataEntries,
+  guestQuestions,
+  canReveal,
+  companionCard,
   eventItems,
   event,
   walletPlatforms,
@@ -982,6 +1008,11 @@ function AttendeeOverviewTab({
   ticketTypes: TicketTypeDto[];
   attendeeSource: string | null;
   customDataEntries: Array<[string, string, string]>;
+  /** The questions about the guest: the sensitive ones are drawn masked, with "Show" for whoever `canReveal`. */
+  guestQuestions: CustomDataFieldDef[];
+  canReveal: boolean;
+  /** The card of the person the guest brings, or nothing for a guest who brings nobody. */
+  companionCard: ReactNode;
   eventItems: AttendeeDetailDto["event_items"];
   event: EventDto;
   walletPlatforms: EnabledWalletPlatforms;
@@ -989,6 +1020,19 @@ function AttendeeOverviewTab({
   const [sentMessageRow, setSentMessageRow] = useState<DeliveryDto | null>(null);
   const [detailsRow, setDetailsRow] = useState<DeliveryDto | null>(null);
   const deliveryCounts = countDeliveryOutcomes(detail.deliveries);
+  const sensitiveAnswers =
+    sensitiveQuestions(guestQuestions).length > 0 ? (
+      <AttendeeSensitiveAnswers
+        key={`${detail.id}:${detail.updated_at}`}
+        eventId={event.id}
+        attendeeId={detail.id}
+        questions={guestQuestions}
+        slot={null}
+        who="guest"
+        canReveal={canReveal}
+        timezone={event.timezone}
+      />
+    ) : null;
   // The install links open the public Add to Wallet route, which does nothing for a pass that was
   // removed at the provider, so an admin must not be offered them to copy and send.
   const removedAtProvider = !!detail.wallet_pass?.provider_removed_at;
@@ -1046,15 +1090,17 @@ function AttendeeOverviewTab({
             )}
             <div className="attendee-detail-row">
               <span>Registered on</span>
-              <span className="mono">
-                {formatActorTime(detail.created_at, detail.client_timezone)}
-              </span>
+              <EventTime iso={detail.created_at} eventZone={event.timezone} actor={{ zone: detail.client_timezone, label: ACTOR_CLOCK }} />
             </div>
           </div>
         </Card>
 
+        {/* Right after the profile: the person the guest brings is part of who is coming, and the card should not sit below an empty
+            "Additional information" on a phone. */}
+        {companionCard}
+
         <Card title="Additional information">
-          {customDataEntries.length === 0 ? (
+          {customDataEntries.length === 0 && !sensitiveAnswers ? (
             <EmptyState
               icon={<i className="ti ti-list-details" aria-hidden="true" />}
               title="No additional information"
@@ -1063,11 +1109,12 @@ function AttendeeOverviewTab({
           ) : (
             <div className="attendee-detail-readonly">
               {customDataEntries.map(([key, label, value]) => (
-                <div className="attendee-detail-row" key={key}>
+                <div className={`attendee-detail-row${isLongAnswer(value) ? " attendee-detail-row--long" : ""}`} key={key}>
                   <span>{label}</span>
                   <span>{value}</span>
                 </div>
               ))}
+              {sensitiveAnswers}
             </div>
           )}
         </Card>
@@ -1135,15 +1182,13 @@ function AttendeeOverviewTab({
                     the first tap on Add to Wallet, which may be a mail scanner's; voided_at,
                     last_synced_at and registration_checked_at are admin or worker actions with no
                     persisted zone; first_downloaded_at is PassCreator's own UTC value), so every
-                    row is UTC: the same text for every viewer, never the viewer's own zone or the
-                    event's. The zone an admin acted in is on the Activity tab
+                    row reads on the event's clock, the same text for every viewer, and its tooltip
+                    names UTC only. The zone an admin acted in is in the tooltip of the Activity tab
                     (standards/admin-spa/time-display.md). */}
                 {detail.wallet_pass.first_downloaded_at && (
                   <div className="attendee-detail-row">
                     <span>First downloaded</span>
-                    <span className="mono">
-                      {formatFirstDownloadedAt(detail.wallet_pass.first_downloaded_at)}
-                    </span>
+                    <FirstDownloaded raw={detail.wallet_pass.first_downloaded_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {/* Admitto's own capture (WalletPass.user_agent's schema comment) - same source
@@ -1167,17 +1212,13 @@ function AttendeeOverviewTab({
                 {detail.wallet_pass.issued_at && (
                   <div className="attendee-detail-row">
                     <span>Pass created</span>
-                    <span className="mono">
-                      {formatUtcDateTime(detail.wallet_pass.issued_at)}
-                    </span>
+                    <EventTime iso={detail.wallet_pass.issued_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {detail.wallet_pass.voided_at && (
                   <div className="attendee-detail-row">
                     <span>Voided</span>
-                    <span className="mono">
-                      {formatUtcDateTime(detail.wallet_pass.voided_at)}
-                    </span>
+                    <EventTime iso={detail.wallet_pass.voided_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {/* Set once "Remove from provider" has run (PR 3) - status above stays whatever
@@ -1185,25 +1226,19 @@ function AttendeeOverviewTab({
                 {detail.wallet_pass.provider_removed_at && (
                   <div className="attendee-detail-row">
                     <span>Removed from provider</span>
-                    <span className="mono">
-                      {formatUtcDateTime(detail.wallet_pass.provider_removed_at)}
-                    </span>
+                    <EventTime iso={detail.wallet_pass.provider_removed_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {detail.wallet_pass.last_synced_at && (
                   <div className="attendee-detail-row">
                     <span>Last updated</span>
-                    <span className="mono">
-                      {formatUtcDateTime(detail.wallet_pass.last_synced_at)}
-                    </span>
+                    <EventTime iso={detail.wallet_pass.last_synced_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {detail.wallet_pass.registration_checked_at && (
                   <div className="attendee-detail-row">
                     <span>Last system status update</span>
-                    <span className="mono">
-                      {formatUtcDateTime(detail.wallet_pass.registration_checked_at)}
-                    </span>
+                    <EventTime iso={detail.wallet_pass.registration_checked_at} eventZone={event.timezone} />
                   </div>
                 )}
                 {detail.wallet_pass.last_error_code && (
@@ -1275,10 +1310,8 @@ function AttendeeOverviewTab({
                 {detail.deliveries.map((delivery) => {
                   const statusMeta = resolveStatusMeta(deliveryStatusBadgeKey(delivery.status));
                   const iconTone = statusMeta.variant;
-                  const timeParts = formatDeliveryHistoryTimeParts(
-                    rowTimestamp(delivery),
-                    delivery.client_timezone,
-                  );
+                  const deliveredAt = rowTimestamp(delivery);
+                  const timeParts = deliveryHistoryTimeParts(deliveredAt, event.timezone);
                   return (
                     <li className="attendee-delivery" key={delivery.id}>
                       <Tooltip content={statusMeta.label} className="attendee-delivery__icon-tip">
@@ -1302,16 +1335,18 @@ function AttendeeOverviewTab({
                           </div>
                         )}
                       </div>
-                      <span className="attendee-delivery__time mono">
-                        {timeParts ? (
-                          <>
-                            <span className="attendee-delivery__time-date">{timeParts.date}</span>
-                            <span className="attendee-delivery__time-clock">{timeParts.time}</span>
-                          </>
-                        ) : (
-                          "-"
-                        )}
-                      </span>
+                      {timeParts && deliveredAt ? (
+                        <time
+                          className="attendee-delivery__time time-text"
+                          dateTime={deliveredAt}
+                          title={otherClocks(deliveredAt, event.timezone, { zone: delivery.client_timezone, label: SENDER_CLOCK })}
+                        >
+                          <span className="attendee-delivery__time-date">{timeParts.date}</span>
+                          <span className="attendee-delivery__time-clock">{timeParts.time}</span>
+                        </time>
+                      ) : (
+                        <span className="attendee-delivery__time time-text">-</span>
+                      )}
                       <DeliveryRowMenu
                         row={delivery}
                         onViewSentMessage={setSentMessageRow}
@@ -1335,6 +1370,7 @@ function AttendeeOverviewTab({
       {detailsRow && (
         <DeliveryDetailsModal
           eventId={event.id}
+          timezone={event.timezone}
           row={detailsRow}
           showOpenAttendee={false}
           onClose={() => setDetailsRow(null)}
@@ -1352,6 +1388,7 @@ function AttendeeOverviewTab({
  * keeps this tab's own conditional rendering out of the component's cognitive-complexity count). */
 function AttendeeActivityTab({
   actionLog,
+  timezone,
   total,
   page,
   pageSize,
@@ -1362,6 +1399,8 @@ function AttendeeActivityTab({
   ticketTypes,
 }: Readonly<{
   actionLog: AttendeeDetailDto["action_log"];
+  /** The event's zone: the clock every time of the page is read on. */
+  timezone: string;
   total: number;
   page: number;
   pageSize: number;
@@ -1394,9 +1433,7 @@ function AttendeeActivityTab({
                   {detailText && <span>{detailText}</span>}
                 </div>
                 <div className="at-tl-meta">
-                  <time className="at-tl-time" dateTime={entry.created_at}>
-                    {formatActorTime(entry.created_at, entry.client_timezone)}
-                  </time>
+                  <EventTime className="at-tl-time" iso={entry.created_at} eventZone={timezone} actor={{ zone: entry.client_timezone, label: ACTOR_CLOCK }} />
                   <span className="at-tl-actor">
                     <i className="ti ti-user" aria-hidden="true" />
                     {getTimelineActor(entry)}
@@ -1451,6 +1488,13 @@ function canDeleteNote(
   return orgAdminUser && note.author_role === "operator";
 }
 
+/** "Show" for sensitive answers is offered only while the detail on screen is the attendee of the address: the page keeps the previous
+ * attendee's detail until the next one is in, and a reveal that began there must neither stay nor finish on a person the address has
+ * left. The server decides who may read the answers; this is only what the page offers. */
+function canRevealOn(orgAdminUser: boolean, shownId: string, addressId: string): boolean {
+  return orgAdminUser && shownId === addressId;
+}
+
 type NoteEditState = {
   noteId: string | null;
   draft: string;
@@ -1462,6 +1506,7 @@ type NoteEditState = {
  * other (matches the mockup's "Internal, visible to staff only, never shown to the attendee"). */
 function AttendeeNotesTab({
   notes,
+  event,
   notesTotal,
   notesPage,
   notesPageSize,
@@ -1505,9 +1550,11 @@ function AttendeeNotesTab({
   const pageCount = Math.max(1, Math.ceil(notesTotal / notesPageSize));
   return (
     <Card padded>
-      <Notice variant="info" className="at-notes-hint">
-        Internal notes are visible to staff only and are never shown to the attendee.
-      </Notice>
+      <div className="at-flow at-flow--end">
+        <Notice variant="info" className="at-notes-hint">
+          Internal notes are visible to staff only and are never shown to the attendee.
+        </Notice>
+      </div>
       <div className="at-notes-form">
         <textarea
           id="attendee-new-note"
@@ -1559,12 +1606,9 @@ function AttendeeNotesTab({
                       </Badge>
                     )}
                   </div>
-                  {/* AttendeeNote has no per-note captured timezone (unlike Activity log entries), so
-                   * its time is UTC: the same text for every viewer, never the viewer's own zone or
-                   * the event's (standards/admin-spa/time-display.md). */}
-                  <time className="at-notes-list__time" dateTime={note.created_at}>
-                    {formatUtcDateTime(note.created_at)}
-                  </time>
+                  {/* AttendeeNote has no per-note captured timezone (unlike Activity log entries), so the
+                   * tooltip names UTC only (standards/admin-spa/time-display.md). */}
+                  <EventTime className="at-notes-list__time" iso={note.created_at} eventZone={event.timezone} />
                 </div>
                 {isEditing ? (
                   <div className="at-notes-list__edit">
@@ -1659,6 +1703,26 @@ function AttendeeNotesTab({
   );
 }
 
+/** The answers an edit changes, by key. Only the questions that are asked: what is typed for one that a condition hides is not sent, and what
+ * is saved for it stays. A sensitive question is write-only (D-E6): an empty box is no change and is never sent, so it cannot clear the answer. */
+function customDataPatchOf(
+  form: AttendeeFormState,
+  detail: AttendeeDetailDto,
+  attributeFields: CustomDataFieldDef[],
+): Record<string, string | null> {
+  const customDataPatch: Record<string, string | null> = {};
+  for (const field of shownCustomFields(attributeFields, form.customFields)) {
+    const key = field.source_field;
+    // The form holds an entry for every question that is asked (toAttendeeForm, mergeFormAfterReload): the fallback only satisfies the index type.
+    /* v8 ignore next */
+    const next = form.customFields[key] ?? "";
+    if (field.sensitive === true && next === "") continue;
+    const current = readCustomDataField(detail.custom_data, key) ?? "";
+    if (next !== current) customDataPatch[key] = next || null;
+  }
+  return customDataPatch;
+}
+
 /** Event attendee detail: profile edit, pass revoke/restore, resend, and activity log. */
 /** Diffs the edit form against the loaded attendee to build the PATCH body — top-level fields
  * plus any changed custom-data attributes — extracted out of handleSave (SonarCloud S3776). */
@@ -1676,13 +1740,7 @@ function buildAttendeePatch(
   if (form.ticket_type !== (detail.ticket_type ?? "")) patch.ticket_type = form.ticket_type || null;
   if (form.rsvp_status !== detail.rsvp_status) patch.rsvp_status = form.rsvp_status;
 
-  const customDataPatch: Record<string, string | null> = {};
-  for (const field of attributeFields) {
-    const key = field.source_field;
-    const next = form.customFields[key] ?? "";
-    const current = readCustomDataField(detail.custom_data, key) ?? "";
-    if (next !== current) customDataPatch[key] = next || null;
-  }
+  const customDataPatch = customDataPatchOf(form, detail, attributeFields);
   if (Object.keys(customDataPatch).length > 0) patch.custom_data_fields = customDataPatch;
 
   return patch;
@@ -1785,6 +1843,30 @@ function nextFormAfterPassStatusChange(
 ): AttendeeFormState {
   if (!currentForm) return toAttendeeForm(updated, attributeFields);
   return mergeFormAfterReload(currentForm, previousDetail, updated, attributeFields);
+}
+
+/** Why restoring a pass was refused for want of room: one seat for an attendee alone, and more (in places, not in
+ * people) when their companions come back with them. */
+function restoreCapacityMessage({ current, capacity, incoming }: EventFullMeta): string {
+  if (incoming != null && incoming > 1) {
+    const free = Math.max(0, capacity - current);
+    const companions = incoming === 2 ? "their companion" : "their companions";
+    return `Not enough free places: this attendee and ${companions} need ${incoming}, and ${free} ${free === 1 ? "is" : "are"} free. Free a place or increase capacity before restoring this pass.`;
+  }
+  return `Event is at capacity (${current}/${capacity}). Free a slot or increase capacity before restoring this pass.`;
+}
+
+/** What the toast says after a pass was revoked or restored. When the staff member asked to tell the guest, it says what became of the
+ * email: the pass is revoked either way, so a notice that could not be queued is a warning, not an error. It says queued, not sent: the
+ * worker sends it a moment later, and the delivery history shows what became of it. */
+function passStatusToast(
+  nextStatus: "registered" | "revoked",
+  guestNotice: UpdateAttendeeResponse["guest_notice"],
+): { message: string; variant: "success" | "warning" } {
+  if (nextStatus === "registered") return { message: "Pass restored", variant: "success" };
+  if (guestNotice === "queued") return { message: "Pass revoked. The email to the guest is queued.", variant: "success" };
+  if (guestNotice === "not_queued") return { message: "Pass revoked. The email to the guest could not be queued.", variant: "warning" };
+  return { message: "Pass revoked", variant: "success" };
 }
 
 /** Classifies a failed pass status change into the UI action it should trigger — extracted out
@@ -1896,7 +1978,7 @@ function AttendeeStatusStrip({
 
 export function AttendeeDetailPage() {
   const { eventId, attendeeId } = useParams();
-  const { event } = useOutletContext<{ event: EventDto }>();
+  const { event, refreshEvent } = useOutletContext<{ event: EventDto; refreshEvent?: () => Promise<unknown> }>();
   // Stable across re-renders that don't change the event's own wallet toggles - enabledWalletPlatforms
   // returns a fresh object each call, and this reference flows down to AttendeeOverviewTab (a plain
   // function component, not memoized, so this doesn't currently gate a re-render skip either way -
@@ -1951,6 +2033,8 @@ export function AttendeeDetailPage() {
     );
   const [detail, setDetail] = useState<AttendeeDetailDto | null>(null);
   const [attributeFields, setAttributeFields] = useState<CustomDataFieldDef[]>([]);
+  // The questions about the person the guest brings, read with the guest's own in one request.
+  const [companionFields, setCompanionFields] = useState<CustomDataFieldDef[]>([]);
   const [ticketTypes, setTicketTypes] = useState<TicketTypeDto[]>([]);
   const [ticketTypesError, setTicketTypesError] = useState<string | null>(null);
   const ticketTypesRetry = useRetry();
@@ -1981,6 +2065,8 @@ export function AttendeeDetailPage() {
   const [activeRevoke, setActiveRevoke] = useState<ActiveRevokeAction>(null);
   const [revokeBusy, setRevokeBusy] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
+  // "Tell the guest by email" of the Revoke pass dialog: off every time the dialog opens (D-B8).
+  const [revokeNotifyGuest, setRevokeNotifyGuest] = useState(false);
   // Same mutually-exclusive-by-construction shape as activeRevoke above, for the wallet pass's
   // own three lifecycle actions.
   const [activeWalletAction, setActiveWalletAction] = useState<ActiveWalletAction>(null);
@@ -2012,6 +2098,11 @@ export function AttendeeDetailPage() {
   // The detail on screen, for applyDetail: an answer can come from a request started long ago, in a closure that
   // rendered before the detail it would replace, so the state it sees would be stale.
   const heldDetailRef = useRef<AttendeeDetailDto | null>(null);
+  const pageRef = useRef<HTMLElement>(null);
+  const [tabFocusRequests, setTabFocusRequests] = useState(0);
+  useEffect(() => {
+    if (tabFocusRequests > 0) pageRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }, [tabFocusRequests]);
   // Every whole-detail replacement (edit, note, wallet action, reload) also reseeds the Activity log,
   // which invalidates any page request still in flight. The one answer that is refused is an older one
   // than the erasure (see isOlderThanErasure): nothing of an erased person comes back, by any path.
@@ -2068,6 +2159,7 @@ export function AttendeeDetailPage() {
     setRestoreForceCapacity(false);
     setRevokeError(null);
     setRevokeBusy(false);
+    setRevokeNotifyGuest(false);
     setActiveRevoke(null);
     setWalletError(null);
     setWalletBusy(false);
@@ -2081,13 +2173,14 @@ export function AttendeeDetailPage() {
     setNoteDeleting(false);
     setNoteDeleteError(null);
     try {
-      const { detail: d, attributeFields: fields, itemsWarning: warn } = await rejectOnAbort(
+      const { detail: d, attributeFields: fields, companionFields: companion, itemsWarning: warn } = await rejectOnAbort(
         loadAttendeeDetailData(eventId, attendeeId, notesPage, limit.signal),
         limit.signal,
       );
       if (!isCurrentRequest()) return;
       applyDetail(d);
       setAttributeFields(fields);
+      setCompanionFields(companion);
       setForm(toAttendeeForm(d, fields));
       setInitialEmail(d.email);
       setItemsWarning(warn);
@@ -2159,7 +2252,7 @@ export function AttendeeDetailPage() {
   const mailConfigured = useMailConfigured(eventId);
 
   const baseline = detail != null ? toAttendeeForm(detail, attributeFields) : null;
-  const isDirty = isAttendeeFormDirty(form, baseline);
+  const isDirty = isAttendeeFormDirty(form, baseline, attributeFields);
 
   /** Removes this attendee from the event for good, with the reason chosen in the dialog. The attendee's page is gone
    * after that, so the operator goes back to the list. */
@@ -2223,6 +2316,20 @@ export function AttendeeDetailPage() {
     }
   }
 
+  /** The server answered a change of the guest's companion with the attendee as it is now. A read that started before the change is
+   * older than this answer and must not put back the companion it took away or corrected, so it is dropped (`loadSeqRef`). */
+  function handleCompanionChanged(next: AttendeeDetailDto, target: { eventId: string; attendeeId: string }): boolean {
+    // The card, and the hook that calls this, go with the attendee they were made for (an answer after they are gone never gets here),
+    // so this only guards the moment between the route changing and the card going. The hook says nothing for an answer dropped here.
+    /* v8 ignore if */
+    if (!isStillSelected(target)) return false;
+    loadSeqRef.current += 1;
+    // A removal takes the card, and the button the keyboard was on, away: the focus goes to the tab that is open.
+    if (heldDetailRef.current?.companion && !next.companion) setTabFocusRequests((count) => count + 1);
+    applyDetail(next);
+    return true;
+  }
+
   function handleCancelEdit() {
     if (isDirty) {
       setDiscardIntent("cancel-edit");
@@ -2244,13 +2351,14 @@ export function AttendeeDetailPage() {
     setReloading(true);
     setError(null);
     try {
-      const { detail: d, attributeFields: fields, itemsWarning: warn } =
+      const { detail: d, attributeFields: fields, companionFields: companion, itemsWarning: warn } =
         await loadAttendeeDetailData(eventId, attendeeId);
       if (!isStillSelected(target)) return;
       setAttributeFields(fields);
+      setCompanionFields(companion);
       setForm((currentForm) => {
         if (!currentForm || !previousDetail) return toAttendeeForm(d, fields);
-        return mergeFormAfterReload(currentForm, previousDetail, d, fields);
+        return mergeFormAfterReload(currentForm, previousDetail, d, fields, attributeFields);
       });
       applyDetail(d);
       setInitialEmail(d.email);
@@ -2270,7 +2378,7 @@ export function AttendeeDetailPage() {
 
     const patch = buildAttendeePatch(form, detail, attributeFields);
 
-    const customValidation = validateCustomFieldsForm(attributeFields, form.customFields);
+    const customValidation = validateCustomFieldsForm(attributeFields, form.customFields, true);
     if (customValidation) {
       setError(customValidation);
       return;
@@ -2372,6 +2480,7 @@ export function AttendeeDetailPage() {
         {
           status: nextStatus,
           expected_updated_at: detail.updated_at,
+          ...(nextStatus === "revoked" && revokeNotifyGuest ? { notify_guest: true } : {}),
         },
         { force: opts?.force },
       );
@@ -2383,16 +2492,14 @@ export function AttendeeDetailPage() {
       setActiveRevoke(null);
       setRestoreCapacityBlocked(null);
       setRestoreForceCapacity(false);
-      addToast(nextStatus === "revoked" ? "Pass revoked" : "Pass restored", "success");
+      const toast = passStatusToast(nextStatus, updated.guest_notice);
+      addToast(toast.message, toast.variant);
     } catch (err) {
       if (!isStillSelected(target)) return;
       const outcome = classifyPassStatusError(err);
       if (outcome.kind === "capacity") {
         setRestoreCapacityBlocked(outcome.eventFull);
-        const { current, capacity } = outcome.eventFull;
-        setRevokeError(
-          `Event is at capacity (${current}/${capacity}). Free a slot or increase capacity before restoring this pass.`,
-        );
+        setRevokeError(restoreCapacityMessage(outcome.eventFull));
       } else if (outcome.kind === "stale_write") {
         addToast("Someone else updated this attendee. Page will reload.", "warning");
         void handleReload();
@@ -2724,6 +2831,7 @@ export function AttendeeDetailPage() {
   }
 
   const lastMail = detail.deliveries[0]?.status ?? null;
+  const canRevealHere = canRevealOn(orgAdmin, detail.id, attendeeId);
   const emailChanged = form.email !== initialEmail;
   const walletPushNoticeVisible = computeWalletPushNoticeVisible(form, detail, attributeFields);
   const isRevoked = detail.status === "revoked";
@@ -2736,7 +2844,7 @@ export function AttendeeDetailPage() {
   const attendeeSource = deriveAttendeeSource(detail.action_log_first_action_type);
   // Seeded together with `detail` by applyDetail, so it exists whenever a detail does.
   const activityLog = activity.log!;
-  const customDataEntries = allCustomDataEntries(detail.custom_data, attributeFields, humanizeFieldKey);
+  const customDataEntries = allCustomDataEntries(detail.custom_data, attributeFields, humanizeFieldKey, event.timezone);
   // Falls back to [] against a stale API response missing this field (e.g. an apps/web dev
   // server running from before event_items was added - it doesn't hot-reload) instead of
   // crashing the whole page on detail.event_items.length.
@@ -2819,9 +2927,14 @@ export function AttendeeDetailPage() {
   }
 
   return (
-    <section key="page" className="attendee-detail-page screen at-fade-in" aria-label="Attendee">
+    <section ref={pageRef} key="page" className="attendee-detail-page screen at-fade-in" aria-label="Attendee">
       <PageHeader
-        title={detail.name}
+        title={
+          <span className="attendee-detail-title">
+            <Avatar name={detail.name} size="lg" aria-hidden="true" />
+            <span>{detail.name}</span>
+          </span>
+        }
         subtitle="Manage this attendee's profile, ticket, and check-in status."
         className="attendee-detail-pageheader"
         actions={
@@ -2884,6 +2997,7 @@ export function AttendeeDetailPage() {
               }}
               onRevokePass={() => {
                 setRevokeError(null);
+                setRevokeNotifyGuest(false);
                 setActiveRevoke("pass");
               }}
               walletPlatforms={walletPlatforms}
@@ -2923,18 +3037,21 @@ export function AttendeeDetailPage() {
         }
       />
 
-      {/* Not shown while the Edit modal is open - that error text renders inside the modal
-          itself instead, otherwise it's stuck behind the modal's opaque backdrop, invisible
-          (bot review), and duplicated in the DOM behind it if left unconditional here. */}
-      {error && !editMode && <Notice variant="error" role="alert">{error}</Notice>}
-      {itemsWarning && <Notice variant="warning" className="attendee-form__warn">{itemsWarning}</Notice>}
+      {/* The notices and the status strip are one stack (attendees.css), so a notice keeps the same step from the header and from the strip. */}
+      <div className="attendee-detail-head">
+        {/* Not shown while the Edit modal is open - that error text renders inside the modal
+            itself instead, otherwise it's stuck behind the modal's opaque backdrop, invisible
+            (bot review), and duplicated in the DOM behind it if left unconditional here. */}
+        {error && !editMode && <Notice variant="error" role="alert">{error}</Notice>}
+        {itemsWarning && <Notice variant="warning">{itemsWarning}</Notice>}
 
-      <AttendeeStatusStrip
-        detail={detail}
-        lastMail={lastMail}
-        admissionParts={admissionParts}
-        walletPlatforms={walletPlatforms}
-      />
+        <AttendeeStatusStrip
+          detail={detail}
+          lastMail={lastMail}
+          admissionParts={admissionParts}
+          walletPlatforms={walletPlatforms}
+        />
+      </div>
 
       {tabStrip}
 
@@ -2944,6 +3061,26 @@ export function AttendeeDetailPage() {
           ticketTypes={ticketTypes}
           attendeeSource={attendeeSource}
           customDataEntries={customDataEntries}
+          guestQuestions={attributeFields}
+          canReveal={canRevealHere}
+          companionCard={
+            detail.companion ? (
+              <CompanionCard
+                key={detail.id}
+                eventId={event.id}
+                attendeeId={detail.id}
+                event={event}
+                companion={detail.companion}
+                fields={companionFields}
+                fieldsLoaded={itemsWarning === null}
+                canReveal={canRevealHere}
+                savedAt={detail.updated_at}
+                onChanged={handleCompanionChanged}
+                onArchived={() => void refreshEvent?.()}
+                onOutOfDate={() => void loadDetail()}
+              />
+            ) : null
+          }
           eventItems={eventItems}
           event={event}
           walletPlatforms={walletPlatforms}
@@ -2953,6 +3090,7 @@ export function AttendeeDetailPage() {
       {tab === "activity" && (
         <AttendeeActivityTab
           actionLog={activityLog.action_log}
+          timezone={event.timezone}
           total={activityLog.action_log_total}
           page={activityLog.action_log_page}
           pageSize={activityLog.action_log_page_size}
@@ -2996,13 +3134,13 @@ export function AttendeeDetailPage() {
       {editMode && (
         <dialog className="attendee-edit-modal" open aria-modal="true" aria-labelledby={editTitleId}>
           <ModalBackdrop />
-          <form ref={editPanelRef} className="attendee-edit-modal__panel" onSubmit={(e) => void handleSave(e)}>
-            <h2 id={editTitleId} className="attendee-edit-modal__title">
-              <i className="ti ti-pencil" aria-hidden="true" /> Edit attendee
-            </h2>
-            <p className="attendee-edit-modal__subtitle">
-              Update this attendee&apos;s profile and ticket details.
-            </p>
+          <form ref={editPanelRef} className="attendee-edit-modal__panel at-flow" onSubmit={(e) => void handleSave(e)}>
+            <DialogHeader
+              titleId={editTitleId}
+              title="Edit attendee"
+              icon={<i className="ti ti-pencil" />}
+              description="Update this attendee's profile and ticket details."
+            />
             {error && (
               <Notice variant="error" role="alert">
                 {error}
@@ -3013,7 +3151,6 @@ export function AttendeeDetailPage() {
                 variant="warning"
                 role="alert"
                 actionBusy={reloading}
-                className="attendee-form__warn"
                 action={
                   <Button
                     type="button"
@@ -3031,7 +3168,7 @@ export function AttendeeDetailPage() {
               </Notice>
             )}
             {walletPushNoticeVisible && (
-              <Notice variant="info" className="attendee-form__warn">
+              <Notice variant="info">
                 This will also update their installed wallet pass.
               </Notice>
             )}
@@ -3040,120 +3177,137 @@ export function AttendeeDetailPage() {
               className="attendee-form__fieldset-wrapper"
             >
               <fieldset className="attendee-form__fieldset" disabled={isEventArchived(event)}>
-                <div className="at-field">
-                  <label className="at-label" htmlFor="attendee-edit-rsvp-status">
-                    Attendance
-                  </label>
-                  <SearchableSelect
-                    id="attendee-edit-rsvp-status"
-                    label="Attendance"
-                    placeholder="Select attendance…"
-                    searchPlaceholder="Search attendance…"
-                    emptyLabel="No attendance options found"
-                    showLabel={false}
-                    value={form.rsvp_status}
-                    options={RSVP_STATUS_OPTIONS}
-                    onChange={(id) => setForm({ ...form, rsvp_status: id as RsvpStatus })}
+                <div className="attendee-fields-grid">
+                  <div className="at-field">
+                    <label className="at-label" htmlFor="attendee-edit-rsvp-status">
+                      Attendance
+                    </label>
+                    <SearchableSelect
+                      id="attendee-edit-rsvp-status"
+                      label="Attendance"
+                      placeholder="Select attendance…"
+                      searchPlaceholder="Search attendance…"
+                      emptyLabel="No attendance options found"
+                      showLabel={false}
+                      value={form.rsvp_status}
+                      options={RSVP_STATUS_OPTIONS}
+                      onChange={(id) => setForm({ ...form, rsvp_status: id as RsvpStatus })}
+                    />
+                  </div>
+                  <div className="at-field">
+                    <label className="at-label" htmlFor="attendee-edit-ticket-type">
+                      Ticket type
+                    </label>
+                    <SearchableSelect
+                      id="attendee-edit-ticket-type"
+                      label="Ticket type"
+                      placeholder="Select ticket type…"
+                      searchPlaceholder="Search ticket types…"
+                      emptyLabel="No ticket types found"
+                      showLabel={false}
+                      value={form.ticket_type}
+                      options={buildTicketTypeOptions(orphanedTicketType, ticketTypes)}
+                      onChange={(id) => setForm({ ...form, ticket_type: id })}
+                    />
+                  </div>
+                  {ticketTypesError && (
+                    <Notice
+                      variant="error"
+                      role="alert"
+                      className="attendee-fields-grid__full"
+                      actionBusy={ticketTypesRetry.busy}
+                      action={
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          loading={ticketTypesRetry.busy}
+                          onClick={ticketTypesRetry.retry}
+                        >
+                          Retry
+                        </Button>
+                      }
+                    >
+                      {ticketTypesError}
+                    </Notice>
+                  )}
+                  <div className="attendee-fields-grid__full">
+                    <Input
+                      label="Email"
+                      type="text"
+                      inputMode="email"
+                      icon={<i className="ti ti-mail" aria-hidden="true" />}
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      required
+                      {...attendeeFieldAttrs("edit-attendee-contact")}
+                    />
+                  </div>
+                  {emailChanged && (
+                    <Notice variant="warning">
+                      This changes the attendee&apos;s primary address. To send a ticket elsewhere, use Resend ticket.
+                    </Notice>
+                  )}
+                  {emailConflict && (
+                    <Notice variant="error" role="alert" className="attendee-fields-grid__full">
+                      This email is already used by another attendee in this event. Use a different email address.
+                    </Notice>
+                  )}
+                  <Input
+                    label="First name"
+                    icon={<i className="ti ti-user" aria-hidden="true" />}
+                    value={form.first_name}
+                    onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                    required
+                    {...attendeeFieldAttrs("edit-attendee-given")}
                   />
+                  <Input
+                    label="Last name"
+                    icon={<i className="ti ti-user" aria-hidden="true" />}
+                    value={form.last_name}
+                    onChange={(e) => setForm({ ...form, last_name: e.target.value })}
+                    required
+                    {...attendeeFieldAttrs("edit-attendee-family")}
+                  />
+                  <Input
+                    label="Company"
+                    icon={<i className="ti ti-building" aria-hidden="true" />}
+                    value={form.company}
+                    onChange={(e) => setForm({ ...form, company: e.target.value })}
+                    {...attendeeFieldAttrs("edit-attendee-org")}
+                  />
+                  <Input
+                    label="Department"
+                    icon={<i className="ti ti-sitemap" aria-hidden="true" />}
+                    value={form.department}
+                    onChange={(e) => setForm({ ...form, department: e.target.value })}
+                  />
+                  {attributeFields.length > 0 && <SectionLabel className="attendee-fields-grid__full">Custom fields</SectionLabel>}
+                  {shownCustomFields(attributeFields, form.customFields).map((field) => (
+                    <CustomDataFieldInput
+                      key={field.source_field}
+                      field={field}
+                      eventTimeZone={event.timezone}
+                      // A custom field is always in the form with an answer (empty when there is none); the fallback is for the type only.
+                      /* v8 ignore next */
+                      value={form.customFields[field.source_field] ?? ""}
+                      disabled={saving || reloading || staleWrite}
+                      // Functional, so that an answer that arrives later (Show current answer) never puts back an older copy of the form.
+                      /* v8 ignore next 3 -- the form is always there while its fields are on screen */
+                      onChange={(next) =>
+                        setForm((current) =>
+                          current ? { ...current, customFields: { ...current.customFields, [field.source_field]: next } } : current,
+                        )
+                      }
+                      mode="replace"
+                      revealCurrent={
+                        canRevealHere && field.sensitive === true
+                          ? async () => guestAnswers(await revealAttendeeSensitive(event.id, attendeeId))[field.source_field] ?? ""
+                          : undefined
+                      }
+                    />
+                  ))}
                 </div>
-                <Input
-                  label="Email"
-                  type="text"
-                  inputMode="email"
-                  icon={<i className="ti ti-mail" aria-hidden="true" />}
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  required
-                  {...NO_AUTOFILL_PROPS}
-                />
-                {emailChanged && (
-                  <Notice variant="warning" className="attendee-form__warn">
-                    This changes the attendee&apos;s primary address. To send a ticket elsewhere, use Resend ticket.
-                  </Notice>
-                )}
-                {emailConflict && (
-                  <Notice variant="error" role="alert">
-                    This email is already used by another attendee in this event. Use a different email address.
-                  </Notice>
-                )}
-                <Input
-                  label="First name"
-                  icon={<i className="ti ti-user" aria-hidden="true" />}
-                  value={form.first_name}
-                  onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-                  required
-                  {...NO_AUTOFILL_PROPS}
-                />
-                <Input
-                  label="Last name"
-                  icon={<i className="ti ti-user" aria-hidden="true" />}
-                  value={form.last_name}
-                  onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-                  required
-                  {...NO_AUTOFILL_PROPS}
-                />
-                <Input
-                  label="Company"
-                  icon={<i className="ti ti-building" aria-hidden="true" />}
-                  value={form.company}
-                  onChange={(e) => setForm({ ...form, company: e.target.value })}
-                />
-                <Input
-                  label="Department"
-                  icon={<i className="ti ti-sitemap" aria-hidden="true" />}
-                  value={form.department}
-                  onChange={(e) => setForm({ ...form, department: e.target.value })}
-                />
-                <div className="at-field">
-                  <label className="at-label" htmlFor="attendee-edit-ticket-type">
-                    Ticket type
-                  </label>
-                  <SearchableSelect
-                    id="attendee-edit-ticket-type"
-                    label="Ticket type"
-                    placeholder="Select ticket type…"
-                    searchPlaceholder="Search ticket types…"
-                    emptyLabel="No ticket types found"
-                    showLabel={false}
-                    value={form.ticket_type}
-                    options={buildTicketTypeOptions(orphanedTicketType, ticketTypes)}
-                    onChange={(id) => setForm({ ...form, ticket_type: id })}
-                  />
-                </div>
-                {ticketTypesError && (
-                  <Notice
-                    variant="error"
-                    role="alert"
-                    actionBusy={ticketTypesRetry.busy}
-                    action={
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        loading={ticketTypesRetry.busy}
-                        onClick={ticketTypesRetry.retry}
-                      >
-                        Retry
-                      </Button>
-                    }
-                  >
-                    {ticketTypesError}
-                  </Notice>
-                )}
-                {attributeFields.map((field) => (
-                  <CustomDataFieldInput
-                    key={field.source_field}
-                    field={field}
-                    value={form.customFields[field.source_field] ?? ""}
-                    disabled={saving || reloading || staleWrite}
-                    onChange={(next) =>
-                      setForm({
-                        ...form,
-                        customFields: { ...form.customFields, [field.source_field]: next },
-                      })
-                    }
-                  />
-                ))}
               </fieldset>
             </Tooltip>
             <div className="attendee-form__actions">
@@ -3180,7 +3334,12 @@ export function AttendeeDetailPage() {
         <dialog className="attendee-resend-modal" open aria-modal="true" aria-labelledby={resendTitleId}>
           <ModalBackdrop onClose={() => setResendOpen(false)} />
           <form ref={resendPanelRef} className="attendee-resend-modal__panel" onSubmit={(e) => void handleResend(e)}>
-            <h3 id={resendTitleId} className="attendee-resend-modal__title">Resend ticket</h3>
+            <DialogHeader
+              headingLevel="h3"
+              titleId={resendTitleId}
+              title="Resend ticket"
+              icon={<i className="ti ti-send" />}
+            />
             {resendError && <Notice variant="error" role="alert">{resendError}</Notice>}
             <div className="attendee-resend-options">
               <label>
@@ -3243,7 +3402,9 @@ export function AttendeeDetailPage() {
             setRevokeError(null);
           }
         }}
-      />
+      >
+        <GuestNoticeOption many={false} checked={revokeNotifyGuest} disabled={revokeBusy} onChange={setRevokeNotifyGuest} />
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={activeRevoke === "restore"}

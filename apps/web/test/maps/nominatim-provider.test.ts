@@ -96,10 +96,10 @@ describe("NominatimProvider.search", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
-            label: "Złote Tarasy, 59, Złota, Śródmieście, Warszawa, Polska",
-            street: "Złota",
-            housenumber: "59",
+            name: "Szafirowe Zakątki",
+            label: "Szafirowe Zakątki, 24, Łąkowa, Śródmieście, Warszawa, Polska",
+            street: "Łąkowa",
+            housenumber: "24",
             city: "Warszawa",
             country: "Polska",
             coordinates: [21.0028, 52.2297],
@@ -115,7 +115,7 @@ describe("NominatimProvider.search", () => {
         ]),
       ),
     );
-    const results = await makeProvider(fetchFn).search("Złote");
+    const results = await makeProvider(fetchFn).search("Szafirowe");
 
     expect(fetchFn).toHaveBeenCalledWith(
       expect.any(URL),
@@ -123,14 +123,14 @@ describe("NominatimProvider.search", () => {
     );
     expect(results).toEqual([
       {
-        name: "Złote Tarasy",
-        formatted_address: "Polska, Warszawa - Złote Tarasy",
+        name: "Szafirowe Zakątki",
+        formatted_address: "Polska, Warszawa - Szafirowe Zakątki",
         latitude: 52.2297,
         longitude: 21.0028,
         provider: "nominatim",
         components: {
-          object_name: "Złote Tarasy",
-          street: "Złota 59",
+          object_name: "Szafirowe Zakątki",
+          street: "Łąkowa 24",
           postcode: null,
           city: "Warszawa",
           region: null,
@@ -220,17 +220,17 @@ describe("NominatimProvider.search", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
-            label: "Złote Tarasy, 59, Złota, Śródmieście, Warszawa, województwo mazowieckie, Polska",
+            name: "Szafirowe Zakątki",
+            label: "Szafirowe Zakątki, 24, Łąkowa, Śródmieście, Warszawa, województwo mazowieckie, Polska",
             coordinates: [21.0028, 52.2297],
           },
         ]),
       ),
     );
-    const results = await makeProvider(fetchFn).search("zlote");
+    const results = await makeProvider(fetchFn).search("szafirowe");
     expect(results[0]?.components).toEqual({
-      object_name: "Złote Tarasy",
-      street: "Złota 59",
+      object_name: "Szafirowe Zakątki",
+      street: "Łąkowa 24",
       postcode: null,
       city: "Warszawa",
       region: "województwo mazowieckie",
@@ -498,12 +498,12 @@ describe("NominatimProvider.reverse", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
-            street: "Złota",
-            housenumber: "59",
+            name: "Szafirowe Zakątki",
+            street: "Łąkowa",
+            housenumber: "24",
             city: "Warszawa",
             country: "Polska",
-            label: "Złote Tarasy, 59, Złota, Warszawa, Polska",
+            label: "Szafirowe Zakątki, 24, Łąkowa, Warszawa, Polska",
             // Centroid deliberately different from the clicked pin.
             coordinates: [21.0, 52.0],
           },
@@ -514,14 +514,14 @@ describe("NominatimProvider.reverse", () => {
     const result = await makeProvider(fetchFn).reverse(52.2297, 21.0028);
 
     expect(result).toEqual({
-      name: "Złote Tarasy",
-      formatted_address: "Polska, Warszawa - Złote Tarasy",
+      name: "Szafirowe Zakątki",
+      formatted_address: "Polska, Warszawa - Szafirowe Zakątki",
       latitude: 52.2297,
       longitude: 21.0028,
       provider: "nominatim",
       components: {
-        object_name: "Złote Tarasy",
-        street: "Złota 59",
+        object_name: "Szafirowe Zakątki",
+        street: "Łąkowa 24",
         postcode: null,
         city: "Warszawa",
         region: null,
@@ -814,26 +814,26 @@ describe("NominatimProvider system-log coverage", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
-            street: "Złota",
-            housenumber: "59",
+            name: "Szafirowe Zakątki",
+            street: "Łąkowa",
+            housenumber: "24",
             city: "Warszawa",
             country: "Polska",
-            label: "Złote Tarasy, 59, Złota, Warszawa, Polska",
+            label: "Szafirowe Zakątki, 24, Łąkowa, Warszawa, Polska",
             coordinates: [21.0, 52.0],
           },
         ]),
       ),
     );
-    await makeProvider(fetchFn).search("Złote Tarasy Warszawa");
+    await makeProvider(fetchFn).search("Szafirowe Zakątki Warszawa");
 
     const [entry] = querySystemLogs({ source: "external" });
     expect(entry).toMatchObject({
       level: "info",
       message: "geocoding_search_ok",
-      fields: { provider: "nominatim", query_length: "Złote Tarasy Warszawa".length, results: 1 },
+      fields: { provider: "nominatim", query_length: "Szafirowe Zakątki Warszawa".length, results: 1 },
     });
-    expect(JSON.stringify(entry)).not.toContain("Złote Tarasy Warszawa");
+    expect(JSON.stringify(entry)).not.toContain("Szafirowe Zakątki Warszawa");
   });
 
   it("logs a warn-level entry on a failed search", async () => {
@@ -849,12 +849,12 @@ describe("NominatimProvider system-log coverage", () => {
       jsonResponse(
         geocodeJsonBody([
           {
-            name: "Złote Tarasy",
-            street: "Złota",
-            housenumber: "59",
+            name: "Szafirowe Zakątki",
+            street: "Łąkowa",
+            housenumber: "24",
             city: "Warszawa",
             country: "Polska",
-            label: "Złote Tarasy, 59, Złota, Warszawa, Polska",
+            label: "Szafirowe Zakątki, 24, Łąkowa, Warszawa, Polska",
             coordinates: [21.0, 52.0],
           },
         ]),

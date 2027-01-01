@@ -7,6 +7,7 @@ import { ExportOnlyAdapter } from "../src/adapters/exportOnly.js";
 import {
   EXPORT_ONLY_CAPABILITIES,
   GRAPH_CAPABILITIES,
+  MOCK_CAPABILITIES,
   POWER_AUTOMATE_CAPABILITIES,
   SMTP_CAPABILITIES,
 } from "../src/capabilities.js";
@@ -24,6 +25,14 @@ describe("adapter capabilities", () => {
       vi.fn() as unknown as typeof fetch,
     );
     expect(adapter.capabilities).toEqual(GRAPH_CAPABILITIES);
+  });
+
+  it("only the transports that can put a picture inside a message say so", () => {
+    expect(GRAPH_CAPABILITIES.supportsInlineImages).toBe(true);
+    expect(SMTP_CAPABILITIES.supportsInlineImages).toBe(true);
+    expect(MOCK_CAPABILITIES.supportsInlineImages).toBe(true);
+    expect(POWER_AUTOMATE_CAPABILITIES.supportsInlineImages).toBe(false);
+    expect(EXPORT_ONLY_CAPABILITIES.supportsInlineImages).toBe(false);
   });
 
   it("SMTP supports envelope-from but not sent items", () => {

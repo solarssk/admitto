@@ -1,3 +1,4 @@
+import { SYNTHETIC_COMPANIES } from "@admitto/shared/synthetic-data";
 import { describe, expect, it } from "vitest";
 import { buildNotificationEmailDetails } from "../../src/channels/email.js";
 import type { DispatchedNotification } from "../../src/types.js";
@@ -7,6 +8,7 @@ function detailsFor(
   metadata: Record<string, unknown> | undefined,
   organizationName?: string | null,
 ): string[] {
+  // The rows as "Label: value", the way these cases were first written.
   const event: DispatchedNotification = {
     type,
     severity: "warn",
@@ -15,7 +17,7 @@ function detailsFor(
     body: "Body",
     metadata,
   };
-  return buildNotificationEmailDetails(event, organizationName);
+  return buildNotificationEmailDetails(event, organizationName).map(({ label, value }) => `${label}: ${value}`);
 }
 
 describe("buildNotificationEmailDetails", () => {
@@ -88,9 +90,15 @@ describe("buildNotificationEmailDetails", () => {
     });
 
     it("names the organisation when it has a name", () => {
-      expect(detailsFor("auth.role.elevated", { role: "admin", scope_type: "organization" }, "Puma")).toEqual([
+      expect(
+        detailsFor("auth.role.elevated", { role: "admin", scope_type: "organization" }, SYNTHETIC_COMPANIES.oneWord),
+      ).toEqual(["Role: Administrator", `Scope: ${SYNTHETIC_COMPANIES.oneWord}`]);
+    });
+
+    it.each(Object.entries(SYNTHETIC_COMPANIES))("names an organisation of this shape as it is written (%s)", (_shape, name) => {
+      expect(detailsFor("auth.role.elevated", { role: "admin", scope_type: "organization" }, name)).toEqual([
         "Role: Administrator",
-        "Scope: Puma",
+        `Scope: ${name}`,
       ]);
     });
 

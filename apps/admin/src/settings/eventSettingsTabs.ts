@@ -1,5 +1,5 @@
-/** Event Settings tab ids — General/Location/Ticket types/Images/Check-in/Wallet/Integrations/
- * Danger zone (single in-page tab row, no nested routes). */
+/** Event Settings tab ids — General/Location/Ticket types/Registration/Mailing/Wallet/Images/Check-in/
+ * Danger zone, in the order an event is set up (single in-page tab row, no nested routes). */
 export type EventSettingsTab =
   | "general"
   | "location"
@@ -8,23 +8,23 @@ export type EventSettingsTab =
   | "checkin-behaviour"
   | "mail"
   | "wallet"
-  | "integrations"
+  | "registration"
   | "danger-zone";
 
 export const EVENT_SETTINGS_TABS = [
   { id: "general", label: "General" },
   { id: "location", label: "Location" },
   { id: "ticket-types", label: "Ticket types" },
-  { id: "images", label: "Images" },
-  { id: "checkin-behaviour", label: "Check-in" },
+  { id: "registration", label: "Registration" },
   { id: "mail", label: "Mailing" },
   { id: "wallet", label: "Wallet" },
-  { id: "integrations", label: "Integrations" },
+  { id: "images", label: "Images" },
+  { id: "checkin-behaviour", label: "Check-in" },
   { id: "danger-zone", label: "Danger zone" },
 ] as const;
 
 /** Tabs whose contents are superadmin-only (technical/API concerns kept out of non-technical org-admin view). */
-export const SUPERADMIN_ONLY_TABS: ReadonlySet<EventSettingsTab> = new Set(["mail", "wallet", "integrations"]);
+export const SUPERADMIN_ONLY_TABS: ReadonlySet<EventSettingsTab> = new Set(["mail", "wallet"]);
 
 export function isEventSettingsTab(id: string): id is EventSettingsTab {
   return EVENT_SETTINGS_TABS.some((tab) => tab.id === id);

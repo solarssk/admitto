@@ -5,6 +5,7 @@ import { resolveInstanceOrganizationId } from "@admitto/db/instance-org";
 import { parseUserAgentSafe, redactEmail, toDatabaseJson } from "@admitto/shared";
 import { recordSystemLog } from "@admitto/shared/system-log";
 import { notify } from "@admitto/notifications";
+import { AUTH_METHOD } from "./constants.js";
 
 export { redactEmail };
 
@@ -261,6 +262,66 @@ async function resolveAccountLabel(
   return identity?.display_name ?? identity?.email ?? fallbackEmail ?? fallback;
 }
 
+/** The time of an alert as a reader sees it: UTC with the date, the way the new-country login alert has always written it. */
+function alertTime(at: Date = new Date()): string {
+  return `${at.toISOString().slice(0, 19).replace("T", " ")} UTC`;
+}
+
+/** Where an admin change was made from, as the route knows it: the session the actor made it with, how that session was authenticated, and the address of
+ * the request. All optional: a caller without them (the CLI, a sync with no human) gets an alert with fewer rows. */
+export interface ActorContext {
+  sessionId?: string | null;
+  /** `cloudflare-access` when the request was let in by Cloudflare Access and has no session row of its own. */
+  source?: "session" | "cloudflare-access";
+  ip?: string | null;
+}
+
+/** What the alert about an admin change says of who made it, as the text a reader sees: these keys are also what the webhook channels print. */
+interface ActorFacts {
+  actor?: string;
+  signed_in_with?: string;
+  ip?: string;
+}
+
+/** How the session was signed in, in words: single sign-on with the provider's name, or the local account. A local session does not keep whether the first step
+ * was the password or a passkey, so it says both rather than guess. Nothing when the session is not the actor's or is gone. */
+async function resolveSignInLabel(db: Db, userId: string, sessionId: string): Promise<string | undefined> {
+  try {
+    const session = await db.session.findFirst({
+      where: { id: sessionId, user_id: userId },
+      select: { auth_method: true, oidc_provider: { select: { display_name: true } } },
+    });
+    if (!session) return undefined;
+    if (session.auth_method !== AUTH_METHOD.OIDC) return "Password or passkey";
+    const provider = session.oidc_provider?.display_name?.trim();
+    return provider ? `Single sign-on (${provider})` : "Single sign-on";
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Who made an admin change and how, for the alert about it ("Made by", "Signed in with", "IP address"): the account with its address, the way the session was
+ * signed in, and the address of the request. A fact that cannot be read is left out, never guessed: an alert with fewer rows is better than one that names the
+ * wrong account, and a failed lookup must not stop the alert.
+ */
+async function resolveActorFacts(
+  db: Db,
+  actorUserId: string | undefined,
+  context: ActorContext | undefined,
+): Promise<ActorFacts> {
+  const identity = await resolveUserIdentitySnapshot(db, actorUserId);
+  let signedInWith: string | undefined;
+  if (context?.source === "cloudflare-access") signedInWith = "Cloudflare Access";
+  else if (actorUserId && context?.sessionId) signedInWith = await resolveSignInLabel(db, actorUserId, context.sessionId);
+  const ip = context?.ip && context.ip !== "unknown" ? context.ip : undefined;
+  return {
+    ...(identity ? { actor: identity.display_name ? `${identity.display_name} (${identity.email})` : identity.email } : {}),
+    ...(signedInWith ? { signed_in_with: signedInWith } : {}),
+    ...(ip ? { ip } : {}),
+  };
+}
+
 // Events naming an outright failure, rejection, or blocked action get "warn" in the live
 // System logs tail; everything else (successful logins, logouts, routine settings changes)
 // is "info". auth.mfa.break_glass is a sensitive emergency-bypass action, not a substring
@@ -347,6 +408,7 @@ export type RateLimitScope =
   | "admin_resend"
   | "admin_export"
   | "admin_attendee_patch"
+  | "admin_sensitive_reveal"
   | "admin_user_revoke_sessions"
   | "admin_wallet_action"
   | "admin_wallet_action_bulk"
@@ -361,10 +423,13 @@ export type RateLimitScope =
   | "admin_mail_diagnostics"
   | "admin_event_mail_diagnostics"
   | "admin_weather_test"
+  | "admin_legal_draft"
+  | "admin_domain_check"
   | "admin_notification_settings_test"
   | "passkey_login_ip"
   | "admin_bulk_send_cancel"
-  | "account_notifications_poll";
+  | "account_notifications_poll"
+  | "registration";
 
 /** Emit `auth.login.success` as JSON to stdout (no password/token fields) and persist a durable
  * `SecurityAuditLog` row. Full email, not redacted - staff/operator sign-in is exactly the
@@ -827,10 +892,20 @@ export async function logRepeatedFailedMfaAttempts(
 /** Superadmin identity settings resources tracked in `auth.settings.changed`. */
 export type AuthSettingsResource = "oidc_provider" | "cf_access";
 
-const AUTH_SETTINGS_RESOURCE_LABEL: Record<AuthSettingsResource, string> = {
-  oidc_provider: "single sign-on provider",
-  cf_access: "Cloudflare Access",
+/** What the sentence of the alert calls the thing that changed: "Jane Admin updated the single sign-on provider "Authentik"." */
+const AUTH_SETTINGS_RESOURCE_PHRASE: Record<AuthSettingsResource, string> = {
+  oidc_provider: "the single sign-on provider",
+  cf_access: "the Cloudflare Access settings",
 };
+
+/** The verb of that sentence for each action a call site passes; any other action reads "changed". */
+const AUTH_SETTINGS_ACTION_VERB = new Map<string, string>([
+  ["create", "created"],
+  ["update", "updated"],
+  ["enable", "enabled"],
+  ["disable", "disabled"],
+  ["discover", "refreshed the configuration of"],
+]);
 
 /** Emit `auth.settings.changed` when superadmin mutates identity-provider configuration, and
  * dispatch a real alert - `db` is new (this function previously took none); every one of its 5
@@ -854,8 +929,12 @@ export async function logAuthSettingsChanged(
     action: string;
     targetId?: string;
     targetLabel?: string;
+    /** The session and the request address of the actor, for the "Made by", "Signed in with" and "IP address" rows of the alert. */
+    context?: ActorContext;
   },
 ): Promise<void> {
+  // The time of the change is taken here, before the lookups below, so a slow read does not move it later.
+  const at = new Date();
   emitAuditEvent("auth.settings.changed", {
     actor_fingerprint: fingerprint(input.actorUserId),
     resource: input.resource,
@@ -863,16 +942,20 @@ export async function logAuthSettingsChanged(
     target_id: input.targetId ?? null,
   });
   const actorLabel = await resolveAccountLabel(db, input.actorUserId, undefined, "An admin");
-  const targetSuffix = input.targetLabel ? ` ("${input.targetLabel}")` : "";
+  const actorFacts = await resolveActorFacts(db, input.actorUserId, input.context);
+  const verb = AUTH_SETTINGS_ACTION_VERB.get(input.action) ?? "changed";
+  const targetSuffix = input.targetLabel ? ` "${input.targetLabel}"` : "";
   void dispatchSecurityNotification(db, "auth.settings.changed", {
     title: "Login or security settings changed",
-    body: `${actorLabel} changed ${AUTH_SETTINGS_RESOURCE_LABEL[input.resource]} settings (${input.action})${targetSuffix}.`,
+    body: `${actorLabel} ${verb} ${AUTH_SETTINGS_RESOURCE_PHRASE[input.resource]}${targetSuffix}.`,
     dedupeKey: input.actorUserId,
     metadata: {
       resource: input.resource,
       action: input.action,
       target_id: input.targetId ?? null,
       target_label: input.targetLabel ?? null,
+      time: alertTime(at),
+      ...actorFacts,
     },
   });
 }
@@ -922,12 +1005,20 @@ export async function logRoleElevated(
     role: "admin" | "superadmin";
     scopeType: ScopeType;
     scopeId: string | null;
+    /** The session and the request address of the actor, for the "Made by", "Signed in with" and "IP address" rows of the alert. */
+    context?: ActorContext;
   },
 ): Promise<void> {
+  // The time of the grant is taken here, before the lookups below, so a slow read does not move it later.
+  const at = new Date();
   const actorLabel = input.actorUserId
     ? await resolveAccountLabel(db, input.actorUserId, undefined, "An admin")
     : "Automatic single sign-on sync";
   const targetLabel = await resolveAccountLabel(db, input.targetUserId, undefined, "An account");
+  // A human actor is named with the address, as for a settings change; a grant with none is the sync itself, with no sign-in and no address to give.
+  const actorFacts: ActorFacts = input.actorUserId
+    ? await resolveActorFacts(db, input.actorUserId, input.context)
+    : { actor: "Automatic single sign-on sync" };
   // Organization-scoped grants must notify THAT organization's own admin staff, not necessarily
   // the instance default dispatchSecurityNotification would otherwise resolve - on a
   // multi-organization instance the affected organization's admins could otherwise miss this
@@ -957,6 +1048,8 @@ export async function logRoleElevated(
       role: input.role,
       scope_type: input.scopeType,
       scope_id: input.scopeId,
+      time: alertTime(at),
+      ...actorFacts,
     },
   });
 }
@@ -1031,7 +1124,7 @@ export async function logLoginNewCountry(
   // device" label can't carry attacker-chosen content no matter what the header says.
   const device = parseUserAgentSafe(ctx.userAgent ?? null) ?? "Unrecognized device";
   const ip = ctx.ip ?? "Unknown";
-  const time = `${new Date().toISOString().slice(0, 19).replace("T", " ")} UTC`;
+  const time = alertTime();
   // Baked directly into `body`, not just `metadata`, so every channel carries the full detail -
   // not every channel renders metadata (webhook.ts's Slack payload is title/body text only; the
   // in-app inbox's own read path (inbox.ts) never selects metadata off the stored row at all), so

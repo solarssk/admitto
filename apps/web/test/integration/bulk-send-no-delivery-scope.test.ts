@@ -36,7 +36,7 @@ describe("resolveBulkSendAttendeeIds no_delivery scope", () => {
 
     await setMailTemplate(
       { scopeType: "event", scopeId: EVENT, name: "ticket" },
-      { subject: DEFAULT_SUBJECT_TEMPLATE, body: DEFAULT_BODY_MJML, format: "mjml" },
+      { subject: DEFAULT_SUBJECT_TEMPLATE, body: DEFAULT_BODY_MJML },
       prisma,
     );
     await setMailTemplate(
@@ -44,7 +44,6 @@ describe("resolveBulkSendAttendeeIds no_delivery scope", () => {
       {
         subject: DEFAULT_SUBJECT_TEMPLATE,
         body: DEFAULT_BODY_MJML,
-        format: "mjml",
         label: "Reminder",
       },
       prisma,

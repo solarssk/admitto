@@ -68,6 +68,11 @@ async function openErasedSwitch() {
 const confirmErase = (dialog: HTMLElement) =>
   fireEvent.click(within(dialog).getByRole("button", { name: "Erase personal data" }));
 
+/** The Apple part of each row's one wallet icon ("Wallets: Apple Wallet: Registered, Google Wallet: ..."). */
+function appleLabels() {
+  return screen.getAllByLabelText(/^Wallets: /).map((icon) => /Apple Wallet: [^,]+/.exec(icon.getAttribute("aria-label") ?? "")?.[0]);
+}
+
 describe("AttendeesPage: erased entries", () => {
   it("leaves erased entries out, offers them in Filters with their count, and fetches them only after Show", async () => {
     fetchEventAttendees.mockImplementation(async (_eventId: string, params: { includeErased?: boolean }) =>
@@ -191,15 +196,15 @@ describe("AttendeesPage: erased entries", () => {
     expect(await screen.findByText("Attendee page marker")).toBeTruthy();
   });
 
-  it("marks an erased entry on a phone too", async () => {
+  it("marks an erased entry on a phone too, in the same table", async () => {
     mockMatchMedia(false);
     fetchEventAttendees.mockResolvedValue(listOf([rowA, gone1], 1));
 
     renderListAndPage();
 
     await screen.findByText("Jane Doe");
-    const card = screen.getByText("Erased attendee").closest(".attendees-card");
-    expect(card?.classList.contains("attendees-card--erased")).toBe(true);
+    const card = screen.getByText("Erased attendee").closest("tr");
+    expect(card?.classList.contains("attendees-table-v2__row--erased")).toBe(true);
     // The name says it; the line under it has the date, and there is no second mark.
     expect(within(card as HTMLElement).getByText(/^Erased on .*2026/)).toBeTruthy();
     expect(within(card as HTMLElement).queryByText("Erased")).toBeNull();
@@ -358,7 +363,7 @@ describe("AttendeesPage: bulk Erase personal data", () => {
     if (walletPending > 0) fireEvent.click(within(await screen.findByRole("dialog", { name: "Personal data erased" })).getByRole("button", { name: "Close" }));
 
     expect(await screen.findAllByText("Erased attendee")).toHaveLength(2);
-    const labels = screen.getAllByLabelText(/^Apple Wallet: /).map((icon) => icon.getAttribute("aria-label"));
+    const labels = appleLabels();
     expect(labels).toEqual(expected.map((label) => `Apple Wallet: ${label}`));
   });
 
@@ -511,7 +516,7 @@ describe("AttendeesPage: a wallet pass that is still at the provider", () => {
     renderListAndPage();
     confirmErase(await openEraseDialog());
     const result = await screen.findByRole("dialog", { name: "Personal data erased" });
-    expect(screen.getAllByLabelText(/^Apple Wallet: /).map((icon) => icon.getAttribute("aria-label"))).toEqual([
+    expect(appleLabels()).toEqual([
       "Apple Wallet: Registered",
       "Apple Wallet: Registered",
     ]);
@@ -520,7 +525,7 @@ describe("AttendeesPage: a wallet pass that is still at the provider", () => {
     fireEvent.click(within(result).getByRole("button", { name: "Try again" }));
 
     await waitFor(() =>
-      expect(screen.getAllByLabelText(/^Apple Wallet: /).map((icon) => icon.getAttribute("aria-label"))).toEqual(
+      expect(appleLabels()).toEqual(
         expected.map((label) => `Apple Wallet: ${label}`),
       ),
     );

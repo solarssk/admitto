@@ -25,6 +25,7 @@ function pendingFixture(deliveryId: string) {
     links: {
       ticket_url: "https://tickets.example.com/t/abc",
       qr_image_url: "https://tickets.example.com/q/abc.png",
+      qr_payload: "abc",
       apple_wallet_url: "",
       google_wallet_url: "",
     },
@@ -73,6 +74,31 @@ function fakePrisma(
 }
 
 describe("deliverPendingBatch", () => {
+  it("hands the QR code to a transport that can carry it as a picture inside the message, and the link to one that cannot", async () => {
+    const update = vi.fn(async () => ({}));
+    const prisma = fakePrisma(update);
+    const seen: MailMessage[] = [];
+    const adapterWith = (capabilities: MailerAdapter["capabilities"]): MailerAdapter => ({
+      provider: "smtp",
+      capabilities,
+      send: vi.fn(async (message: MailMessage): Promise<SendResult> => {
+        seen.push(message);
+        return { status: "accepted", provider: "smtp" };
+      }),
+      close: vi.fn(async () => undefined),
+    });
+    const pending = { ...pendingFixture("del-qr"), frozenHtml: '<img src="{{qr_image_url}}" alt="QR">' };
+
+    await deliverPendingBatch(adapterWith(SMTP_CAPABILITIES), [pending], prisma);
+    expect(seen[0]!.html).toBe('<img src="cid:ticket-qr" alt="QR">');
+    expect(seen[0]!.inlineImages).toHaveLength(1);
+    expect(seen[0]!.inlineImages![0]).toMatchObject({ contentId: "ticket-qr", contentType: "image/png" });
+
+    await deliverPendingBatch(adapterWith({ ...SMTP_CAPABILITIES, supportsInlineImages: false }), [pending], prisma);
+    expect(seen[1]!.html).toBe('<img src="https://tickets.example.com/q/abc.png" alt="QR">');
+    expect(seen[1]!.inlineImages).toBeUndefined();
+  });
+
   it("returns 0 after marking rows failed when the adapter send throws a soft error", async () => {
     const update = vi.fn(async () => ({}));
     const prisma = fakePrisma(update);

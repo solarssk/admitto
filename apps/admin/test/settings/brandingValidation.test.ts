@@ -25,6 +25,16 @@ describe("validateBrandingDraft", () => {
     expect(result.valid).toBe(true);
   });
 
+  it("checks registration_primary and registration_font_family_name on their own", () => {
+    expect(validateBrandingDraft({ registration_primary: "#aa2200", registration_font_family_name: "Form Sans" }).valid).toBe(true);
+    const bad = validateBrandingDraft({ registration_primary: "nope", registration_font_family_name: "a</style>" });
+    expect(bad.valid).toBe(false);
+    expect(bad.errors.registration_primary).toBeTruthy();
+    expect(bad.errors.registration_font_family_name).toMatch(/letters, numbers/i);
+    expect(bad.errors.primary).toBeUndefined();
+    expect(bad.errors.ticket_primary).toBeUndefined();
+  });
+
   it("accepts valid hex ticket_primary independently of primary", () => {
     const result = validateBrandingDraft({ primary: "#aabbcc", ticket_primary: "#ea580c" });
     expect(result.valid).toBe(true);
@@ -100,7 +110,7 @@ describe("validateBrandingDraft", () => {
   it.each([
     ["an invalid own name", "bad</name>", [{ weight: 400, style: "normal" as const, url: "https://cdn.example.com/font.woff2" }]],
     ["zero variants", "Brand Sans", []],
-    ["a non-HTTPS variant URL", "Brand Sans", [{ weight: 400, style: "normal" as const, url: "http://evil.com/font.woff2" }]],
+    ["a non-HTTPS variant URL", "Brand Sans", [{ weight: 400, style: "normal" as const, url: "http://evil.example.com/font.woff2" }]],
     [
       "a credentialed HTTPS variant URL",
       "Brand Sans",
@@ -150,6 +160,13 @@ describe("brandingDraftForSave", () => {
     expect(brandingDraftForSave({ primary: "bad", font_family_name: "Evil" })).toEqual({ font_family_name: "Evil" });
   });
 
+  it("keeps the registration colour and font, trimmed, and drops invalid ones", () => {
+    expect(
+      brandingDraftForSave({ registration_primary: " #aa2200 ", registration_font_family_name: "  Form Sans  " }),
+    ).toEqual({ registration_primary: "#aa2200", registration_font_family_name: "Form Sans" });
+    expect(brandingDraftForSave({ registration_primary: "bad", registration_font_family_name: "</>" })).toEqual({});
+  });
+
   it("keeps a valid ticket_primary alongside a valid primary", () => {
     expect(brandingDraftForSave({ primary: "#aabbcc", ticket_primary: "#ea580c" })).toEqual({
       primary: "#aabbcc",
@@ -196,7 +213,7 @@ describe("brandingDraftForSave", () => {
             name: "Brand Sans",
             variants: [
               { weight: 400, style: "normal", url: "https://cdn.example.com/regular.woff2" },
-              { weight: 700, style: "normal", url: "http://evil.com/bold.woff2" },
+              { weight: 700, style: "normal", url: "http://evil.example.com/bold.woff2" },
             ],
           },
         ],
@@ -214,7 +231,7 @@ describe("brandingDraftForSave", () => {
       brandingDraftForSave({
         font_family_name: "Good Family",
         custom_font_families: [
-          { name: "Bad Family", variants: [{ weight: 400, style: "normal", url: "http://evil.com/font.woff2" }] },
+          { name: "Bad Family", variants: [{ weight: 400, style: "normal", url: "http://evil.example.com/font.woff2" }] },
           { name: "Good Family", variants: [{ weight: 400, style: "normal", url: "https://cdn.example.com/font.woff2" }] },
         ],
       }),

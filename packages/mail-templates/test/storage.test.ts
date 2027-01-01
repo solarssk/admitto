@@ -56,7 +56,7 @@ describe("resolveTemplate", () => {
   it("prefers organization template over builtin", async () => {
     await setMailTemplate(
       { scopeType: "organization", scopeId: "org-mt" },
-      { subject: "Org {{event_name}}", body: VALID_MJML, format: "mjml" },
+      { subject: "Org {{event_name}}", body: VALID_MJML },
       prisma,
     );
 
@@ -68,7 +68,7 @@ describe("resolveTemplate", () => {
   it("prefers event template over organization", async () => {
     await setMailTemplate(
       { scopeType: "event", scopeId: "evt-mt" },
-      { subject: "Event {{event_name}}", body: VALID_MJML, format: "mjml" },
+      { subject: "Event {{event_name}}", body: VALID_MJML },
       prisma,
     );
 
@@ -87,7 +87,6 @@ describe("setMailTemplate", () => {
         {
           subject: "{{not_allowed}}",
           body: VALID_MJML,
-          format: "mjml",
         },
         prisma,
       ),
@@ -101,7 +100,6 @@ describe("setMailTemplate", () => {
         {
           subject: "{{event_name}}",
           body: "<mjml><mj-broken /></mjml>",
-          format: "mjml",
         },
         prisma,
       ),
@@ -119,7 +117,6 @@ describe("setMailTemplate", () => {
       {
         subject: "{{event_name}}",
         body,
-        format: "mjml",
       },
       prisma,
     );
@@ -138,7 +135,6 @@ describe("setMailTemplate", () => {
       {
         subject: "Saved {{event_name}}",
         body: VALID_MJML,
-        format: "mjml",
       },
       prisma,
     );
@@ -161,7 +157,6 @@ describe("createMailTemplate", () => {
       {
         subject: "{{event_name}}",
         body: VALID_MJML,
-        format: "mjml",
         label: "Promo",
       },
       prisma,
@@ -175,7 +170,6 @@ describe("createMailTemplate", () => {
         {
           subject: "Other",
           body: VALID_MJML,
-          format: "mjml",
           label: "Promo 2",
         },
         prisma,

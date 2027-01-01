@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { IconButton } from "@admitto/ui";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 /** Shared header for the identity provider / Cloudflare Access editor modals — title (always
  * rendered, since it's the dialog's aria-labelledby target) + close button, plus an optional
@@ -26,26 +26,19 @@ export function IdentityModalHeader({
   onClose: () => void;
   closeDisabled?: boolean;
 }>) {
-  const titleEl = (
-    <h2 className="identity-editor__title" id={titleId}>
-      {title}
-    </h2>
-  );
   return (
-    <div className="identity-editor__header">
-      <div className="identity-editor__header-row">
-        <div className="identity-editor__header-title">
-          {icon && (
-            <div className="identity-row-icon" aria-hidden="true">
-              {icon}
-            </div>
-          )}
-          {titleEl}
+    <DialogHeader
+      titleId={titleId}
+      title={
+        <>
+          {title}
           {badge}
-        </div>
-        <IconButton label="Close" onClick={onClose} disabled={closeDisabled} icon={<i className="ti ti-x" />} />
-      </div>
-      {subtitle && <p className="identity-editor__subtitle">{subtitle}</p>}
-    </div>
+        </>
+      }
+      icon={icon}
+      description={subtitle}
+      onClose={onClose}
+      closeDisabled={closeDisabled}
+    />
   );
 }

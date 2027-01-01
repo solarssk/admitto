@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Button, IconButton, ModalBackdrop, Notice } from "@admitto/ui";
+import { Button, ModalBackdrop, Notice } from "@admitto/ui";
 import { fetchRenderedDelivery } from "../api/client.js";
 import type { DeliveryDto, RenderedDeliveryDto } from "../api/types.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
@@ -8,6 +8,7 @@ import { panelView, usePanelLoad } from "../hooks/usePanelLoad.js";
 import { SentMessageSkeleton } from "./DeliveryModalSkeleton.js";
 import { makeEmailPreviewInert } from "./inertEmailPreview.js";
 import "./delivery-modals.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 export interface SentMessagePreviewModalProps {
   eventId: string;
@@ -46,17 +47,13 @@ function SentMessagePreviewModalBody({ eventId, row, onClose }: Readonly<SentMes
       <ModalBackdrop onClose={onClose} />
       <div ref={panelRef} className="delivery-modal__panel delivery-modal__panel--wide">
         <div ref={scrollRef} className="delivery-modal__scroll">
-          <div className="delivery-modal__header">
-            <div>
-              <h2 id="sent-message-modal-title" className="delivery-modal__title">
-                Sent message preview
-              </h2>
-              <p className="delivery-modal__subtitle">
-                {row.attendee_name} · {row.recipient_email ?? "no email on file"}
-              </p>
-            </div>
-            <IconButton label="Close" onClick={onClose} icon={<i className="ti ti-x" aria-hidden="true" />} />
-          </div>
+          <DialogHeader
+            titleId="sent-message-modal-title"
+            title="Sent message preview"
+            icon={<i className="ti ti-eye" />}
+            description={`${row.attendee_name} · ${row.recipient_email ?? "no email on file"}`}
+            onClose={onClose}
+          />
           <div className="delivery-modal__body">
             {view === "loading" && <SentMessageSkeleton held={!panel.gate.showIndicator} slow={panel.slow} />}
             {view === "error" && (

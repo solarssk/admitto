@@ -1,4 +1,8 @@
 import { Card, Skeleton } from "@admitto/ui";
+import { StatTile } from "../components/StatTile.js";
+import "../components/item-table.css";
+import "../components/scroll-table.css";
+import "../pages/reports-log-table.css";
 import { SettingsSkeletonRegion } from "../settings/SettingsPanelSkeleton.js";
 import { BreakdownSkeleton } from "./skeletonParts.js";
 
@@ -7,7 +11,7 @@ const STAT_TILES = [
   { variant: "neutral", icon: "users", label: "Total attendees" },
   { variant: "ok", icon: "circle-check", label: "Admitted" },
   { variant: "warn", icon: "circle-x", label: "No-shows" },
-  { variant: "info", icon: "clock", label: "Peak hour" },
+  { variant: "primary", icon: "clock", label: "Peak hour" },
 ] as const;
 
 /** The hours the chart shows at the least (the real chart pads sparse data out to as many columns), as bars of varying height. */
@@ -44,51 +48,53 @@ function ChartSkeleton() {
 const LOG_COLUMNS = ["Attendee", "Ticket type", "Admitted at", "Checked in by", "Items"] as const;
 const LOG_ROWS = 5;
 
-/** The admission log: its real column headings over a few rows of bars (the log has up to a page of rows), and the line of
- * paging controls under them. */
+/** The admission log: its real column headings over a few rows of bars (the log has up to a page of rows), and the line of paging
+ * controls under them. */
 function AdmissionLogSkeleton() {
   return (
-    <Card title="Admission log" padded={false} actions={<Skeleton variant="rect" width={88} height={32} />}>
-      <div className="reports-log-table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              {LOG_COLUMNS.map((column) => (
-                <th key={column}>{column}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: LOG_ROWS }, (_, row) => (
-              <tr key={row}>
-                <td>
-                  <div className="reports-log-user">
-                    <Skeleton variant="rect" width={120} height={14} />
-                    <Skeleton variant="rect" width={170} height={12} />
-                  </div>
-                </td>
-                <td>
-                  <Skeleton variant="rect" width={72} height={22} />
-                </td>
-                <td>
-                  <Skeleton variant="rect" width={64} height={14} />
-                </td>
-                <td>
-                  <Skeleton variant="rect" width={96} height={14} />
-                </td>
-                <td>
-                  <Skeleton variant="rect" width={24} height={14} />
-                </td>
+    <Card title="Admission log" actions={<Skeleton variant="rect" width={88} height={32} />}>
+      <div className="item-table reports-log-box">
+        <div className="attendees-table-wrap scroll-table">
+          <table className="table">
+            <thead>
+              <tr>
+                {LOG_COLUMNS.map((column) => (
+                  <th key={column} className={[column === "Items" ? "reports-log-table__from-1180" : undefined].filter(Boolean).join(" ") || undefined}>
+                    {column}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="reports-log-footer">
-        <div className="reports-skeleton__footer">
-          <Skeleton variant="rect" width={96} height={14} />
-          <Skeleton variant="rect" width={72} height={32} />
+            </thead>
+            <tbody>
+              {Array.from({ length: LOG_ROWS }, (_, row) => (
+                <tr key={row}>
+                  <td>
+                    <div className="reports-log-user">
+                      <Skeleton variant="rect" width={120} height={14} />
+                      <Skeleton variant="rect" width={170} height={12} />
+                    </div>
+                  </td>
+                  <td>
+                    <Skeleton variant="rect" width={72} height={22} />
+                  </td>
+                  <td>
+                    <Skeleton variant="rect" width={64} height={14} />
+                  </td>
+                  <td>
+                    <Skeleton variant="rect" width={96} height={14} />
+                  </td>
+                  <td className="reports-log-table__from-1180">
+                    <Skeleton variant="rect" width={24} height={14} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+      </div>
+      <div className="reports-skeleton__footer">
+        <Skeleton variant="rect" width={96} height={14} />
+        <Skeleton variant="rect" width={72} height={28} />
       </div>
     </Card>
   );
@@ -103,24 +109,16 @@ export function ReportsEventDaySkeleton({ held, slow }: Readonly<{ held: boolean
   return (
     <SettingsSkeletonRegion label="Loading the report" held={held} slow={slow}>
       <div className="reports-eventday reports-skeleton" aria-hidden="true">
-        <div className="reports-stats-grid">
+        <div className="reports-stats-grid stat-tiles">
           {STAT_TILES.map((tile) => (
-            <Card key={tile.label}>
-              <div className="reports-stat">
-                <div className={`reports-stat__icon reports-stat__icon--${tile.variant}`} aria-hidden="true">
-                  <i className={`ti ti-${tile.icon}`} />
-                </div>
-                <div className="reports-stat__body">
-                  <span className="reports-stat__value">
-                    <Skeleton variant="rect" width={56} height={22} />
-                  </span>
-                  <span className="reports-stat__label">{tile.label}</span>
-                  <span className="reports-stat__sub">
-                    <Skeleton variant="rect" width={96} height={12} />
-                  </span>
-                </div>
-              </div>
-            </Card>
+            <StatTile
+              key={tile.label}
+              tone={tile.variant}
+              icon={<i className={`ti ti-${tile.icon}`} />}
+              value={<Skeleton variant="rect" width={56} height={22} />}
+              label={tile.label}
+              sub={<Skeleton variant="rect" width={96} height={12} />}
+            />
           ))}
         </div>
 

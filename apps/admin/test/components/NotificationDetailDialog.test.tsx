@@ -12,6 +12,7 @@ function makeNotification(overrides: Partial<NotificationDto> = {}): Notificatio
     severity: "warn",
     title: "You signed in from a new location",
     body: "Your account signed in from Singapore. If this wasn't you, secure your account immediately.",
+    details: [],
     created_at: "2026-09-18T05:39:23.000Z",
     read_at: null,
     ...overrides,
@@ -38,6 +39,52 @@ describe("NotificationDetailDialog", () => {
     expect(dialog.textContent).toContain("Received");
     expect(dialog.textContent).toContain("2026-09-18 05:39:23 UTC");
     expect(dialog.textContent).toContain("Your local time:");
+  });
+
+  it("lists the rows of the message after the time, in the order the server gave them", () => {
+    render(
+      <NotificationDetailDialog
+        notification={makeNotification({
+          details: [
+            { label: "Made by", value: "Jane Admin (jane.admin@example.com)" },
+            { label: "Signed in with", value: "Single sign-on (Authentik)" },
+            { label: "IP address", value: "198.51.100.23" },
+            { label: "Changed", value: "Single sign-on provider" },
+          ],
+        })}
+        onClose={vi.fn()}
+      />,
+    );
+
+    const box = document.querySelector(".notif-detail__meta") as HTMLElement;
+    const terms = [...box.querySelectorAll("dt")].map((dt) => dt.textContent);
+    expect(terms).toEqual(["Organisation", "Received", "Made by", "Signed in with", "IP address", "Changed"]);
+    const values = [...box.querySelectorAll("dd")].map((dd) => dd.textContent);
+    expect(values.slice(2)).toEqual([
+      "Jane Admin (jane.admin@example.com)",
+      "Single sign-on (Authentik)",
+      "198.51.100.23",
+      "Single sign-on provider",
+    ]);
+  });
+
+  it("shows a name that looks like markup as text", () => {
+    render(
+      <NotificationDetailDialog
+        notification={makeNotification({ details: [{ label: "Made by", value: '<img src=x onerror=alert(1)> "Jane"' }] })}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(document.querySelector("img")).toBeNull();
+    expect(screen.getByText('<img src=x onerror=alert(1)> "Jane"')).toBeTruthy();
+  });
+
+  it("adds no row for a message without details", () => {
+    render(<NotificationDetailDialog notification={makeNotification({ details: [] })} onClose={vi.fn()} />);
+
+    const terms = [...(document.querySelector(".notif-detail__meta") as HTMLElement).querySelectorAll("dt")].map((dt) => dt.textContent);
+    expect(terms).toEqual(["Organisation", "Received"]);
   });
 
   it("uses the severity's icon, falling back to a generic one for an unknown severity", () => {

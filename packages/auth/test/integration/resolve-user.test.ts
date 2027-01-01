@@ -137,6 +137,30 @@ describe("resolveOrCreateUserFromExternalIdentity", () => {
     ).rejects.toBeInstanceOf(ExternalIdentityLinkError);
   });
 
+  it("rejects a first sign-in whose unverified address belongs to an account, and opens no second account", async () => {
+    await expect(
+      resolveOrCreateUserFromExternalIdentity(prisma, provider, "unverified-owner-subject", {
+        unverifiedEmail: "existing@example.com",
+      }),
+    ).rejects.toMatchObject({ message: "email_already_exists" });
+    expect(
+      await prisma.externalIdentity.count({ where: { provider_id: provider.id, subject: "unverified-owner-subject" } }),
+    ).toBe(0);
+  });
+
+  it("creates the account under its placeholder address when the provider's address is unverified and not taken", async () => {
+    const subject = "unverified-new-subject";
+    const result = await resolveOrCreateUserFromExternalIdentity(prisma, provider, subject, {
+      unverifiedEmail: "unverified-new@example.com",
+    });
+    expect(result.isNew).toBe(true);
+    expect(result.user.email).toBe(`oidc+${provider.id}+${subject}@oidc.local`);
+    const identity = await prisma.externalIdentity.findUniqueOrThrow({
+      where: { provider_id_subject: { provider_id: provider.id, subject } },
+    });
+    expect(identity.email).toBeNull();
+  });
+
   it("explicit link when logged in", async () => {
     const subject = "link-subject-1";
     const result = await resolveOrCreateUserFromExternalIdentity(

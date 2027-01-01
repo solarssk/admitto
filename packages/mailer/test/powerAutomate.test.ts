@@ -6,6 +6,7 @@ import type { PowerAutomateConfig } from "../src/config.js";
 import * as ssrfGuard from "../src/ssrfGuard.js";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
 import { resetMailSentThrottleForTest } from "../src/adapterUtils.js";
+import { TICKET_QR_HTML, TICKET_QR_IMAGE } from "./inlineImageFixture.js";
 
 vi.mock("node:dns/promises", () => ({
   lookup: vi.fn(),
@@ -46,6 +47,19 @@ const config: PowerAutomateConfig = {
 };
 
 describe("PowerAutomateAdapter", () => {
+  it("refuses a message with a picture inside it, as the flow cannot carry one, before any request", async () => {
+    const fetchFn = vi.fn();
+    const adapter = new PowerAutomateAdapter(config, fetchFn as unknown as typeof fetch);
+    const res = await adapter.send({
+      to: "x@example.com",
+      subject: "S",
+      html: TICKET_QR_HTML,
+      inlineImages: [TICKET_QR_IMAGE],
+    });
+    expect(res).toMatchObject({ status: "rejected", retryable: false, error: "this transport cannot carry inline images" });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it("POSTs JSON with sender fields and x-admitto-key; maps 2xx => accepted", async () => {
     let captured: any;
     const fetchFn = vi.fn(async (_url: string, init: any) => {

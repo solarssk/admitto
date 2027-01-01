@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createHtmlAttributeContextReader, createHtmlCommentContextReader, getHtmlAttributeContext, isInsideQuotedAttribute, isPlaceholderInHtmlComment } from "../src/htmlContext.js";
+import {
+  createDetailedHtmlContextReader,
+  createHtmlAttributeContextReader,
+  createHtmlCommentContextReader,
+  getHtmlAttributeContext,
+  isInsideQuotedAttribute,
+  isPlaceholderInHtmlComment,
+} from "../src/htmlContext.js";
 
 const PH = "{{first_name}}";
 
@@ -186,6 +193,43 @@ describe("ascending context readers", () => {
       const end = start === -1 ? -1 : html.indexOf("-->", start);
       expect(inComment(match.index)).toBe(start !== -1 && (end === -1 || end + 2 > match.index));
       expect(inComment(match.index)).toBe(isPlaceholderInHtmlComment(html, match.index));
+    }
+  });
+});
+
+describe("createDetailedHtmlContextReader", () => {
+  const detailedAt = (html: string) => createDetailedHtmlContextReader(html)(html.indexOf(PH));
+
+  it.each([
+    ['<img src="{{first_name}}">', "img", "src", '"'],
+    ["<IMG SRC = '{{first_name}}'>", "IMG", "SRC", "'"],
+    ['<a href="{{first_name}}">x</a>', "a", "href", '"'],
+    ["<img title=' src=\"{{first_name}}\"'>", "img", "title", "'"],
+    ["<img src='a\"{{first_name}}\"b'>", "img", "src", "'"],
+    ['<td data-a="1" background="{{first_name}}">', "td", "background", '"'],
+  ])("names the tag, the attribute and the quote that hold the placeholder in %s", (html, tagName, quotedAttributeName, quote) => {
+    expect(detailedAt(html)).toMatchObject({ inTag: true, inQuotedAttribute: true, tagName, quotedAttributeName, quote });
+  });
+
+  it.each(["<p>{{first_name}}</p>", "<img src={{first_name}}>", "<img {{first_name}}>", '</img title="{{first_name}}">', "{{first_name}}"])(
+    "names no quoted attribute in %s",
+    (html) => {
+      expect(detailedAt(html)).toMatchObject({ inQuotedAttribute: false, quotedAttributeName: null, quote: null });
+    },
+  );
+
+  it("names no tag outside one, and the tag of an unquoted value", () => {
+    expect(detailedAt("<p>{{first_name}}</p>").tagName).toBeNull();
+    expect(detailedAt("<img src={{first_name}}>").tagName).toBe("img");
+  });
+
+  it("agrees with the plain reader on the four fields they share, at every placeholder", () => {
+    const html = '<p title="{{first_name}}">{{first_name}}</p><img src=\'{{first_name}}\' alt={{first_name}}><span {{first_name}}>';
+    const plain = createHtmlAttributeContextReader(html);
+    const detailed = createDetailedHtmlContextReader(html);
+    for (const match of html.matchAll(/\{\{[a-z_]+\}\}/g)) {
+      const { inTag, inQuotedAttribute, unquotedAttributeName, inBareTagMarkup } = detailed(match.index);
+      expect(plain(match.index)).toEqual({ inTag, inQuotedAttribute, unquotedAttributeName, inBareTagMarkup });
     }
   });
 });

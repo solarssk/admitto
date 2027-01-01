@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseAddressList } from "./senderUtils.js";
-import type { MailMessage } from "./types.js";
+import type { EmailProviderCapabilities, InlineImage, MailMessage } from "./types.js";
 
 /** Disallow SMTP/header injection via control characters. */
 export const NO_CONTROL_CHARS_RE = /[\r\n\0]/;
@@ -73,15 +73,85 @@ function validateReplyToAddress(message: MailMessage): string | undefined {
   return undefined;
 }
 
+/** How many pictures a message may carry inside it, and how large each may be (a ticket QR code is about 1 to 2 KB). */
+export const MAX_INLINE_IMAGES = 4;
+export const MAX_INLINE_IMAGE_BYTES = 256 * 1024;
+const INLINE_IMAGE_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
+const IMAGE_TYPE_LABEL: ReadonlyMap<string, string> = new Map([
+  ["image/png", "PNG"],
+  ["image/jpeg", "JPEG"],
+  ["image/webp", "WebP"],
+]);
+
+/** Whether the bytes start the way a file of this type does: a PNG's eight bytes, a JPEG's three, a WebP's RIFF container with "WEBP" at its eighth byte. */
+export function startsLikeInlineImage(type: InlineImage["contentType"], bytes: Buffer): boolean {
+  switch (type) {
+    case "image/png":
+      return bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE);
+    case "image/jpeg":
+      return bytes.subarray(0, JPEG_SIGNATURE.length).equals(JPEG_SIGNATURE);
+    case "image/webp":
+      return bytes.subarray(0, 4).toString("latin1") === "RIFF" && bytes.subarray(8, 12).toString("latin1") === "WEBP";
+    default:
+      return false;
+  }
+}
+
+/** What is wrong with one picture, or undefined: its type, its size, and whether its bytes are what the type says. */
+function inlineImageProblem(image: InlineImage): string | undefined {
+  if (image.contentType !== "image/png" && image.contentType !== "image/jpeg" && image.contentType !== "image/webp") {
+    return "inlineImages contentType must be image/png, image/jpeg or image/webp";
+  }
+  if (image.content.length === 0 || image.content.length > MAX_INLINE_IMAGE_BYTES) {
+    return `inlineImages content must be between 1 and ${MAX_INLINE_IMAGE_BYTES} bytes`;
+  }
+  return startsLikeInlineImage(image.contentType, image.content) ? undefined : `inlineImages content must be a ${IMAGE_TYPE_LABEL.get(image.contentType)} image`;
+}
+
+/**
+ * Validate the pictures that travel inside the message: the transport can carry them, and there are a few, each with a plain id, a PNG, JPEG or WebP
+ * that is what it says it is, and small. A transport that cannot carry them refuses the message instead of sending it with a broken picture; the caller
+ * decides from `capabilities.supportsInlineImages` and keeps the link of the picture for such a transport.
+ */
+function validateInlineImages(message: MailMessage, capabilities?: Pick<EmailProviderCapabilities, "supportsInlineImages">): string | undefined {
+  const images = message.inlineImages;
+  if (!images || images.length === 0) {
+    return undefined;
+  }
+  if (capabilities && !capabilities.supportsInlineImages) {
+    return "this transport cannot carry inline images";
+  }
+  if (images.length > MAX_INLINE_IMAGES) {
+    return `inlineImages must not hold more than ${MAX_INLINE_IMAGES} images`;
+  }
+  const seen = new Set<string>();
+  for (const image of images) {
+    if (!INLINE_IMAGE_ID_RE.test(image.contentId)) {
+      return "inlineImages contentId must be lower-case letters, digits and hyphens, up to 40 characters";
+    }
+    if (seen.has(image.contentId)) {
+      return "inlineImages contentId must be unique";
+    }
+    seen.add(image.contentId);
+    const problem = inlineImageProblem(image);
+    if (problem) return problem;
+  }
+  return undefined;
+}
+
 /**
  * Validate outbound message fields before handing to a transport.
- * Returns a human-readable error or undefined when valid.
+ * Returns a human-readable error or undefined when valid. `capabilities`: those of the transport the message goes to; without
+ * them the message is checked for what it is and not for what the transport can carry.
  */
-export function validateMailMessage(message: MailMessage): string | undefined {
+export function validateMailMessage(message: MailMessage, capabilities?: Pick<EmailProviderCapabilities, "supportsInlineImages">): string | undefined {
   return (
     validateNoControlChars(message) ??
     validateToAddress(message) ??
     validateCcAddresses(message) ??
-    validateReplyToAddress(message)
+    validateReplyToAddress(message) ??
+    validateInlineImages(message, capabilities)
   );
 }

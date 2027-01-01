@@ -1,0 +1,49 @@
+/* The footer card of the Branding panel: the contact line, what a guest would read of it, and the Powered by switch. */
+.guest-footer .at-textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+/* The line as a guest would read it, with a sample contact: a quiet block of the card, not a notice (it says nothing is wrong). */
+.guest-footer__preview {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.guest-footer__preview .ti {
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-muted);
+}
+
+/* The choice of the footer of an event: a narrow group over the fields, as the mockup had it, not stretched across the card (a flex item of the card's stack
+ * would be). On a phone the two options share the width and their words may wrap, so the group never runs out of the card. */
+.seg-control.guest-footer__source {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-bottom: 0;
+}
+
+.seg-control.guest-footer__source .seg-btn {
+  min-width: 0;
+  white-space: normal;
+}
+
+@media (max-width: 480px) {
+  .seg-control.guest-footer__source {
+    align-self: stretch;
+  }
+
+  .seg-control.guest-footer__source .seg-btn {
+    flex: 1 1 0;
+    text-align: center;
+  }
+}

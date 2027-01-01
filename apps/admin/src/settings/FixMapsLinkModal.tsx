@@ -8,6 +8,7 @@ import { Button, Input, ModalBackdrop } from "@admitto/ui";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import "../attendees/add-attendee-modal.css";
+import { DialogHeader } from "../components/DialogHeader.js";
 
 export interface FixMapsLinkModalValues {
   google_maps_url_override: string;
@@ -102,16 +103,13 @@ export function FixMapsLinkModal({
     <dialog open className="add-attendee-modal" aria-modal="true" aria-labelledby={titleId}>
       <ModalBackdrop />
       <div ref={panelRef} className="add-attendee-modal__panel add-attendee-modal__panel--w520">
-      <div ref={scrollRef} className="add-attendee-modal__scroll at-scroll">
-        <h2 className="add-attendee-modal__title" id={titleId}>
-          Fix a wrong map link
-        </h2>
-        <p className="add-attendee-modal__hint">
-          The map pin stays where it is. Paste a Google Maps or Apple Maps link that opens the
-          correct place. Those links are used for Copy, browser tickets, and mail templates. Leave a
-          field blank to build that link from the pin again. Apply updates the draft — use Save in
-          Location settings to persist the changes.
-        </p>
+      <div ref={scrollRef} className="add-attendee-modal__scroll at-flow at-scroll">
+        <DialogHeader
+          titleId={titleId}
+          title="Fix a wrong map link"
+          icon={<i className="ti ti-map-pin" />}
+          description="The map pin stays where it is. Paste a Google Maps or Apple Maps link that opens the correct place. Those links are used for Copy, browser tickets, and mail templates. Leave a field blank to build that link from the pin again. Apply updates the draft, so use Save in Location settings to persist the changes."
+        />
         <div className="add-attendee-modal__fields">
           <Input
             label="Google Maps link"

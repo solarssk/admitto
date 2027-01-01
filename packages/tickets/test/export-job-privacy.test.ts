@@ -33,7 +33,7 @@ describe("redactAttendeeListFiltersForStorage", () => {
   it("replaces raw q with has_query", () => {
     expect(
       redactAttendeeListFiltersForStorage({
-        q: "Ada Lovelace",
+        q: "Ada Halvorsen",
         status: "confirmed",
         ticket_type: ["vip"],
       }),

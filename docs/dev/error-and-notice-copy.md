@@ -16,7 +16,7 @@ A route that isn't behind a role-specific guard has no single reader, so it can'
 | Register | Reader | Can name technical detail? |
 |---|---|---|
 | **Superadmin** | IT/infra person configuring the instance: Identity/OIDC, Cloudflare Access, Mail transport, System Logs, Archiving | Yes. System/provider name, HTTP status, machine error code, alongside a plain sentence |
-| **Administrator** | Org-level event manager running day-to-day ops: Attendees, Communication, Check-in admin, Requirements, Reports | No. Zero codes, zero jargon |
+| **Administrator** | Org-level event manager running day-to-day ops: Attendees, Communication, Check-in admin, Event items, Reports | No. Zero codes, zero jargon |
 | **Operator** | Check-in desk, reading under time pressure at the door | No, and terser than Administrator: one line, one action |
 | **Shared staff surface** | Whoever is signed in: Superadmin, Administrator, or Operator, viewing their own password/passkeys/sessions | No. Treat every reader as the least technical one who can land here (an Operator can reach `/account` too). The same floor as Administrator, regardless of the account's actual role |
 | **Public attendee** | General public, no product context, may be their only interaction with Admitto | No. Plainest and most reassuring of all five |
@@ -29,7 +29,7 @@ A route that isn't behind a role-specific guard has no single reader, so it can'
 - **Shared staff surface:** `/account` under `AuthenticatedGuard` (the `/account` route in `apps/admin/src/App.tsx`). `AuthenticatedGuard` in `apps/admin/src/auth/RoleRouter.tsx` is a no-op guard, not a role check.
 - **Public attendee:** `apps/web` (`ticket-page.ts`, served at `/t/:token`).
 
-`docs/wiki/Roles-and-Permissions.md` is the canonical name source for the first three. Call the
+`docs/wiki/03-Roles-and-Permissions.md` is the canonical name source for the first three. Call the
 org-admin persona **Administrator** in code and comments, not "event manager", since that's the
 plain-English description of the role, not the product's name for it.
 
@@ -72,6 +72,11 @@ plain-English description of the role, not the product's name for it.
      cannot check this consistency the way `CODE_MESSAGES` coverage is checked
      ([standards/admin-spa/ui-gotchas.md](../../standards/admin-spa/ui-gotchas.md)), so it depends on the
      author actually re-reading both strings.
+8. **A notice or a hint is about 25 words at most, and a refusal starts with the reason.**
+   - A reader takes in one short thing at a glance. What does not fit goes to the Wiki, or to the place where it matters.
+   - Shortening never drops a consequence. A confirmation of a destructive step lists what the step does, one fact to a line, below its notice (`confirm-dialog__list`). The 25 words are for one notice or hint, not for that list.
+   - An empty search result is not an error: it is an `info` notice, never red.
+   - `apps/admin/test/styles/copy-length-standard.test.ts` counts the static text of every `Notice`, every `hint` and every element of the class `at-hint` in `apps/admin/src`, and fails over 25 words. It cannot see a text put together in code (`{lead}`), so the author keeps that short.
 
 ## What this doesn't cover
 

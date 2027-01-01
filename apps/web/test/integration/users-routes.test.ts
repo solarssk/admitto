@@ -1034,6 +1034,12 @@ describe("POST /api/admin/users/:id/roles - auth.role.elevated notification (NIS
         });
         expect(rows).toHaveLength(1);
         expect(rows[0]?.body).toContain("the administrator role");
+        // Who made the grant and how, read from the actor's own session by the route: the rows of the mail and of the message window.
+        expect(rows[0]?.metadata).toMatchObject({
+          actor: EMAIL_SUPER,
+          signed_in_with: "Password or passkey",
+          time: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC$/),
+        });
       });
 
       // The grant already committed by the time this dispatches, so `created` (now an org-admin

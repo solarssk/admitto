@@ -33,8 +33,14 @@ import {
   type IdentityProviderInput,
 } from "@admitto/auth";
 import { writeAdminAuditLogBestEffort } from "@admitto/tickets";
+import {
+  SSO_CLAIM_NAME_MAX,
+  SSO_EXTRA_CLAIMS_MAX,
+  SSO_EXTRA_CLAIM_LABEL_MAX,
+  ssoExtraClaimProblems,
+} from "@admitto/shared";
 import { emitSystemLog, recordSystemLog } from "@admitto/shared/system-log";
-import { adminAuditFromContext } from "./admin-helpers.js";
+import { actorContextFromRequest, adminAuditFromContext } from "./admin-helpers.js";
 import { resolveInstanceOrganizationId } from "./instance-org.js";
 import { resolveOidcRedirectUri } from "./oidc-redirect-uri.js";
 
@@ -68,6 +74,20 @@ const mappingSchema = z
     path: ["scope_type"],
   });
 
+/** The extra claims of a provider (replace-all, like the mappings). The same rules the editor keeps to (`ssoExtraClaimProblems`), so
+ * a list the editor lets through is never refused here, and a client that skips the editor cannot save what it would refuse. */
+const extraClaimsSchema = z
+  .array(
+    z.strictObject({
+      claim: z.string().trim().min(1).max(SSO_CLAIM_NAME_MAX),
+      label: z.string().trim().min(1).max(SSO_EXTRA_CLAIM_LABEL_MAX),
+    }),
+  )
+  .max(SSO_EXTRA_CLAIMS_MAX)
+  .refine((rows) => ssoExtraClaimProblems(rows).every((problem) => problem === null), {
+    message: "extra_claims has a claim or a label the form would refuse",
+  });
+
 const providerBodySchema = z.strictObject({
   display_name: z.string().trim().min(1).max(200),
   issuer: z.string().trim().min(1).max(2000),
@@ -83,6 +103,8 @@ const providerBodySchema = z.strictObject({
   claim_given_name: z.string().trim().max(200).optional(),
   claim_family_name: z.string().trim().max(200).optional(),
   claim_phone: z.string().trim().max(200).optional(),
+  /** Omit to keep the stored list; send a list (empty to clear it) to replace it. */
+  extra_claims: extraClaimsSchema.optional(),
   enabled: z.boolean().optional(),
   /**
    * SSO login button copy. Omit to preserve the stored value; send `null` or `""`
@@ -213,6 +235,7 @@ function toProviderInput(body: z.infer<typeof providerBodySchema>): IdentityProv
     claim_given_name: body.claim_given_name?.trim() || undefined,
     claim_family_name: body.claim_family_name?.trim() || undefined,
     claim_phone: body.claim_phone?.trim() || undefined,
+    extra_claims: body.extra_claims,
     enabled: body.enabled,
     // undefined preserves the stored label (auth layer); null/"" clears to default.
     login_button_label:
@@ -297,6 +320,7 @@ export async function handleApiCreateProvider(
     action: "create",
     targetId: provider.id,
     targetLabel: provider.display_name,
+    context: actorContextFromRequest(c),
   });
   const orgId = await resolveInstanceOrganizationId(db);
   const audit = adminAuditFromContext(c);
@@ -347,6 +371,7 @@ export async function handleApiUpdateProvider(
     actorUserId: actorUserId(c),
     resource: "oidc_provider",
     action: "update",
+    context: actorContextFromRequest(c),
     targetId: id,
     targetLabel: updated.display_name,
   });
@@ -385,6 +410,7 @@ export async function handleApiToggleProvider(c: Context, db: PrismaClient): Pro
     actorUserId: actorUserId(c),
     resource: "oidc_provider",
     action: provider.enabled ? "disable" : "enable",
+    context: actorContextFromRequest(c),
     targetId: id,
     targetLabel: provider.display_name,
   });
@@ -449,6 +475,7 @@ export async function handleApiDiscoverProvider(
     actorUserId: actorUserId(c),
     resource: "oidc_provider",
     action: "discover",
+    context: actorContextFromRequest(c),
     targetId: id,
     targetLabel: provider.display_name,
   });
@@ -681,6 +708,7 @@ export async function handleApiUpdateCfAccess(c: Context, db: PrismaClient): Pro
     actorUserId: actorUserId(c),
     resource: "cf_access",
     action: settingsAction,
+    context: actorContextFromRequest(c),
   });
   const orgId = await resolveInstanceOrganizationId(db);
   const audit = adminAuditFromContext(c);

@@ -13,11 +13,11 @@ describe("rawMailFieldsFromEnv — deploy/.env.example placeholders (#264)", () 
 
   it("keeps a genuinely different host/fromAddress", () => {
     const fields = rawMailFieldsFromEnv({
-      SMTP_HOST: "smtp.mycompany.net",
-      MAIL_FROM_ADDRESS: "events@mycompany.net",
+      SMTP_HOST: "smtp.mycompany.example.net",
+      MAIL_FROM_ADDRESS: "events@mycompany.example.net",
     } as NodeJS.ProcessEnv);
-    expect(fields.host).toBe("smtp.mycompany.net");
-    expect(fields.fromAddress).toBe("events@mycompany.net");
+    expect(fields.host).toBe("smtp.mycompany.example.net");
+    expect(fields.fromAddress).toBe("events@mycompany.example.net");
   });
 
   it("does not touch other example-looking defaults (from name, ports, booleans)", () => {

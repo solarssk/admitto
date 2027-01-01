@@ -874,12 +874,109 @@ describe("AttendeesPage bulk revoke pass (#549)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
 
     await waitFor(() => {
-      expect(bulkRevokePass).toHaveBeenCalledWith("evt-1", ["att-1", "att-2"]);
+      expect(bulkRevokePass).toHaveBeenCalledWith("evt-1", ["att-1", "att-2"], { notify: false });
     });
     await waitFor(() => {
       expect(addToast).toHaveBeenCalledWith("2 passes revoked.", "success");
     });
     await waitFor(() => expect(document.querySelector(".attendees-bulkbar")).toBeNull());
+  });
+
+  describe("Tell the guests by email", () => {
+    async function selectTwoAndOpenRevokeDialog() {
+      fetchEventAttendees.mockResolvedValue({ items: [rowA, rowB, rowC], total: 3, page: 1, pageSize: 25 });
+      renderPage();
+      await screen.findByText("Jane Doe");
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select Jane Doe" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select John Smith" }));
+      await waitFor(() => expect(bulkBar().getByText("2")).toBeTruthy());
+      return openMenuItemAndArmDialog(/Revoke pass/);
+    }
+    const tellBox = (dialog: HTMLElement) =>
+      within(dialog).getByRole("checkbox", { name: "Tell the guests by email" }) as HTMLInputElement;
+
+    it("is off, says what the message says, and is not sent when it is left off", async () => {
+      bulkRevokePass.mockResolvedValue({ revoked: 2, skipped: 0, errored: 0 });
+      const dialog = await selectTwoAndOpenRevokeDialog();
+
+      expect(tellBox(dialog).checked).toBe(false);
+      expect(within(dialog).getByText("The message says the ticket was cancelled.")).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+      await waitFor(() => expect(bulkRevokePass).toHaveBeenCalledWith("evt-1", ["att-1", "att-2"], { notify: false }));
+    });
+
+    it("asks to tell the guests when it is ticked, and the toast says how many emails were queued", async () => {
+      bulkRevokePass.mockResolvedValue({ revoked: 2, skipped: 0, errored: 0, notified: 2, notice_failed: 0 });
+      const dialog = await selectTwoAndOpenRevokeDialog();
+
+      fireEvent.click(tellBox(dialog));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+      await waitFor(() => expect(bulkRevokePass).toHaveBeenCalledWith("evt-1", ["att-1", "att-2"], { notify: true }));
+      await waitFor(() =>
+        expect(addToast).toHaveBeenCalledWith("2 passes revoked. 2 emails queued.", "success"),
+      );
+    });
+
+    it("warns, and still reports the passes, when some emails could not be queued", async () => {
+      bulkRevokePass.mockResolvedValue({ revoked: 2, skipped: 0, errored: 0, notified: 1, notice_failed: 1 });
+      const dialog = await selectTwoAndOpenRevokeDialog();
+
+      fireEvent.click(tellBox(dialog));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+      await waitFor(() =>
+        expect(addToast).toHaveBeenCalledWith(
+          "2 passes revoked. 1 email queued. 1 email could not be queued.",
+          "warning",
+        ),
+      );
+    });
+
+    it("warns that no email could be queued when none was", async () => {
+      bulkRevokePass.mockResolvedValue({ revoked: 2, skipped: 0, errored: 0, notified: 0, notice_failed: 2 });
+      const dialog = await selectTwoAndOpenRevokeDialog();
+
+      fireEvent.click(tellBox(dialog));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+      await waitFor(() =>
+        expect(addToast).toHaveBeenCalledWith("2 passes revoked. 2 emails could not be queued.", "warning"),
+      );
+    });
+
+    it("starts off every time the dialog opens", async () => {
+      const dialog = await selectTwoAndOpenRevokeDialog();
+      fireEvent.click(tellBox(dialog));
+      expect(tellBox(dialog).checked).toBe(true);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+      expect(tellBox(openMenuItemAndArmDialog(/Revoke pass/)).checked).toBe(false);
+    });
+
+    it("says nothing about emails when the server did not report any (the box was not ticked)", async () => {
+      bulkRevokePass.mockResolvedValue({ revoked: 1, skipped: 1, errored: 0 });
+      const dialog = await selectTwoAndOpenRevokeDialog();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
+
+      await waitFor(() =>
+        expect(addToast).toHaveBeenCalledWith("1 pass revoked (1 already revoked or cancelled).", "success"),
+      );
+    });
+
+    it("uses the singular label when one pass can be revoked", async () => {
+      fetchEventAttendees.mockResolvedValue({ items: [rowA, rowB, rowC], total: 3, page: 1, pageSize: 25 });
+      renderPage();
+      await screen.findByText("Jane Doe");
+      fireEvent.click(screen.getByRole("checkbox", { name: "Select Jane Doe" }));
+      await waitFor(() => expect(document.querySelector(".attendees-bulkbar")).toBeTruthy());
+
+      const dialog = openMenuItemAndArmDialog(/Revoke pass/);
+
+      expect(within(dialog).getByRole("checkbox", { name: "Tell the guest by email" })).toBeTruthy();
+    });
   });
 
   it("toasts that everyone was already revoked or cancelled when nobody new was revoked", async () => {

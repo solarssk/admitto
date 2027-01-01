@@ -2,9 +2,10 @@ import type { PrismaClient } from "@admitto/db";
 import { createMailer, sendBatch } from "@admitto/mailer";
 import { MailConfigError, resolveMailConfig } from "@admitto/mailer-config";
 import { resolveBaseUrl } from "./baseUrl.js";
-import { resolveAttendeeMailLinks } from "./links.js";
+import { resolveLinksForStoredMessage } from "./links.js";
 import { mapSendResultToDelivery } from "./mapSendResult.js";
 import { readDeliveriesBeforeSend } from "./sendable.js";
+import { withInlineQr } from "./inline-qr.js";
 import { snapshotUnusableUpdate, tryMaterializeStoredMessage } from "./snapshot-unusable.js";
 import { sanitizeDeliveryError } from "./sanitizeError.js";
 import { withDeliveryOwnership } from "./ownership.js";
@@ -48,7 +49,12 @@ async function retryOwnedDelivery(
   const baseUrl = options.baseUrl ?? resolveBaseUrl(env);
   let links;
   try {
-    links = await resolveAttendeeMailLinks(delivery.attendee_id, prisma, baseUrl);
+    links = await resolveLinksForStoredMessage(
+      { subject: delivery.rendered_subject, html: delivery.rendered_html },
+      delivery.attendee_id,
+      prisma,
+      baseUrl,
+    );
   } catch {
     return { ok: false, reason: "links_unavailable" };
   }
@@ -89,10 +95,11 @@ async function retryOwnedDelivery(
     throw err;
   }
 
+  // The transport is known now: the QR code goes inside the message where the transport can carry it.
+  const forTransport = await withInlineQr(materialized, { subject: delivery.rendered_subject, html: delivery.rendered_html }, links, mailer.capabilities);
   const message = {
     to: delivery.recipient_email,
-    subject: materialized.subject,
-    html: materialized.html,
+    ...forTransport,
     idempotencyKey: `${delivery.attendee_id}:${delivery.purpose}:retry:${delivery.id}`,
   };
 

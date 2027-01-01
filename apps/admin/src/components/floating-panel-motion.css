@@ -1,0 +1,33 @@
+/* Every panel that opens from a button (a filters list, a menu, the settings of a block, Insert variable) eases in the same way as
+   the pickers: a short fade with a small rise. One list here, not a copy in each panel's own sheet, so that a panel added later
+   is put in this list and none opens with a snap. `translate` is its own property, so it never clobbers the `transform` that
+   positions a panel; nothing moves under reduced motion. The pickers have their own sheet (searchable-select-motion.css) because
+   their stylesheet is copied to the guest pages. */
+@keyframes floating-panel-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+    .user-menu__panel,
+    .color-surface-control__panel,
+    .audit-log-filters-menu__panel,
+    .system-log-filters-menu__panel,
+    .attendees-filters-menu__panel,
+    .attendees-export-menu__panel,
+    .more-actions-menu__panel,
+    .phone-country-select__panel,
+    .delivery-row-menu__panel,
+    .communication-filters-menu__panel,
+    .mail-block__panel,
+    .insert-variable__panel,
+    .reports-export-menu__panel,
+    .reports-log-filters-menu__panel,
+    .users-page-filters-menu__panel
+  ) {
+    animation: floating-panel-in var(--dur-fast) var(--ease-out);
+  }
+}

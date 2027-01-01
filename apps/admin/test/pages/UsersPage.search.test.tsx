@@ -75,6 +75,22 @@ afterEach(() => {
   useAuthMock.mockReturnValue({ assignments: SUPERADMIN_ASSIGNMENTS, user: { id: "current-admin" } });
 });
 
+describe("UsersPage staff list layout", () => {
+  it("draws the staff list in the shared boxed table of a padded card, with three columns for a wide screen only", async () => {
+    vi.mocked(fetchAdminUsers).mockResolvedValue({ users: [makeStaffUser("u1", "Anna Nowak")], total: 1, page: 1, pageSize: 25 });
+
+    renderAt("/admin/users");
+    await screen.findAllByText("Anna Nowak");
+
+    const box = document.querySelector(".item-table.users-table--staff") as HTMLElement;
+    expect(box.querySelector(":scope > .attendees-table-wrap > table.table")).toBeTruthy();
+    expect(box.closest(".at-card__body")).toBeTruthy();
+    expect([...box.querySelectorAll("th.users-table__wide-only")].map((th) => th.textContent)).toEqual(["Sign-in", "Two-factor", "Sessions"]);
+    expect(box.querySelector(".attendees-table-wrap.scroll-table")).toBeTruthy();
+    expect(document.querySelector(".users-page__card")).toBeNull();
+  });
+});
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -114,7 +130,7 @@ describe("UsersPage header", () => {
     renderAt("/admin/users");
 
     expect(await screen.findByText("100%")).toBeTruthy();
-    const icon = document.querySelector(".users-page__stat-icon--ok .ti-shield-check");
+    const icon = document.querySelector(".stat-tile__icon--ok .ti-shield-check");
     expect(icon).toBeTruthy();
   });
 
@@ -136,7 +152,7 @@ describe("UsersPage header", () => {
     renderAt("/admin/users");
 
     expect(await screen.findByText("67%")).toBeTruthy();
-    const icon = document.querySelector(".users-page__stat-icon--warn .ti-shield-check");
+    const icon = document.querySelector(".stat-tile__icon--warn .ti-shield-check");
     expect(icon).toBeTruthy();
   });
 
@@ -156,7 +172,7 @@ describe("UsersPage header", () => {
 
     expect(await screen.findByText("100%")).toBeTruthy();
     expect(screen.getByText("No local password accounts")).toBeTruthy();
-    const icon = document.querySelector(".users-page__stat-icon--ok .ti-shield-check");
+    const icon = document.querySelector(".stat-tile__icon--ok .ti-shield-check");
     expect(icon).toBeTruthy();
   });
 

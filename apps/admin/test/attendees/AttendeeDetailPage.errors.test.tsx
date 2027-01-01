@@ -488,6 +488,22 @@ describe("AttendeeDetailPage operator errors", () => {
     const notice = await screen.findByText("Attribute fields could not be loaded. Core fields are still editable.");
     expect(notice.closest(".at-notice--warning")).toBeTruthy();
   });
+
+  it("keeps a notice in one stack with the status strip, right under the page header, so the same step is on both of its sides", async () => {
+    loadAttendeeDetailData.mockResolvedValueOnce({
+      detail,
+      attributeFields: [],
+      itemsWarning: "Attribute fields could not be loaded. Core fields are still editable.",
+    });
+    renderPage();
+
+    const heading = await screen.findByRole("heading", { name: "Anna" });
+    const notice = (await screen.findByText("Attribute fields could not be loaded. Core fields are still editable.")).closest(".at-notice") as HTMLElement;
+    const head = notice.parentElement as HTMLElement;
+    expect(head.className).toBe("attendee-detail-head");
+    expect(head.querySelector(".attendee-status-strip")).not.toBeNull();
+    expect(head.previousElementSibling).toBe(heading.closest(".at-pageheader"));
+  });
 });
 
 describe("AttendeeDetailPage first read: the time rules and the Retry", () => {

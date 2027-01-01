@@ -5,7 +5,15 @@
  *
  * Slice 3a covers the simple text/boolean fields (Basics, Endpoints, Claims,
  * login button label). The group→role mapping repeater is validated in slice 3b.
+ * The extra claims list is judged by the rules of `@admitto/shared`, the same the server keeps to.
  */
+import {
+  SSO_CLAIM_NAME_MAX,
+  SSO_EXTRA_CLAIM_LABEL_MAX,
+  ssoExtraClaimProblems,
+  type SsoExtraClaim,
+  type SsoExtraClaimProblem,
+} from "@admitto/shared";
 
 export interface ProviderDraft {
   display_name: string;
@@ -292,4 +300,58 @@ export function validateMappings(rows: MappingRow[]): MappingRowError[] {
 /** True when every row validates. */
 export function areMappingsValid(rows: MappingRow[]): boolean {
   return validateMappings(rows).every((e) => Object.keys(e).length === 0);
+}
+
+// --- Extra claims repeater ---
+
+/** One row of the extra claims list. `id` is for React keys only and is never sent. */
+export interface ExtraClaimRow {
+  id: string;
+  /** The name of the claim in the ID token. */
+  claim: string;
+  /** The name a person reads, in the event's choices. */
+  label: string;
+}
+
+export interface ExtraClaimRowError {
+  claim?: string;
+  label?: string;
+}
+
+export function emptyExtraClaimRow(): ExtraClaimRow {
+  return { id: newMappingId(), claim: "", label: "" };
+}
+
+/** The words of a problem that the shared rules (`ssoExtraClaimProblems`, the ones the server keeps to) found, and the field they belong to. */
+function extraClaimError(problem: SsoExtraClaimProblem): ExtraClaimRowError {
+  switch (problem) {
+    case "claim_missing":
+      return { claim: "Enter the name of the claim in the token." };
+    case "claim_too_long":
+      return { claim: `Use up to ${SSO_CLAIM_NAME_MAX} characters.` };
+    case "claim_bad_characters":
+      return { claim: "Use printable ASCII characters, with no spaces." };
+    case "claim_duplicate":
+      return { claim: "This claim is already in the list." };
+    case "label_missing":
+      return { label: "Enter the name a person will see." };
+    case "label_too_long":
+      return { label: `Use up to ${SSO_EXTRA_CLAIM_LABEL_MAX} characters.` };
+    case "label_bad_characters":
+      return { label: "Remove the characters that cannot be shown." };
+  }
+}
+
+/** Validate the whole list with the rules of the server; returns an array aligned with `rows` (empty objects = valid). */
+export function validateExtraClaims(rows: ExtraClaimRow[]): ExtraClaimRowError[] {
+  return ssoExtraClaimProblems(rows).map((problem) => (problem === null ? {} : extraClaimError(problem)));
+}
+
+/** The request shape of the list: the names without the spaces around them, and no client-side id. */
+export function extraClaimsToBody(rows: ExtraClaimRow[]): SsoExtraClaim[] {
+  return rows.map((row) => ({ claim: row.claim.trim(), label: row.label.trim() }));
+}
+
+export function extraClaimsEqual(a: ExtraClaimRow[], b: ExtraClaimRow[]): boolean {
+  return a.length === b.length && a.every((row, i) => row.claim === b[i]?.claim && row.label === b[i]?.label);
 }

@@ -10,6 +10,7 @@ import type { Context } from "hono";
 import { z } from "zod";
 import type { PrismaClient } from "@admitto/db";
 import {
+  buildNotificationDetails,
   clearAllNotifications,
   countUnreadNotifications,
   describePersonalNotifications,
@@ -128,6 +129,13 @@ async function serializePersonalNotifications(db: PrismaClient, userId: string) 
       severity: n.severity,
       title: n.title,
       body: n.body,
+      // The rows of the message window, from the same builder as the mail. Without the time: the window shows it as Received.
+      details: buildNotificationDetails({
+        type: n.notificationType,
+        metadata: n.metadata,
+        organizationName: orgNameById.get(n.organizationId),
+        withTime: false,
+      }),
       created_at: n.createdAt.toISOString(),
       read_at: n.readAt ? n.readAt.toISOString() : null,
     })),

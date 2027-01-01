@@ -56,7 +56,6 @@ export function WizardStep1Checks({ onChecksOk }: Readonly<WizardStep1ChecksProp
   } else if (card.failure.error) {
     body = (
       <WizardRetryNotice
-        className="setup-wizard__check-error-banner"
         retrying={card.failure.retrying}
         onRetry={card.failure.retry}
       >
@@ -75,15 +74,16 @@ export function WizardStep1Checks({ onChecksOk }: Readonly<WizardStep1ChecksProp
             ))}
           </ul>
           {hasCheckErrors && (
-            <WizardRetryNotice
-              className="setup-wizard__check-error-banner"
-              retryClassName="setup-wizard__check-retry"
-              retrying={rerunning}
-              onRetry={list.reload}
-            >
-              {list.refreshError ? `${list.refreshError} ` : null}
-              Fix the issues above, then use Retry to run checks again.
-            </WizardRetryNotice>
+            <div className="at-flow at-flow--start">
+              <WizardRetryNotice
+                retryClassName="setup-wizard__check-retry"
+                retrying={rerunning}
+                onRetry={list.reload}
+              >
+                {list.refreshError ? `${list.refreshError} ` : null}
+                Fix the issues above, then use Retry to run checks again.
+              </WizardRetryNotice>
+            </div>
           )}
         </RefetchRegion>
       </div>

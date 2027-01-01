@@ -1,45 +1,46 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, relative } from "node:path";
+import { decodedFragment, htmlImages, missingStageHeadings, pageAnchors } from "./wiki-check-lib.mjs";
 
 const repositoryRoot = resolve(import.meta.dirname, "..");
 const wikiRoot = resolve(repositoryRoot, "docs/wiki");
 const requiredPages = [
   "Home.md",
-  "About-Admitto.md",
-  "Roles-and-Permissions.md",
-  "First-Event-Checklist.md",
-  "Create-an-Event.md",
-  "Event-Overview-and-Settings.md",
-  "Managing-Attendees.md",
-  "Importing-Attendees.md",
-  "Ticket-Types.md",
-  "Custom-Attendee-Fields.md",
-  "Requirements-and-Fulfilment.md",
-  "Event-Items-and-Check-in-Behaviour.md",
-  "QR-Tickets.md",
-  "Pass-Statuses.md",
-  "Email-Templates.md",
-  "Advanced-Email-Templates.md",
-  "Template-Variables.md",
-  "Sending-Tickets-and-Delivery.md",
-  "Email-Delivery-Statuses.md",
-  "Operator-Quick-Start.md",
-  "Scanning-Tickets-and-Results.md",
-  "Manual-Lookup-and-Corrections.md",
-  "Check-in-Connection-Problems.md",
-  "Reports-and-Archiving.md",
-  "Organisation-Administration.md",
-  "Users-and-Roles-Administration.md",
-  "Superadmin-Quick-Start.md",
-  "Organisation-Settings.md",
-  "Mail-Delivery-Administration.md",
-  "Identity-and-SSO.md",
-  "Logs-and-Audit.md",
-  "Import-File-Reference.md",
-  "Glossary.md",
-  "Help-and-Troubleshooting.md",
-  "Technical-Documentation.md",
-  "Reference-and-Troubleshooting.md",
+  "01-About-Admitto.md",
+  "03-Roles-and-Permissions.md",
+  "04-First-Event-Checklist.md",
+  "05-Create-an-Event.md",
+  "06-Event-Overview-and-Settings.md",
+  "08-Managing-Attendees.md",
+  "09-Importing-Attendees.md",
+  "10-Ticket-Types.md",
+  "11-Custom-Attendee-Fields.md",
+  "16-Requirements-and-Fulfilment.md",
+  "17-Event-Items-and-Check-in-Behaviour.md",
+  "18-QR-Tickets.md",
+  "19-Pass-Statuses.md",
+  "21-Email-Templates.md",
+  "22-Advanced-Email-Templates.md",
+  "23-Template-Variables.md",
+  "24-Sending-Tickets-and-Delivery.md",
+  "26-Email-Delivery-Statuses.md",
+  "27-Operator-Quick-Start.md",
+  "28-Scanning-Tickets-and-Results.md",
+  "29-Manual-Lookup-and-Corrections.md",
+  "30-Check-in-Connection-Problems.md",
+  "07-Reports-and-Archiving.md",
+  "31-Organisation-Administration.md",
+  "32-Users-and-Roles-Administration.md",
+  "33-Superadmin-Quick-Start.md",
+  "34-Organisation-Settings.md",
+  "36-Mail-Delivery-Administration.md",
+  "37-Identity-and-SSO.md",
+  "35-Logs-and-Audit.md",
+  "42-Import-File-Reference.md",
+  "41-Glossary.md",
+  "46-Help-and-Troubleshooting.md",
+  "47-Technical-Documentation.md",
+  "40-Reference-and-Troubleshooting.md",
   "_Sidebar.md",
 ];
 const metadataLabels = ["Audience", "Required role", "Feature status", "Last verified"];
@@ -49,7 +50,7 @@ const requiredSidebarSections = [
   "Start Here",
   "Event Management",
   "Registration and Attendees",
-  "Requirements and Fulfilment",
+  "Event items and Fulfilment",
   "Tickets and Passes",
   "Communication",
   "Check-in Operations",
@@ -61,40 +62,30 @@ const requiredSidebarSections = [
   "Technical Documentation",
 ];
 const workflowPages = new Set([
-  "Create-an-Event.md",
-  "Event-Overview-and-Settings.md",
-  "Managing-Attendees.md",
-  "Importing-Attendees.md",
-  "Ticket-Types.md",
-  "Custom-Attendee-Fields.md",
-  "Event-Items-and-Check-in-Behaviour.md",
-  "QR-Tickets.md",
-  "Email-Templates.md",
-  "Advanced-Email-Templates.md",
-  "Sending-Tickets-and-Delivery.md",
-  "Operator-Quick-Start.md",
-  "Scanning-Tickets-and-Results.md",
-  "Manual-Lookup-and-Corrections.md",
-  "Check-in-Connection-Problems.md",
-  "Reports-and-Archiving.md",
-  "Organisation-Administration.md",
-  "Users-and-Roles-Administration.md",
-  "Superadmin-Quick-Start.md",
-  "Organisation-Settings.md",
-  "Mail-Delivery-Administration.md",
-  "Identity-and-SSO.md",
-  "Logs-and-Audit.md",
+  "05-Create-an-Event.md",
+  "06-Event-Overview-and-Settings.md",
+  "08-Managing-Attendees.md",
+  "09-Importing-Attendees.md",
+  "10-Ticket-Types.md",
+  "11-Custom-Attendee-Fields.md",
+  "17-Event-Items-and-Check-in-Behaviour.md",
+  "18-QR-Tickets.md",
+  "21-Email-Templates.md",
+  "22-Advanced-Email-Templates.md",
+  "24-Sending-Tickets-and-Delivery.md",
+  "27-Operator-Quick-Start.md",
+  "28-Scanning-Tickets-and-Results.md",
+  "29-Manual-Lookup-and-Corrections.md",
+  "30-Check-in-Connection-Problems.md",
+  "07-Reports-and-Archiving.md",
+  "31-Organisation-Administration.md",
+  "32-Users-and-Roles-Administration.md",
+  "33-Superadmin-Quick-Start.md",
+  "34-Organisation-Settings.md",
+  "36-Mail-Delivery-Administration.md",
+  "37-Identity-and-SSO.md",
+  "35-Logs-and-Audit.md",
 ]);
-const workflowHeadings = [
-  "What this page helps you do",
-  "Before you start",
-  "Steps",
-  "Expected result",
-  "Important decisions",
-  "What changes after this action",
-  "Common problems",
-  "Related pages",
-];
 
 function fail(message) {
   console.error(`docs:check: ${message}`);
@@ -161,6 +152,12 @@ function parseMetadataByline(text) {
   return rows;
 }
 
+const anchorCache = new Map();
+function anchorsOf(path) {
+  if (!anchorCache.has(path)) anchorCache.set(path, pageAnchors(readFileSync(path, "utf8")));
+  return anchorCache.get(path);
+}
+
 function isEmailCharacter(character) {
   return (character >= "a" && character <= "z")
     || (character >= "A" && character <= "Z")
@@ -216,15 +213,23 @@ if (!existsSync(wikiRoot) || !statSync(wikiRoot).isDirectory()) {
         fail(`${relativePath} has an invalid feature status.`);
       }
       if (workflowPages.has(fileName)) {
-        for (const heading of workflowHeadings) {
-          if (!text.includes(`## ${heading}`)) fail(`${relativePath} is missing the ${heading} section.`);
+        for (const { icon, title } of missingStageHeadings(text)) {
+          fail(`${relativePath} is missing the "${icon} ${title}" section.`);
         }
       }
     }
 
-    for (const { target, isImage, alternativeText } of markdownLinks(text)) {
+    for (const { target, isImage, alternativeText } of [...markdownLinks(text), ...htmlImages(text)]) {
       const localTarget = localTargetForLink(target, isImage);
+      if (isImage && !target) fail(`${relativePath} has an image without a source.`);
       if (isImage && !alternativeText) fail(`${relativePath} has an image without alternative text.`);
+      const fragmentStart = target.indexOf("#");
+      const anchorPage = target.startsWith("#") ? filePath : localTarget;
+      if (!isImage && fragmentStart !== -1 && anchorPage?.startsWith(wikiRoot) && existsSync(anchorPage)) {
+        if (!anchorsOf(anchorPage).has(decodedFragment(target.slice(fragmentStart + 1)))) {
+          fail(`${relativePath} links to a missing heading: ${target}`);
+        }
+      }
       if (!localTarget) continue;
       if (!localTarget.startsWith(wikiRoot)) {
         fail(`${relativePath} links outside docs/wiki: ${target}`);

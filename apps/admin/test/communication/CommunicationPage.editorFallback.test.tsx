@@ -33,7 +33,6 @@ const ticketRow = {
   label: "Ticket email",
   icon: null,
   description: null,
-  template_format: "html" as const,
   subject_template: "Ticket",
   updated_at: "2026-01-01T00:00:00.000Z",
 };
@@ -49,7 +48,6 @@ beforeEach(() => {
     image_placeholders: [],
     subject_template: "Hello",
     body_template: "<p>Hi</p>",
-    template_format: "html" as const,
   });
   fetchEventTemplates.mockResolvedValue([ticketRow, reminderRow]);
   fetchEventTemplateById.mockImplementation(async (_eventId: string, id: string) => ({

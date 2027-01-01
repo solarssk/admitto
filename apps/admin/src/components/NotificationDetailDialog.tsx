@@ -1,8 +1,10 @@
-import { useId, useRef } from "react";
+import { Fragment, useId, useRef } from "react";
 import { Button, ModalBackdrop, Notice } from "@admitto/ui";
 import type { NotificationDto } from "../api/types.js";
 import { formatUtcPrimaryTime } from "../utils/event-dates.js";
 import { ActorOrViewerLocalTimeLine } from "./ActorOrViewerLocalTimeLine.js";
+import { DialogHeader } from "./DialogHeader.js";
+import { TimeStack } from "./TimeStack.js";
 import { NOTIFICATION_SEVERITY_ICON } from "./notificationSeverity.js";
 import { useModalFocusTrap } from "./useModalFocusTrap.js";
 import "./confirm-dialog.css";
@@ -16,8 +18,8 @@ import "./confirm-dialog.css";
  * Reuses ConfirmDialog's overlay classes rather than the standard add-attendee-modal shell: that
  * one sits at z-index 300, below the bell's own dropdown panel (--z-dropdown: 1000) this is
  * always opened from, so it would render hidden behind it. The details box mirrors the one in the
- * notification email, and the time renders the way it does everywhere else in the staff UI (UTC on
- * top, the viewer's local time beneath).
+ * notification email (the rows come from the same builder on the server), and the time renders the way
+ * it does everywhere else in the staff UI (UTC on top, the viewer's local time beneath).
  */
 export function NotificationDetailDialog({
   notification,
@@ -40,18 +42,12 @@ export function NotificationDetailDialog({
     <dialog open className="confirm-dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={bodyId}>
       <ModalBackdrop onClose={onClose} />
       <div ref={panelRef} className="confirm-dialog__panel notif-detail__panel">
-        <h3 id={titleId} className="confirm-dialog__title notif-detail__title">
-          <span
-            className={`status-circle status-circle--sm status-circle--${notification.severity}`}
-            aria-hidden="true"
-          >
-            <i
-              className={`ti ${NOTIFICATION_SEVERITY_ICON[notification.severity] ?? "ti-info-circle"}`}
-              aria-hidden="true"
-            />
-          </span>
-          {notification.title}
-        </h3>
+        <DialogHeader
+          headingLevel="h3"
+          titleId={titleId}
+          title={notification.title}
+          icon={<i className={`ti ${NOTIFICATION_SEVERITY_ICON[notification.severity] ?? "ti-info-circle"}`} />}
+        />
         {/* Focusable so a keyboard user can scroll a body long enough to overflow the panel. */}
         <p id={bodyId} className="notif-detail__body" tabIndex={0} /* NOSONAR - keyboard-scrollable region (WCAG 2.1.1), not a control; see comment above (typescript:S6845) */>
           {notification.body}
@@ -72,9 +68,16 @@ export function NotificationDetailDialog({
             )}
             <dt>Received</dt>
             <dd>
-              {formatUtcPrimaryTime(notification.created_at)}
-              <ActorOrViewerLocalTimeLine iso={notification.created_at} actorTimezone={null} />
+              <TimeStack primary={formatUtcPrimaryTime(notification.created_at)}>
+                <ActorOrViewerLocalTimeLine iso={notification.created_at} actorTimezone={null} />
+              </TimeStack>
             </dd>
+            {notification.details.map((row) => (
+              <Fragment key={`${row.label}:${row.value}`}>
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </Fragment>
+            ))}
           </dl>
         </div>
         <div className="confirm-dialog__actions">

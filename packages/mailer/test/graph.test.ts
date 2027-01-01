@@ -3,6 +3,7 @@ import { GraphAdapter } from "../src/adapters/graph.js";
 import type { GraphConfig } from "../src/config.js";
 import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/system-log";
 import { resetMailSentThrottleForTest } from "../src/adapterUtils.js";
+import { PNG_BYTES, TICKET_QR_HTML, TICKET_QR_IMAGE } from "./inlineImageFixture.js";
 
 beforeEach(() => {
   resetSystemLogBufferForTest();
@@ -93,6 +94,51 @@ describe("GraphAdapter", () => {
           entry.message === "mail_sent" && entry.fields?.provider === "graph" && entry.fields?.to === "j***@example.com",
       ),
     ).toBe(true);
+  });
+
+  it("sends a picture the HTML names as cid: as an inline file attachment, and none when there is no picture", async () => {
+    const calls: { url: string; init: any }[] = [];
+    const fetchFn = vi.fn(async (url: string, init: any) => {
+      calls.push({ url, init });
+      return url.includes("/oauth2/v2.0/token") ? tokenResponse() : acceptedResponse();
+    });
+    const adapter = new GraphAdapter(config, fetchFn as unknown as typeof fetch);
+    const res = await adapter.send({
+      to: "jan@example.com",
+      subject: "Ticket",
+      html: TICKET_QR_HTML,
+      inlineImages: [TICKET_QR_IMAGE],
+    });
+    expect(res.status).toBe("accepted");
+    expect(adapter.capabilities.supportsInlineImages).toBe(true);
+    const body = JSON.parse(calls.find((c) => c.url.includes("/sendMail"))!.init.body);
+    expect(body.message.attachments).toEqual([
+      {
+        "@odata.type": "#microsoft.graph.fileAttachment",
+        name: "ticket-qr.png",
+        contentType: "image/png",
+        contentBytes: PNG_BYTES.toString("base64"),
+        isInline: true,
+        contentId: "ticket-qr",
+      },
+    ]);
+
+    calls.length = 0;
+    await adapter.send({ to: "jan@example.com", subject: "Ticket", html: "<p>x</p>" });
+    expect(JSON.parse(calls.find((c) => c.url.includes("/sendMail"))!.init.body).message.attachments).toBeUndefined();
+  });
+
+  it("rejects a message whose picture is not valid, before any request", async () => {
+    const fetchFn = vi.fn();
+    const adapter = new GraphAdapter(config, fetchFn as unknown as typeof fetch);
+    const res = await adapter.send({
+      to: "jan@example.com",
+      subject: "Ticket",
+      html: "<p>x</p>",
+      inlineImages: [{ contentId: "Bad Id", contentType: "image/png", content: Buffer.from("x") }],
+    });
+    expect(res.status).toBe("rejected");
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it("logs the real, unmasked recipient when the message opts in via logRecipientUnmasked", async () => {

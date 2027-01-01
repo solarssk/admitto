@@ -164,10 +164,6 @@
   padding-bottom: 1.75rem;
 }
 
-.setup-wizard__refresh-notice {
-  margin: 0 0 1rem;
-}
-
 .setup-wizard__card {
   width: 100%;
   max-width: 33.75rem;
@@ -321,14 +317,6 @@
 .setup-wizard__check-item--error .setup-wizard__check-item-detail {
   color: var(--status-error);
   margin-top: 0.125rem;
-}
-
-.setup-wizard__check-error-banner {
-  margin-top: 0.75rem;
-}
-
-.setup-wizard__body .at-notice {
-  margin-bottom: 1rem;
 }
 
 /* Keep the error action's colour above the shared secondary button, including hover. */

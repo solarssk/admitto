@@ -4,9 +4,51 @@ export {
   ATTENDEE_REMOVAL_REASON_LABELS,
   type AttendeeRemovalReason,
 } from "./attendeeRemovalReasons.js";
+export { ATTENDEE_COMPANY_DEPARTMENT_MAX_LENGTH } from "./attendeeFieldLimits.js";
 export { redactEmail } from "./redact.js";
 export { toDatabaseJson, toDatabaseText } from "./databaseText.js";
 export { CONTACT_EMAIL_MAX_LENGTH } from "./contactEmail.js";
+export { isDateAnswer, isDateTimeAnswer } from "./calendarDay.js";
+export {
+  SSO_CLAIM_NAME_MAX,
+  SSO_CLAIM_VALUE_MAX,
+  SSO_CLAIM_VALUES_MAX,
+  ssoClaimNameProblem,
+  ssoClaimValueProblem,
+  type SsoClaimNameProblem,
+  type SsoClaimValueProblem,
+} from "./ssoClaim.js";
+export {
+  SSO_EXTRA_CLAIMS_MAX,
+  SSO_EXTRA_CLAIM_LABEL_MAX,
+  SSO_FORM_FIELDS,
+  parseSsoExtraClaims,
+  ssoExtraClaimProblems,
+  ssoFormClaimsOf,
+  type SsoExtraClaim,
+  type SsoExtraClaimProblem,
+  type SsoFormClaim,
+  type SsoFormClaimProvider,
+  type SsoFormField,
+} from "./ssoFormClaims.js";
+export {
+  CUSTOM_DOMAIN_CHECK_RESULTS,
+  CUSTOM_DOMAIN_MAX,
+  CUSTOM_DOMAIN_STATUSES,
+  DOMAIN_CHECK_PATH,
+  parseCustomDomain,
+  statusOfCheckResult,
+  type CustomDomainCheckResult,
+  type CustomDomainParse,
+  type CustomDomainProblem,
+  type CustomDomainStatus,
+} from "./customDomain.js";
+export { customGuestOrigin, resolveGuestOrigin, type GuestDomain, type GuestOriginEvent } from "./guestOrigin.js";
+export {
+  REGISTRATION_PASSWORD_MAX,
+  REGISTRATION_PASSWORD_MIN,
+  registrationPasswordLength,
+} from "./registrationPassword.js";
 export {
   CONTACT_PHONE_MAX_DIGITS,
   CONTACT_PHONE_MAX_LENGTH,
@@ -14,6 +56,40 @@ export {
   isValidContactPhone,
   sanitizeContactPhoneInput,
 } from "./contactPhone.js";
+export {
+  EVENT_CUSTOM_FIELD_EXAMPLE_MAX,
+  EVENT_CUSTOM_FIELD_LONG_TEXT_MAX,
+  EVENT_CUSTOM_FIELD_SUGGESTION_MAX,
+  EVENT_CUSTOM_FIELD_SUGGESTIONS_MAX,
+  EVENT_CUSTOM_FIELD_TEXT_MAX,
+  EVENT_CUSTOM_FIELD_TYPES,
+  GUEST_FORM_ICONS,
+  guestFormDrawsIcon,
+  hasForbiddenSuggestionCharacter,
+  isFreeInputCustomFieldType,
+  isQuestionShown,
+  eventCustomFieldRulesMaxLength,
+  MAX_CUSTOM_FIELDS_PER_EVENT,
+  suggestionKey,
+  type EventCustomFieldRules,
+  type EventCustomFieldType,
+  type GuestFormIcon,
+  type ShowWhen,
+} from "./customFieldTypes.js";
+export {
+  acceptsCondition,
+  controlsOtherFields,
+  dependentsOf,
+  findShowWhenProblem,
+  type ConditionField,
+  type ShowWhenProblem,
+} from "./customFieldConditions.js";
+export {
+  SUGGESTED_EVENT_FIELDS,
+  planSuggestedFields,
+  type SuggestedEventField,
+  type SuggestedFieldsPlan,
+} from "./suggestedEventFields.js";
 export { parseUserAgent, parseUserAgentSafe, parseUserAgentWithVersion } from "./parseUserAgent.js";
 export { NO_COMPRESSION_HEADERS } from "./noCompressionHeaders.js";
 export type { DeliveryDetailDto, DeliveryDto } from "./deliveryDto.js";
@@ -72,3 +148,21 @@ export {
 // pulls the module's top-level `new BlockList()` side effect into the browser bundle,
 // where node:net is externalized to an empty shim and crashes on load. Import it from
 // "@admitto/shared/ssrf-guard" instead (server-only code: @admitto/auth, @admitto/mailer).
+
+export {
+  DEFAULT_GUEST_FOOTER,
+  DEFAULT_GUEST_FOOTER_TEXT,
+  GUEST_FOOTER_TEXT_MAX,
+  GUEST_FOOTER_VARIABLES,
+  composeContactLine,
+  contactLineAsText,
+  guestFooterTextProblem,
+  normalizeGuestFooterText,
+  parseGuestFooter,
+  resolveGuestFooter,
+  type ContactLinePiece,
+  type ContactLineValues,
+  type GuestFooter,
+  type GuestFooterTextProblem,
+  type GuestFooterVariable,
+} from "./guestFooter.js";

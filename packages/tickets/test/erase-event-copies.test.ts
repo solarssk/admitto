@@ -155,18 +155,18 @@ describe("scrubImportJobResults", () => {
   it("matches whole addresses only, ignores empty needles, and does not blank everything for them", async () => {
     const job = await importJob(EVENT_ID, {
       skipped: [
-        { email: "banana@boundary.com", reason: "Duplicate email" },
-        { email: "a@boundary.com", reason: "Duplicate email" },
+        { email: "banana@boundary.example.com", reason: "Duplicate email" },
+        { email: "a@boundary.example.com", reason: "Duplicate email" },
       ],
     });
 
     await prisma.$transaction((tx) => scrubImportJobResults(tx, EVENT_ID, ["", "  "]));
     expect((await prisma.adminJob.findUniqueOrThrow({ where: { id: job.id } })).result_json).toEqual(job.result_json);
 
-    await prisma.$transaction((tx) => scrubImportJobResults(tx, EVENT_ID, [" A@Boundary.com "]));
+    await prisma.$transaction((tx) => scrubImportJobResults(tx, EVENT_ID, [" A@Boundary.example.com "]));
     const after = (await prisma.adminJob.findUniqueOrThrow({ where: { id: job.id } })).result_json as { skipped: unknown[] };
     expect(after.skipped).toEqual([
-      { email: "banana@boundary.com", reason: "Duplicate email" },
+      { email: "banana@boundary.example.com", reason: "Duplicate email" },
       { email: null, reason: expect.stringContaining("erased") },
     ]);
   });

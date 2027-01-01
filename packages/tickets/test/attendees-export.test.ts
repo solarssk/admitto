@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@admitto/db";
 import { createTestPrismaClient } from "@admitto/db/testing";
+import { splitCsvLine } from "@admitto/shared";
+import { SYNTHETIC_COMPANIES, SYNTHETIC_DEPARTMENTS, SYNTHETIC_PEOPLE } from "@admitto/shared/synthetic-data";
 import {
+  buildExportColumns,
   buildExportCsv,
   buildSanitizedExportRows,
   EXPORT_BASE_COLUMNS,
@@ -9,6 +12,7 @@ import {
 } from "../src/attendees-export.js";
 import type { ExportAttendeeSqlRow } from "../src/attendees-list-filters.js";
 import type { TicketTypeInfo } from "../src/ticket-types.js";
+import type { EventItemContent } from "../src/types.js";
 
 function makeRow(overrides: Partial<ExportAttendeeSqlRow> = {}): ExportAttendeeSqlRow {
   return {
@@ -72,6 +76,31 @@ describe("buildSanitizedExportRows — check_in_status label", () => {
   });
 });
 
+describe("buildSanitizedExportRows, phone fields", () => {
+  const fields: EventItemContent[] = [
+    { label: "Phone", source_field: "phone", type: "phone" },
+    { label: "Note", source_field: "note", type: "text" },
+  ];
+  const attributes = (custom_data: Record<string, string>) =>
+    buildSanitizedExportRows([makeRow({ custom_data })], fields, "UTC")[0]!.attribute_values;
+
+  it("exports a phone number in canonical form as stored, so the file can be imported again", () => {
+    expect(attributes({ phone: "+48600100200" })[0]).toBe("+48600100200");
+    expect(attributes({ phone: "600100200" })[0]).toBe("600100200");
+    expect(attributes({ phone: "+123" })[0]).toBe("+123");
+  });
+
+  it("still guards a value in a phone field that is not a canonical phone number", () => {
+    for (const value of ["+48 600 100 200", "+12", "+1234567890123456", "+cmd|' /C calc'!A0", "=1+1", "@SUM(A1)", "-5 5 5"]) {
+      expect(attributes({ phone: value })[0], value).toBe(`'${value}`);
+    }
+  });
+
+  it("guards the same text in any other field, a number included", () => {
+    expect(attributes({ note: "+48600100200" })[1]).toBe("'+48600100200");
+  });
+});
+
 describe("buildExportCsv", () => {
   it("doubles embedded quotes in RFC 4180 cells", () => {
     const csv = buildExportCsv(
@@ -92,6 +121,39 @@ describe("buildExportCsv", () => {
     );
 
     expect(csv).toContain('"Ada ""Ace"""');
+  });
+});
+
+describe("an exported row, whatever the shape of the names in it", () => {
+  /** A cell that a spreadsheet would read as a formula gets a quote in front of it. */
+  const asExported = (text: string) => (/^[=+\-@]/.test(text) ? `'${text}` : text);
+
+  /** Builds the CSV of one attendee the way the export does, and reads its data line back by column name. */
+  function exportedCells(overrides: Partial<ExportAttendeeSqlRow>): Record<string, string> {
+    const rows = buildSanitizedExportRows([makeRow(overrides)], [], "UTC");
+    const [headerLine, dataLine, ...rest] = buildExportCsv(rows, buildExportColumns([])).split("\r\n");
+    const header = splitCsvLine(headerLine!);
+    const cells = splitCsvLine(dataLine!);
+    expect(rest).toEqual([]);
+    expect(cells).toHaveLength(header.length);
+    return Object.fromEntries(header.map((name, index) => [name, cells[index]!]));
+  }
+
+  it.each(Object.entries(SYNTHETIC_COMPANIES))("keeps a company of this shape whole in its cell (%s)", (_shape, company) => {
+    expect(exportedCells({ company })["Company"]).toBe(asExported(company));
+  });
+
+  it.each(Object.entries(SYNTHETIC_DEPARTMENTS))("keeps a department of this shape whole in its cell (%s)", (_shape, department) => {
+    expect(exportedCells({ department })["Department"]).toBe(asExported(department));
+  });
+
+  it.each(Object.entries(SYNTHETIC_PEOPLE))("keeps the name of a guest of this shape whole in its cell (%s)", (_shape, person) => {
+    expect(exportedCells({ name: person.name })["Name"]).toBe(asExported(person.name));
+  });
+
+  it("puts a quote before a company that a spreadsheet would read as a formula, and nowhere else", () => {
+    expect(exportedCells({ company: SYNTHETIC_COMPANIES.formulaPrefix })["Company"]).toBe(`'${SYNTHETIC_COMPANIES.formulaPrefix}`);
+    expect(exportedCells({ company: SYNTHETIC_COMPANIES.oneWord })["Company"]).toBe(SYNTHETIC_COMPANIES.oneWord);
   });
 });
 

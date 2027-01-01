@@ -133,6 +133,28 @@
   text-align: left;
 }
 
+/* The name of a group of items under a divider (Export, on a phone): the items are named for the file they make, so the group says what they do. */
+.more-actions-menu__group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--primary-active);
+}
+
+/* The label stands on its line, as the labelled breaks of the forms do. */
+.more-actions-menu__group::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
 .more-actions-menu__divider {
   /* The panel is a flex column that scrolls once it is taller than the viewport; without this the
      1px-high, content-less separator is the one child a flex column shrinks to nothing, so a long
@@ -164,4 +186,12 @@
 
 .more-actions-menu__item--warning:hover {
   background: var(--status-warn-tint);
+}
+
+/* A named group of lines in the menu (the export formats), without the frame of a fieldset. */
+.more-actions-menu__fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
 }

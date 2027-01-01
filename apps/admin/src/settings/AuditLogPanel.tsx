@@ -1,3 +1,4 @@
+import { LiveToggleButton } from "../components/LiveToggleButton.js";
 import {
   useCallback,
   useEffect,
@@ -10,11 +11,12 @@ import {
   type RefObject,
   type SetStateAction,
 } from "react";
-import { Badge, Button, Card, EmptyState, HintLabel, Input, Skeleton, useToast, type BadgeVariant } from "@admitto/ui";
+import { useSearchParams } from "react-router";
+import { Button, Card, EmptyState, HintLabel, Input, Skeleton, useToast, type BadgeVariant } from "@admitto/ui";
 import { ATTENDEE_REMOVAL_REASON_LABELS, type AttendeeRemovalReason } from "@admitto/shared";
 import { exportAuditLog, exportSecurityAuditLog, fetchAdminEvents, fetchAuditLog, fetchSecurityAuditLog } from "../api/client.js";
 import { operatorApiErrorMessage } from "../api/operator-api-error.js";
-import type { AuditLogEntryDto, EventDto, SecurityAuditLogEntryDto } from "../api/types.js";
+import type { AuditLogEntryDto, EventDto, IpLocationDto, SecurityAuditLogEntryDto } from "../api/types.js";
 import { DatePicker } from "../components/DatePicker.js";
 import { ActorOrViewerLocalTimeLine } from "../components/ActorOrViewerLocalTimeLine.js";
 import { FiltersMenu } from "../components/FiltersMenu.js";
@@ -23,6 +25,7 @@ import { PaginationFooter } from "../components/PaginationFooter.js";
 import { RefetchRegion } from "../components/RefetchRegion.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { Segmented, type SegmentedOption } from "../components/Segmented.js";
+import { LocalTimeLine, TimeStack } from "../components/TimeStack.js";
 import { useClickOutside } from "../components/useClickOutside.js";
 import { useFloatingPlacement } from "../components/useFloatingPlacement.js";
 import { useDelayedLoading, useLoadingGate, useMinimumBusy } from "../hooks/useDelayedLoading.js";
@@ -48,23 +51,32 @@ import {
   SystemLogsPanel,
   type SystemLogsPanelHandle,
 } from "./SystemLogsPanel.js";
+import "../components/item-table.css";
+import "../components/scroll-table.css";
+import "./audit-log-table.css";
 
 /** Human-readable labels for `AdminAuditLog.action_type` (current + planned IAM types). */
 const ACTION_LABELS: Record<string, string> = {
-  account_mfa_enrolled: "2FA enrolled (self-service)",
-  account_mfa_reset: "2FA reset (self-service)",
-  account_password_changed: "Password changed (self-service)",
-  account_session_revoked: "Session revoked (self-service)",
-  account_sso_unlinked: "SSO unlinked (self-service)",
+  account_mfa_backup_codes_regenerated: "Own backup codes renewed",
+  account_mfa_enrolled: "Own 2FA enrolled",
+  account_mfa_reset: "Own 2FA reset",
+  account_mfa_totp_removed: "Own authenticator app removed",
+  account_mfa_webauthn_removed: "Own security key removed",
+  account_password_changed: "Own password changed",
+  account_session_revoked: "Own session revoked",
+  account_sso_unlinked: "Own SSO unlinked",
+  account_trusted_devices_revoked: "Own trusted devices revoked",
+  attendee_companion_removed: "Companion removed",
+  attendee_companion_updated: "Companion updated",
   attendee_created_manual: "Attendee created manually",
   // Erase and Remove from event share these two types, so that one filter finds every attendee who is gone;
   // an entry's own label tells them apart (entryActionLabel).
   attendee_erased: "Attendee erased or removed",
   attendees_bulk_erased: "Attendees bulk erased or removed",
   audit_log_exported: "Audit log exported",
-  bounce_ingest_settings_tested: "Bounce detection connection tested",
-  bounce_ingest_manual_run: "Bounce detection check run manually",
-  bounce_ingest_settings_updated: "Bounce detection settings updated",
+  bounce_ingest_settings_tested: "Bounce connection tested",
+  bounce_ingest_manual_run: "Bounce check run manually",
+  bounce_ingest_settings_updated: "Bounce settings updated",
   branding_font_uploaded: "Branding font uploaded",
   emergency_session_purge: "Emergency session purge",
   event_archived: "Event archived",
@@ -77,12 +89,12 @@ const ACTION_LABELS: Record<string, string> = {
   event_deleted: "Event deleted",
   event_items_bulk_revoked: "Event items bulk revoked",
   event_location_updated: "Event location updated",
-  event_mail_bounce_probed: "Event bounce verification probed",
+  event_mail_bounce_probed: "Event bounce check tested",
   event_mail_settings_cleared: "Event mail settings cleared",
   event_mail_settings_updated: "Event mail settings updated",
-  event_mail_smtp_probed: "Event SMTP connection probed",
+  event_mail_smtp_probed: "Event SMTP connection tested",
   event_mail_transport_tested: "Event mail transport tested",
-  event_pii_exported: "Event PII exported",
+  event_pii_exported: "Event guest data exported",
   event_pinned_note_cleared: "Event pinned note cleared",
   event_pinned_note_set: "Event pinned note set",
   event_resource_created: "Event resource added",
@@ -90,25 +102,41 @@ const ACTION_LABELS: Record<string, string> = {
   event_resource_updated: "Event resource updated",
   event_unarchived: "Event restored",
   event_updated: "Event updated",
-  identity_cf_access_updated: "Cloudflare Access settings updated",
+  identity_cf_access_updated: "Cloudflare Access updated",
   identity_provider_created: "SSO provider created",
-  identity_provider_discovered: "SSO provider endpoints rediscovered",
+  identity_provider_discovered: "SSO endpoints rediscovered",
   identity_provider_toggled: "SSO provider enabled/disabled",
   identity_provider_updated: "SSO provider updated",
   instance_setup_completed: "Instance setup completed",
+  legal_document_deleted: "Legal text deleted",
+  legal_document_published: "Legal text published",
+  legal_document_saved: "Legal text saved",
+  legal_document_unpublished: "Legal text unpublished",
   mail_settings_updated: "Mail settings updated",
-  mail_smtp_probed: "SMTP connection probed",
+  mail_smtp_probed: "SMTP connection tested",
   mail_transport_tested: "Mail transport tested",
   maps_settings_updated: "Maps settings updated",
   notification_settings_tested: "Notification settings tested",
   notification_settings_updated: "Notification settings updated",
   operator_sessions_bulk_revoked: "Operator sessions revoked",
-  org_branding_logo_uploaded: "Organization branding logo uploaded",
+  org_branding_logo_uploaded: "Branding logo uploaded",
+  registration_accepted: "Guest registration accepted",
+  registration_access_methods_updated: "Registration access updated",
+  registration_bot_protection_updated: "Bot protection updated",
+  registration_custom_domain_updated: "Registration address updated",
+  registration_password_changed: "Registration password changed",
+  registration_sso_provider_updated: "Company SSO provider updated",
+  registration_rejected: "Guest registration rejected",
+  registration_settings_changed: "Registration settings changed",
+  registration_turnstile_cleared: "Turnstile keys removed",
+  registration_turnstile_updated: "Turnstile keys updated",
+  registrations_deleted: "Guest registrations deleted",
   retention_run: "Retention job run",
   role_granted: "Role granted",
   role_changed: "Role changed",
   role_revoked: "Role revoked",
   security_audit_log_exported: "Security log exported",
+  sensitive_data_revealed: "Sensitive answers shown",
   session_device_label_updated: "Session device label updated",
   session_revoked: "Session revoked",
   support_contact_updated: "Support contact updated",
@@ -122,12 +150,17 @@ const ACTION_LABELS: Record<string, string> = {
   user_profile_updated: "User profile updated",
   user_reactivated: "User reactivated",
   user_sessions_revoked: "User sessions revoked",
+  user_sso_unlinked: "User SSO unlinked",
+  wallet_pass_voided: "Wallet pass voided",
   weather_settings_updated: "Weather settings updated",
 };
 
-/** Map a raw action_type to a display label, falling back to the raw value. */
+/** Map a raw action_type to a display label. A type with no label yet reads as words ("Check in"), never as a code. */
 function actionLabel(type: string): string {
-  return ACTION_LABELS[type] ?? type;
+  const known = ACTION_LABELS[type];
+  if (known) return known;
+  const words = type.replaceAll("_", " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** The label of one entry. An erasure (a privacy request) and a removal (a mistake) are written under the same
@@ -147,6 +180,7 @@ function entryActionLabel(entry: Pick<AuditLogEntryDto, "action_type" | "metadat
  * the Badge default `neutral` and isn't listed here. */
 const TONE_BY_ADMIN_ACTION: Record<string, BadgeVariant> = {
   account_session_revoked: "error",
+  attendee_companion_removed: "error",
   attendee_erased: "error",
   attendees_bulk_erased: "error",
   emergency_session_purge: "error",
@@ -156,6 +190,7 @@ const TONE_BY_ADMIN_ACTION: Record<string, BadgeVariant> = {
   event_items_bulk_revoked: "error",
   event_resource_deleted: "error",
   operator_sessions_bulk_revoked: "error",
+  registrations_deleted: "error",
   role_revoked: "error",
   session_revoked: "error",
   user_deactivated: "error",
@@ -198,8 +233,8 @@ const SECURITY_EVENT_LABELS: Record<string, string> = {
   "auth.trusted_device.used": "2FA skipped (trusted device)",
   "notification.dispatch.sent": "Notification sent",
   "notification.dispatch.failed": "Notification delivery failed",
-  "notification.dispatch.skipped_throttled": "Notification throttled (duplicate)",
-  "notification.dispatch.skipped_org_disabled": "Notification skipped (disabled by organization)",
+  "notification.dispatch.skipped_throttled": "Notification skipped (duplicate)",
+  "notification.dispatch.skipped_org_disabled": "Notification skipped (disabled)",
   "notification.dispatch.skipped_no_recipients": "Notification skipped (no recipients)",
 };
 
@@ -229,6 +264,13 @@ const TONE_BY_SECURITY_EVENT: Record<string, BadgeVariant> = {
 
 function securityEventTone(type: string): BadgeVariant {
   return TONE_BY_SECURITY_EVENT[type] ?? "neutral";
+}
+
+/** The action of a row of either log, in a table cell and in a card: its name as plain text that wraps like any other,
+ * led by a dot in the colour of its tone (audit-log-table.css). A grey box around a long name read as a heavy rectangle
+ * and told nothing, since most actions are neutral. */
+function ActionLabel({ tone, children }: Readonly<{ tone: BadgeVariant; children: ReactNode }>): ReactNode {
+  return <span className={`audit-log-action audit-log-action--${tone}`}>{children}</span>;
 }
 
 const SECURITY_EVENT_TYPE_OPTIONS = Object.keys(SECURITY_EVENT_LABELS).sort((a, b) =>
@@ -279,13 +321,7 @@ function viewerLocalTimeText(iso: string): string {
 function UserLocalTimeLine({ entry }: Readonly<{ entry: AuditLogEntryDto }>): ReactNode {
   const text = userLocalTimeText(entry);
   if (!text) return null;
-  return (
-    <div className="sessions-subdued audit-log-time__local">
-      <i className="ti ti-user" aria-hidden="true" title="User's local time" />
-      <span className="sr-only">User's local time: </span>
-      {text}
-    </div>
-  );
+  return <LocalTimeLine title="User's local time">{text}</LocalTimeLine>;
 }
 
 /** Primary actor label; deleted users show a readable fallback (id in cell title). */
@@ -491,6 +527,8 @@ interface LogColumn<T> {
   key: string;
   header: ReactNode;
   className?: string;
+  /** The column is a column from this width of the screen, and a line of another cell below it (audit-log-table.css). */
+  hideBelow?: 1280 | 1180;
   title?: (entry: T) => string | undefined;
   cell: (entry: T) => ReactNode;
 }
@@ -555,7 +593,24 @@ function LogError({
   );
 }
 
+/** The class that hides a column below its width, with the width it keeps for its heading and its cells (audit-log-table.css). */
+function columnFoldClass(col: Readonly<{ hideBelow?: 1280 | 1180 }>): string | undefined {
+  return col.hideBelow ? `audit-log-table__from-${col.hideBelow}` : undefined;
+}
+
+/** The IP address of a row as a line under its user, for a screen with no room for the column of it (audit-log-table.css). */
+function IpFoldLine({ ip, country }: Readonly<{ ip: string | null; country: IpLocationDto }>): ReactNode {
+  if (!ip) return null;
+  return (
+    <div className="audit-log-secondary audit-log-table__below-1180">
+      {ip} <GeoCell location={country} />
+    </div>
+  );
+}
+
 interface LogTableProps<T> {
+  /** Which of the two tables this is: their columns sit at the same x (audit-log-table.css). */
+  variant: "audit" | "security";
   entries: T[];
   columns: LogColumn<T>[];
   rowKey: (entry: T) => string;
@@ -569,6 +624,7 @@ interface LogTableProps<T> {
  * supplies its own column list, but the table/row/details-cell scaffolding itself no longer
  * exists twice. */
 function LogTable<T>({
+  variant,
   entries,
   columns,
   rowKey,
@@ -577,83 +633,39 @@ function LogTable<T>({
   onCopyRow,
 }: Readonly<LogTableProps<T>>) {
   return (
-    <div className="audit-log-table-wrap">
-      <table className="table audit-log-table">
-        <thead>
-          <tr>
-            {columns.map((col) => (
-              <th key={col.key} scope="col">
-                {col.header}
-              </th>
-            ))}
-            <th scope="col">Details</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((entry) => (
-            <tr key={rowKey(entry)}>
+    <div className={`item-table audit-log-box audit-log-box--${variant}`}>
+      <div className="attendees-table-wrap scroll-table">
+        <table className="table audit-log-table">
+          <thead>
+            <tr>
               {columns.map((col) => (
-                <td key={col.key} className={col.className} title={col.title?.(entry)}>
-                  {col.cell(entry)}
-                </td>
+                <th key={col.key} scope="col" className={[columnFoldClass(col)].filter(Boolean).join(" ") || undefined}>
+                  {col.header}
+                </th>
               ))}
-              <td>
-                <LogDetailsAction
-                  metadata={metadataOf(entry)}
-                  hiddenKeys={metadataHiddenKeys}
-                  onCopy={() => void onCopyRow(entry)}
-                />
-              </td>
+              <th scope="col">Details</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-interface LogCardsProps<T> {
-  entries: T[];
-  rowKey: (entry: T) => string;
-  renderTop: (entry: T) => ReactNode;
-  renderMeta: (entry: T) => ReactNode;
-  renderFootLeft: (entry: T) => ReactNode;
-  metadataOf: (entry: T) => Record<string, unknown> | null;
-  metadataHiddenKeys: ReadonlySet<string>;
-  onCopyRow: (entry: T) => Promise<void>;
-}
-
-/** Mobile one-card-per-entry list - mirrors AttendeesTable's/ReportsPage's own desktop-table/
- * mobile-card split. Shares the wrapper/top/meta/foot scaffolding and the details-cell/copy
- * affordance with both views; each supplies its own top/meta content since the two rows' visual
- * grouping (which fields sit together) differs enough that forcing them through the same
- * column list as LogTable would read worse than just naming the two render slots. */
-function LogCards<T>({
-  entries,
-  rowKey,
-  renderTop,
-  renderMeta,
-  renderFootLeft,
-  metadataOf,
-  metadataHiddenKeys,
-  onCopyRow,
-}: Readonly<LogCardsProps<T>>) {
-  return (
-    <div className="audit-log-cards">
-      {entries.map((entry) => (
-        <div key={rowKey(entry)} className="audit-log-card">
-          <div className="audit-log-card__top">{renderTop(entry)}</div>
-          <div className="audit-log-card__meta">{renderMeta(entry)}</div>
-          <div className="audit-log-card__foot">
-            <span>{renderFootLeft(entry)}</span>
-            <LogDetailsAction
-              metadata={metadataOf(entry)}
-              hiddenKeys={metadataHiddenKeys}
-              onCopy={() => void onCopyRow(entry)}
-            />
-          </div>
-        </div>
-      ))}
+          </thead>
+          <tbody>
+            {entries.map((entry) => (
+              <tr key={rowKey(entry)}>
+                {columns.map((col) => (
+                  <td key={col.key} className={[col.className, columnFoldClass(col)].filter(Boolean).join(" ") || undefined} title={col.title?.(entry)}>
+                    {col.cell(entry)}
+                  </td>
+                ))}
+                <td>
+                  <LogDetailsAction
+                    metadata={metadataOf(entry)}
+                    hiddenKeys={metadataHiddenKeys}
+                    onCopy={() => void onCopyRow(entry)}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -675,9 +687,7 @@ interface LogListContentProps {
   emptyIcon: ReactNode;
   emptyTitle: string;
   emptyDescription: string;
-  isDesktop: boolean;
   renderTable: () => ReactNode;
-  renderCards: () => ReactNode;
 }
 
 /** The empty state that describes the answer on screen (never the query still on its way), or null when the answer has
@@ -709,9 +719,9 @@ function emptyLogState({
   return <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} />;
 }
 
-/** Picks the loading skeleton / error / empty-state / table-or-cards branch - shared by both
+/** Picks the loading skeleton / error / empty-state / table branch - shared by both
  * views; this whole if-chain used to live directly inside AuditLogPanel, then got duplicated
- * once for Security. Only the copy/icon and which table-or-cards to render differ per view.
+ * once for Security. Only the copy/icon and the table to render differ per view.
  * The empty states sit inside the `RefetchRegion` too, so a filter or page change that starts from an empty answer is
  * blocked, dimmed and announced like one that starts from rows, and they say what the answer on screen was asked with
  * (`hasActiveFilters` is the answer's, not the form's). */
@@ -729,19 +739,14 @@ function LogListContent({
   emptyIcon,
   emptyTitle,
   emptyDescription,
-  isDesktop,
   renderTable,
-  renderCards,
 }: Readonly<LogListContentProps>) {
   if (skeleton) return skeleton;
   if (error) return <LogError title={errorTitle} message={error} retrying={retrying} onRetry={onRetry} />;
   const empty = emptyLogState({ entriesCount, total, hasActiveFilters, emptyIcon, emptyTitle, emptyDescription });
-  // Mobile: one card per entry instead of a horizontally-scrolling table, mirroring
-  // AttendeesTable's/ReportsPage's own desktop-table/mobile-card split at the same
-  // useIsDesktop() breakpoint.
   return (
     <RefetchRegion refreshing={refreshing} label={refreshLabel}>
-      {empty ?? (isDesktop ? renderTable() : renderCards())}
+      {empty ?? renderTable()}
     </RefetchRegion>
   );
 }
@@ -753,21 +758,29 @@ function buildAuditColumns(eventTitleById: Map<string, string>): LogColumn<Audit
     {
       key: "time",
       header: <HintLabel hint={TIME_HINT}>Time</HintLabel>,
-      className: "audit-log-time",
     cell: (entry) => (
-      <>
-        <div>{formatUtcPrimaryTime(entry.created_at)}</div>
+      <TimeStack primary={formatUtcPrimaryTime(entry.created_at)}>
         <UserLocalTimeLine entry={entry} />
-      </>
+      </TimeStack>
     ),
   },
   {
     key: "action",
     header: "Action",
-    cell: (entry) => <Badge variant={actionTone(entry.action_type)}>{entryActionLabel(entry)}</Badge>,
+    cell: (entry) => (
+      <>
+        <ActionLabel tone={actionTone(entry.action_type)}>{entryActionLabel(entry)}</ActionLabel>
+        <div className="audit-log-secondary audit-log-table__below-1280">
+          <span className="audit-log-scope" title={scopeLabel(entry, eventTitleById)}>
+            {scopeLabel(entry, eventTitleById)}
+          </span>
+        </div>
+      </>
+    ),
   },
   {
     key: "scope",
+    hideBelow: 1280,
     header: <HintLabel hint={SCOPE_HINT}>Scope</HintLabel>,
     title: (entry) => scopeLabel(entry, eventTitleById),
     cell: (entry) => <span className="audit-log-scope">{scopeLabel(entry, eventTitleById)}</span>,
@@ -782,6 +795,7 @@ function buildAuditColumns(eventTitleById: Map<string, string>): LogColumn<Audit
         {entry.actor_display_name && entry.actor_email && (
           <div className="audit-log-secondary">{entry.actor_email}</div>
         )}
+        <IpFoldLine ip={entry.ip} country={entry.country} />
       </>
     ),
   },
@@ -789,6 +803,7 @@ function buildAuditColumns(eventTitleById: Map<string, string>): LogColumn<Audit
     key: "ip",
     header: "IP address",
     className: "audit-log-ip",
+    hideBelow: 1180,
     cell: (entry) => (
       <>
         {entry.ip ?? "-"}
@@ -799,41 +814,6 @@ function buildAuditColumns(eventTitleById: Map<string, string>): LogColumn<Audit
 ];
 }
 
-/** Audit's LogCards top/meta slots - mirrors Security's own render*Card* functions below, plus
- * the Scope meta item Security has no equivalent of. */
-function renderAuditCardTop(entry: AuditLogEntryDto): ReactNode {
-  const label = entryActionLabel(entry);
-  return (
-    <>
-      <div className="audit-log-card__action" title={label}>
-        <Badge variant={actionTone(entry.action_type)}>{label}</Badge>
-      </div>
-      <div className="audit-log-time audit-log-card__time">
-        <div>{formatUtcPrimaryTime(entry.created_at)}</div>
-        <UserLocalTimeLine entry={entry} />
-      </div>
-    </>
-  );
-}
-
-function renderAuditCardMeta(entry: AuditLogEntryDto, eventTitleById: Map<string, string>): ReactNode {
-  return (
-    <>
-      <span className="audit-log-card__meta-item">
-        <i className="ti ti-calendar-event" aria-hidden="true" />
-        {scopeLabel(entry, eventTitleById)}
-      </span>
-      <span className="audit-log-card__meta-item" title={actorTitle(entry)}>
-        <i className="ti ti-user" aria-hidden="true" />
-        {actorDisplay(entry)}
-      </span>
-      {entry.actor_display_name && entry.actor_email && (
-        <div className="audit-log-secondary audit-log-card__email">{entry.actor_email}</div>
-      )}
-    </>
-  );
-}
-
 // ============================================================================================
 // Security view (SecurityAuditLog, issue #473) - folded into this same System/Audit toggle as a
 // third "Security" option (formerly a separate SecurityAuditLogPanel card stacked below this one;
@@ -841,8 +821,8 @@ function renderAuditCardMeta(entry: AuditLogEntryDto, eventTitleById: Map<string
 // things). The backend stays two separate tables/endpoints/retention policies - only the UI is
 // unified. The row shapes differ enough (no Scope column, a viewer- rather than actor-local
 // time) that each view keeps its own labels/helpers/column config below, but the actual
-// table/cards/list-content/toolbar/footer/data-fetching scaffolding is the shared LogTable/
-// LogCards/LogListContent/LogView/useLogQuery above and below.
+// table/list-content/toolbar/footer/data-fetching scaffolding is the shared LogTable/
+// LogListContent/LogView/useLogQuery above and below.
 
 /** Resolved display name for a row's subject - "Unknown" both when `user_id` is null
  * (enumeration-safe rows, e.g. failed logins) and when the user record itself has neither a
@@ -896,7 +876,7 @@ function buildSecurityRowSummary(entry: SecurityAuditLogEntryDto): string {
     : `Your local time · ${viewerLocalTimeText(entry.created_at)}`;
   const lines = [
     `Time: ${formatUtcPrimaryTime(entry.created_at)} (${localLine})`,
-    `Event: ${securityEventLabel(entry.event_type)}`,
+    `Action: ${securityEventLabel(entry.event_type)}`,
     `User: ${securityUserDisplay(entry)}${userEmailSuffix}`,
     `IP address: ${entry.ip ?? "-"}${locationSuffix}`,
   ];
@@ -917,19 +897,17 @@ const SECURITY_COLUMNS: LogColumn<SecurityAuditLogEntryDto>[] = [
   {
     key: "time",
     header: <HintLabel hint={SECURITY_TIME_HINT}>Time</HintLabel>,
-    className: "audit-log-time",
     cell: (entry) => (
-      <>
-        <div>{formatUtcPrimaryTime(entry.created_at)}</div>
+      <TimeStack primary={formatUtcPrimaryTime(entry.created_at)}>
         <ActorOrViewerLocalTimeLine iso={entry.created_at} actorTimezone={entry.actor_timezone} />
-      </>
+      </TimeStack>
     ),
   },
   {
-    key: "event",
-    header: "Event",
+    key: "action",
+    header: "Action",
     cell: (entry) => (
-      <Badge variant={securityEventTone(entry.event_type)}>{securityEventLabel(entry.event_type)}</Badge>
+      <ActionLabel tone={securityEventTone(entry.event_type)}>{securityEventLabel(entry.event_type)}</ActionLabel>
     ),
   },
   {
@@ -940,6 +918,7 @@ const SECURITY_COLUMNS: LogColumn<SecurityAuditLogEntryDto>[] = [
       <>
         {securityUserDisplay(entry)}
         {securityUserEmail(entry) && <div className="audit-log-secondary">{securityUserEmail(entry)}</div>}
+        <IpFoldLine ip={entry.ip} country={entry.country} />
       </>
     ),
   },
@@ -947,6 +926,7 @@ const SECURITY_COLUMNS: LogColumn<SecurityAuditLogEntryDto>[] = [
     key: "ip",
     header: "IP address",
     className: "audit-log-ip",
+    hideBelow: 1180,
     cell: (entry) => (
       <>
         {entry.ip ?? "-"}
@@ -955,33 +935,6 @@ const SECURITY_COLUMNS: LogColumn<SecurityAuditLogEntryDto>[] = [
     ),
   },
 ];
-
-/** Security's LogCards top/meta slots - mirrors Audit's own render*Card* functions below. */
-function renderSecurityCardTop(entry: SecurityAuditLogEntryDto): ReactNode {
-  return (
-    <>
-      <Badge variant={securityEventTone(entry.event_type)}>{securityEventLabel(entry.event_type)}</Badge>
-      <div className="audit-log-time audit-log-card__time">
-        <div>{formatUtcPrimaryTime(entry.created_at)}</div>
-        <ActorOrViewerLocalTimeLine iso={entry.created_at} actorTimezone={entry.actor_timezone} />
-      </div>
-    </>
-  );
-}
-
-function renderSecurityCardMeta(entry: SecurityAuditLogEntryDto): ReactNode {
-  return (
-    <>
-      <span className="audit-log-card__meta-item" title={securityUserTitle(entry)}>
-        <i className="ti ti-user" aria-hidden="true" />
-        {securityUserDisplay(entry)}
-      </span>
-      {securityUserEmail(entry) && (
-        <div className="audit-log-secondary audit-log-card__email">{securityUserEmail(entry)}</div>
-      )}
-    </>
-  );
-}
 
 type SecurityLogFilters = { eventType: string; search: string; start: string; end: string };
 
@@ -1111,23 +1064,23 @@ interface SecurityFilterFieldsProps {
   setPage: Dispatch<SetStateAction<number>>;
 }
 
-/** Security's own Event-type select - mirrors AuditFilterFields above. */
+/** Security's own Action select - mirrors AuditFilterFields above. An event is a gathering of people, so the select says Action. */
 function SecurityFilterFields({ filters, setFilters, setPage }: Readonly<SecurityFilterFieldsProps>) {
   return (
     <div className="audit-log-filters-menu__field">
-      <label className="audit-log-filter__label" htmlFor="security-audit-log-filter-event">
-        Event
+      <label className="audit-log-filter__label" htmlFor="security-audit-log-filter-action">
+        Action
       </label>
       <SearchableSelect
-        id="security-audit-log-filter-event"
-        label="Event"
-        placeholder="All event types"
-        searchPlaceholder="Search event types…"
-        emptyLabel="No event types found"
+        id="security-audit-log-filter-action"
+        label="Action"
+        placeholder="All actions"
+        searchPlaceholder="Search actions…"
+        emptyLabel="No actions found"
         showLabel={false}
         value={filters.eventType || "all"}
         options={[
-          { id: "all", label: "All event types" },
+          { id: "all", label: "All actions" },
           ...SECURITY_EVENT_TYPE_OPTIONS.map((type) => ({ id: type, label: securityEventLabel(type) })),
         ]}
         onChange={(value) => {
@@ -1603,9 +1556,11 @@ function LogView({
       </div>
 
       {pollDegraded && (
-        <PollDegradedNotice className="audit-log-poll-warning" busy={retryBusy} onRetry={() => void retryNow()}>
-          Live updates stopped coming through - the rows below may be out of date.
-        </PollDegradedNotice>
+        <div className="at-flow at-flow--end">
+          <PollDegradedNotice busy={retryBusy} onRetry={() => void retryNow()}>
+            Live updates stopped coming through - the rows below may be out of date.
+          </PollDegradedNotice>
+        </div>
       )}
 
       {listContent}
@@ -1635,6 +1590,13 @@ function LogView({
 }
 
 type LogsView = "system" | "audit" | "security";
+
+/** The query parameter that holds the open view of the Logs tab, as in `?tab=logs&log=audit`: a refresh or a shared link opens the same view. */
+const LOGS_VIEW_PARAM = "log";
+
+function logsViewFromParam(value: string | null): LogsView {
+  return value === "audit" || value === "security" ? value : "system";
+}
 
 const LOGS_VIEW_OPTIONS: ReadonlyArray<SegmentedOption<LogsView>> = [
   { value: "system", label: "System" },
@@ -1729,7 +1691,22 @@ function isFirstLogLoad(query: Readonly<{ loading: boolean; hasLoadedOnce: boole
 
 /** Superadmin audit log viewer — read-only paginated table with action and date filters. */
 export function AuditLogPanel() {
-  const [view, setView] = useState<LogsView>("system");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = logsViewFromParam(searchParams.get(LOGS_VIEW_PARAM));
+  const setView = useCallback(
+    (next: LogsView) => {
+      // Replace, as the tabs of the page do (SettingsLayout): a click on a view is not a step to go back to.
+      setSearchParams(
+        (previous) => {
+          const params = new URLSearchParams(previous);
+          params.set(LOGS_VIEW_PARAM, next);
+          return params;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
   // Mirrored up from SystemLogsPanel purely so the header's Live/Download buttons (which live
   // here, next to the System/Audit toggle, rather than being duplicated inside the panel) can
   // reflect its state - SystemLogsPanel itself remains the source of truth for both.
@@ -1737,6 +1714,7 @@ export function AuditLogPanel() {
   const [systemHasEntries, setSystemHasEntries] = useState(false);
   const systemLogsRef = useRef<SystemLogsPanelHandle>(null);
   const isDesktop = useIsDesktop();
+  // The boxed tables fit from 1024px: their columns, folded as far as they go, need more than the 460 to 680px a screen of 768 to 1023px leaves their box.
   const { addToast } = useToast();
 
   const {
@@ -1906,19 +1884,10 @@ export function AuditLogPanel() {
   // Same Live/Paused affordance as System's own liveButton below, one per view since each
   // polls independently - pausing Audit's live-refresh has no effect on Security's.
   const auditLiveButton = (
-    <Button type="button" variant={live ? "success" : "secondary"} size="sm" onClick={() => setLive((v) => !v)}>
-      {live ? "Live" : "Paused"}
-    </Button>
+    <LiveToggleButton live={live} size="sm" onToggle={() => setLive((v) => !v)} />
   );
   const securityLiveButton = (
-    <Button
-      type="button"
-      variant={security.live ? "success" : "secondary"}
-      size="sm"
-      onClick={() => security.setLive((v) => !v)}
-    >
-      {security.live ? "Live" : "Paused"}
-    </Button>
+    <LiveToggleButton live={security.live} size="sm" onToggle={() => security.setLive((v) => !v)} />
   );
   const securityExportButton = (
     <Button
@@ -1977,24 +1946,12 @@ export function AuditLogPanel() {
       emptyIcon={<i className="ti ti-history" aria-hidden="true" />}
       emptyTitle="No audit log entries yet"
       emptyDescription="Actions taken across Settings will appear here."
-      isDesktop={isDesktop}
       renderTable={() => (
         <LogTable
+          variant="audit"
           entries={entries}
           columns={auditColumns}
           rowKey={(entry) => entry.id}
-          metadataOf={(entry) => entry.metadata}
-          metadataHiddenKeys={AUDIT_METADATA_KEYS_SHOWN_ELSEWHERE}
-          onCopyRow={handleCopyRow}
-        />
-      )}
-      renderCards={() => (
-        <LogCards
-          entries={entries}
-          rowKey={(entry) => entry.id}
-          renderTop={renderAuditCardTop}
-          renderMeta={(entry) => renderAuditCardMeta(entry, eventTitleById)}
-          renderFootLeft={(entry) => entry.ip ?? "-"}
           metadataOf={(entry) => entry.metadata}
           metadataHiddenKeys={AUDIT_METADATA_KEYS_SHOWN_ELSEWHERE}
           onCopyRow={handleCopyRow}
@@ -2035,26 +1992,14 @@ export function AuditLogPanel() {
       total={security.total}
       hasActiveFilters={security.answeredWithFilters}
       emptyIcon={<i className="ti ti-shield-lock" aria-hidden="true" />}
-      emptyTitle="No security events yet"
-      emptyDescription="Logins, 2FA checks, logout, OIDC, and access-denied events will appear here."
-      isDesktop={isDesktop}
+      emptyTitle="No security log entries yet"
+      emptyDescription="Logins, 2FA checks, logouts, OIDC sign-ins and denied access will appear here."
       renderTable={() => (
         <LogTable
+          variant="security"
           entries={security.entries}
           columns={SECURITY_COLUMNS}
           rowKey={(entry) => entry.id}
-          metadataOf={(entry) => entry.metadata}
-          metadataHiddenKeys={SECURITY_METADATA_KEYS_SHOWN_ELSEWHERE}
-          onCopyRow={handleCopySecurityRow}
-        />
-      )}
-      renderCards={() => (
-        <LogCards
-          entries={security.entries}
-          rowKey={(entry) => entry.id}
-          renderTop={renderSecurityCardTop}
-          renderMeta={renderSecurityCardMeta}
-          renderFootLeft={(entry) => entry.ip ?? "-"}
           metadataOf={(entry) => entry.metadata}
           metadataHiddenKeys={SECURITY_METADATA_KEYS_SHOWN_ELSEWHERE}
           onCopyRow={handleCopySecurityRow}
@@ -2067,14 +2012,7 @@ export function AuditLogPanel() {
   // SystemLogsPanel's own toolbar (mobile, where the header only has room for the title and the
   // System/Audit toggle) - mirrors clearFiltersButton/exportButton's own dual placement above.
   const liveButton = (
-    <Button
-      type="button"
-      variant={systemLive ? "success" : "secondary"}
-      size="sm"
-      onClick={() => systemLogsRef.current?.toggleLive()}
-    >
-      {systemLive ? "Live" : "Paused"}
-    </Button>
+    <LiveToggleButton live={systemLive} size="sm" onToggle={() => systemLogsRef.current?.toggleLive()} />
   );
   const downloadButton = (
     <Button

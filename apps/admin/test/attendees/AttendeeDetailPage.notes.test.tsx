@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 import type { RoleAssignment } from "../../src/api/types.js";
 import { AttendeeDetailPage } from "../../src/pages/AttendeeDetailPage.js";
-import { makeOrgAdminAssignment, makeSuperadminAssignment, mockMatchMedia, renderWithToast } from "../test-utils.js";
+import { makeOrgAdminAssignment, makeSuperadminAssignment, mockMatchMedia, renderWithToast, timeText } from "../test-utils.js";
 import { setPreferredLocale } from "../../src/utils/locale-store.js";
 
 const loadAttendeeDetailData = vi.fn();
@@ -879,14 +879,16 @@ describe("AttendeeDetailPage — time of a note", () => {
     mockViewerZone = "Europe/Warsaw";
   });
 
-  // A note has no stored author zone, so its time is UTC: the same text wherever the viewer is.
-  it.each(["Pacific/Honolulu", "Asia/Kolkata", "Europe/Warsaw"])("shows the time in UTC with the viewer's browser in %s", async (viewerZone) => {
+  // A note has no stored author zone, so its time reads on the event's clock (the fixture event is in Warsaw, UTC+2 in June) and names UTC only in the
+  // tooltip: the same text wherever the viewer is.
+  it.each(["Pacific/Honolulu", "Asia/Kolkata", "Europe/Warsaw"])("shows the time on the event's clock with the viewer's browser in %s", async (viewerZone) => {
     mockViewerZone = viewerZone;
     mockLoad(baseDetail({ notes: [makeNote({ created_at: "2026-06-01T09:00:00.000Z" })] }));
     renderPage();
     await screen.findByRole("heading", { name: "Anna" });
     await openNotesTab();
 
-    expect(within(notesList()).getByText("01 Jun 2026, 09:00 UTC")).toBeTruthy();
+    const time = within(notesList()).getByText(timeText("01 Jun 2026, 11:00 UTC+2"));
+    expect(time.closest("time")?.getAttribute("title")).toBe("01 Jun 2026, 09:00 UTC");
   });
 });

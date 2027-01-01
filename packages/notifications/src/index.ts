@@ -5,7 +5,9 @@ export type {
   NotificationTypeDef,
   NotificationEvent,
   DispatchedNotification,
+  NotificationDetail,
 } from "./types.js";
+export { buildNotificationDetails, type NotificationDetailsInput } from "./details.js";
 export type { NotificationChannel, NotificationSendResult } from "./channel.js";
 export { NOTIFICATION_TYPES, getNotificationTypeDef } from "./registry.js";
 export {

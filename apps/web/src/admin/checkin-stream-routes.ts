@@ -8,11 +8,17 @@ const HEARTBEAT_MS = 25_000;
 /**
  * GET /api/checkin/events/:eventId/stream - live check-in SSE feed.
  *
- * `stillAuthorized` is asked on every heartbeat; when it answers false (the session was revoked,
- * the operator lost access to the event, the event was archived) the stream is closed, so the
- * connect-time authorization is not the only one a long-lived stream ever gets.
+ * `stillAuthorized` is asked on every heartbeat, with the id of the event the stream was opened
+ * for; when it answers false (the session was revoked, the operator lost access to the event, the
+ * event was archived) the stream is closed, so the connect-time authorization is not the only one
+ * a long-lived stream ever gets. The id is handed over here because the route parameter cannot be
+ * read again at heartbeat time: hono 5 answers undefined for it once the middleware of the request
+ * has finished, and the check would take the event for a deleted one and close the stream.
  */
-export function handleEventStream(c: Context, stillAuthorized?: () => Promise<boolean>): Response {
+export function handleEventStream(
+  c: Context,
+  stillAuthorized?: (eventId: string) => Promise<boolean>,
+): Response {
   const eventId = c.req.param("eventId");
   if (!eventId) {
     releaseCheckinStreamSlot(c);
@@ -58,7 +64,7 @@ export function handleEventStream(c: Context, stillAuthorized?: () => Promise<bo
         checking = true;
         void (async () => {
           try {
-            if (stillAuthorized && !(await stillAuthorized())) {
+            if (stillAuthorized && !(await stillAuthorized(eventId))) {
               finish();
               return;
             }

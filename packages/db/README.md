@@ -34,7 +34,7 @@ npm run db:seed
 | Script | Description |
 |---|---|
 | `db:generate` | Generates the Prisma client from `prisma/schema.prisma` |
-| `db:migrate` | Applies pending migrations (`prisma migrate deploy`), then runs the idempotent backfills (listed below the table). The production `migrate` service runs the same sequence |
+| `db:migrate` | Applies pending migrations (`prisma migrate deploy`), then runs the idempotent backfills (listed below the table). The `app` container runs the same sequence at start |
 | `db:migrate:dev` | Creates a new migration from schema changes during development (`prisma migrate dev`) |
 | `db:migrate:status` | Shows which migrations are applied and whether the schema has local drift |
 | `db:backfill-public-ref` | Idempotent TS backfill for agency rows missing `public_ref` (also runs at end of `db:migrate`) |
@@ -82,8 +82,8 @@ only with PR label `migration-destructive-approved`, SQL comment
 **Never edit** an existing `prisma/migrations/<name>/migration.sql` after merge - add a new migration
 folder instead. The CI guard scans only newly added files (`git diff --diff-filter=A` vs `main`).
 
-**Production path:** only `prisma migrate deploy`, run automatically by the one-shot `migrate` compose
-service before the `app` service starts (it fails closed on a failed or unrecognised migration
+**Production path:** only `prisma migrate deploy`, run automatically by the `app` compose service
+before it starts the web server (it fails closed on a failed or unrecognised migration
 state). Never `migrate reset`, `db push`, or `db push --force-reset` against production.
 
 ## Import

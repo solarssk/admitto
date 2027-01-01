@@ -292,9 +292,9 @@ describe("PUT /api/admin/events/:eventId/location", () => {
 
   it("persists and clears address_components", async () => {
     const components = {
-      object_name: "ICE Kraków",
-      street: "Marii Konopnickiej 17",
-      postcode: "30-302",
+      object_name: "Mossgate",
+      street: "Pogodna 9",
+      postcode: "31-420",
       city: "Kraków",
       region: "Lesser Poland",
       country: "Poland",
@@ -312,7 +312,7 @@ describe("PUT /api/admin/events/:eventId/location", () => {
 
   it("creates a new row with all fields on first save", async () => {
     const res = await putLocation(EVENT_LOC, adminCookie, {
-      venue_name: "ICE Kraków Congress Centre",
+      venue_name: "Mossgate Congress Centre",
       formatted_address: "1 Example Street, Example City",
       latitude: 50.06,
       longitude: 19.94,
@@ -323,7 +323,7 @@ describe("PUT /api/admin/events/:eventId/location", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as EventLocationDto;
     expect(body).toMatchObject({
-      venue_name: "ICE Kraków Congress Centre",
+      venue_name: "Mossgate Congress Centre",
       formatted_address: "1 Example Street, Example City",
       latitude: 50.06,
       longitude: 19.94,
@@ -334,7 +334,7 @@ describe("PUT /api/admin/events/:eventId/location", () => {
 
     const row = await prisma.eventLocation.findUnique({ where: { event_id: EVENT_LOC } });
     expect(row?.formatted_address).toBe("1 Example Street, Example City");
-    expect(row?.venue_name).toBe("ICE Kraków Congress Centre");
+    expect(row?.venue_name).toBe("Mossgate Congress Centre");
   });
 
   it("persists and clears the venue identifier and access-point timing fields", async () => {
@@ -344,7 +344,7 @@ describe("PUT /api/admin/events/:eventId/location", () => {
       venue_entrance_door: "Door 3",
       venue_entrance_gate: "Gate B",
       venue_entrance_portal: "North Portal",
-      venue_phone_number: "+91 80 4252 1000",
+      venue_phone_number: "+44 20 7946 0958",
       venue_place_id: "I4CCAB9B9CD77B6BA",
       venue_open_time: "08:00",
       venue_close_time: "23:00",
@@ -362,7 +362,7 @@ describe("PUT /api/admin/events/:eventId/location", () => {
       venue_entrance_door: "Door 3",
       venue_entrance_gate: "Gate B",
       venue_entrance_portal: "North Portal",
-      venue_phone_number: "+91 80 4252 1000",
+      venue_phone_number: "+44 20 7946 0958",
       venue_place_id: "I4CCAB9B9CD77B6BA",
       venue_open_time: "08:00",
       venue_close_time: "23:00",
@@ -979,9 +979,9 @@ describe("PUT /api/admin/events/:eventId/location — auto-push to already-issue
 
   it("does not enqueue a job when address_components are resubmitted with identical content (bot review)", async () => {
     const components = {
-      object_name: "ICE Kraków",
-      street: "Marii Konopnickiej 17",
-      postcode: "30-302",
+      object_name: "Mossgate",
+      street: "Pogodna 9",
+      postcode: "31-420",
       city: "Kraków",
       region: "Lesser Poland",
       country: "Poland",
@@ -1080,7 +1080,7 @@ describe("PUT /api/admin/events/:eventId/location — auto-push to already-issue
   // so editing it while venue_name is set can't change the rendered google_maps_url.
   it("does not enqueue a job when formatted_address changes but venue_name is currently set (venue_name wins the map label)", async () => {
     await prisma.eventLocation.create({
-      data: { event_id: WALLET_LOC_EVENT, venue_name: "ICE Kraków Congress Centre" },
+      data: { event_id: WALLET_LOC_EVENT, venue_name: "Mossgate Congress Centre" },
     });
     await prisma.event.update({
       where: { id: WALLET_LOC_EVENT },

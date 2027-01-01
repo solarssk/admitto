@@ -7,9 +7,10 @@ export function normalizeEmail(email: string): string {
 }
 
 /** Pragmatic format check (not full RFC 5322) - one @, something on each side, a dot in the
- * domain part. Applied where an operator submits a new email (invite, edit); intentionally not
- * applied to normalizeEmail itself, which is also used to look up/normalize already-stored or
- * IdP-asserted addresses that must keep working even if unusual. */
+ * domain part. Applied where an operator submits a new email (invite, edit) and to the address a
+ * provider asserts at a first sign-in (extractClaims); intentionally not applied to
+ * normalizeEmail itself, which is also used to look up/normalize already-stored addresses that
+ * must keep working even if unusual. */
 export function isValidEmailFormat(email: string): boolean {
   const at = email.indexOf("@");
   if (at < 1 || email.includes("@", at + 1)) return false;

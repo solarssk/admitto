@@ -1,0 +1,36 @@
+/* Motion of the admin's pickers, kept apart from searchable-select.css: that file is copied into the guest pages, and what is
+   moved here does not reach them (their stylesheet is pinned byte for byte). */
+/* The open list eases in like the other floating panels: a short fade with a small rise (a list that opens upward rises from
+   below). `translate` is its own property, so it never clobbers the `transform` that positions the panel. The inline panel opens
+   in the flow of its accordion and stays still; nothing moves under reduced motion. */
+@keyframes searchable-select-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@keyframes searchable-select-in-up {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .searchable-select__panel {
+    animation: searchable-select-in var(--dur-fast) var(--ease-out);
+  }
+
+  .searchable-select__panel--up {
+    animation-name: searchable-select-in-up;
+  }
+
+  .searchable-select__panel--inline {
+    animation: none;
+  }
+
+  .searchable-select__option {
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+}

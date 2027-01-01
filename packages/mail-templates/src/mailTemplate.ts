@@ -1,21 +1,18 @@
 import type { Prisma, PrismaClient } from "@admitto/db";
 import { compileTemplate } from "./compile.js";
-import { getBuiltinTemplate } from "./defaultTemplate.js";
+import { defaultTemplateLabel, getBuiltinTemplate } from "./defaultTemplate.js";
+import { DEFAULT_TEMPLATE_NAME, disallowedPlaceholdersForTemplate } from "./systemTemplates.js";
 import { assertRenderableCompiledHtml, assertValidTemplate } from "./validate.js";
 import { resolveEventImageAssetVars } from "./branding.js";
 import type {
   ResolvedTemplate,
   SetMailTemplateInput,
-  TemplateFormat,
   TemplateScope,
   UpdateMailTemplateMetadataInput,
 } from "./types.js";
 export { MjmlCompileError, UnknownPlaceholdersError } from "./errors.js";
 
-/** The one template per scope that ticket delivery actually sends - the only one required to
- * carry `ticket_url`/`qr_image_url` (see REQUIRED_URL_PLACEHOLDERS). Every other event template
- * is free-form. */
-export const DEFAULT_TEMPLATE_NAME = "ticket";
+export { DEFAULT_TEMPLATE_NAME };
 
 /** Custom asset tokens are only meaningful for event-scoped templates (the image library is
  * per-event) — organization-scoped templates never get a widened placeholder whitelist. */
@@ -41,19 +38,21 @@ function scopeNameKey(scope: TemplateScope): {
 }
 
 /**
- * Resolves effective ticket template for a preloaded event row:
- * event MailTemplate (name=ticket) → org MailTemplate (name=ticket) → built-in default.
+ * Resolves the effective template for a preloaded event row, `ticket` unless a name is given:
+ * event MailTemplate (that name) → org MailTemplate (that name) → built-in default.
+ * @throws UnknownBuiltinTemplateError when neither row exists and the name has no built-in.
  */
 export async function resolveTemplateForEvent(
   event: { id: string; organization_id: string },
   prisma: PrismaClient,
+  name: string = DEFAULT_TEMPLATE_NAME,
 ): Promise<ResolvedTemplate> {
   const eventRow = await prisma.mailTemplate.findUnique({
     where: {
       scope_type_scope_id_name: {
         scope_type: "event",
         scope_id: event.id,
-        name: DEFAULT_TEMPLATE_NAME,
+        name,
       },
     },
   });
@@ -66,7 +65,7 @@ export async function resolveTemplateForEvent(
       scope_type_scope_id_name: {
         scope_type: "organization",
         scope_id: event.organization_id,
-        name: DEFAULT_TEMPLATE_NAME,
+        name,
       },
     },
   });
@@ -74,18 +73,19 @@ export async function resolveTemplateForEvent(
     return rowToResolved(orgRow, "organization");
   }
 
-  return await getBuiltinTemplate();
+  return await getBuiltinTemplate(name);
 }
 
 /**
- * Resolves effective ticket template: event → org → built-in default.
+ * Resolves the effective template (`ticket` unless a name is given): event → org → built-in default.
  */
 export async function resolveTemplate(
   eventId: string,
   prisma: PrismaClient,
+  name: string = DEFAULT_TEMPLATE_NAME,
 ): Promise<ResolvedTemplate> {
   const event = await prisma.event.findUniqueOrThrow({ where: { id: eventId } });
-  return resolveTemplateForEvent(event, prisma);
+  return resolveTemplateForEvent(event, prisma, name);
 }
 
 /**
@@ -124,25 +124,18 @@ export class TemplateNotFoundError extends Error {
   }
 }
 
-function parseTemplateFormat(value: string, source: ResolvedTemplate["source"]): TemplateFormat {
-  if (value === "mjml" || value === "html") return value;
-  throw new Error(`Invalid template_format "${value}" for ${source} MailTemplate`);
-}
-
 function rowToResolved(
   row: {
     id: string;
     label: string;
     subject_template: string;
     compiled_html_template: string;
-    template_format: string;
   },
   source: "event" | "organization",
 ): ResolvedTemplate {
   return {
     subjectTemplate: row.subject_template,
     compiledHtmlTemplate: row.compiled_html_template,
-    templateFormat: parseTemplateFormat(row.template_format, source),
     source,
     templateId: row.id,
     templateLabel: row.label,
@@ -155,26 +148,27 @@ export type CreatedMailTemplateRow = {
   label: string;
   icon: string | null;
   description: string | null;
-  template_format: string;
   subject_template: string;
   body_template: string;
   compiled_html_template: string;
   updated_at: Date;
 };
 
-/** Validate placeholders, compile MJML if needed, insert a new MailTemplate row. */
+/** Validate placeholders, compile the MJML, insert a new MailTemplate row. */
 export async function createMailTemplate(
   scope: TemplateScope,
   input: SetMailTemplateInput,
   prisma: PrismaClient | Prisma.TransactionClient,
 ): Promise<CreatedMailTemplateRow> {
   const extraAllowed = await resolveScopeCustomPlaceholders(scope, prisma);
-  assertValidTemplate({ subject: input.subject, body: input.body }, extraAllowed);
+  assertValidTemplate(
+    { subject: input.subject, body: input.body },
+    extraAllowed,
+    disallowedPlaceholdersForTemplate(scopeNameKey(scope).name),
+  );
 
-  const compiledHtml = await compileTemplate(input.body, input.format);
-  if (input.format === "mjml") {
-    assertRenderableCompiledHtml(compiledHtml);
-  }
+  const compiledHtml = await compileTemplate(input.body);
+  assertRenderableCompiledHtml(compiledHtml);
 
   const key = scopeNameKey(scope);
 
@@ -183,28 +177,29 @@ export async function createMailTemplate(
       scope_type: key.scope_type,
       scope_id: key.scope_id,
       name: key.name,
-      label: input.label ?? (key.name === DEFAULT_TEMPLATE_NAME ? "Ticket email" : key.name),
+      label: input.label ?? defaultTemplateLabel(key.name),
       subject_template: input.subject,
       body_template: input.body,
-      template_format: input.format,
       compiled_html_template: compiledHtml,
     },
   });
 }
 
-/** Validate placeholders, compile MJML if needed, upsert MailTemplate row. */
+/** Validate placeholders, compile the MJML, upsert MailTemplate row. */
 export async function setMailTemplate(
   scope: TemplateScope,
   input: SetMailTemplateInput,
   prisma: PrismaClient | Prisma.TransactionClient,
 ): Promise<void> {
   const extraAllowed = await resolveScopeCustomPlaceholders(scope, prisma);
-  assertValidTemplate({ subject: input.subject, body: input.body }, extraAllowed);
+  assertValidTemplate(
+    { subject: input.subject, body: input.body },
+    extraAllowed,
+    disallowedPlaceholdersForTemplate(scopeNameKey(scope).name),
+  );
 
-  const compiledHtml = await compileTemplate(input.body, input.format);
-  if (input.format === "mjml") {
-    assertRenderableCompiledHtml(compiledHtml);
-  }
+  const compiledHtml = await compileTemplate(input.body);
+  assertRenderableCompiledHtml(compiledHtml);
 
   const key = scopeNameKey(scope);
 
@@ -214,17 +209,15 @@ export async function setMailTemplate(
       scope_type: key.scope_type,
       scope_id: key.scope_id,
       name: key.name,
-      label: input.label ?? (key.name === DEFAULT_TEMPLATE_NAME ? "Ticket email" : key.name),
+      label: input.label ?? defaultTemplateLabel(key.name),
       subject_template: input.subject,
       body_template: input.body,
-      template_format: input.format,
       compiled_html_template: compiledHtml,
     },
     update: {
       ...(input.label !== undefined ? { label: input.label } : {}),
       subject_template: input.subject,
       body_template: input.body,
-      template_format: input.format,
       compiled_html_template: compiledHtml,
     },
   });
@@ -236,7 +229,6 @@ export type MailTemplateMetadataRow = {
   label: string;
   icon: string | null;
   description: string | null;
-  template_format: string;
   subject_template: string;
   updated_at: Date;
 };
@@ -262,7 +254,6 @@ export function updateMailTemplateMetadata(
       label: true,
       icon: true,
       description: true,
-      template_format: true,
       subject_template: true,
       updated_at: true,
     },

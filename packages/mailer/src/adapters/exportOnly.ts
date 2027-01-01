@@ -27,7 +27,7 @@ export class ExportOnlyAdapter implements MailerAdapter {
   }
 
   async send(message: MailMessage): Promise<SendResult> {
-    const validationError = validateMailMessage(message);
+    const validationError = validateMailMessage(message, this.capabilities);
     if (validationError) {
       return rejectedSendResult(this.provider, validationError, message.idempotencyKey);
     }

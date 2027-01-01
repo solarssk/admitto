@@ -35,6 +35,9 @@ import { querySystemLogs, resetSystemLogBufferForTest } from "@admitto/shared/sy
 
 const STAFF_SNAPSHOT = { email: "staff@example.com", display_name: "Staff User" };
 
+/** The time of an alert as a reader sees it: UTC with the date, written the way the new-country login alert writes it. */
+const ALERT_TIME = expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC$/);
+
 /** Fake `db` implementing `securityAuditLog.create`, optional `user.findUnique`, and enough of
  * `organization`/`$transaction` for the notify()-dispatch path (dispatchSecurityNotification's
  * resolveInstanceOrganizationId call + its isPlainPrismaClient check) to run for real rather than
@@ -1066,7 +1069,14 @@ describe("audit", () => {
             organizationId: "org_default",
             dedupeKey: "user-1",
             body: expect.stringContaining("Jane Admin"),
-            metadata: { resource: "oidc_provider", action: "update", target_id: "prov-1", target_label: null },
+            metadata: {
+              resource: "oidc_provider",
+              action: "update",
+              target_id: "prov-1",
+              target_label: null,
+              time: ALERT_TIME,
+              actor: "Jane Admin (jane@example.com)",
+            },
           }),
         );
       });
@@ -1138,6 +1148,8 @@ describe("audit", () => {
               action: "disable",
               target_id: "prov-1",
               target_label: "Company SSO (Okta)",
+              time: ALERT_TIME,
+              actor: "Jane Admin (jane@example.com)",
             },
           }),
         );
@@ -1158,10 +1170,211 @@ describe("audit", () => {
           db,
           "auth.settings.changed",
           expect.objectContaining({
-            body: "Jane Admin changed single sign-on provider settings (update).",
-            metadata: { resource: "oidc_provider", action: "update", target_id: "prov-1", target_label: null },
+            body: "Jane Admin updated the single sign-on provider.",
+            metadata: {
+              resource: "oidc_provider",
+              action: "update",
+              target_id: "prov-1",
+              target_label: null,
+              time: ALERT_TIME,
+              actor: "Jane Admin (jane@example.com)",
+            },
           }),
         );
+      });
+    });
+  });
+
+  describe("who made the change, how they signed in and from where", () => {
+    const SESSION = { auth_method: "oidc", oidc_provider: { display_name: "Authentik" } };
+
+    /** A database whose actor is Jane Admin and whose session lookup answers `session` (or throws). */
+    function dbWithSession(session: unknown, failure?: Error): PrismaClient & { session: { findFirst: ReturnType<typeof vi.fn> } } {
+      const findFirst = failure ? vi.fn().mockRejectedValue(failure) : vi.fn().mockResolvedValue(session);
+      return { ...fakeDb(vi.fn(), { email: "jane.admin@example.com", display_name: "Jane Admin" }), session: { findFirst } } as never;
+    }
+
+    const metadataOfLastAlert = async () => {
+      await vi.waitFor(() => expect(notify).toHaveBeenCalled());
+      return (notify.mock.calls.at(-1) as unknown as [unknown, string, { metadata: Record<string, unknown> }])[2].metadata;
+    };
+
+    const change = (db: PrismaClient, context?: Parameters<typeof logAuthSettingsChanged>[1]["context"]) =>
+      logAuthSettingsChanged(db, { actorUserId: "user-1", resource: "oidc_provider", action: "update", targetLabel: "Authentik", context });
+
+    beforeEach(() => {
+      vi.spyOn(console, "info").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("names the account with its address, the single sign-on provider the session came from, and the address of the request", async () => {
+      const db = dbWithSession(SESSION);
+
+      await change(db, { sessionId: "sess-1", ip: "198.51.100.23" });
+
+      expect(await metadataOfLastAlert()).toMatchObject({
+        actor: "Jane Admin (jane.admin@example.com)",
+        signed_in_with: "Single sign-on (Authentik)",
+        ip: "198.51.100.23",
+      });
+    });
+
+    it("looks the session up by its id AND the actor, so another person's session id says nothing about this change", async () => {
+      const db = dbWithSession(SESSION);
+
+      await change(db, { sessionId: "sess-1", ip: "198.51.100.23" });
+
+      await metadataOfLastAlert();
+      expect(db.session.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "sess-1", user_id: "user-1" } }));
+    });
+
+    it("says Password or passkey for a local session, which does not keep which of the two it was", async () => {
+      await change(dbWithSession({ auth_method: "local", oidc_provider: null }), { sessionId: "sess-1" });
+
+      expect(await metadataOfLastAlert()).toMatchObject({ signed_in_with: "Password or passkey" });
+    });
+
+    it.each([
+      ["a provider without a name", { auth_method: "oidc", oidc_provider: { display_name: "  " } }],
+      ["a provider that was deleted since", { auth_method: "oidc", oidc_provider: null }],
+    ])("says Single sign-on alone for a session whose provider is %s", async (_name, session) => {
+      await change(dbWithSession(session), { sessionId: "sess-1" });
+
+      expect(await metadataOfLastAlert()).toMatchObject({ signed_in_with: "Single sign-on" });
+    });
+
+    it("says Cloudflare Access for a request that Cloudflare Access let in, without a session lookup", async () => {
+      const db = dbWithSession(SESSION);
+
+      await change(db, { source: "cloudflare-access", ip: "198.51.100.23" });
+
+      expect(await metadataOfLastAlert()).toMatchObject({ signed_in_with: "Cloudflare Access" });
+      expect(db.session.findFirst).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["a session that is gone", dbWithSession(null)],
+      ["a session lookup that fails", dbWithSession(undefined, new Error("connection lost"))],
+    ])("leaves the sign-in row out, and still sends the alert, for %s", async (_name, db) => {
+      await change(db, { sessionId: "sess-1", ip: "198.51.100.23" });
+
+      const metadata = await metadataOfLastAlert();
+      expect(metadata).not.toHaveProperty("signed_in_with");
+      expect(metadata).toMatchObject({ actor: "Jane Admin (jane.admin@example.com)", ip: "198.51.100.23" });
+    });
+
+    it.each([["unknown"], [""], [null], [undefined]])("leaves the address out when it is %j", async (ip) => {
+      await change(dbWithSession(SESSION), { sessionId: "sess-1", ip });
+
+      expect(await metadataOfLastAlert()).not.toHaveProperty("ip");
+    });
+
+    it("gives the address alone when the account has no display name", async () => {
+      const db = { ...fakeDb(vi.fn(), { email: "jane.admin@example.com", display_name: null }), session: { findFirst: vi.fn() } } as unknown as PrismaClient;
+
+      await change(db);
+
+      expect(await metadataOfLastAlert()).toMatchObject({ actor: "jane.admin@example.com" });
+    });
+
+    it("gives no actor, sign-in or address row for a change with no context and no account", async () => {
+      await change(fakeDb(vi.fn(), null));
+
+      const metadata = await metadataOfLastAlert();
+      expect(metadata).not.toHaveProperty("actor");
+      expect(metadata).not.toHaveProperty("signed_in_with");
+      expect(metadata).not.toHaveProperty("ip");
+      expect(metadata).toHaveProperty("time");
+    });
+
+    it("writes the time as UTC with the date, to the second, as the new-country alert does", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-27T14:05:12.789Z"));
+
+      await change(dbWithSession(SESSION));
+
+      expect(await metadataOfLastAlert()).toMatchObject({ time: "2026-12-27 14:05:12 UTC" });
+    });
+
+    /** A database whose session lookup takes two and a half minutes, as a slow read would, then answers `SESSION`. */
+    function dbWithSlowSession(): PrismaClient {
+      const findFirst = vi.fn(async () => {
+        vi.setSystemTime(new Date("2026-12-27T14:07:40.000Z"));
+        return SESSION;
+      });
+      return { ...fakeDb(vi.fn(), { email: "jane.admin@example.com", display_name: "Jane Admin" }), session: { findFirst } } as never;
+    }
+
+    it("takes the time of a settings change before the lookups behind the alert, so a slow read does not move it later", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-27T14:05:12.789Z"));
+
+      await change(dbWithSlowSession(), { sessionId: "sess-1" });
+
+      expect(await metadataOfLastAlert()).toMatchObject({ time: "2026-12-27 14:05:12 UTC", signed_in_with: "Single sign-on (Authentik)" });
+    });
+
+    it("takes the time of a role grant before the lookups behind the alert, too", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-27T14:05:12.789Z"));
+
+      await logRoleElevated(dbWithSlowSession(), {
+        actorUserId: "user-1",
+        targetUserId: "user-2",
+        role: "admin",
+        scopeType: "organization",
+        scopeId: "org-1",
+        context: { sessionId: "sess-1" },
+      });
+
+      expect(await metadataOfLastAlert()).toMatchObject({ time: "2026-12-27 14:05:12 UTC", signed_in_with: "Single sign-on (Authentik)" });
+    });
+
+    it.each([
+      ["create", 'Jane Admin created the single sign-on provider "Authentik".'],
+      ["update", 'Jane Admin updated the single sign-on provider "Authentik".'],
+      ["enable", 'Jane Admin enabled the single sign-on provider "Authentik".'],
+      ["disable", 'Jane Admin disabled the single sign-on provider "Authentik".'],
+      ["discover", 'Jane Admin refreshed the configuration of the single sign-on provider "Authentik".'],
+      ["rotate", 'Jane Admin changed the single sign-on provider "Authentik".'],
+    ])("reads the %s action as a sentence", async (action, sentence) => {
+      const db = dbWithSession(SESSION);
+
+      await logAuthSettingsChanged(db, { actorUserId: "user-1", resource: "oidc_provider", action, targetLabel: "Authentik" });
+
+      await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(db, "auth.settings.changed", expect.objectContaining({ body: sentence })));
+    });
+
+    it("never writes the raw action in brackets any more, and names Cloudflare Access as the settings", async () => {
+      const db = dbWithSession(SESSION);
+
+      await logAuthSettingsChanged(db, { actorUserId: "user-1", resource: "cf_access", action: "update" });
+
+      await vi.waitFor(() =>
+        expect(notify).toHaveBeenCalledWith(db, "auth.settings.changed", expect.objectContaining({ body: "Jane Admin updated the Cloudflare Access settings." })),
+      );
+    });
+
+    it("gives the same facts to the alert about an admin role granted", async () => {
+      const db = dbWithSession(SESSION);
+
+      await logRoleElevated(db, {
+        actorUserId: "user-1",
+        targetUserId: "user-2",
+        role: "admin",
+        scopeType: "organization",
+        scopeId: "org-1",
+        context: { sessionId: "sess-1", ip: "198.51.100.23" },
+      });
+
+      expect(await metadataOfLastAlert()).toMatchObject({
+        actor: "Jane Admin (jane.admin@example.com)",
+        signed_in_with: "Single sign-on (Authentik)",
+        ip: "198.51.100.23",
+        role: "admin",
       });
     });
   });
@@ -1229,6 +1442,8 @@ describe("audit", () => {
               role: "admin",
               scope_type: "organization",
               scope_id: "org-1",
+              time: ALERT_TIME,
+              actor: "Jane Admin (admin@example.com)",
             },
           }),
         );
@@ -1270,10 +1485,14 @@ describe("audit", () => {
           "auth.role.elevated",
           expect.objectContaining({
             body: "Automatic single sign-on sync granted New Admin the administrator role.",
-            metadata: expect.objectContaining({ actor_user_id: null }),
+            metadata: expect.objectContaining({ actor_user_id: null, actor: "Automatic single sign-on sync", time: ALERT_TIME }),
           }),
         );
       });
+      // A sync has no sign-in and no address to give, and the context of a human does not reach it.
+      const metadata = (notify.mock.calls[0] as unknown as [unknown, string, { metadata: Record<string, unknown> }])[2].metadata;
+      expect(metadata).not.toHaveProperty("signed_in_with");
+      expect(metadata).not.toHaveProperty("ip");
     });
 
     it("falls back to generic actor/target labels when no identity snapshot is available for either", async () => {

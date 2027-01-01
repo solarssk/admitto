@@ -17,8 +17,17 @@
   gap: var(--space-1);
   max-height: 17rem;
   overflow-y: auto;
-  margin-bottom: var(--space-2);
   padding-right: var(--space-1);
+}
+
+/* The space between the rows and the add button exists only with rows: an empty list must not push the button away from its label. */
+.options-editor__list:not(:empty) {
+  margin-bottom: var(--space-2);
+}
+
+/* A list with no attendee counts (the suggestions of a text field) has no column for them. */
+.options-editor__list--plain {
+  grid-template-columns: var(--control-h-sm) 1fr auto;
 }
 
 .options-editor__row {

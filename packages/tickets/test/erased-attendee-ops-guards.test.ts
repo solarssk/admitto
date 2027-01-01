@@ -12,7 +12,13 @@ import { Prisma, PrismaClient } from "@admitto/db";
 import { createTestPrismaClient } from "@admitto/db/testing";
 import { assertTestDatabaseUrl } from "@admitto/db/test-db-guard";
 import { eraseAttendees } from "../src/erase-attendees.js";
-import { isAttendeeGone, lockAttendeeRow, lockAttendeesForUpdate, lockLiveAttendees } from "../src/attendee-lock.js";
+import {
+  isAttendeeGone,
+  lockAttendeeRow,
+  lockAttendeeRowAgainstUpdates,
+  lockAttendeesForUpdate,
+  lockLiveAttendees,
+} from "../src/attendee-lock.js";
 import { keepLiveRows } from "../src/lock-check.js";
 import { buildAttendeesExportArtifact } from "../src/attendees-export-artifact.js";
 import { exportAttendeesCsv } from "../src/attendees-export.js";
@@ -130,6 +136,40 @@ describe("lockAttendeeRow", () => {
     expect(await lockAttendeeRow(prisma, gone.id)).toMatchObject({ erased: true });
     expect(await lockAttendeeRow(prisma, "nobody")).toBeNull();
     expect(await lockAttendeeRow(prisma, live.id, PREVIEW_EVENT_ID)).toBeNull();
+  });
+
+  it("lets an ordinary update through by default, and holds a change of status back under the lock against updates until the transaction ends", async () => {
+    const restore = (id: string) =>
+      Promise.resolve(prisma.attendee.update({ where: { id }, data: { status: "registered" } }));
+    const byDefault = await createAttendee({ status: "revoked" });
+    const underShare = await createAttendee({ status: "revoked" });
+
+    const defaultHeldIt = await prisma.$transaction(async (tx) => {
+      await lockAttendeeRow(tx, byDefault.id);
+      return staysPending(restore(byDefault.id));
+    });
+    expect(defaultHeldIt).toBe(false);
+
+    let update!: Promise<unknown>;
+    const shareHeldIt = await prisma.$transaction(async (tx) => {
+      expect(await lockAttendeeRowAgainstUpdates(tx, underShare.id)).toMatchObject({
+        id: underShare.id,
+        status: "revoked",
+        erased: false,
+      });
+      update = restore(underShare.id);
+      return staysPending(update);
+    });
+    expect(shareHeldIt).toBe(true);
+    await update;
+    expect((await prisma.attendee.findUniqueOrThrow({ where: { id: underShare.id } })).status).toBe("registered");
+  });
+
+  it("the lock against updates reports an erased row and a missing one like the default lock", async () => {
+    const gone = await createAttendee();
+    await erase([gone.id]);
+    expect(await lockAttendeeRowAgainstUpdates(prisma, gone.id)).toMatchObject({ erased: true });
+    expect(await lockAttendeeRowAgainstUpdates(prisma, "nobody")).toBeNull();
   });
 
   it("isAttendeeGone is true for an erased attendee and for a row that is not there (removed), false for a live one", async () => {

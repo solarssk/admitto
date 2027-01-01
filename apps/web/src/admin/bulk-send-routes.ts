@@ -9,7 +9,7 @@ import {
   type MailDeliveryDeps,
   type SendTicketEmailsResult,
 } from "@admitto/mail-delivery";
-import { resolveTemplateById, TemplateNotFoundError } from "@admitto/mail-templates";
+import { isSystemTemplateName, resolveTemplateById, TemplateNotFoundError } from "@admitto/mail-templates";
 import { mailTransportSetupErrorResponse } from "./mail-settings-shared.js";
 import {
   assertTicketTypeInCatalog,
@@ -229,13 +229,24 @@ export async function resolveBulkSendPurpose(
   return name === "ticket" ? "initial" : "resend";
 }
 
-async function assertTemplateForEvent(
+/** The template of a send must be one of this event's, and not a system mail. 404 `template_not_found`, 422 `system_template_not_sendable`,
+ * or null when it can be sent. A client value, so the picker hiding a row is not a guard. Shared by the bulk send and the single resend. */
+export async function assertTemplateForEvent(
   db: PrismaClient,
   eventId: string,
   templateId: string,
 ): Promise<Response | null> {
   try {
     await resolveTemplateById(templateId, eventId, db);
+    // A registration-* system mail answers one guest's registration; it is never a mass mailing.
+    // The templateId is a client value, so the picker hiding the row is not a guard.
+    const name = await getBulkSendTemplateName(db, templateId);
+    if (name !== undefined && isSystemTemplateName(name)) {
+      return new Response(JSON.stringify({ error: "system_template_not_sendable" }), {
+        status: 422,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     return null;
   } catch (err) {
     if (err instanceof TemplateNotFoundError) {

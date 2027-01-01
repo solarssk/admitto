@@ -157,9 +157,9 @@ function ActivityBody() {
 function NotesBody() {
   return (
     <Card padded className="attendee-detail-skeleton" aria-hidden="true">
-      <Notice variant="info" className="at-notes-hint">
-        {NOTES_HINT}
-      </Notice>
+      <div className="at-flow at-flow--end">
+        <Notice variant="info" className="at-notes-hint">{NOTES_HINT}</Notice>
+      </div>
       <div className="at-notes-form">
         <Skeleton variant="rect" className="attendee-detail-skeleton__textarea" />
         <div className="at-notes-form__actions">
@@ -222,7 +222,12 @@ export function AttendeeDetailSkeleton({
   return (
     <>
       <PageHeader
-        title="Attendee"
+        title={
+          <span className="attendee-detail-title">
+            <Skeleton variant="circle" width={48} height={48} />
+            <span>Attendee</span>
+          </span>
+        }
         subtitle="Manage this attendee's profile, ticket, and check-in status."
         className="attendee-detail-pageheader"
         actions={

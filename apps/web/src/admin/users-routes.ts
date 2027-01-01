@@ -9,6 +9,7 @@ import {
   type ScopeType,
 } from "@admitto/db";
 import {
+  type ActorContext,
   canManageInstance,
   createUser,
   findUserByEmail,
@@ -27,6 +28,7 @@ import {
 import { writeAdminAuditLog, type OpsAuditContext } from "@admitto/tickets";
 import { emitSystemLog } from "@admitto/shared/system-log";
 import {
+  actorContextFromRequest,
   adminAuditFromContext,
   positiveIntQuery,
   resolveActorEmailForLog,
@@ -939,6 +941,7 @@ async function maybeNotifyRoleElevation(
   targetId: string,
   parsed: { role: Role; scopeType: ScopeType; scopeId: string | null },
   replacedRoles: Role[],
+  context: ActorContext,
 ): Promise<void> {
   if (parsed.role === "operator" || !isRoleElevation(parsed.role, replacedRoles)) return;
   await logRoleElevated(db, {
@@ -947,6 +950,7 @@ async function maybeNotifyRoleElevation(
     role: parsed.role,
     scopeType: parsed.scopeType,
     scopeId: parsed.scopeId,
+    context,
   });
 }
 
@@ -1059,7 +1063,7 @@ export async function handlePostUserRole(c: Context, db: PrismaClient): Promise<
     return c.json({ error: "forbidden" }, 403);
   }
   const { assignment, replacedRoles } = outcome;
-  await maybeNotifyRoleElevation(db, actorId, id, parsed, replacedRoles);
+  await maybeNotifyRoleElevation(db, actorId, id, parsed, replacedRoles, actorContextFromRequest(c));
 
   emitSystemLog("security", "info", "role_granted", {
     targetUserId: target.id,

@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import { Prisma, type PrismaClient } from "@admitto/db";
-import { canManageEvent, canManageInstance } from "@admitto/auth";
+import { canManageEvent, canManageInstance, type ActorContext } from "@admitto/auth";
 import { IllegalItemTransitionError, writeActionLog, writeAdminAuditLog, type OpsAuditContext } from "@admitto/tickets";
 import { emitSystemLog, recordSystemLog } from "@admitto/shared/system-log";
 import { resolveClientIp } from "../rate-limit/client-ip.js";
@@ -61,13 +61,25 @@ export async function countAttendeesByCustomFieldValue(
   db: PrismaClient,
   eventId: string,
   sourceField: string,
+  recipient: "guest" | "companion" = "guest",
 ): Promise<Map<string, number>> {
-  const rows = await db.$queryRaw<{ value: string; count: number }[]>(Prisma.sql`
-    SELECT custom_data->>${sourceField} AS value, COUNT(*)::int AS count
-    FROM "Attendee"
-    WHERE event_id = ${eventId} AND custom_data->>${sourceField} IS NOT NULL
-    GROUP BY value
-  `);
+  // A question about the companion is answered in the companion's own record, so its answers are counted there (one per companion).
+  const rows = await db.$queryRaw<{ value: string; count: number }[]>(
+    recipient === "companion"
+      ? Prisma.sql`
+          SELECT companion.custom_data->>${sourceField} AS value, COUNT(*)::int AS count
+          FROM "AttendeeCompanion" AS companion
+          JOIN "Attendee" AS attendee ON attendee.id = companion.attendee_id
+          WHERE attendee.event_id = ${eventId} AND companion.custom_data->>${sourceField} IS NOT NULL
+          GROUP BY value
+        `
+      : Prisma.sql`
+          SELECT custom_data->>${sourceField} AS value, COUNT(*)::int AS count
+          FROM "Attendee"
+          WHERE event_id = ${eventId} AND custom_data->>${sourceField} IS NOT NULL
+          GROUP BY value
+        `,
+  );
   return new Map(rows.map((row) => [row.value, row.count]));
 }
 
@@ -116,6 +128,12 @@ export function adminAuditFromContext(c: Context): OpsAuditContext {
     ip: resolveClientIp(c),
     timezone: resolveClientTimezone(c) ?? undefined,
   };
+}
+
+/** Where an admin change was made from, for the alert about it ("Made by", "Signed in with", "IP address"): the session, how the request was let in, and its address. */
+export function actorContextFromRequest(c: Context): ActorContext {
+  const auth = c.get("auth");
+  return { sessionId: auth.sessionId ?? null, source: auth.authSource, ip: resolveClientIp(c) };
 }
 
 /** Best-effort actor email for System-logs enrichment - the session/auth context only ever

@@ -28,6 +28,7 @@ import {
   MAX_TEMPLATE_TEST_SEND_BODY_BYTES,
 } from "../../src/admin/communication-api-routes.js";
 import { createRateLimitStore } from "../../src/rate-limit/index.js";
+import { mjmlBody } from "../helpers/mjml-body.js";
 import { sessionCookieFor } from "../helpers/session-cookie.js";
 import { seedOrgAndEvent, createAdminAndOp } from "../helpers/seed-org-and-event.js";
 import { enrollConfirmedTotp } from "../helpers/enroll-confirmed-totp.js";
@@ -72,6 +73,8 @@ const ATT_A6 = "att-admin-comm-a6";
 const ATT_A7 = "att-admin-comm-a7";
 const ATT_C1 = "att-admin-comm-c1";
 
+/** A stored ticket mail as the send pipeline leaves it: the link is still a placeholder, filled in only when the message is shown or sent. */
+const TICKET_MAIL_HTML = '<a href="{{ticket_url}}">Open ticket</a>';
 const DLV_A1_INITIAL = "dlv-admin-comm-a1-initial";
 const DLV_A1_RESEND = "dlv-admin-comm-a1-resend";
 const DLV_A2_TEMPLATED = "dlv-admin-comm-a2-templated";
@@ -95,7 +98,6 @@ let vipTemplateId = "";
 const validTemplate = {
   subject_template: DEFAULT_SUBJECT_TEMPLATE,
   body_template: DEFAULT_BODY_MJML,
-  template_format: "mjml" as const,
 };
 
 async function seed(client: PrismaClient) {
@@ -235,7 +237,6 @@ async function seed(client: PrismaClient) {
       label: "VIP invite",
       subject_template: DEFAULT_SUBJECT_TEMPLATE,
       body_template: DEFAULT_BODY_MJML,
-      template_format: "mjml",
       compiled_html_template: DEFAULT_BODY_MJML,
     },
   });
@@ -252,7 +253,7 @@ async function seed(client: PrismaClient) {
       status: "sent",
       recipient_email: "anna@example.com",
       rendered_subject: "Your ticket",
-      rendered_html: "<p>secret ticket html</p>",
+      rendered_html: TICKET_MAIL_HTML,
       sent_at: new Date("2026-09-01T12:00:00Z"),
     },
   });
@@ -392,7 +393,7 @@ async function seed(client: PrismaClient) {
       status: "sent",
       recipient_email: "frank@example.com",
       rendered_subject: "Your ticket",
-      rendered_html: "<p>secret ticket html</p>",
+      rendered_html: TICKET_MAIL_HTML,
       sent_at: new Date("2026-09-08T12:00:00Z"),
     },
   });
@@ -408,7 +409,7 @@ async function seed(client: PrismaClient) {
       status: "sent",
       recipient_email: "grace@example.com",
       rendered_subject: "Your ticket",
-      rendered_html: "<p>secret ticket html</p>",
+      rendered_html: TICKET_MAIL_HTML,
       sent_at: new Date("2026-09-09T12:00:00Z"),
     },
   });
@@ -558,7 +559,7 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       headers: { Cookie: adminCookie, ...sameOrigin, "Content-Type": "application/json" },
       body: JSON.stringify({
         ...validTemplate,
-        body_template: '<p><a href="{{apple_wallet_url}}">Add to Apple Wallet</a></p>',
+        body_template: mjmlBody('<p><a href="{{apple_wallet_url}}">Add to Apple Wallet</a></p>'),
       }),
     });
     expect(res.status).toBe(400);
@@ -573,8 +574,7 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       body: JSON.stringify({
         subject_template: "Ticket for {{event_name}}",
         body_template:
-          '<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}"><p><a href="{{google_wallet_url}}">Add to Google Wallet</a></p>',
-        template_format: "html",
+          mjmlBody('<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}"><p><a href="{{google_wallet_url}}">Add to Google Wallet</a></p>'),
       }),
     });
     expect(res.status).toBe(200);
@@ -586,8 +586,7 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       headers: { Cookie: adminCookie, ...sameOrigin, "Content-Type": "application/json" },
       body: JSON.stringify({
         subject_template: "Ticket for {{event_name}}",
-        body_template: "<p>Hi {{first_name}}</p>",
-        template_format: "html",
+        body_template: mjmlBody("<p>Hi {{first_name}}</p>"),
       }),
     });
     expect(res.status).toBe(400);
@@ -603,7 +602,6 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       body: JSON.stringify({
         subject_template: "Subject",
         body_template: "x".repeat(260_000),
-        template_format: "html",
       }),
     });
     expect(res.status).toBe(400);
@@ -617,7 +615,6 @@ describe("PUT /api/admin/events/:eventId/template", () => {
       body: JSON.stringify({
         subject_template: "Subject",
         body_template: "x".repeat(oversizeChars),
-        template_format: "html",
       }),
     });
     expect(res.status).toBe(400);
@@ -707,7 +704,7 @@ describe("POST /api/admin/events/:eventId/template/preview", () => {
   });
 
   it("still previews a wallet placeholder for a platform the event has turned off - unlike a save of the same content", async () => {
-    // Regression coverage (CodeRabbit): Template-Variables.md's own Wallet row promises Preview
+    // Regression coverage (CodeRabbit): 23-Template-Variables.md's own Wallet row promises Preview
     // always shows a placeholder link regardless of Wallet configuration - collectTemplateSourceErrors'
     // checkWalletAvailability: false here must keep that true even though PUT /template would
     // reject this exact body for EVENT_NO_APPLE_WALLET (see the PUT describe block's own test).
@@ -717,8 +714,7 @@ describe("POST /api/admin/events/:eventId/template/preview", () => {
       body: JSON.stringify({
         subject_template: "Ticket for {{event_name}}",
         body_template:
-          '<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}"><p><a href="{{apple_wallet_url}}">Add to Apple Wallet</a></p>',
-        template_format: "html",
+          mjmlBody('<p><a href="{{ticket_url}}">Ticket</a></p><img src="{{qr_image_url}}"><p><a href="{{apple_wallet_url}}">Add to Apple Wallet</a></p>'),
       }),
     });
     expect(res.status).toBe(200);
@@ -742,8 +738,7 @@ describe("POST /api/admin/events/:eventId/template/preview", () => {
       body: JSON.stringify({
         subject_template: "{{event_location}}",
         body_template:
-          '<img src="{{event_map_url}}" alt="Map" /><p>{{event_address}}</p><p>{{directions_text}}</p><p>{{accessibility_text}}</p><a href="{{google_maps_url}}">Google</a><a href="{{apple_maps_url}}">Apple</a><a href="{{ticket_url}}">Ticket</a><img src="{{qr_image_url}}" alt="QR" />',
-        template_format: "html",
+          mjmlBody('<img src="{{event_map_url}}" alt="Map" /><p>{{event_address}}</p><p>{{directions_text}}</p><p>{{accessibility_text}}</p><a href="{{google_maps_url}}">Google</a><a href="{{apple_maps_url}}">Apple</a><a href="{{ticket_url}}">Ticket</a><img src="{{qr_image_url}}" alt="QR" />'),
       }),
     });
 
@@ -811,11 +806,11 @@ describe("POST /api/admin/events/:eventId/template/preview", () => {
 
     const logoTemplate = {
       subject_template: "Logo preview {{event_name}}",
-      body_template:
+      body_template: mjmlBody(
         '<p><img src="{{logo_url}}" alt="Logo" width="120" height="40" /></p>' +
-        '<p><a href="{{ticket_url}}">Ticket</a></p>' +
-        '<p><img src="{{qr_image_url}}" alt="QR" width="80" height="80" /></p>',
-      template_format: "html" as const,
+          '<p><a href="{{ticket_url}}">Ticket</a></p>' +
+          '<p><img src="{{qr_image_url}}" alt="QR" width="80" height="80" /></p>',
+      ),
     };
 
     try {
@@ -1218,6 +1213,39 @@ describe("GET /api/admin/events/:eventId/deliveries/:deliveryId/rendered", () =>
     expect(res.status).toBe(200);
     const body = (await res.json()) as { subject: string | null; html: string | null };
     expect(body).toEqual({ subject: null, html: null });
+  });
+
+  it("shows a stored message that holds no link to an attendee who has no ticket yet, and records no ticket link", async () => {
+    // The notice that a pass was revoked: it links nothing, so it needs no ticket, and no ticket link was handed out by showing it.
+    const id = "dlv-admin-comm-no-link-notice";
+    await prisma.emailDelivery.create({
+      data: {
+        id,
+        organization_id: ORG_A,
+        event_id: EVENT_A,
+        attendee_id: ATT_A1,
+        purpose: "resend",
+        provider: "export_only",
+        status: "sent",
+        recipient_email: "anna@example.com",
+        rendered_subject: "Your ticket for Event A was cancelled",
+        rendered_html: "<p>The organizers cancelled your ticket.</p>",
+        template_label_snapshot: "Ticket: revoked",
+        sent_at: new Date("2026-09-10T12:00:00Z"),
+      },
+    });
+    const logged = () => prisma.attendeeActionLog.count({ where: { attendee_id: ATT_A1, action_type: "ticket_link_retrieved" } });
+    const before = await logged();
+
+    const res = await app.request(`/api/admin/events/${EVENT_A}/deliveries/${id}/rendered`, { headers: { Cookie: adminCookie } });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    expect(await res.json()).toEqual({
+      subject: "Your ticket for Event A was cancelled",
+      html: "<p>The organizers cancelled your ticket.</p>",
+    });
+    expect(await logged()).toBe(before);
   });
 
   it("returns null subject/html rather than erroring for an agency attendee with no public_ref yet", async () => {
