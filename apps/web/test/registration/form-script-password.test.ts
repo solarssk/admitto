@@ -11,8 +11,8 @@ import type { Dom } from "../helpers/registration-form-fixtures.js";
  */
 const PASSWORD = "test-password";
 const SENTENCES = {
-  empty: "Enter the event password.",
-  wrong: "That password did not work. Check it and try again.",
+  empty: "Enter the access code.",
+  wrong: "That code did not work. Check it and try again.",
 };
 
 const boot = () => bootPage([], { model: { needsPassword: true } });
@@ -20,7 +20,7 @@ const answer = (status: number, body: unknown) => async () => ({ status, json: a
 const denied = answer(403, { error: "access_denied" });
 
 const screen = (page: ScriptPage) => page.doc.getElementById("reg-password");
-const box = (page: ScriptPage) => page.doc.getElementById("f-password");
+const box = (page: ScriptPage) => page.doc.getElementById("f-code");
 const goOn = (page: ScriptPage) => page.doc.getElementById("reg-password-continue").click();
 const errorUnderField = (page: ScriptPage) => page.doc.querySelector("[data-password-field] [data-msg-text]").textContent;
 const behind = (page: ScriptPage): Dom[] => [...page.doc.querySelectorAll("[data-after-password]")];
@@ -28,7 +28,7 @@ const behind = (page: ScriptPage): Dom[] => [...page.doc.querySelectorAll("[data
 const formIsShown = (page: ScriptPage) => screen(page).hidden && behind(page).every((part) => !part.hidden);
 
 function enterPassword(page: ScriptPage, password = PASSWORD) {
-  typeInto(page, "f-password", password);
+  typeInto(page, "f-code", password);
   goOn(page);
 }
 
@@ -41,6 +41,36 @@ describe("the contract with the route", () => {
   it("says what the mockup says on the screen, in the words of the mockup", () => {
     expect(REGISTRATION_FORM_SCRIPT).toContain(SENTENCES.wrong);
     expect(REGISTRATION_FORM_SCRIPT).toContain(SENTENCES.empty);
+  });
+});
+
+describe("the box that the page's CSS masks (#2214)", () => {
+  /** A browser that knows `-webkit-text-security`: jsdom has no `CSS`, so the test gives it one. */
+  const knowsTheMask = (doc: Dom) => {
+    (doc.defaultView as unknown as { CSS: { supports: () => boolean } }).CSS = { supports: () => true };
+  };
+
+  it("keeps the text box, which the CSS masks, in a browser that knows the rule", () => {
+    const page = bootPage([], { model: { needsPassword: true }, before: knowsTheMask });
+
+    expect(box(page).getAttribute("type")).toBe("text");
+  });
+
+  it("makes it a real password box in a browser that does not know the rule, so that what is typed never shows", () => {
+    const page = boot();
+
+    expect(box(page).getAttribute("type")).toBe("password");
+  });
+
+  it("does the same where the browser has no way to ask", () => {
+    const page = bootPage([], {
+      model: { needsPassword: true },
+      before: (doc) => {
+        (doc.defaultView as unknown as { CSS: object }).CSS = {};
+      },
+    });
+
+    expect(box(page).getAttribute("type")).toBe("password");
   });
 });
 
@@ -96,7 +126,7 @@ describe("Continue", () => {
     goOn(page);
     expect(errorUnderField(page)).toBe(SENTENCES.empty);
 
-    typeInto(page, "f-password", " ");
+    typeInto(page, "f-code", " ");
 
     expect(errorUnderField(page)).toBe("");
     expect(box(page).hasAttribute("aria-invalid")).toBe(false);
@@ -106,7 +136,7 @@ describe("Continue", () => {
 
   it("goes on with Enter in the field, and not with Enter while a composition is being made", () => {
     const page = boot();
-    typeInto(page, "f-password", PASSWORD);
+    typeInto(page, "f-code", PASSWORD);
 
     box(page).dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true }));
     expect(screen(page).hidden).toBe(false);
@@ -206,7 +236,7 @@ describe("the answer that turns the password away (403 access_denied)", () => {
     expect(behind(page).every((part) => part.hidden)).toBe(true);
     // No notice at the top of the form either: the sentence is the one under the field, in the slot that reserved its room.
     expect(page.doc.getElementById("reg-error").hidden).toBe(true);
-    expect(page.doc.getElementById("m-f-password").getAttribute("aria-live")).toBe("polite");
+    expect(page.doc.getElementById("m-f-code").getAttribute("aria-live")).toBe("polite");
   });
 
   it("keeps what the guest typed, in the form and in the box, and gives the send button back", async () => {
@@ -226,7 +256,7 @@ describe("the answer that turns the password away (403 access_denied)", () => {
 
     expect(page.win.turnstile.reset).toHaveBeenCalledTimes(1);
     // Back on the form with a new password and a new token, the body carries the new one.
-    typeInto(page, "f-password", "other-password");
+    typeInto(page, "f-code", "other-password");
     expect(errorUnderField(page)).toBe("");
     goOn(page);
     expect(formIsShown(page)).toBe(true);
@@ -250,7 +280,7 @@ describe("the answer that turns the password away (403 access_denied)", () => {
 
   it("does not go on from the screen with an empty box, after a wrong password as before it", async () => {
     const page = await turnedAway();
-    typeInto(page, "f-password", "");
+    typeInto(page, "f-code", "");
 
     goOn(page);
 

@@ -127,6 +127,8 @@ export const REGISTRATION_PAGE_CSS = `
 .reg-center p { margin: 0; max-width: 40ch; color: var(--text-secondary); overflow-wrap: anywhere; }
 .reg-center p b { color: var(--text-primary); font-weight: var(--fw-semibold); overflow-wrap: anywhere; }
 .reg-center form { display: grid; width: 100%; justify-items: center; }
+/* The box of the password screen is a text box that this rule masks: a password manager takes a password box for a login. */
+.reg-masked { -webkit-text-security: disc; }
 .reg-center .at-btn { width: 100%; max-width: 320px; }
 /* The field of the password screen: as wide as the button under it, and set from the left whatever the screen centres. Its sentence for a wrong password takes two lines at that width, so the slot under it keeps two, and the button does not move when the sentence comes. */
 .reg-center .at-field { width: 100%; max-width: 320px; text-align: left; }

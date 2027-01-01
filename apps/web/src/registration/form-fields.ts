@@ -807,23 +807,28 @@ function renderConsentRow(consent: FormConsent, index: number): string {
 /**
  * The field of the password screen (D-C3), with the label, the lock and the slot of the mockup. It is not a field of the
  * form: it has no `data-field`, so the form's own checks never read it, and the script trims nothing of it (a space is part
- * of a password). The script keeps what is typed in a variable until the form is sent. A browser or an extension that
- * offers to fill or save a password is told to leave it alone: it is a code from an invitation, not an account.
+ * of a password). The script keeps what is typed in a variable until the form is sent. It is a code from an invitation, not an
+ * account, so no password manager or extension should offer to fill or save it.
  * `maxlength` is twice the longest password, in UTF-16 units, which only stops a huge paste: the server judges the length.
+ *
+ * What worked against Bitwarden in Brave (five boxes tried, #2214): a password box with every `data-*` ignore hint, with a
+ * neutral `id` and `name`, and a text box under `-webkit-text-security` all still showed the extension. Only the last one with a
+ * label that does not say "password" did not. So this is a text box that `.reg-masked` masks, with a neutral `id` and `name`,
+ * and the label says "Access code". A browser that does not know the mask gets a real password box from the script, so
+ * what is typed never shows. A screen reader hears a text box named "Access code": the word is shared, not a guest's secret.
  *
  * Not everything listens: Safari on an iPhone slides up "Use Strong Password?" when the box is focused, whatever the markup
  * says. It was tried with `autocomplete` as `off`, `current-password` and `one-time-code`, and with a plain text box under
- * `-webkit-text-security`: the same sheet each time, so it comes from how iOS reads the page (a registration that wants a
- * password), not from an attribute. The guest closes it and types.
+ * `-webkit-text-security` (then still labelled "password"): the same sheet each time. The guest closes it and types.
  */
 export function renderPasswordField(): string {
-  const input = `<input class="at-input" id="f-password" name="event-password"${attrs([
-    ["type", "password"],
+  const input = `<input class="at-input reg-masked" id="f-code" name="invite"${attrs([
+    ["type", "text"],
     ["autocomplete", "off"],
     ["autocapitalize", "none"],
     ["spellcheck", "false"],
     ["maxlength", String(REGISTRATION_PASSWORD_MAX * 2)],
-    ["aria-describedby", "m-f-password"],
+    ["aria-describedby", "m-f-code"],
     ["data-1p-ignore", "true"],
     ["data-lpignore", "true"],
     ["data-bwignore", "true"],
@@ -831,7 +836,7 @@ export function renderPasswordField(): string {
     ["data-control", true],
   ])}>`;
   const box = `<div class="at-inputgroup">${icon("lock", "ic at-inputgroup__icon")}${input}</div>`;
-  return `<div class="at-field" data-password-field>${labelOf("f-password", "Event password", false)}${box}${slot("f-password", null, { keepRoom: true, live: true })}</div>`;
+  return `<div class="at-field" data-password-field>${labelOf("f-code", "Access code", false)}${box}${slot("f-code", null, { keepRoom: true, live: true })}</div>`;
 }
 
 /** The Turnstile widget. Cloudflare's script finds the `cf-turnstile` element and draws the widget in

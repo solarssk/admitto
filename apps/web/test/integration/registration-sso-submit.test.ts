@@ -148,7 +148,7 @@ describe("the page of an event with the company sign-in", () => {
     expect(document.querySelector("#reg-form")).not.toBeNull();
     expect(document.querySelector(".cf-turnstile")).toBeNull();
     expect(document.querySelector('[data-kind="challenge"]')).toBeNull();
-    expect(document.querySelector("#f-password")).toBeNull();
+    expect(document.querySelector("#f-code")).toBeNull();
     // The widget's script and its frame are not in the page; the text of the form's script names the host in a sentence it never shows.
     expect(document.querySelector("script[src]")).toBeNull();
     expect(document.querySelector("iframe")).toBeNull();
