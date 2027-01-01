@@ -129,6 +129,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   setPreferredLocale(null);
@@ -319,6 +320,8 @@ describe("AttendeeDetailPage: Erase personal data", () => {
   });
 
   it("shows the pass as deleted at once when the erasure deleted it at the provider, while the page still waits", async () => {
+    // The page stamps the deletion with today's date, so pin it: the year asserted below is then not the year the test runs in.
+    vi.setSystemTime(new Date("2026-10-09T12:00:00.000Z"));
     eraseAttendee.mockResolvedValueOnce({ erased: 1, already_erased: 0, not_found: 0, wallet_pending: 0, wallet_removed_ids: ["att-1"] });
     mockLoad(baseDetail({ wallet_pass: pass() }));
     loadAttendeeDetailData.mockReturnValueOnce(new Promise(() => undefined));
@@ -771,6 +774,8 @@ describe("AttendeeDetailPage: the page of an erased attendee", () => {
   });
 
   it("shows the pass as deleted at once when Try again worked, even if the reload that follows fails", async () => {
+    // The page stamps the deletion with today's date, so pin it: the year asserted below is then not the year the test runs in.
+    vi.setSystemTime(new Date("2026-10-09T12:00:00.000Z"));
     await openErasedPage({ wallet_pass: pass(), wallet_pass_delete_pending: true });
     const row = screen.getByText("Pass at the wallet provider").parentElement as HTMLElement;
     fireEvent.click(within(row).getByRole("button", { name: "Try again" }));
