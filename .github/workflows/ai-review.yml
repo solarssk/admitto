@@ -292,6 +292,7 @@ jobs:
           ALLOW_DEPENDABOT: ${{ github.event_name == 'workflow_dispatch' }}
           PR_NUMBER: ${{ steps.target.outputs.pr_number }}
           HEAD_SHA: ${{ steps.target.outputs.head_sha }}
+          BASE_SHA: ${{ steps.target.outputs.base_sha }}
         run: node scripts/ai-review-codex.mjs
 
       - name: Report review cost

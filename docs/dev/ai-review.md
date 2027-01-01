@@ -202,12 +202,12 @@ About the token:
 
 **What Actions accepts**
 
-- The request carries the full commit SHA and is reused on a retry for that same commit.
+- The request carries the full head and base SHAs and is reused only for that same pair. A base change requires a new request.
 - Actions accepts only the known Codex connector's immutable GitHub user ID, login and Bot type.
 - A clean result must use the observed connector success format, name the expected commit and resolve through GitHub to the exact full SHA.
 - Reviews with findings for that commit override clean comments.
-- Responses predating the request, spoofed comments, reactions alone, unknown formats and results for another commit do not qualify.
-- The PR must remain open, same-repository and at the expected head. Automatic requests require the owner as author. An owner-authorized manual dispatch also permits Dependabot.
+- Responses predating the request or already present when the request was posted, spoofed comments, reactions alone, unknown formats and results for another commit do not qualify.
+- The PR must remain open, same-repository and at the expected head and base. Automatic requests require the owner as author. An owner-authorized manual dispatch also permits Dependabot.
 
 **Timing and outcomes**
 
