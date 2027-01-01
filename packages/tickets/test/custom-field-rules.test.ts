@@ -374,3 +374,31 @@ describe("breaksFieldRules", () => {
     expect(breaksFieldRules("😀", { min_length: 2 })).toBe(true);
   });
 });
+
+describe("eventCustomFieldRulesSchema: the claim of the company account", () => {
+  it("takes the name of a claim, trimmed, as the restriction of the company sign-in has it", () => {
+    expect(parse({ sso_claim: "jobTitle" }).data).toEqual({ sso_claim: "jobTitle" });
+    expect(parse({ sso_claim: "  jobTitle  " }).data).toEqual({ sso_claim: "jobTitle" });
+    expect(parse({ sso_claim: "https://example.com/claims/title" }).success).toBe(true);
+    expect(parse({ sso_claim: "a".repeat(100) }).success).toBe(true);
+  });
+
+  it("refuses a name that no claim could have: empty, too long, with a space or a control character, not ASCII, or not a text", () => {
+    for (const claim of ["", "   ", "a".repeat(101), "job title", "job\ttitle", "jobT\u00edtulo", 5, null, ["jobTitle"], { claim: "jobTitle" }, true]) {
+      expect(parse({ sso_claim: claim }).success, JSON.stringify(claim)).toBe(false);
+    }
+  });
+
+  it("goes with the other rules", () => {
+    expect(parse({ sso_claim: "jobTitle", max_length: 50, icon: "users", example: "Engineer" }).success).toBe(true);
+  });
+});
+
+describe("eventCustomFieldRulesFitType: the claim of the company account", () => {
+  it("fits a short text and nothing else", () => {
+    expect(eventCustomFieldRulesFitType("text", { sso_claim: "jobTitle" })).toBe(true);
+    for (const type of ["long_text", "phone", "select", "boolean", "date", "datetime", "number"]) {
+      expect(eventCustomFieldRulesFitType(type, { sso_claim: "jobTitle" }), type).toBe(false);
+    }
+  });
+});

@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { JWTPayload } from "jose";
+import type { RegistrantFormField } from "@admitto/tickets";
 import {
   DETAIL_VALUE_MAX,
   detailsFromToken,
@@ -11,6 +12,7 @@ import {
   lockedBody,
   listedFieldClaims,
   lockedDetails,
+  questionClaimsOf,
   type FieldClaim,
   type SsoDetail,
 } from "../../src/registration/sso-details.js";
@@ -323,5 +325,143 @@ describe("lockedBody: what a request is judged by for the locked fields", () => 
     it("is empty for a form that locks nothing, as it was", () => {
       expect(lockedBody([], { namesEdited: true })).toEqual({});
     });
+  });
+});
+
+/** A question of the event as the form loads it. */
+const question = (sourceField: string, overrides: Partial<RegistrantFormField> = {}): RegistrantFormField => ({
+  source_field: sourceField,
+  label: sourceField,
+  type: "text",
+  required: false,
+  show_on_form: true,
+  ...overrides,
+});
+
+describe("questionClaimsOf: the questions the event fills from the account", () => {
+  it("are the short text questions that name a claim, in the order of the form, each by `question:` and its key", () => {
+    expect(
+      questionClaimsOf([
+        { key: "job_title", type: "text", ssoClaim: "jobTitle" },
+        { key: "team", type: "text" },
+        { key: "badge", type: "text", ssoClaim: "badge_name" },
+      ]),
+    ).toEqual([
+      { field: "question:job_title", claim: "jobTitle" },
+      { field: "question:badge", claim: "badge_name" },
+    ]);
+  });
+
+  it("leave out a question of another type, even when it carries a claim, since only a short text can be filled", () => {
+    expect(questionClaimsOf([{ key: "notes", type: "long_text", ssoClaim: "about" }, { key: "phone", type: "phone", ssoClaim: "tel" }])).toEqual([]);
+  });
+
+  it("are at most five, the first five of the form, so that the cookie of a sign-in keeps its size", () => {
+    const many = Array.from({ length: 8 }, (_unused, index) => ({ key: `q${index}`, type: "text", ssoClaim: `c${index}` }));
+
+    expect(questionClaimsOf(many).map((entry) => entry.field)).toEqual(["question:q0", "question:q1", "question:q2", "question:q3", "question:q4"]);
+  });
+
+  it("are none for a form without questions", () => {
+    expect(questionClaimsOf([])).toEqual([]);
+  });
+});
+
+describe("detailsFromToken: the questions", () => {
+  const claims: FieldClaim[] = [{ field: "question:job_title", claim: "jobTitle" }];
+  const now = { ...provider, extra_claims: [...provider.extra_claims, { claim: "jobTitle", label: "Job title" }] };
+  const fields = [question("job_title")];
+
+  it("reads the answer of a question from its claim, and says which claim it was", () => {
+    expect(detailsFromToken(token({ jobTitle: "Lead engineer" }), now, claims, fields)).toEqual([{ field: "question:job_title", claim: "jobTitle", value: "Lead engineer" }]);
+  });
+
+  it("reads the four fixed fields and the questions together, and nothing else of the token", () => {
+    const details = detailsFromToken(token({ jobTitle: "Lead engineer", secret: "do not read" }), now, [...ALL, ...claims], fields);
+
+    expect(details.map((entry) => entry.field)).toEqual(["first_name", "last_name", "company", "department", "question:job_title"]);
+    expect(JSON.stringify(details)).not.toContain("do not read");
+  });
+
+  it("judges the value by the rules of the question: one the question would refuse if the guest typed it is refused, not cut, and the box stays open", () => {
+    const short = [question("job_title", { rules: { max_length: 10 } })];
+    const digits = [question("job_title", { rules: { digits_only: true } })];
+
+    expect(detailsFromToken(token({ jobTitle: "Lead engineer" }), now, claims, short)).toEqual([]);
+    expect(detailsFromToken(token({ jobTitle: "Lead" }), now, claims, short)).toHaveLength(1);
+    expect(detailsFromToken(token({ jobTitle: "Lead" }), now, claims, digits)).toEqual([]);
+    expect(detailsFromToken(token({ jobTitle: "12345" }), now, claims, digits)).toHaveLength(1);
+  });
+
+  it("refuses a value that is too long for any question, that holds a control character, or that is not text", () => {
+    for (const value of ["x".repeat(DETAIL_VALUE_MAX + 1), "Lead\u0000engineer", ["Lead"], 42, { title: "Lead" }, "   ", ""]) {
+      expect(detailsFromToken(token({ jobTitle: value }), now, claims, fields), JSON.stringify(value)).toEqual([]);
+    }
+  });
+
+  it("does not let the condition of a question keep its value out: whether it is asked is judged when the form is sent", () => {
+    const asked = [question("job_title", { rules: { show_when: { field: "badge", value: true } } })];
+
+    expect(detailsFromToken(token({ jobTitle: "Lead" }), now, claims, asked)).toEqual([{ field: "question:job_title", claim: "jobTitle", value: "Lead" }]);
+  });
+
+  it("gives nothing to a question the event does not have, or has only for a companion", () => {
+    expect(detailsFromToken(token({ jobTitle: "Lead" }), now, claims, [])).toEqual([]);
+    expect(detailsFromToken(token({ jobTitle: "Lead" }), now, claims, [question("job_title", { applies_to: "companion" })])).toEqual([]);
+  });
+
+  it("gives nothing for a claim the provider does not list (now), as for a fixed field", () => {
+    expect(detailsFromToken(token({ jobTitle: "Lead" }), provider, claims, fields)).toEqual([]);
+  });
+
+  it("gives nothing for a question's claim that the provider maps to the address, the groups or the phone number", () => {
+    for (const claim of ["email", "groups", "phone_number"]) {
+      const listedAgain = { ...provider, extra_claims: [{ claim, label: "Again" }] };
+      expect(detailsFromToken(token({ [claim]: "value" }), listedAgain, [{ field: "question:job_title", claim }], fields), claim).toEqual([]);
+    }
+  });
+});
+
+describe("the questions in lockedDetails and lockedBody", () => {
+  const details: SsoDetail[] = [
+    { field: "first_name", claim: "given_name", value: "Ada" },
+    { field: "question:job_title", claim: "jobTitle", value: "Lead engineer" },
+  ];
+
+  it("lock a question while the event still fills it from the claim the value was read from, and not once the claim changed or was taken off", () => {
+    expect(lockedDetails(details, [{ field: "question:job_title", claim: "jobTitle" }, { field: "first_name", claim: "given_name" }])).toEqual([
+      { field: "first_name", value: "Ada" },
+      { field: "question:job_title", value: "Lead engineer" },
+    ]);
+    expect(lockedDetails(details, [{ field: "question:job_title", claim: "title_of_job" }])).toEqual([]);
+    expect(lockedDetails(details, [])).toEqual([]);
+  });
+
+  it("put the answer of the account in custom_data by the key of the question", () => {
+    expect(lockedBody([{ field: "question:job_title", value: "Lead engineer" }])).toEqual({ custom_data: { job_title: "Lead engineer" } });
+    expect(lockedBody([{ field: "first_name", value: "Ada" }, { field: "question:job_title", value: "Lead engineer" }])).toEqual({
+      first_name: "Ada",
+      custom_data: { job_title: "Lead engineer" },
+    });
+  });
+
+  it("have no custom_data for a form that locks no question", () => {
+    expect(lockedBody([{ field: "first_name", value: "Ada" }])).toEqual({ first_name: "Ada" });
+  });
+
+  it("keep a question locked when the guest chose Edit name: it lets go of the two names and nothing else", () => {
+    const locked = [
+      { field: "first_name", value: "Ada" },
+      { field: "question:job_title", value: "Lead engineer" },
+    ] as const;
+
+    expect(lockedBody(locked, { namesEdited: true })).toEqual({ custom_data: { job_title: "Lead engineer" } });
+  });
+
+  it("never turn a key of the question into something else: the answer is an own property, whatever the key", () => {
+    const body = lockedBody([{ field: "question:constructor", value: "x" }]);
+
+    expect(Object.getPrototypeOf(body.custom_data)).toBe(Object.prototype);
+    expect(Object.keys(body.custom_data ?? {})).toEqual(["constructor"]);
   });
 });

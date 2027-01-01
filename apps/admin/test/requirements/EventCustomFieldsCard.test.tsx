@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
-import type { EventCustomFieldDto, EventDto } from "../../src/api/types.js";
+import type { EventCustomFieldDto, EventDto, RegistrationSettingsDto } from "../../src/api/types.js";
 import { ARCHIVED_ACTION_TOOLTIP } from "../../src/components/ArchivedGuard.js";
 import { EventCustomFieldsCard } from "../../src/requirements/EventCustomFieldsCard.js";
 import type { FieldsChange } from "../../src/requirements/useFieldFormControls.js";
@@ -19,6 +19,7 @@ vi.mock("../../src/api/client.js", async (importOriginal) => {
     updateEventCustomField: vi.fn(),
     reorderEventCustomFields: vi.fn(),
     fetchEventCustomFieldOptionUsage: vi.fn(),
+    fetchRegistrationSettings: vi.fn(),
   };
 });
 
@@ -26,6 +27,7 @@ import {
   addSuggestedEventCustomFields,
   createEventCustomField,
   deleteEventCustomField,
+  fetchRegistrationSettings,
   reorderEventCustomFields,
   updateEventCustomField,
 } from "../../src/api/client.js";
@@ -75,6 +77,18 @@ const parkingField: EventCustomFieldDto = {
   show_on_form: false,
   display_order: 2,
 };
+
+/** What the window of a question reads of the event: how guests sign in, and the claims of the provider. */
+const settingsOf = (methods: Array<"link" | "password" | "sso">, claims: Array<{ claim: string; label: string; kind: "standard" | "extra" }> = []) =>
+  ({
+    access_methods: methods,
+    sso_provider: methods.includes("sso") ? { id: "p1", state: "ready", display_name: "Directory", kind: "generic", claims } : null,
+  }) as RegistrationSettingsDto;
+
+beforeEach(() => {
+  // An event that lets guests in with the link: the window of a question offers no claim, as in most of the tests here.
+  vi.mocked(fetchRegistrationSettings).mockResolvedValue(settingsOf(["link"]));
+});
 
 afterEach(() => {
   cleanup();
@@ -1074,5 +1088,73 @@ describe("EventCustomFieldsCard: other keys on the handle", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: `Move ${dietaryField.label}` }), { key: "a" });
 
     expect(rowNames()).toEqual(before);
+  });
+});
+
+describe("EventCustomFieldsCard: the claims a question can be filled from", () => {
+  const TITLE = { claim: "jobTitle", label: "Job title", kind: "extra" as const };
+  const picker = () => screen.queryByRole("button", { name: /^Fill from the company account, / });
+  const openAdd = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Add field" }));
+    await act(async () => {});
+  };
+
+  it("reads nothing of the event until the window of a question opens", async () => {
+    renderCard([dietaryField]);
+    await act(async () => {});
+    expect(fetchRegistrationSettings).not.toHaveBeenCalled();
+  });
+
+  it("reads the settings of the event as the add window opens, and offers the claims of its provider to a text question", async () => {
+    vi.mocked(fetchRegistrationSettings).mockResolvedValue(settingsOf(["sso"], [TITLE]));
+    renderCard([dietaryField]);
+    await openAdd();
+    expect(fetchRegistrationSettings).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(fetchRegistrationSettings).mock.calls[0]![0]).toBe("evt-1");
+    expect(picker()).not.toBeNull();
+    fireEvent.click(picker()!);
+    expect(within(screen.getByRole("list", { name: "Fill from the company account" })).getByRole("button", { name: "Job title (jobTitle)" })).toBeTruthy();
+  });
+
+  it("reads them for the edit window of a question too", async () => {
+    vi.mocked(fetchRegistrationSettings).mockResolvedValue(settingsOf(["sso"], [TITLE]));
+    renderCard([dietaryField]);
+    fireEvent.click(screen.getByRole("button", { name: "Edit field" }));
+    await act(async () => {});
+    expect(fetchRegistrationSettings).toHaveBeenCalledTimes(1);
+    expect(picker()).not.toBeNull();
+  });
+
+  it("offers no claim for an event whose guests sign in with the link or a password", async () => {
+    for (const methods of [["link"], ["password"]] as const) {
+      vi.mocked(fetchRegistrationSettings).mockResolvedValue(settingsOf([...methods]));
+      renderCard([dietaryField]);
+      await openAdd();
+      expect(picker(), methods[0]).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("reads again each time the window opens, so that a provider that changed meanwhile is read as it is", async () => {
+    renderCard([dietaryField]);
+    await openAdd();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => {});
+    vi.mocked(fetchRegistrationSettings).mockResolvedValue(settingsOf(["sso"], [TITLE]));
+    await openAdd();
+    expect(fetchRegistrationSettings).toHaveBeenCalledTimes(2);
+    expect(picker()).not.toBeNull();
+  });
+
+  it("says when the read failed, with a Retry that reads again and brings the picker", async () => {
+    vi.mocked(fetchRegistrationSettings).mockRejectedValueOnce(new ApiError("Forbidden", 500));
+    renderCard([dietaryField]);
+    await openAdd();
+    expect(picker()).toBeNull();
+    expect(screen.getByRole("button", { name: "Retry reading the company sign-in" })).toBeTruthy();
+    vi.mocked(fetchRegistrationSettings).mockResolvedValue(settingsOf(["sso"], [TITLE]));
+    fireEvent.click(screen.getByRole("button", { name: "Retry reading the company sign-in" }));
+    await waitFor(() => expect(picker()).not.toBeNull());
+    expect(fetchRegistrationSettings).toHaveBeenCalledTimes(2);
   });
 });

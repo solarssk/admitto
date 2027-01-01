@@ -8,6 +8,7 @@ import {
   GUEST_FORM_ICONS,
   eventCustomFieldRulesMaxLength,
   hasForbiddenSuggestionCharacter,
+  ssoClaimNameProblem,
   suggestionKey,
   type EventCustomFieldRules,
 } from "@admitto/shared";
@@ -69,6 +70,14 @@ export const eventCustomFieldRulesSchema = z
       .max(EVENT_CUSTOM_FIELD_SUGGESTIONS_MAX)
       .refine((list) => new Set(list.map((suggestion) => suggestionKey(suggestion))).size === list.length, { message: "duplicate suggestion" })
       .optional(),
+    // The claim of the company account that fills the question (SsoFormClaim): the name of a claim as the restriction of the company sign-in has
+    // it. Whether the provider lists it is judged where the guest's form is built, not here.
+    sso_claim: z
+      .string()
+      .trim()
+      .min(1)
+      .refine((claim) => ssoClaimNameProblem(claim) === null, { message: "invalid claim name" })
+      .optional(),
   })
   .strict()
   .refine((rules) => rules.min_length === undefined || rules.max_length === undefined || rules.min_length <= rules.max_length, {
@@ -100,12 +109,12 @@ function hasFormatRules(rules: EventCustomFieldRules): boolean {
 }
 
 /** True when `rules` can be kept on a field of this type. `icon` and `show_when` fit every type. `suggestions`
- * fit `text` only. The format rules need a type that takes them (`text`, `long_text` and `phone`; every other
+ * and `sso_claim` fit `text` only. The format rules need a type that takes them (`text`, `long_text` and `phone`; every other
  * type gets none), no length longer than the type can hold, and, for a phone field, rules that leave some
  * number that meets them. */
 export function eventCustomFieldRulesFitType(type: string, rules: EventCustomFieldRules | null | undefined): boolean {
   if (!rules || hasNoRules(rules)) return true;
-  if (rules.suggestions !== undefined && type !== "text") return false;
+  if ((rules.suggestions !== undefined || rules.sso_claim !== undefined) && type !== "text") return false;
   if (!hasFormatRules(rules)) return true;
   const cap = eventCustomFieldRulesMaxLength(type);
   if (cap === null) return false;

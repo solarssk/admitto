@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderRegistrationFormPage } from "../../src/registration/form-page.js";
 import { REGISTRATION_SSO_SCRIPT } from "../../src/registration/sso-page-script.js";
 import { SSO_NOTICES } from "../../src/registration/sso-identity.js";
-import { formModel, type Dom } from "../helpers/registration-form-fixtures.js";
+import { formModel, question, type Dom } from "../helpers/registration-form-fixtures.js";
 
 const AXE_SOURCE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
 const NONCE = "bm9uY2U=";
@@ -321,6 +321,86 @@ describe("the form of a guest whose account fills fields", () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), { timeout: 4000, interval: 10 });
     const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
     expect(body).toMatchObject({ first_name: "Ada", last_name: "Halvorsen", company: "Cavelmoor Ltd", department: "Finance", email: "ada.halvorsen@cavelmoor.example" });
+  });
+});
+
+describe("the form of a guest whose account fills a question", () => {
+  const title = question({ key: "job_title", label: "Job title", type: "text", ssoClaim: "jobTitle", suggestions: ["Engineer", "Manager"], icon: "users" });
+  const other = question({ key: "team", label: "Team", type: "text", ssoClaim: "teamName" });
+  const plain = question({ key: "badge", label: "Badge name", type: "text" });
+  const render = (locked: Array<{ field: `question:${string}` | "first_name"; value: string }>, questions = [title, other, plain]) =>
+    renderRegistrationFormPage(ssoModel({ questions }), { nonce: NONCE, sso: { signedInAs: "ada.halvorsen@cavelmoor.example", locked } });
+  const at = (document: ReturnType<typeof open>["document"], key: string) => document.querySelector(`[data-custom="${key}"]`);
+
+  it("shows the answer of the account in the box, locked, with a lock for its icon and without the suggestions of the question", () => {
+    const document = open(render([{ field: "question:job_title", value: "Lead engineer" }])).document;
+    const box = at(document, "job_title");
+    const control = box?.querySelector("input");
+
+    expect(control?.getAttribute("value")).toBe("Lead engineer");
+    expect(control?.hasAttribute("readonly")).toBe(true);
+    expect(control?.hasAttribute("disabled")).toBe(false);
+    expect(control?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href")).toBe("#i-lock");
+    expect(box?.querySelector("[data-combo]")).toBeNull();
+    expect(box?.querySelector('[role="listbox"]')).toBeNull();
+    expect(box?.querySelector("label")?.textContent).toContain("Job title");
+  });
+
+  it("leaves the question alone when the account gave it nothing: open, with its own icon and its suggestions", () => {
+    const document = open(render([])).document;
+    const control = at(document, "job_title")?.querySelector("input");
+
+    expect(control?.hasAttribute("readonly")).toBe(false);
+    expect(control?.getAttribute("value")).toBeNull();
+    expect(control?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href")).toBe("#i-users");
+    expect(at(document, "job_title")?.querySelector("[data-combo]")).not.toBeNull();
+  });
+
+  it("locks only the questions the account filled, and not the question that names no claim", () => {
+    const document = open(render([{ field: "question:team", value: "Platform" }, { field: "question:badge", value: "sneaked in" }])).document;
+
+    expect(at(document, "team")?.querySelector("input")?.hasAttribute("readonly")).toBe(true);
+    expect(at(document, "job_title")?.querySelector("input")?.hasAttribute("readonly")).toBe(false);
+    // `badge` names no claim, so a value for it is not drawn: the page draws only what the event fills from an account.
+    expect(at(document, "badge")?.querySelector("input")?.hasAttribute("readonly")).toBe(false);
+    expect(at(document, "badge")?.querySelector("input")?.getAttribute("value")).toBeNull();
+  });
+
+  it("escapes what the account gave into the value of the box, whatever it holds", () => {
+    const hostile = `"><img src=x onerror=alert(1)> & 'quotes'`;
+    const document = open(render([{ field: "question:job_title", value: hostile }])).document;
+
+    expect(at(document, "job_title")?.querySelector("input")?.getAttribute("value")).toBe(hostile);
+    expect(document.querySelector("img[onerror]")).toBeNull();
+  });
+
+  it("is not drawn for a question about the guest's companion: the companion has no account", () => {
+    const companion = { max: 1, questions: [question({ key: "job_title", label: "Job title", type: "text", ssoClaim: "jobTitle" })] };
+    const document = open(renderRegistrationFormPage(ssoModel({ questions: [], companion }), { nonce: NONCE, sso: { signedInAs: "ada.halvorsen@cavelmoor.example", locked: [{ field: "question:job_title", value: "Lead engineer" }] } })).document;
+
+    expect(document.querySelector("#f-companion-panel input[readonly]")).toBeNull();
+    expect(document.querySelector("#f-companion-panel")?.innerHTML).not.toContain("Lead engineer");
+  });
+
+  it("has nothing for axe-core to report with a locked question", async () => {
+    expect(await violations(open(render([{ field: "question:job_title", value: "Lead engineer" }, { field: "question:team", value: "Platform" }])))).toEqual([]);
+  });
+
+  it("sends the locked answer with the form, as the guest sees it, without a keystroke", async () => {
+    const window = open(render([{ field: "question:job_title", value: "Lead engineer" }]));
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => ({ status: 200, json: async () => ({ ok: true }) }));
+    (window as unknown as { fetch: unknown }).fetch = fetchMock;
+    for (const script of window.document.querySelectorAll("script[nonce]")) (window as unknown as { eval: (code: string) => void }).eval(script.textContent ?? "");
+    const doc = window.document as Dom;
+    doc.getElementById("f-first_name").value = "Ada";
+    doc.getElementById("f-last_name").value = "Halvorsen";
+    doc.getElementById("f-terms").checked = true;
+
+    doc.getElementById("reg-submit").click();
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), { timeout: 4000, interval: 10 });
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as { custom_data?: Record<string, string> };
+    expect(body.custom_data).toMatchObject({ job_title: "Lead engineer" });
   });
 });
 

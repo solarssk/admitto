@@ -14,6 +14,7 @@ import {
   EMPTY_RULES_DRAFT,
   formatRulesFromDraft,
   hasRulesProblem,
+  questionTakesSsoClaim,
   rulesDraftFromRules,
   rulesLengthCap,
   rulesProblems,
@@ -33,6 +34,7 @@ import { Reveal } from "../components/Reveal.js";
 import { useModalFocusTrap } from "../components/useModalFocusTrap.js";
 import { useOverscrollBounceGuard } from "../hooks/useOverscrollBounceGuard.js";
 import { droppedOptionsOf, holdersOf } from "./optionRisk.js";
+import type { SsoQuestionClaimsLoad } from "./ssoQuestionClaims.js";
 import { useOptionUsage } from "./useOptionUsage.js";
 import "./requirements.css";
 import { DialogHeader } from "../components/DialogHeader.js";
@@ -49,6 +51,8 @@ export interface EventCustomFieldModalProps {
   /** A new field is created on the registration form, which is where the Registration page adds it from; left out, it starts
    * off the form, as the API does by default. Only a new field takes it: an edit leaves the form alone. */
   showOnForm?: boolean;
+  /** What the host read of the event's company sign-in: the claims a text question can be filled from. Left out, the editor does not offer it. */
+  ssoClaims?: SsoQuestionClaimsLoad;
 }
 
 /** What the editor of a sensitive question says before it removes or renames an option that exists: it cannot count the answers. */
@@ -125,8 +129,9 @@ function describeDraft(form: FormState, field: EventCustomFieldDto | null, field
   const selectOptions = form.options.map((r) => r.text.trim()).filter(Boolean);
   // What the server would refuse in the rules, said where the boxes are. A type that takes no format rules has none to refuse.
   const problems = rulesProblems(form.type, form.rules);
-  // The rules this save would leave on the field: what the form says for its type, and the rules it has no control for.
-  const nextRules = rulesToSave(form.rules, form.type, field?.rules);
+  // The rules this save would leave on the field: what the form says for its type, and the rules it has no control for. The claim of the
+  // company account stays out of a question that cannot take one (a companion's, a sensitive one), as the server would refuse it.
+  const nextRules = rulesToSave(form.rules, form.type, field?.rules, questionTakesSsoClaim(form));
   const save: FieldSave = {
     type: form.type,
     label: labelTrimmed,
@@ -282,7 +287,7 @@ function useDiscardFade(panelRef: RefObject<HTMLDivElement | null>, onClose: () 
 }
 
 /** Add/edit modal for one EventCustomField registry row (dietary, shirt size, ...). */
-export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved, showOnForm = false }: Readonly<EventCustomFieldModalProps>) {
+export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved, showOnForm = false, ssoClaims }: Readonly<EventCustomFieldModalProps>) {
   const { addToast } = useToast();
   const isEdit = field !== null;
   const [form, setForm] = useState<FormState>(() => (field ? formFromField(field) : emptyForm()));
@@ -556,6 +561,8 @@ export function EventCustomFieldModal({ eventId, field, fields, onClose, onSaved
               fields={fields}
               sourceField={form.source_field}
               appliesTo={form.appliesTo}
+              sensitive={form.sensitive}
+              ssoClaims={ssoClaims}
               onForm={onForm}
               conditionError={dependency && dependency.kind !== "controls_others" ? dependencyMessage(dependency, fields) : ""}
               saving={saving}

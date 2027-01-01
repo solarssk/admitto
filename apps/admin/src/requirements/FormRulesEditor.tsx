@@ -5,11 +5,13 @@ import { SectionLabel } from "../attendees/SectionLabel.js";
 import { SearchableSelect, type SearchableSelectOption } from "../components/SearchableSelect.js";
 import { customFieldTypeIcon } from "./customFieldType.js";
 import { conditionCandidates, dependentsIn, fieldNameIn, ownConditionBlockedMessage } from "./fieldDependencies.js";
-import { typeTakesSuggestions, type RulesDraft, type RulesProblems } from "./fieldRules.js";
+import { questionTakesSsoClaim, typeTakesSuggestions, type RulesDraft, type RulesProblems } from "./fieldRules.js";
 import { GUEST_FORM_ICON_OPTIONS, guestFormIconNamed, iconNotDrawnMessage } from "./guestFormIcons.js";
 import { Reveal } from "../components/Reveal.js";
 import { IconPicker } from "./IconPicker.js";
 import { OptionsEditor } from "./OptionsEditor.js";
+import { SsoQuestionClaimControl } from "./SsoQuestionClaimControl.js";
+import { claimControlOf, otherClaimedQuestions, type SsoQuestionClaimsLoad } from "./ssoQuestionClaims.js";
 import "./requirements.css";
 
 export interface FormRulesEditorProps {
@@ -24,6 +26,10 @@ export interface FormRulesEditorProps {
   sourceField: string;
   /** Whose answer the field asks for: a question waits only for another about the same person. */
   appliesTo: EventCustomFieldRecipient;
+  /** The answers are sensitive: always typed by the guest, so the company account cannot fill them. */
+  sensitive: boolean;
+  /** What the host read of the event's company sign-in, for the claim that can fill the question. Left out, the control is not offered. */
+  ssoClaims?: SsoQuestionClaimsLoad;
   /** The field is on the registration form once it is saved: a question with a condition can be there only with the one it depends on. */
   onForm: boolean;
   /** What is wrong with the condition as far as the other fields go, in a sentence (`dependencyMessage`); empty when nothing is. */
@@ -159,9 +165,10 @@ function ConditionControls({
 
 /**
  * What a question carries on the registration form, under a labelled break: its icon, the condition that shows it and, for a text field,
- * the suggestions it offers. None of it is required, and none of it changes what an answer may be: the icon is drawn next to the
- * question, a question with a condition is asked only when another answer says so, and suggestions only suggest, so a guest can still type
- * any text. The server judges the same things (the checks of `@admitto/shared` and of packages/tickets), so a problem is said here, where
+ * the suggestions it offers and the claim of the company account that fills it. None of it is required, and none of it changes what an
+ * answer may be: the icon is drawn next to the question, a question with a condition is asked only when another answer says so,
+ * suggestions only suggest, so a guest can still type any text, and a claim fills the answer of a guest who signed in with a company
+ * account and locks it, while a guest whose account has no value types it. The server judges the same things (the checks of `@admitto/shared` and of packages/tickets), so a problem is said here, where
  * the controls are, before the editor asks.
  */
 export function FormRulesEditor({
@@ -172,12 +179,22 @@ export function FormRulesEditor({
   fields,
   sourceField,
   appliesTo,
+  sensitive,
+  ssoClaims,
   onForm,
   conditionError,
   saving,
   onChange,
 }: Readonly<FormRulesEditorProps>) {
   const candidates = conditionCandidates(fields, sourceField, appliesTo);
+  const claimControl = claimControlOf({
+    type,
+    appliesTo,
+    sensitive,
+    held: draft.ssoClaim,
+    load: ssoClaims,
+    others: otherClaimedQuestions(fields, sourceField),
+  });
   const dependents = dependentsIn(fields, sourceField);
   // An icon that is chosen for a kind of question the form draws no icon for is saved all the same: the editor says so, and does not hold it back.
   const notDrawn = draft.icon === null ? "" : iconNotDrawnMessage(type, required);
@@ -247,6 +264,18 @@ export function FormRulesEditor({
             )}
           </div>
         </div>
+      </Reveal>
+      <Reveal open={claimControl.shown}>
+        {ssoClaims && (
+          <SsoQuestionClaimControl
+            control={claimControl}
+            load={ssoClaims}
+            // A claim that the question cannot take is not saved, so the picker shows none, and gives the claim back when the question can take it again.
+            value={questionTakesSsoClaim({ type, appliesTo, sensitive }) ? draft.ssoClaim : ""}
+            disabled={saving}
+            onChange={(ssoClaim) => onChange({ ...draft, ssoClaim })}
+          />
+        )}
       </Reveal>
     </fieldset>
   );

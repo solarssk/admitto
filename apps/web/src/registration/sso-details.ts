@@ -18,22 +18,51 @@
  */
 import { readClaimText } from "@admitto/auth";
 import type { IdentityProvider } from "@admitto/db";
-import { ssoFormClaimsOf, type SsoFormClaimProvider, type SsoFormField } from "@admitto/shared";
-import { REGISTRANT_TEXT_MAX, normalizeRegistrantText, registrantNameSchema } from "@admitto/tickets";
+import {
+  SSO_QUESTION_CLAIMS_MAX,
+  sourceFieldOfSsoQuestion,
+  ssoFormClaimsOf,
+  ssoQuestionField,
+  type SsoFormClaimProvider,
+  type SsoFormField,
+  type SsoQuestionField,
+} from "@admitto/shared";
+import {
+  REGISTRANT_TEXT_MAX,
+  RegistrantInputError,
+  buildRegistrantCustomData,
+  normalizeRegistrantText,
+  registrantNameSchema,
+  type RegistrantFormField,
+} from "@admitto/tickets";
 import type { JWTPayload } from "jose";
 
 /** The longest value kept, in characters as the validators of the fields count them (Unicode code points, not UTF-16 units): the limit of every field it
  * can go into, and what the cookie carries. */
 export const DETAIL_VALUE_MAX = 100;
 
+/** A field of the form that a detail goes into: one of the four fixed fields, or a question of the event (`question:` and its key). */
+export type DetailField = SsoFormField | SsoQuestionField;
+
 /** The claim an event fills one field of its form from. */
-export type FieldClaim = { field: SsoFormField; claim: string };
+export type FieldClaim = { field: DetailField; claim: string };
 
 /** One value a sign-in gave: the field, the claim it was read from, and what it said (already judged by the rules of the field). */
-export type SsoDetail = { field: SsoFormField; claim: string; value: string };
+export type SsoDetail = { field: DetailField; claim: string; value: string };
 
 /** A value the form shows locked: the field and what the account gave. */
-export type LockedDetail = { field: SsoFormField; value: string };
+export type LockedDetail = { field: DetailField; value: string };
+
+/**
+ * The claims an event fills its questions from: a short text question about the guest that is on the form and names a claim (`rules.sso_claim`), at
+ * most {@link SSO_QUESTION_CLAIMS_MAX} of them, in the order of the form, so that a form with more (which the admin refuses to save) still gives a
+ * cookie the size it can carry. A question the form does not draw is not in `questions`, so it gets nothing.
+ */
+export function questionClaimsOf(questions: ReadonlyArray<{ key: string; type: string; ssoClaim?: string }>): FieldClaim[] {
+  return questions
+    .flatMap((question) => (question.type === "text" && question.ssoClaim !== undefined ? [{ field: ssoQuestionField(question.key), claim: question.ssoClaim }] : []))
+    .slice(0, SSO_QUESTION_CLAIMS_MAX);
+}
 
 /**
  * The claims an event fills the fields of its form from, as the settings row holds them: a field with no claim is left out, and so is the company or
@@ -67,6 +96,24 @@ export function listedFieldClaims(claims: readonly FieldClaim[], provider: SsoFo
   return claims.filter(({ claim }) => listed.has(claim));
 }
 
+/**
+ * The text as a question takes it, or null when the question would refuse it if the guest typed it: the same boundary the form is sent through
+ * judges it (`buildRegistrantCustomData`), with the rules of the question and without its condition (whether the question is asked at all is judged
+ * when the form is sent, on the other answers).
+ */
+function judgedAnswer(question: RegistrantFormField, text: string): string | null {
+  const rules = { ...question.rules };
+  delete rules.show_when;
+  const field: RegistrantFormField = { ...question, required: false, show_on_form: true, rules };
+  try {
+    const value = buildRegistrantCustomData([field], { [field.source_field]: text }, "guest")?.[field.source_field];
+    return typeof value === "string" && value !== "" && Array.from(value).length <= DETAIL_VALUE_MAX ? value : null;
+  } catch (error) {
+    if (error instanceof RegistrantInputError) return null;
+    throw error;
+  }
+}
+
 /** The text as the field takes it, or null when the field would refuse it if the guest typed it (refused, never cut or cleaned). The length is the
  * validators' own (100 code points for a name and for the text of a question, `DETAIL_VALUE_MAX`), so it is not counted a second time here. */
 function judged(field: SsoFormField, text: string): string | null {
@@ -86,10 +133,15 @@ export function detailsFromToken(
   payload: JWTPayload,
   provider: Pick<IdentityProvider, "claim_given_name" | "claim_family_name" | "claim_name" | "claim_email" | "claim_groups" | "claim_phone" | "extra_claims">,
   claims: readonly FieldClaim[],
+  questions: readonly RegistrantFormField[] = [],
 ): SsoDetail[] {
   return listedFieldClaims(claims, provider).flatMap(({ field, claim }) => {
     const text = readClaimText(payload, claim);
-    const value = text === undefined ? null : judged(field, text);
+    if (text === undefined) return [];
+    const key = sourceFieldOfSsoQuestion(field);
+    // A question that is not (or no longer) one the form asks about the guest gets nothing.
+    const question = key === null ? undefined : questions.find((entry) => entry.source_field === key && entry.applies_to !== "companion");
+    const value = key === null ? judged(field as SsoFormField, text) : question === undefined ? null : judgedAnswer(question, text);
     return value === null ? [] : [{ field, claim, value }];
   });
 }
@@ -106,14 +158,22 @@ export function detailsFromToken(
 export function lockedBody(
   locked: readonly LockedDetail[],
   options: { namesEdited?: boolean } = {},
-): { first_name?: string; last_name?: string; company?: string; department?: string } {
+): { first_name?: string; last_name?: string; company?: string; department?: string; custom_data?: Record<string, string> } {
   const valueOf = (field: SsoFormField) => (options.namesEdited === true && (field === "first_name" || field === "last_name") ? undefined : locked.find((entry) => entry.field === field)?.value);
   const [firstName, lastName, company, department] = [valueOf("first_name"), valueOf("last_name"), valueOf("company"), valueOf("department")];
+  // The questions filled from the account: the answer is the account's, key by key, and the others are left to the body. The "Edit name" of a guest
+  // releases the two names and nothing else, so these stay locked.
+  const answers: Record<string, string> = {};
+  for (const { field, value } of locked) {
+    const key = sourceFieldOfSsoQuestion(field);
+    if (key !== null) Object.defineProperty(answers, key, { value, enumerable: true, configurable: true, writable: true });
+  }
   return {
     ...(firstName === undefined ? {} : { first_name: firstName }),
     ...(lastName === undefined ? {} : { last_name: lastName }),
     ...(company === undefined ? {} : { company }),
     ...(department === undefined ? {} : { department }),
+    ...(Object.keys(answers).length === 0 ? {} : { custom_data: answers }),
   };
 }
 

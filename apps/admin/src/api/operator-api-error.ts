@@ -3,6 +3,7 @@ import {
   CONTACT_PHONE_MIN_DIGITS,
   REGISTRATION_PASSWORD_MAX,
   REGISTRATION_PASSWORD_MIN,
+  SSO_QUESTION_CLAIMS_MAX,
 } from "@admitto/shared";
 import { ApiError } from "./client.js";
 
@@ -101,7 +102,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   internal_error: "Something went wrong. Try again. If it keeps happening, check System logs.",
   invalid_email: INVALID_EMAIL_MESSAGE,
   invalid_field_rules:
-    "These rules do not fit the field. Length, digits-only and example rules fit text, long text and phone fields, suggestions fit text fields only, and a length cannot be longer than the field allows.",
+    "These rules do not fit the field. Length, digits-only and example rules fit text, long text and phone fields, suggestions and a company account claim fit text fields only, and a length cannot be longer than the field allows.",
   invalid_phone: CONTACT_PHONE_ERROR,
   invalid_show_when:
     "This condition cannot be kept. It must point at another yes/no or select field of this event that has no condition of its own, and name an answer that field can have. A field that other fields depend on cannot have a condition itself.",
@@ -188,6 +189,7 @@ export const CODE_MESSAGES: Record<string, string> = {
   sso_provider_needs_sso: "Choose Company SSO first.",
   sso_provider_not_available: "This identity provider is not available. Choose another one.",
   sso_provider_superadmin_only: "Only a superadmin can change the identity provider.",
+  sso_question_limit_reached: `At most ${SSO_QUESTION_CLAIMS_MAX} questions of an event can be filled from the company account. Stop filling another one first.`,
   source_provider_unavailable:
     "Select an enabled direct OIDC identity provider before enabling Cloudflare Access.",
   stale_write: "Someone else changed this record. Reload and try again.",

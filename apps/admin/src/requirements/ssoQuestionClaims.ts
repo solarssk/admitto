@@ -1,0 +1,103 @@
+import { useCallback } from "react";
+import { SSO_QUESTION_CLAIMS_MAX } from "@admitto/shared";
+import { fetchRegistrationSettings } from "../api/client.js";
+import type { EventCustomFieldDto, EventCustomFieldRecipient, EventSsoClaimDto, RegistrationSettingsDto } from "../api/types.js";
+import { lookupReady, useOptionsLoad, type OptionsLoad } from "../hooks/useOptionsLoad.js";
+import { questionTakesSsoClaim, typeTakesSsoClaim } from "./fieldRules.js";
+
+const READ_FALLBACK = "Could not read the company sign-in of this event.";
+
+/** What an event offers to fill a question from: the claims of the provider of its company sign-in (the SAVED provider, as the
+ * Details card of the registration settings offers them). */
+export interface SsoQuestionClaims {
+  /** Guests of this event sign in with a company account, so a question may take one of its claims. */
+  used: boolean;
+  /** The event has a provider saved, so an empty list means that the provider lists no claims. */
+  hasProvider: boolean;
+  claims: readonly EventSsoClaimDto[];
+}
+
+export function ssoQuestionClaimsOf(settings: Pick<RegistrationSettingsDto, "access_methods" | "sso_provider">): SsoQuestionClaims {
+  return {
+    used: settings.access_methods.includes("sso"),
+    hasProvider: settings.sso_provider !== null,
+    claims: settings.sso_provider?.claims ?? [],
+  };
+}
+
+export interface SsoQuestionClaimsLoad extends Pick<OptionsLoad<unknown>, "error" | "retry" | "retrying"> {
+  /** Null while the settings of the event are being read, and when that failed (`error` says so). */
+  claims: SsoQuestionClaims | null;
+}
+
+/** The claims an event offers for its questions, read while `enabled` (the window of a question is open) from the registration settings of
+ * the event, so that a provider that changed meanwhile is read afresh each time. A failure has a Retry that reruns this read only. */
+export function useSsoQuestionClaims(eventId: string, enabled: boolean): SsoQuestionClaimsLoad {
+  const load = useCallback(async (signal: AbortSignal) => [ssoQuestionClaimsOf(await fetchRegistrationSettings(eventId, signal))], [eventId]);
+  const lookup = useOptionsLoad(load, READ_FALLBACK, enabled);
+  return { claims: lookupReady(lookup) ? (lookup.items[0] ?? null) : null, error: lookup.error, retry: lookup.retry, retrying: lookup.retrying };
+}
+
+/** How many questions of the event other than this one take a claim: an event has room for `SSO_QUESTION_CLAIMS_MAX`. */
+export function otherClaimedQuestions(fields: readonly EventCustomFieldDto[], sourceField: string): number {
+  return fields.filter((field) => field.source_field !== sourceField && typeof field.rules?.sso_claim === "string" && field.rules.sso_claim !== "").length;
+}
+
+export const CLAIM_HINTS = {
+  normal: "A guest who signs in sees this answer filled from the company account and locked. With no value there, they type it.",
+  companion: "A companion has no company account, so this question cannot be filled from one.",
+  sensitive: "A sensitive answer is always typed by the guest, so it cannot be filled from the company account.",
+  notUsed: "This event does not use the company sign-in, so the form ignores this claim.",
+  noProvider: "Choose an identity provider first, under Registration in Event settings, to pick from its claims.",
+  noClaims: "The provider lists no claims. A superadmin can list them in Organisation settings, under Identity.",
+  limit: `At most ${SSO_QUESTION_CLAIMS_MAX} questions of an event can be filled from the company account.`,
+  stale: "The provider does not list this claim any more, so the form ignores it.",
+} as const;
+
+/** How the claim control of the question editor stands. */
+export interface ClaimControl {
+  /** The control is on the form. */
+  shown: boolean;
+  /** The picker takes no change. */
+  disabled: boolean;
+  /** The line under the picker; empty while the read failed. */
+  hint: string;
+  /** The read of the event's sign-in failed: the control says so, with a Retry, instead of the picker. */
+  failed: boolean;
+}
+
+const HIDDEN: ClaimControl = { shown: false, disabled: true, hint: "", failed: false };
+const open = (hint: string): ClaimControl => ({ shown: true, disabled: false, hint, failed: false });
+const closed = (hint: string): ClaimControl => ({ shown: true, disabled: true, hint, failed: false });
+
+export interface ClaimControlInput {
+  type: string;
+  appliesTo: EventCustomFieldRecipient;
+  sensitive: boolean;
+  /** The claim the form holds, "" for none. */
+  held: string;
+  /** What the host read of the event's sign-in; undefined for a host that reads nothing (the control is left out). */
+  load: Pick<SsoQuestionClaimsLoad, "claims" | "error"> | undefined;
+  /** How many other questions of the event take a claim (`otherClaimedQuestions`). */
+  others: number;
+}
+
+/**
+ * What the claim control of a question shows, in the order a person meets it: nothing for a type that cannot take a claim, for a host that
+ * reads nothing, and while the event is being read; the read that failed; nothing for an event with no company sign-in (unless the question
+ * holds a claim, which then can be removed); why this question cannot take one (a companion, a sensitive answer); why there is nothing to pick
+ * (no provider, no claims, the limit); and else the picker, with a held claim that the provider lists no more marked.
+ */
+export function claimControlOf({ type, appliesTo, sensitive, held, load, others }: ClaimControlInput): ClaimControl {
+  if (!typeTakesSsoClaim(type) || load === undefined) return HIDDEN;
+  if (load.error !== null) return { shown: true, disabled: true, hint: "", failed: true };
+  const offer = load.claims;
+  if (offer === null) return HIDDEN;
+  const takes = questionTakesSsoClaim({ type, appliesTo, sensitive });
+  if (!offer.used) return held !== "" && takes ? open(CLAIM_HINTS.notUsed) : HIDDEN;
+  if (!takes) return closed(appliesTo === "companion" ? CLAIM_HINTS.companion : CLAIM_HINTS.sensitive);
+  if (held !== "") return open(offer.claims.some((claim) => claim.claim === held) ? CLAIM_HINTS.normal : CLAIM_HINTS.stale);
+  if (!offer.hasProvider) return closed(CLAIM_HINTS.noProvider);
+  if (offer.claims.length === 0) return closed(CLAIM_HINTS.noClaims);
+  return others >= SSO_QUESTION_CLAIMS_MAX ? closed(CLAIM_HINTS.limit) : open(CLAIM_HINTS.normal);
+}

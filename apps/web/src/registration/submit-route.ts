@@ -402,6 +402,17 @@ async function admitBySignIn(
   return { open, startedAt, identity, claims: access.fieldClaims };
 }
 
+/**
+ * The body as it is judged for a guest who signed in with the company account: the address is the provider's, and a field the event fills from the
+ * account (and the account gave a value for) is the account's, whatever the body says, question or fixed field. The answers of the body to the other
+ * questions stay as they came; the locked ones replace the body's own, key by key.
+ */
+function lockedEnvelope(envelope: SubmissionEnvelope, identity: GuestSsoIdentity, claims: readonly FieldClaim[]): SubmissionEnvelope {
+  const { custom_data: answers, ...fields } = lockedBody(lockedDetails(identity.details, claims), { namesEdited: envelope.names_edited === true });
+  const custom_data = answers === undefined ? envelope.custom_data : { ...envelope.custom_data, ...answers };
+  return { ...envelope, email: identity.email, ...fields, custom_data };
+}
+
 async function submit(c: Context, deps: RegistrationSubmitDeps): Promise<Response> {
   const now = new Date();
   const envelope = await readBody(c);
@@ -427,9 +438,7 @@ async function submit(c: Context, deps: RegistrationSubmitDeps): Promise<Respons
   // The address of a company sign-in is the provider's, from the signed cookie: what the body says of it is not read. Nor is what the body says of
   // a field the event fills from the account (and the account gave a value for): the value is the account's, from the cookie. Except the two names,
   // when the guest chose "Edit name": then they are what the guest typed.
-  const judged = identity
-    ? { ...envelope, email: identity.email, ...lockedBody(lockedDetails(identity.details, claims), { namesEdited: envelope.names_edited === true }) }
-    : envelope;
+  const judged = identity ? lockedEnvelope(envelope, identity, claims) : envelope;
   const checked = checkSubmission(judged, rulesOf(open, now));
   if (checked.kind === "malformed") return malformed(c);
   if (checked.kind === "invalid") return invalid(c, checked.errors);

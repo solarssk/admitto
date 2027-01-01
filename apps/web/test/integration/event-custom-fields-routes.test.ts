@@ -1671,6 +1671,86 @@ describe("the icon and the suggestions of a field", () => {
   });
 });
 
+describe("the claim of the company account that fills a question", () => {
+  beforeEach(resetFormFixtures);
+
+  it("stores the claim in the rules of a short text question about the guest, trimmed, next to the other rules, and lists it", async () => {
+    const field = await makeField(EVENT_CF_ORDER, { source_field: "job_title", rules: { icon: "users", max_length: 50, sso_claim: "  jobTitle " } });
+    expect(field.rules).toEqual({ icon: "users", max_length: 50, sso_claim: "jobTitle" });
+    expect((await storedRules(field.id)).rules).toEqual({ icon: "users", max_length: 50, sso_claim: "jobTitle" });
+    expect((await listItems(EVENT_CF_ORDER)).find((item) => item.id === field.id)).toMatchObject({ rules: { sso_claim: "jobTitle" } });
+  });
+
+  it("refuses a name that no claim could have with 400, and creates nothing", async () => {
+    for (const sso_claim of ["", "job title", "a".repeat(101), 5, null, ["jobTitle"]]) {
+      const res = await createField(EVENT_CF_ORDER, { source_field: "job_title", rules: { sso_claim } });
+      expect(res.status, JSON.stringify(sso_claim)).toBe(400);
+    }
+    expect(await fieldCount()).toBe(0);
+  });
+
+  it("refuses the claim on every type but text with 422 invalid_field_rules", async () => {
+    for (const body of [{ type: "long_text" }, { type: "phone" }, { type: "date" }, { type: "boolean" }, { type: "select", options: ["A"] }]) {
+      const res = await createField(EVENT_CF_ORDER, { source_field: "job_title", ...body, rules: { sso_claim: "jobTitle" } });
+      expect(await refusal(res), JSON.stringify(body)).toEqual([422, "invalid_field_rules"]);
+    }
+    expect(await fieldCount()).toBe(0);
+  });
+
+  it("refuses the claim on a question about the guest's companion, who has no account, and on a sensitive question", async () => {
+    for (const body of [{ applies_to: "companion" }, { sensitive: true }]) {
+      const res = await createField(EVENT_CF_ORDER, { source_field: "job_title", ...body, rules: { sso_claim: "jobTitle" } });
+      expect(await refusal(res), JSON.stringify(body)).toEqual([422, "invalid_field_rules"]);
+    }
+    expect(await fieldCount()).toBe(0);
+  });
+
+  it("keeps a question that was made about the guest and not sensitive that way while it has the claim, and lets it go with the claim", async () => {
+    const field = await makeField(EVENT_CF_ORDER, { source_field: "job_title", rules: { sso_claim: "jobTitle" } });
+    for (const body of [{ applies_to: "companion" }, { sensitive: true }, { type: "long_text" }]) {
+      expect(await refusal(await patchField(EVENT_CF_ORDER, field.id, body)), JSON.stringify(body)).toEqual([422, "invalid_field_rules"]);
+    }
+    expect((await stored(field.id)).applies_to).toBe("guest");
+    // With the claim taken off in the same save, the question can become anything.
+    const moved = await patchField(EVENT_CF_ORDER, field.id, { applies_to: "companion", rules: { icon: "users" } });
+    expect(await readField(moved)).toMatchObject({ applies_to: "companion", rules: { icon: "users" } });
+  });
+
+  it("sets, replaces and clears the claim with a PATCH, and keeps the other rules next to it", async () => {
+    const created = await makeField(EVENT_CF_ORDER, { source_field: "job_title", rules: { max_length: 20 } });
+    const set = await patchField(EVENT_CF_ORDER, created.id, { rules: { max_length: 20, sso_claim: "jobTitle" } });
+    expect((await readField(set)).rules).toEqual({ max_length: 20, sso_claim: "jobTitle" });
+    const replaced = await patchField(EVENT_CF_ORDER, created.id, { rules: { max_length: 20, sso_claim: "title" } });
+    expect((await readField(replaced)).rules).toEqual({ max_length: 20, sso_claim: "title" });
+    const cleared = await patchField(EVENT_CF_ORDER, created.id, { rules: { max_length: 20 } });
+    expect((await readField(cleared)).rules).toEqual({ max_length: 20 });
+  });
+
+  it("lets five questions of an event have a claim and refuses the sixth with 422 sso_question_limit_reached, on create and on PATCH", async () => {
+    for (let index = 0; index < 5; index += 1) await makeField(EVENT_CF_ORDER, { source_field: `claimed_${index}`, rules: { sso_claim: `claim${index}` } });
+    const plain = await makeField(EVENT_CF_ORDER, { source_field: "plain" });
+
+    const sixth = await createField(EVENT_CF_ORDER, { source_field: "claimed_5", rules: { sso_claim: "claim5" } });
+    expect(await refusal(sixth)).toEqual([422, "sso_question_limit_reached"]);
+    expect(await refusal(await patchField(EVENT_CF_ORDER, plain.id, { rules: { sso_claim: "claim5" } }))).toEqual([422, "sso_question_limit_reached"]);
+    expect(await fieldCount()).toBe(6);
+    // A question that has a claim already may change it, and another may take the room of one that let it go.
+    const first = (await listItems(EVENT_CF_ORDER)).find((item) => item.source_field === "claimed_0") as TypedFieldItem;
+    expect((await patchField(EVENT_CF_ORDER, first.id, { rules: { sso_claim: "other" } })).status).toBe(200);
+    expect((await patchField(EVENT_CF_ORDER, first.id, { rules: {} })).status).toBe(200);
+    expect((await patchField(EVENT_CF_ORDER, plain.id, { rules: { sso_claim: "claim5" } })).status).toBe(200);
+  });
+
+  it("counts only the questions of its own event", async () => {
+    for (let index = 0; index < 5; index += 1) await makeField(EVENT_CF_ORDER, { source_field: `claimed_${index}`, rules: { sso_claim: `claim${index}` } });
+
+    const other = await createField(EVENT_CF, { source_field: "claimed_0", rules: { sso_claim: "claim0" } });
+
+    expect(other.status).toBe(201);
+    await prisma.eventCustomField.delete({ where: { id: (await readField(other)).id } });
+  });
+});
+
 describe("a condition between fields, on create", () => {
   beforeEach(resetFormFixtures);
 
