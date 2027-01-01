@@ -142,7 +142,7 @@ describe("the page of an event whose way in is the password", () => {
     const html = await res.text();
     const doc = documentOf(html);
     expect(doc.getElementById("reg-password").hidden).toBe(false);
-    expect(doc.getElementById("f-password").getAttribute("type")).toBe("password");
+    expect(doc.getElementById("f-code").getAttribute("type")).toBe("text");
     for (const behind of ["reg-form", "reg-error"]) expect(doc.getElementById(behind).closest("[data-after-password]")?.hidden, behind).toBe(true);
     // The hero, the notices and the form; the contact line too for an event that has a contact.
     expect(doc.querySelectorAll("[data-after-password]")).toHaveLength(3);
