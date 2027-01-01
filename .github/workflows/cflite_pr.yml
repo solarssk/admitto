@@ -1,9 +1,10 @@
 name: ClusterFuzzLite PR fuzzing
 
-# Short, code-change-mode fuzzing run on every PR - not a merge gate (10 minutes isn't enough to
-# find much beyond an immediate crash), but it exercises whatever a PR just touched in the two
-# harnesses under .clusterfuzzlite/fuzz/ with the corpus the batch job (cflite_batch.yml) has
-# already accumulated. See .clusterfuzzlite/build.sh for what each harness covers and why.
+# Builds the two fuzz harnesses under .clusterfuzzlite/fuzz/ on every PR that touches them, their
+# toolchain or the code they cover - not a merge gate. It does not run run_fuzzers: with the
+# `coverage` sanitizer that action switches to its coverage mode, which does not fuzz, and its
+# artifact lookup has no request timeout, so the job hung until it was cancelled.
+# See .clusterfuzzlite/build.sh for what each harness covers and why.
 on:
   pull_request:
     paths:
@@ -25,9 +26,6 @@ permissions: {}
 jobs:
   pr-fuzz:
     runs-on: ubuntu-latest
-    # A healthy run takes under 2 minutes. The action's GitHub artifacts lookup has no request
-    # timeout, so when that API call stalls the job hangs until this limit; keep it short so a
-    # stalled run fails fast and can be re-run instead of blocking for 15 minutes.
     timeout-minutes: 5
     permissions:
       contents: read
@@ -41,28 +39,11 @@ jobs:
       # address/memory/undefined/coverage - the literal string `none`, which `compile` itself
       # does accept, isn't a valid action input and fails before the container even starts.
       # `coverage` is accepted by both.
-      # No github-token here (unlike run_fuzzers below): checked the action's own source - it's
-      # only consumed for the storage-repo/upload-build inputs, neither of which this workflow
-      # sets, so passing a token this step never uses would just be unnecessary exposure.
+      # No github-token: the action only uses it for the storage-repo/upload-build inputs, which
+      # this workflow does not set.
       - name: Build fuzzers
         id: build
         uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1  # v1
         with:
           language: javascript
-          sanitizer: coverage
-
-      # No output-sarif here: checked the action's own upstream source (oss-fuzz's
-      # sarif_utils.py/run_fuzzers.py) - `output-sarif: true` only writes a local
-      # cifuzz-sarif/results.sarif file inside the container, it never calls the GitHub API
-      # itself. A previous version of this workflow set it and granted security-events: write on
-      # the strength of that assumption, but nothing ever read the file or uploaded it, so the
-      # permission was dead weight. Wiring up a real upload (github/codeql-action/upload-sarif
-      # against that path) is real follow-up work, not done here.
-      - name: Run fuzzers
-        id: run
-        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1  # v1
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          fuzz-seconds: 600
-          mode: "code-change"
           sanitizer: coverage
