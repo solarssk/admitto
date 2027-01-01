@@ -50,7 +50,7 @@ These automated checks are active in this repository. The table gives the short 
 | PII guard | No real email addresses or phone-number-shaped strings in tracked data files (`scripts/check-ci-pii.sh`). A required check | Every PR | `.github/workflows/ci.yml` (`pii-guard`) |
 | Privacy Guard | Compares a PR's diff with a private denylist held as a repository secret. See the notes | Every PR | `.github/workflows/privacy-guard.yml` |
 | AI review | An automated review of the repository owner's same-repository PRs. A formal gate, not a human review. See the notes | Every PR by the repository owner | `.github/workflows/ai-review.yml` |
-| ClusterFuzzLite | Fuzzing of the CSV and user-agent parsers under `.clusterfuzzlite/fuzz/`. Not a merge gate | PRs touching the fuzzed code (a short run) + nightly (a longer batch run) | `.github/workflows/cflite_pr.yml`, `.github/workflows/cflite_batch.yml` |
+| ClusterFuzzLite | Fuzzing of the CSV and user-agent parsers under `.clusterfuzzlite/fuzz/`. Not a merge gate | PRs touching the fuzzed code (harness build only) + nightly (batch job, which currently produces a coverage report and does not fuzz) | `.github/workflows/cflite_pr.yml`, `.github/workflows/cflite_batch.yml` |
 | Docker build smoke | Production `Dockerfile` builds | Every merge to `main` | `.github/workflows/ci.yml` (`docker-build`) |
 | Trivy (report-only) | Container image scan (OS + libraries), SARIF to Security tab | Every merge to `main` | `.github/workflows/ci.yml` (`docker-build`) |
 | Trivy | Container image scan (OS + libraries) per platform, with a CRITICAL gate and a smoke test. See the notes | Release tags + manual dispatch | `.github/workflows/publish-container.yml` |
