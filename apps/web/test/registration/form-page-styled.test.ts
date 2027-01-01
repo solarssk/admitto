@@ -71,13 +71,15 @@ const NATIVE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFormModel
  * pencil of its button, so every page is longer; the button and its rules are on the page of that guest only.)
  * (And once more, for the motion of what a condition shows: the script carries the part of ./form-reveal-script.ts, which opens and closes a question,
  * its panel and the panel of the companion with a slide and a fade instead of at once, so the script, and with it every page, is longer.)
+ * (And once more, for the box of the password screen: the script makes it a real password box in a browser that cannot mask a text box, and the screen says
+ * "access code", so the script and every page are longer.)
  */
 const NATIVE_HASH = {
-  script: "ffd5d56f965a01ad-41938",
-  default: "de31ea7e6b58a54e-64295",
-  panels: "8753ef4713e94621-65529",
-  gate: "607e363a0f996aae-69111",
-  required: "a63846da1dbb376a-59070",
+  script: "63abfe727f1e1e23-42269",
+  default: "c6ed7b27bbc85bd2-64626",
+  panels: "70f3233e86eb593f-65860",
+  gate: "24e8aae29e4ee795-69419",
+  required: "f29d93f63c144b6e-59401",
 } as const;
 
 describe("the page of a form with no question that an own box takes over", () => {
@@ -142,16 +144,17 @@ const STYLED_PHONE_MODELS: ReadonlyArray<readonly [string, () => RegistrationFor
  * lost its monospace default, which the form had overridden anyway. A third time: the entrance of a screen keeps no fill once it has run, so a form that
  * came back is not the frame of the lists above it. The script of the page changed with the form staying busy until it has faded out. The product part of the stylesheet
  * grew with the staff app's calendar rules, which the month of the date box is drawn with. The page and its stylesheet changed with the notes of the form:
- * a row of icons with a few words under the date and the place in place of the notice about the mode, and the icon of such a line inside its text.)
+ * a row of icons with a few words under the date and the place in place of the notice about the mode, and the icon of such a line inside its text.
+ * And once more, for the password screen: the stylesheet gained the rule that masks its text box, and the pages the longer script.)
  */
 const STYLED_HASH = {
   script: "986ac263a9189cf9-18907",
   css: "9036c763940f6130-1469",
-  styleSheet: "c0268750618bdb34-67705",
+  styleSheet: "78f349ea052f363b-67876",
   phoneKit: "d72fe234ef011226-13580",
-  phone: "c6376aeeb0d4a2f6-89283",
-  phoneRequired: "4aa5ed5d05cd4519-89355",
-  companionPhone: "4f8b633d7d819f1a-91073",
+  phone: "2c84bfb8e3e46ac4-89614",
+  phoneRequired: "76feca903b53adfd-89686",
+  companionPhone: "1b7847c84e665cf8-91404",
 } as const;
 
 describe("the page of a form with a phone and no date or time", () => {

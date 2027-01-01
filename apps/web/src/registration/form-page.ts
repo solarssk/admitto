@@ -157,7 +157,7 @@ function renderGateCard(event: FormEvent, gate: { id: string; prompt: string; co
 function renderPasswordScreen(model: RegistrationFormModel): string {
   return renderGateCard(model.event, {
     id: "reg-password",
-    prompt: "This registration needs the event password. You will find it in your invitation.",
+    prompt: "This registration needs the access code. You will find it in your invitation.",
     controls: [
       renderPasswordField(),
       `<button class="at-btn at-btn--primary at-btn--lg" type="button" id="reg-password-continue" disabled>Continue</button>`,

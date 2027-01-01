@@ -145,7 +145,7 @@ describe("axe-core finds nothing to report", { timeout: 30_000 }, () => {
 describe("axe-core finds nothing to report on the password screen of an event whose way in is the password", { timeout: 30_000 }, () => {
   const html = renderRegistrationFormPage(formModel({ needsPassword: true, questions: [] }), { nonce: NONCE });
   const type = (window: ReturnType<typeof open>, value: string) => {
-    window.document.getElementById("f-password").value = value;
+    window.document.getElementById("f-code").value = value;
   };
   const goOn = (window: ReturnType<typeof open>) => window.document.getElementById("reg-password-continue").click();
 
@@ -157,7 +157,7 @@ describe("axe-core finds nothing to report on the password screen of an event wh
     const window = running(html);
     goOn(window);
     expect(window.document.querySelector("[data-password-field]").classList.contains("has-error")).toBe(true);
-    expect(window.document.getElementById("f-password").getAttribute("aria-invalid")).toBe("true");
+    expect(window.document.getElementById("f-code").getAttribute("aria-invalid")).toBe("true");
     expect(await violations(window)).toEqual([]);
   });
 
@@ -181,9 +181,9 @@ describe("axe-core finds nothing to report on the password screen of an event wh
     window.document.getElementById("reg-submit").click();
     await vi.waitFor(() => expect(window.document.getElementById("reg-password").hidden).toBe(false), { timeout: 4000, interval: 10 });
     expect(window.document.querySelector("[data-password-field] [data-msg-text]").textContent).toBe(
-      "That password did not work. Check it and try again.",
+      "That code did not work. Check it and try again.",
     );
-    expect(window.document.activeElement).toBe(window.document.getElementById("f-password"));
+    expect(window.document.activeElement).toBe(window.document.getElementById("f-code"));
     expect(await violations(window)).toEqual([]);
   });
 });

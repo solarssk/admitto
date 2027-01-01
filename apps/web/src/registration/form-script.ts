@@ -106,9 +106,11 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
   var captcha = form.querySelector(".cf-turnstile");
   var gate = document.getElementById("reg-password");
   var gateBox = gate ? gate.querySelector("[data-password-field]") : null;
-  var gateInput = gate ? document.getElementById("f-password") : null;
+  var gateInput = gate ? document.getElementById("f-code") : null;
   var gateGo = gate ? document.getElementById("reg-password-continue") : null;
   var behindGate = Array.prototype.slice.call(document.querySelectorAll("[data-after-password]"));
+  // The box is written as a text box that the page's CSS masks, so that a password manager does not take it for a login. A browser that does not know that rule gets a real password box: what is typed never shows.
+  if (gateInput && !(window.CSS && CSS.supports && CSS.supports("-webkit-text-security", "disc"))) gateInput.type = "password";
   var password = null;
   var sendLabel = label.textContent;
   var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -121,8 +123,8 @@ export const REGISTRATION_FORM_SCRIPT = String.raw`
     noCheck: "The security check did not load. Reload the page. If it keeps failing, allow challenges.cloudflare.com.",
     oneField: "1 field needs your attention. It is marked in red.",
     manyFields: " fields need your attention. They are marked in red.",
-    noPassword: "Enter the event password.",
-    badPassword: "That password did not work. Check it and try again."
+    noPassword: "Enter the access code.",
+    badPassword: "That code did not work. Check it and try again."
   };
   var token = "";
   var busy = false;

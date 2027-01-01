@@ -186,6 +186,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show four steps on the screen after a guest confirms the address, and promise an email only for good news ([#2166](https://github.com/solarssk/admitto/pull/2166))
 
 ### Fixed
+- Keep password managers away from the password box of the registration form: it is called Access code and is a masked text box, so an extension no longer offers to fill or save it ([#2257](https://github.com/solarssk/admitto/pull/2257))
 - Show the logo and the severity icon of the test, bounce check and notification emails even when the server is not on the internet ([#2221](https://github.com/solarssk/admitto/pull/2221))
 - Stop a button hint from showing at the top left of the screen when the Notifications menu opens, or any menu whose first button has a hint ([#2220](https://github.com/solarssk/admitto/pull/2220))
 - Shorten 18 long notices and hints in the admin, and show an empty venue search as a grey note, not a red one ([#2222](https://github.com/solarssk/admitto/pull/2222))

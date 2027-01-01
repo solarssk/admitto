@@ -131,7 +131,7 @@ These are personal data. Mention them in the privacy notice of the event. They a
   - An Administrator cannot change it. The checklist row says "Off for this event" or "Off for this organisation".
 - You cannot read the password again after you save it. Keep a copy where you share it with guests.
 - A new password does not change the requests that guests already sent.
-- A guest who needs the password first sees the event name, one line and the password field. The rest of the page is hidden until a password is typed, but the page already holds it: the date, the place, the contact and the questions. The password protects the registration, not the page.
+- A guest who needs the password first sees the event name, one line and a box called **Access code**. The rest of the page is hidden until the password is typed, but the page already holds it: the date, the place, the contact and the questions. The password protects the registration, not the page.
 - Choosing another method while a password is set asks "Remove the event password?" first. Cancel keeps the password; Remove changes the choice, and the password is removed when a Superadmin selects **Save** at the bottom of **Event settings → Registration**.
 
 **Company SSO**

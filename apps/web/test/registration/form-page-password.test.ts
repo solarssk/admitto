@@ -22,9 +22,9 @@ describe("the password screen of the page", () => {
     expect(screen.querySelector(".reg-badge use").getAttribute("href")).toBe("#i-lock");
     expect(text(doc.getElementById("reg-password-title"))).toBe("Nethervane Partner Summit 2027");
     expect(doc.getElementById("reg-password-title").tagName).toBe("H1");
-    expect(text(screen.querySelector(":scope > p"))).toBe("This registration needs the event password. You will find it in your invitation.");
-    expect(text(screen.querySelector("label"))).toBe("Event password");
-    expect(screen.querySelector("label").getAttribute("for")).toBe("f-password");
+    expect(text(screen.querySelector(":scope > p"))).toBe("This registration needs the access code. You will find it in your invitation.");
+    expect(text(screen.querySelector("label"))).toBe("Access code");
+    expect(screen.querySelector("label").getAttribute("for")).toBe("f-code");
     expect(screen.querySelector(".at-inputgroup .at-inputgroup__icon use").getAttribute("href")).toBe("#i-lock");
     const button = doc.getElementById("reg-password-continue");
     expect(text(button)).toBe("Continue");
@@ -52,9 +52,9 @@ describe("the password screen of the page", () => {
   });
 
   it("writes a field that no browser or extension is asked to fill in or save, and that takes any text", () => {
-    const input = page().getElementById("f-password");
+    const input = page().getElementById("f-code");
 
-    expect(input.getAttribute("type")).toBe("password");
+    expect(input.getAttribute("type")).toBe("text");
     expect(input.getAttribute("autocomplete")).toBe("off");
     expect(input.getAttribute("autocapitalize")).toBe("none");
     expect(input.getAttribute("spellcheck")).toBe("false");
@@ -62,8 +62,21 @@ describe("the password screen of the page", () => {
     // Twice the longest password, in UTF-16 units: only a stop for a huge paste. No `minlength`, `pattern` or `required`: the server judges.
     expect(input.getAttribute("maxlength")).toBe("256");
     for (const rule of ["minlength", "pattern", "required"]) expect(input.hasAttribute(rule), rule).toBe(false);
-    expect(input.getAttribute("aria-describedby")).toBe("m-f-password");
+    expect(input.getAttribute("aria-describedby")).toBe("m-f-code");
     expect(input.hasAttribute("value")).toBe(false);
+  });
+
+  it("calls the field a password nowhere that a password manager reads, and masks what is typed with a rule of the page (#2214)", () => {
+    const doc = page();
+    const input = doc.getElementById("f-code");
+    const label = doc.querySelector('label[for="f-code"]');
+    // Bitwarden still showed itself on a box whose id, name and attributes were neutral while its label said "password": it reads
+    // the label too. The prompt above the box is not read, and keeps its own words.
+    const read = [input.id, input.getAttribute("name"), input.getAttribute("autocomplete"), input.getAttribute("placeholder"), input.getAttribute("aria-label"), input.getAttribute("aria-describedby"), label.textContent];
+    for (const value of read) expect(value ?? "", String(value)).not.toMatch(/pass|pwd/i);
+    expect(input.getAttribute("type")).toBe("text");
+    expect(input.classList.contains("reg-masked")).toBe(true);
+    expect(REGISTRATION_PAGE_CSS).toContain(".reg-masked { -webkit-text-security: disc; }");
   });
 
   it("is not a field of the form, and is not in a form element: a browser that does not run the script cannot send it in an address", () => {
@@ -71,13 +84,13 @@ describe("the password screen of the page", () => {
     const box = doc.querySelector("[data-password-field]");
 
     expect(box.hasAttribute("data-field")).toBe(false);
-    expect(doc.getElementById("f-password").closest("form")).toBeNull();
+    expect(doc.getElementById("f-code").closest("form")).toBeNull();
     expect(doc.getElementById("reg-form").querySelector("input[type=password]")).toBeNull();
     expect(doc.querySelectorAll("form")).toHaveLength(1);
   });
 
   it("keeps room for its error under the field, and announces it to a reader as it appears", () => {
-    const slot = page().getElementById("m-f-password");
+    const slot = page().getElementById("m-f-code");
 
     expect(slot.className).toBe("at-hint reg-slot");
     expect(slot.getAttribute("aria-live")).toBe("polite");
@@ -106,7 +119,7 @@ describe("the password screen of the page", () => {
     const doc = page({ needsPassword: false });
 
     expect(doc.getElementById("reg-password")).toBeNull();
-    expect(doc.getElementById("f-password")).toBeNull();
+    expect(doc.getElementById("f-code")).toBeNull();
     expect(doc.querySelectorAll("[data-after-password]")).toHaveLength(0);
     expect(doc.querySelector("input[type=password]")).toBeNull();
     expect(doc.getElementById("reg-form").closest("[hidden]")).toBeNull();
