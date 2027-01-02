@@ -267,7 +267,7 @@ describe("lockedDetails: what the form locks", () => {
   ];
 
   it("is every value of the sign-in, while the event fills the field from the claim it was read from", () => {
-    expect(lockedDetails(details, ALL)).toEqual([
+    expect(lockedDetails(details, ALL, [])).toEqual([
       { field: "first_name", value: "Ada" },
       { field: "department", value: "Finance" },
     ]);
@@ -276,16 +276,16 @@ describe("lockedDetails: what the form locks", () => {
   it("does not lock a field whose claim the event changed since the guest signed in, and its old value is not applied", () => {
     const changed: FieldClaim[] = [{ field: "first_name", claim: "name" }, ALL[3]!];
 
-    expect(lockedDetails(details, changed)).toEqual([{ field: "department", value: "Finance" }]);
+    expect(lockedDetails(details, changed, [])).toEqual([{ field: "department", value: "Finance" }]);
   });
 
   it("does not lock a field the event does not fill from the account any more", () => {
-    expect(lockedDetails(details, [ALL[0]!])).toEqual([{ field: "first_name", value: "Ada" }]);
-    expect(lockedDetails(details, [])).toEqual([]);
+    expect(lockedDetails(details, [ALL[0]!], [])).toEqual([{ field: "first_name", value: "Ada" }]);
+    expect(lockedDetails(details, [], [])).toEqual([]);
   });
 
   it("is none for a sign-in that gave nothing", () => {
-    expect(lockedDetails([], ALL)).toEqual([]);
+    expect(lockedDetails([], ALL, [])).toEqual([]);
   });
 });
 
@@ -405,6 +405,10 @@ describe("detailsFromToken: the questions", () => {
     expect(detailsFromToken(token({ jobTitle: "Lead" }), now, claims, asked)).toEqual([{ field: "question:job_title", claim: "jobTitle", value: "Lead" }]);
   });
 
+  it("gives nothing to a sensitive question, whatever claim its rules name: the answers to it are typed by the guest", () => {
+    expect(detailsFromToken(token({ jobTitle: "Lead" }), now, claims, [question("job_title", { sensitive: true })])).toEqual([]);
+  });
+
   it("gives nothing to a question the event does not have, or has only for a companion", () => {
     expect(detailsFromToken(token({ jobTitle: "Lead" }), now, claims, [])).toEqual([]);
     expect(detailsFromToken(token({ jobTitle: "Lead" }), now, claims, [question("job_title", { applies_to: "companion" })])).toEqual([]);
@@ -428,13 +432,41 @@ describe("the questions in lockedDetails and lockedBody", () => {
     { field: "question:job_title", claim: "jobTitle", value: "Lead engineer" },
   ];
 
+  const asked = [question("job_title")];
+
   it("lock a question while the event still fills it from the claim the value was read from, and not once the claim changed or was taken off", () => {
-    expect(lockedDetails(details, [{ field: "question:job_title", claim: "jobTitle" }, { field: "first_name", claim: "given_name" }])).toEqual([
+    expect(lockedDetails(details, [{ field: "question:job_title", claim: "jobTitle" }, { field: "first_name", claim: "given_name" }], asked)).toEqual([
       { field: "first_name", value: "Ada" },
       { field: "question:job_title", value: "Lead engineer" },
     ]);
-    expect(lockedDetails(details, [{ field: "question:job_title", claim: "title_of_job" }])).toEqual([]);
-    expect(lockedDetails(details, [])).toEqual([]);
+    expect(lockedDetails(details, [{ field: "question:job_title", claim: "title_of_job" }], asked)).toEqual([]);
+    expect(lockedDetails(details, [], asked)).toEqual([]);
+  });
+
+  it("judge the value again by the rules of the question as they are now: one the question would refuse since the guest signed in is not locked, so the guest types it", () => {
+    const claims: FieldClaim[] = [{ field: "question:job_title", claim: "jobTitle" }, { field: "first_name", claim: "given_name" }];
+    const shorter = [question("job_title", { rules: { max_length: 10 } })];
+    const digits = [question("job_title", { rules: { digits_only: true } })];
+    const looser = [question("job_title", { rules: { max_length: 50 } })];
+
+    expect(lockedDetails(details, claims, shorter)).toEqual([{ field: "first_name", value: "Ada" }]);
+    expect(lockedDetails(details, claims, digits)).toEqual([{ field: "first_name", value: "Ada" }]);
+    // A rule that the value still meets, or a looser one, keeps the lock; and the name, which has no rule of the organiser, is never judged again.
+    expect(lockedDetails(details, claims, looser)).toHaveLength(2);
+    expect(lockedDetails(details, claims, [question("job_title", { rules: { max_length: 13 } })])).toHaveLength(2);
+  });
+
+  it("lock no question that became sensitive since the guest signed in, whatever the rules say", () => {
+    const claims: FieldClaim[] = [{ field: "question:job_title", claim: "jobTitle" }];
+
+    expect(lockedDetails(details, claims, [question("job_title", { sensitive: true })])).toEqual([]);
+  });
+
+  it("lock no question that the form does not have now, or has only for the companion", () => {
+    const claims: FieldClaim[] = [{ field: "question:job_title", claim: "jobTitle" }];
+
+    expect(lockedDetails(details, claims, [])).toEqual([]);
+    expect(lockedDetails(details, claims, [question("job_title", { applies_to: "companion" })])).toEqual([]);
   });
 
   it("put the answer of the account in custom_data by the key of the question", () => {

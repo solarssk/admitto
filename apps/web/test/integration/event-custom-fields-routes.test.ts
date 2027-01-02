@@ -1697,19 +1697,21 @@ describe("the claim of the company account that fills a question", () => {
     expect(await fieldCount()).toBe(0);
   });
 
-  it("refuses the claim on a question about the guest's companion, who has no account, and on a sensitive question", async () => {
+  it("refuses the claim on a question about the guest's companion, who has no account, and on a sensitive question, with 422 sso_claim_not_allowed of its own", async () => {
     for (const body of [{ applies_to: "companion" }, { sensitive: true }]) {
       const res = await createField(EVENT_CF_ORDER, { source_field: "job_title", ...body, rules: { sso_claim: "jobTitle" } });
-      expect(await refusal(res), JSON.stringify(body)).toEqual([422, "invalid_field_rules"]);
+      expect(await refusal(res), JSON.stringify(body)).toEqual([422, "sso_claim_not_allowed"]);
     }
     expect(await fieldCount()).toBe(0);
   });
 
   it("keeps a question that was made about the guest and not sensitive that way while it has the claim, and lets it go with the claim", async () => {
     const field = await makeField(EVENT_CF_ORDER, { source_field: "job_title", rules: { sso_claim: "jobTitle" } });
-    for (const body of [{ applies_to: "companion" }, { sensitive: true }, { type: "long_text" }]) {
-      expect(await refusal(await patchField(EVENT_CF_ORDER, field.id, body)), JSON.stringify(body)).toEqual([422, "invalid_field_rules"]);
+    for (const body of [{ applies_to: "companion" }, { sensitive: true }]) {
+      expect(await refusal(await patchField(EVENT_CF_ORDER, field.id, body)), JSON.stringify(body)).toEqual([422, "sso_claim_not_allowed"]);
     }
+    // A type that cannot take the claim is the other refusal: the rules do not fit the field.
+    expect(await refusal(await patchField(EVENT_CF_ORDER, field.id, { type: "long_text" }))).toEqual([422, "invalid_field_rules"]);
     expect((await stored(field.id)).applies_to).toBe("guest");
     // With the claim taken off in the same save, the question can become anything.
     const moved = await patchField(EVENT_CF_ORDER, field.id, { applies_to: "companion", rules: { icon: "users" } });

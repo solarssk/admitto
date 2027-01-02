@@ -501,6 +501,36 @@ describe("the questions the account fills", () => {
     expect(await answers(slug)).toMatchObject({ job_title: "Lead" });
   });
 
+  it("locks nothing once the rules of the question were tightened and refuse the value the account gave, so the guest can still register with an answer of their own", async () => {
+    const slug = await addEvent("q-tightened");
+    const question = await addQuestion(slug);
+    const jar = await signedIn(slug, TITLE);
+    // The account gave "Lead engineer" (13 characters) under a question with no limit. The organiser then sets a limit of 10 while the sign-in lasts.
+    await prisma.eventCustomField.update({ where: { id: question.id }, data: { rules: { sso_claim: "jobTitle", max_length: 10 } } });
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Lead" } }));
+
+    expect(locked(document, "f-q0")).toBe(false);
+    expect(valueOf(document, "f-q0") ?? "").toBe("");
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Lead" });
+  });
+
+  it("keeps the question locked when the rules changed and still take the value the account gave", async () => {
+    const slug = await addEvent("q-loosened");
+    const question = await addQuestion(slug, { sso_claim: "jobTitle", max_length: 20 });
+    const jar = await signedIn(slug, TITLE);
+    await prisma.eventCustomField.update({ where: { id: question.id }, data: { rules: { sso_claim: "jobTitle", max_length: 40 } } });
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Hacked" } }));
+
+    expect(locked(document, "f-q0")).toBe(true);
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Lead engineer" });
+  });
+
   it("locks nothing once the event stopped filling the question from the account, though the sign-in has not run out", async () => {
     const slug = await addEvent("q-unmapped");
     const question = await addQuestion(slug);
@@ -513,6 +543,20 @@ describe("the questions the account fills", () => {
     expect(locked(document, "f-q0")).toBe(false);
     expect(res.status).toBe(200);
     expect(await answers(slug)).toMatchObject({ job_title: "Typed title" });
+  });
+
+  it("fills and locks no sensitive question, even when its rules name a claim and the mapping got there by another way than the admin", async () => {
+    const slug = await addEvent("q-sensitive");
+    await addQuestion(slug, { sso_claim: "jobTitle" }, { sensitive: true });
+    const jar = await signedIn(slug, TITLE);
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Typed answer" } }));
+
+    expect(locked(document, "f-q0")).toBe(false);
+    expect(valueOf(document, "f-q0") ?? "").toBe("");
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(await registrations(slug))).not.toContain("Lead engineer");
   });
 
   it("locks nothing once the provider no longer lists the claim", async () => {

@@ -126,11 +126,13 @@ function judged(field: SsoFormField, text: string): string | null {
 }
 
 /** What one field takes of the text the account gave, or null when it would refuse it: a fixed field by its own rules, a question by the rules of the
- * question. A question that is not (or no longer) one the form asks about the guest takes nothing. */
+ * question. A question that is not (or no longer) one the form asks about the guest takes nothing, and neither does a sensitive one: the admin refuses
+ * to save a claim on either, and this is the same rule where the value is read and used, so a question that became sensitive by any other way takes
+ * nothing either. */
 function detailValue(field: DetailField, text: string, questions: readonly RegistrantFormField[]): string | null {
   const key = sourceFieldOfSsoQuestion(field);
   if (key === null) return judged(field as SsoFormField, text);
-  const question = questions.find((entry) => entry.source_field === key && entry.applies_to !== "companion");
+  const question = questions.find((entry) => entry.source_field === key && entry.applies_to !== "companion" && entry.sensitive !== true);
   return question === undefined ? null : judgedAnswer(question, text);
 }
 
@@ -183,7 +185,16 @@ export function lockedBody(
   };
 }
 
-/** What the form locks: the details of the sign-in that the event still fills from the claim they were read from. */
-export function lockedDetails(details: readonly SsoDetail[], claims: readonly FieldClaim[]): LockedDetail[] {
-  return details.flatMap(({ field, claim, value }) => (claims.some((entry) => entry.field === field && entry.claim === claim) ? [{ field, value }] : []));
+/**
+ * What the form locks: the details of the sign-in that the event still fills from the claim they were read from. The rules of a question can change
+ * after the guest signed in (a shorter limit, a format), and the value was judged by the old ones: it is judged again by the rules of the question as
+ * they are now, and one the question would refuse now is not locked. The guest then types the answer, and the form is not refused for a value that
+ * cannot be changed. The fixed fields have no rules that an organiser changes.
+ */
+export function lockedDetails(details: readonly SsoDetail[], claims: readonly FieldClaim[], questions: readonly RegistrantFormField[]): LockedDetail[] {
+  return details.flatMap(({ field, claim, value }) => {
+    if (!claims.some((entry) => entry.field === field && entry.claim === claim)) return [];
+    const stale = sourceFieldOfSsoQuestion(field) !== null && detailValue(field, value, questions) !== value;
+    return stale ? [] : [{ field, value }];
+  });
 }

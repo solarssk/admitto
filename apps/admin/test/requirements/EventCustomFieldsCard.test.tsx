@@ -1146,6 +1146,54 @@ describe("EventCustomFieldsCard: the claims a question can be filled from", () =
     expect(picker()).not.toBeNull();
   });
 
+  describe("while the read is on its way", () => {
+    const placeholder = () => screen.queryByRole("status", { name: "Loading the company sign-in" });
+    const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("draws the placeholder only after 200ms, says it takes longer after 8 seconds, and brings the picker when the read answers", async () => {
+      vi.useFakeTimers();
+      const read = deferred<ReturnType<typeof settingsOf>>();
+      vi.mocked(fetchRegistrationSettings).mockReturnValue(read.promise as never);
+      renderCard([dietaryField]);
+      fireEvent.click(screen.getByRole("button", { name: "Add field" }));
+
+      await wait(100);
+      expect(placeholder()).toBeNull();
+      await wait(150);
+      expect(placeholder()).not.toBeNull();
+      expect(screen.queryByText(/Taking longer than usual/)).toBeNull();
+      await wait(8000);
+      expect(screen.getByText(/Taking longer than usual/)).toBeTruthy();
+      read.resolve(settingsOf(["sso"], [TITLE]));
+      // The answer is rendered first, and only then does the placeholder start the 400ms it stays for at least, so that it does not flash.
+      await wait(0);
+      expect(placeholder()).not.toBeNull();
+      await wait(500);
+      expect(picker()).not.toBeNull();
+      expect(placeholder()).toBeNull();
+    });
+
+    it("draws no placeholder for a read that answers within 200ms", async () => {
+      vi.useFakeTimers();
+      const read = deferred<ReturnType<typeof settingsOf>>();
+      vi.mocked(fetchRegistrationSettings).mockReturnValue(read.promise as never);
+      renderCard([dietaryField]);
+      fireEvent.click(screen.getByRole("button", { name: "Add field" }));
+      await wait(80);
+      read.resolve(settingsOf(["sso"], [TITLE]));
+      await wait(50);
+
+      expect(placeholder()).toBeNull();
+      expect(picker()).not.toBeNull();
+      await wait(1000);
+      expect(placeholder()).toBeNull();
+    });
+  });
+
   it("says when the read failed, with a Retry that reads again and brings the picker", async () => {
     vi.mocked(fetchRegistrationSettings).mockRejectedValueOnce(new ApiError("Forbidden", 500));
     renderCard([dietaryField]);
