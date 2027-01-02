@@ -98,7 +98,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Show the real screens, with numbered badges that match the steps, in the Event Overview and Settings, Managing Attendees and Ticket Types guides ([#2179](https://github.com/solarssk/admitto/pull/2179))
 - Show what happens after sending and where the details come from as an icon with a few words, not as notices, on the registration form ([#2243](https://github.com/solarssk/admitto/pull/2243))
 - Let a guest who signed in with the company account correct a wrong first or last name with a small pencil on the registration form ([#2247](https://github.com/solarssk/admitto/pull/2247))
-- Set who can register and the details from the company account in two windows of a shorter Company SSO card
+- Set who can register and the details from the company account in two windows of a shorter Company SSO card ([#2268](https://github.com/solarssk/admitto/pull/2268))
 - Open and close the follow-up questions and the guest panel of the registration form smoothly, not at once ([#2245](https://github.com/solarssk/admitto/pull/2245))
 - Show the real screens in the Organisation Administration, Users and Roles Administration and Superadmin Quick Start guides, and fix steps that did not match them ([#2186](https://github.com/solarssk/admitto/pull/2186))
 - Show the real screens, with numbered badges that match the steps, in the Create an Event and Importing Attendees guides ([#2178](https://github.com/solarssk/admitto/pull/2178))
