@@ -1,7 +1,7 @@
 import { RetryHint } from "../components/RetryHint.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
 import { NOT_FILLED, claimOptions } from "../registration/ssoClaimOptions.js";
-import type { ClaimControl, SsoQuestionClaimsLoad } from "./ssoQuestionClaims.js";
+import type { ClaimControl } from "./ssoQuestionClaims.js";
 
 /**
  * "Fill from the company account": the claim of the provider that gives the answer to this question when a guest signs in with a company
@@ -11,21 +11,20 @@ import type { ClaimControl, SsoQuestionClaimsLoad } from "./ssoQuestionClaims.js
  */
 export function SsoQuestionClaimControl({
   control,
-  load,
   value,
   disabled,
   onChange,
 }: Readonly<{
-  control: ClaimControl;
-  load: SsoQuestionClaimsLoad;
+  /** What the control shows: the picker, or the read that failed. */
+  control: Exclude<ClaimControl, { kind: "hidden" }>;
   /** The claim the question holds, "" for none; shown as none while the question cannot take one. */
   value: string;
   /** The question is being saved. */
   disabled: boolean;
   onChange: (claim: string) => void;
 }>) {
-  if (control.failed) {
-    return <RetryHint message={load.error ?? ""} busy={load.retrying} onRetry={load.retry} retryLabel="Retry reading the company sign-in" />;
+  if (control.kind === "failed") {
+    return <RetryHint message={control.message} busy={control.retrying} onRetry={control.retry} retryLabel="Retry reading the company sign-in" />;
   }
   return (
     <div className="at-field">
@@ -36,7 +35,7 @@ export function SsoQuestionClaimControl({
         searchPlaceholder="Search claims"
         emptyLabel="No claims found"
         value={value}
-        options={claimOptions(load.claims?.claims ?? [], value === "" ? null : value)}
+        options={claimOptions(control.claims, value === "" ? null : value)}
         disabled={disabled || control.disabled}
         hint={control.hint}
         onChange={onChange}

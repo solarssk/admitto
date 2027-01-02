@@ -54,21 +54,22 @@ export const CLAIM_HINTS = {
   stale: "The provider does not list this claim any more, so the form ignores it.",
 } as const;
 
-/** How the claim control of the question editor stands. */
-export interface ClaimControl {
-  /** The control is on the form. */
-  shown: boolean;
-  /** The picker takes no change. */
-  disabled: boolean;
-  /** The line under the picker; empty while the read failed. */
-  hint: string;
-  /** The read of the event's sign-in failed: the control says so, with a Retry, instead of the picker. */
-  failed: boolean;
-}
+/** How the claim control of the question editor stands: not on the form, the read of the event's sign-in that failed (with its Retry), or the picker
+ * with the claims it offers. Each state carries what it shows, so the control needs nothing else. */
+export type ClaimControl =
+  | { kind: "hidden" }
+  | { kind: "failed"; message: string; retry: () => void; retrying: boolean }
+  | {
+      kind: "picker";
+      /** What the provider lists. */
+      claims: readonly EventSsoClaimDto[];
+      /** The picker takes no change. */
+      disabled: boolean;
+      /** The line under the picker. */
+      hint: string;
+    };
 
-const HIDDEN: ClaimControl = { shown: false, disabled: true, hint: "", failed: false };
-const open = (hint: string): ClaimControl => ({ shown: true, disabled: false, hint, failed: false });
-const closed = (hint: string): ClaimControl => ({ shown: true, disabled: true, hint, failed: false });
+const HIDDEN: ClaimControl = { kind: "hidden" };
 
 export interface ClaimControlInput {
   type: string;
@@ -77,7 +78,7 @@ export interface ClaimControlInput {
   /** The claim the form holds, "" for none. */
   held: string;
   /** What the host read of the event's sign-in; undefined for a host that reads nothing (the control is left out). */
-  load: Pick<SsoQuestionClaimsLoad, "claims" | "error"> | undefined;
+  load: SsoQuestionClaimsLoad | undefined;
   /** How many other questions of the event take a claim (`otherClaimedQuestions`). */
   others: number;
 }
@@ -90,9 +91,11 @@ export interface ClaimControlInput {
  */
 export function claimControlOf({ type, appliesTo, sensitive, held, load, others }: ClaimControlInput): ClaimControl {
   if (!typeTakesSsoClaim(type) || load === undefined) return HIDDEN;
-  if (load.error !== null) return { shown: true, disabled: true, hint: "", failed: true };
+  if (load.error !== null) return { kind: "failed", message: load.error, retry: load.retry, retrying: load.retrying };
   const offer = load.claims;
   if (offer === null) return HIDDEN;
+  const open = (hint: string): ClaimControl => ({ kind: "picker", claims: offer.claims, disabled: false, hint });
+  const closed = (hint: string): ClaimControl => ({ kind: "picker", claims: offer.claims, disabled: true, hint });
   const takes = questionTakesSsoClaim({ type, appliesTo, sensitive });
   if (!offer.used) return held !== "" && takes ? open(CLAIM_HINTS.notUsed) : HIDDEN;
   if (!takes) return closed(appliesTo === "companion" ? CLAIM_HINTS.companion : CLAIM_HINTS.sensitive);

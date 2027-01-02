@@ -265,11 +265,10 @@ export function FormRulesEditor({
           </div>
         </div>
       </Reveal>
-      <Reveal open={claimControl.shown}>
-        {ssoClaims && (
+      <Reveal open={claimControl.kind !== "hidden"}>
+        {claimControl.kind !== "hidden" && (
           <SsoQuestionClaimControl
             control={claimControl}
-            load={ssoClaims}
             // A claim that the question cannot take is not saved, so the picker shows none, and gives the claim back when the question can take it again.
             value={questionTakesSsoClaim({ type, appliesTo, sensitive }) ? draft.ssoClaim : ""}
             disabled={saving}

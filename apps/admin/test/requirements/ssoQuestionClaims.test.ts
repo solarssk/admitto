@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SSO_QUESTION_CLAIMS_MAX } from "@admitto/shared";
 import type { EventSsoClaimDto } from "../../src/api/types.js";
 import {
@@ -6,8 +6,10 @@ import {
   claimControlOf,
   otherClaimedQuestions,
   ssoQuestionClaimsOf,
+  type ClaimControl,
   type ClaimControlInput,
   type SsoQuestionClaims,
+  type SsoQuestionClaimsLoad,
 } from "../../src/requirements/ssoQuestionClaims.js";
 import { answerField } from "../attendees/answerTypeFixtures.js";
 
@@ -16,10 +18,17 @@ const NAME: EventSsoClaimDto = { claim: "given_name", label: "First name", kind:
 const OFFER: SsoQuestionClaims = { used: true, hasProvider: true, claims: [NAME, TITLE] };
 
 /** A text question about the guest, for an event whose provider lists two claims, with nothing held. */
-const control = (changes: Partial<ClaimControlInput> & { offer?: SsoQuestionClaims | null; error?: string | null } = {}) => {
+const control = (changes: Partial<ClaimControlInput> & { offer?: SsoQuestionClaims | null; error?: string | null } = {}): ClaimControl => {
   const { offer = OFFER, error = null, ...rest } = changes;
-  return claimControlOf({ type: "text", appliesTo: "guest", sensitive: false, held: "", load: { claims: offer, error }, others: 0, ...rest });
+  const load: SsoQuestionClaimsLoad = { claims: offer, error, retry: vi.fn(), retrying: false };
+  return claimControlOf({ type: "text", appliesTo: "guest", sensitive: false, held: "", load, others: 0, ...rest });
 };
+/** What a person meets: the kind of control, and for the picker whether it is shut and the line under it. */
+const view = (state: ClaimControl) =>
+  state.kind === "picker" ? { kind: state.kind, disabled: state.disabled, hint: state.hint } : state.kind === "failed" ? { kind: state.kind, message: state.message } : { kind: state.kind };
+const HIDDEN = { kind: "hidden" };
+const open = (hint: string) => ({ kind: "picker", disabled: false, hint });
+const shut = (hint: string) => ({ kind: "picker", disabled: true, hint });
 
 describe("ssoQuestionClaimsOf", () => {
   it("offers the claims of the provider the event saved, when guests sign in with a company account", () => {
@@ -57,55 +66,70 @@ describe("otherClaimedQuestions", () => {
 
 describe("claimControlOf", () => {
   it("is the picker, open, with the line about the lock, for a text question about the guest of an event with a provider that lists claims", () => {
-    expect(control()).toEqual({ shown: true, disabled: false, hint: CLAIM_HINTS.normal, failed: false });
+    expect(view(control())).toEqual(open(CLAIM_HINTS.normal));
+  });
+
+  it("offers the claims of the provider, whatever state the picker is in", () => {
+    for (const state of [control(), control({ appliesTo: "companion" }), control({ others: SSO_QUESTION_CLAIMS_MAX })]) {
+      expect(state.kind === "picker" && state.claims).toEqual([NAME, TITLE]);
+    }
   });
 
   it("is left out for every type but text, and for a host that reads nothing", () => {
-    for (const type of ["long_text", "phone", "date", "datetime", "select", "boolean"]) expect(control({ type }).shown, type).toBe(false);
-    expect(claimControlOf({ type: "text", appliesTo: "guest", sensitive: false, held: "", load: undefined, others: 0 }).shown).toBe(false);
+    for (const type of ["long_text", "phone", "date", "datetime", "select", "boolean"]) expect(view(control({ type })), type).toEqual(HIDDEN);
+    expect(view(claimControlOf({ type: "text", appliesTo: "guest", sensitive: false, held: "", load: undefined, others: 0 }))).toEqual(HIDDEN);
   });
 
   it("is left out while the settings of the event are being read", () => {
-    expect(control({ offer: null }).shown).toBe(false);
+    expect(view(control({ offer: null }))).toEqual(HIDDEN);
   });
 
-  it("says the read failed, with a Retry and not the picker, for a text question", () => {
-    expect(control({ offer: null, error: "Could not read the company sign-in of this event." })).toEqual({ shown: true, disabled: true, hint: "", failed: true });
-    expect(control({ type: "long_text", offer: null, error: "x" }).shown).toBe(false);
+  it("says the read failed, with the Retry of the host and not the picker, for a text question", () => {
+    const retry = vi.fn();
+    const failed = claimControlOf({
+      type: "text",
+      appliesTo: "guest",
+      sensitive: false,
+      held: "",
+      load: { claims: null, error: "Could not read the company sign-in of this event.", retry, retrying: true },
+      others: 0,
+    });
+    expect(failed).toEqual({ kind: "failed", message: "Could not read the company sign-in of this event.", retry, retrying: true });
+    expect(view(control({ type: "long_text", offer: null, error: "x" }))).toEqual(HIDDEN);
   });
 
   it("is left out for an event that does not sign guests in with a company account, unless the question holds a claim, which can then be removed", () => {
     const link: SsoQuestionClaims = { used: false, hasProvider: false, claims: [] };
-    expect(control({ offer: link }).shown).toBe(false);
-    expect(control({ offer: link, held: "jobTitle" })).toEqual({ shown: true, disabled: false, hint: CLAIM_HINTS.notUsed, failed: false });
+    expect(view(control({ offer: link }))).toEqual(HIDDEN);
+    expect(view(control({ offer: link, held: "jobTitle" }))).toEqual(open(CLAIM_HINTS.notUsed));
   });
 
   it("is shut, with the reason, for a question about the companion and for a sensitive one", () => {
-    expect(control({ appliesTo: "companion" })).toEqual({ shown: true, disabled: true, hint: CLAIM_HINTS.companion, failed: false });
-    expect(control({ sensitive: true })).toEqual({ shown: true, disabled: true, hint: CLAIM_HINTS.sensitive, failed: false });
-    expect(control({ appliesTo: "companion", sensitive: true }).hint).toBe(CLAIM_HINTS.companion);
+    expect(view(control({ appliesTo: "companion" }))).toEqual(shut(CLAIM_HINTS.companion));
+    expect(view(control({ sensitive: true }))).toEqual(shut(CLAIM_HINTS.sensitive));
+    expect(view(control({ appliesTo: "companion", sensitive: true }))).toEqual(shut(CLAIM_HINTS.companion));
   });
 
   it("stays shut for a question that cannot take a claim though it holds one: it is not saved, so the picker is not the way to keep it", () => {
-    expect(control({ appliesTo: "companion", held: "jobTitle" }).disabled).toBe(true);
+    expect(view(control({ appliesTo: "companion", held: "jobTitle" }))).toEqual(shut(CLAIM_HINTS.companion));
   });
 
   it("says there is nothing to pick from while the event has no provider, and while the provider lists no claims", () => {
-    expect(control({ offer: { used: true, hasProvider: false, claims: [] } })).toEqual({ shown: true, disabled: true, hint: CLAIM_HINTS.noProvider, failed: false });
-    expect(control({ offer: { used: true, hasProvider: true, claims: [] } })).toEqual({ shown: true, disabled: true, hint: CLAIM_HINTS.noClaims, failed: false });
+    expect(view(control({ offer: { used: true, hasProvider: false, claims: [] } }))).toEqual(shut(CLAIM_HINTS.noProvider));
+    expect(view(control({ offer: { used: true, hasProvider: true, claims: [] } }))).toEqual(shut(CLAIM_HINTS.noClaims));
   });
 
   it("is shut once five other questions take a claim, and open again for a question that holds one", () => {
-    expect(control({ others: SSO_QUESTION_CLAIMS_MAX - 1 }).disabled).toBe(false);
-    expect(control({ others: SSO_QUESTION_CLAIMS_MAX })).toEqual({ shown: true, disabled: true, hint: CLAIM_HINTS.limit, failed: false });
-    expect(control({ others: SSO_QUESTION_CLAIMS_MAX, held: "jobTitle" }).disabled).toBe(false);
+    expect(view(control({ others: SSO_QUESTION_CLAIMS_MAX - 1 }))).toEqual(open(CLAIM_HINTS.normal));
+    expect(view(control({ others: SSO_QUESTION_CLAIMS_MAX }))).toEqual(shut(CLAIM_HINTS.limit));
+    expect(view(control({ others: SSO_QUESTION_CLAIMS_MAX, held: "jobTitle" }))).toEqual(open(CLAIM_HINTS.normal));
   });
 
   it("stays open for a claim that the provider does not list any more, and says the form ignores it, so that it can be cleared", () => {
-    expect(control({ held: "oldClaim" })).toEqual({ shown: true, disabled: false, hint: CLAIM_HINTS.stale, failed: false });
-    expect(control({ held: "jobTitle" }).hint).toBe(CLAIM_HINTS.normal);
-    expect(control({ offer: { used: true, hasProvider: false, claims: [] }, held: "oldClaim" }).disabled).toBe(false);
-    expect(control({ offer: { used: true, hasProvider: true, claims: [] }, held: "oldClaim" }).hint).toBe(CLAIM_HINTS.stale);
+    expect(view(control({ held: "oldClaim" }))).toEqual(open(CLAIM_HINTS.stale));
+    expect(view(control({ held: "jobTitle" }))).toEqual(open(CLAIM_HINTS.normal));
+    expect(view(control({ offer: { used: true, hasProvider: false, claims: [] }, held: "oldClaim" }))).toEqual(open(CLAIM_HINTS.stale));
+    expect(view(control({ offer: { used: true, hasProvider: true, claims: [] }, held: "oldClaim" }))).toEqual(open(CLAIM_HINTS.stale));
   });
 });
 
