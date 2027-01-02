@@ -3803,6 +3803,13 @@ html:not(.icons-ready) .ti {
     align-items: center;
   }
 
+  /* The button of such a row is the normal size on a wide screen and the small one here, as in the rows of the Danger zone: the text keeps its width. */
+  .settings-row--go .at-btn {
+    height: var(--control-h-sm);
+    font-size: var(--fs-sm);
+    flex-shrink: 0;
+  }
+
   /* Theme by surface's two paired controls (colour trigger + font select, each with its own
      min-width) sit inside .settings-row__controls, one level below the column-stack above - that
      alone still leaves them side by side and, on a narrow phone, wider than the card. Stack them

@@ -258,6 +258,12 @@ describe("the question about the companion that copies one about the guest", () 
     expect(companionCopyOf(save({ rules: { show_when: { field: "parking", value: true } } })).rules).toBeNull();
     expect(companionCopyOf(save({ rules: null })).rules).toBeNull();
   });
+
+  it("leaves the claim of the company account out too: a companion has no account, and the server refuses a claim on such a question", () => {
+    const rules = { max_length: 40, sso_claim: "jobTitle", show_when: { field: "parking", value: true } };
+    expect(companionCopyOf(save({ rules })).rules).toEqual({ max_length: 40 });
+    expect(companionCopyOf(save({ rules: { sso_claim: "jobTitle" } })).rules).toBeNull();
+  });
 });
 
 describe("fieldSaveOf a choice question without options", () => {

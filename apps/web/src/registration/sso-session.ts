@@ -26,9 +26,9 @@ import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { OIDC_AUTH_STATE_TTL_MS } from "@admitto/auth";
 import { getEncryptionKey } from "@admitto/crypto";
-import { SSO_CLAIM_NAME_MAX, SSO_FORM_FIELDS, type SsoFormField } from "@admitto/shared";
+import { SSO_CLAIM_NAME_MAX, SSO_FORM_FIELDS, SSO_QUESTION_CLAIMS_MAX, isSsoQuestionField } from "@admitto/shared";
 import type { ClaimProof } from "./sso-claim.js";
-import { DETAIL_VALUE_MAX, type SsoDetail } from "./sso-details.js";
+import { DETAIL_VALUE_MAX, type DetailField, type SsoDetail } from "./sso-details.js";
 import type { GuestSsoStateValue } from "./sso-state-value.js";
 
 /** The one address the provider sends every guest back to, on the host the guest began on. Not under `/r/`, so it can never
@@ -101,8 +101,8 @@ interface SessionPayload {
   /** The claim of the restriction and the value it held, together or not at all. */
   cn?: string;
   cv?: string;
-  /** What the account gave the fields of the form: `[field, claim, value]`, each field once. */
-  d?: Array<[SsoFormField, string, string]>;
+  /** What the account gave the fields of the form: `[field, claim, value]`, each field once. A field is one of the four fixed ones or `question:` and a key. */
+  d?: Array<[DetailField, string, string]>;
 }
 
 const secure = (): boolean => process.env["NODE_ENV"] !== "development";
@@ -150,18 +150,19 @@ function isBoundedString(value: unknown, max: number): value is string {
   return typeof value === "string" && value.length > 0 && Array.from(value).length <= max;
 }
 
-/** `[field, claim, value]`: a field of the form, the claim of the provider it was filled from, and what it said. */
-function isDetail(entry: unknown): entry is [SsoFormField, string, string] {
+/** `[field, claim, value]`: a field of the form (one of the four fixed ones, or a question), the claim of the provider it was filled from, and what it said. */
+function isDetail(entry: unknown): entry is [DetailField, string, string] {
   if (!Array.isArray(entry) || entry.length !== 3) return false;
   const [field, claim, value] = entry as unknown[];
-  return (SSO_FORM_FIELDS as readonly unknown[]).includes(field) && isBoundedString(claim, SSO_CLAIM_NAME_MAX) && isBoundedString(value, DETAIL_VALUE_MAX);
+  const known = typeof field === "string" && ((SSO_FORM_FIELDS as readonly string[]).includes(field) || isSsoQuestionField(field));
+  return known && isBoundedString(claim, SSO_CLAIM_NAME_MAX) && isBoundedString(value, DETAIL_VALUE_MAX);
 }
 
 /** The details of a cookie: at most one for each field of the form, each well formed. Absent is none. */
 function hasDetails(record: Record<string, unknown>): boolean {
   const details = record["d"];
   if (details === undefined) return true;
-  if (!Array.isArray(details) || details.length > SSO_FORM_FIELDS.length || !details.every(isDetail)) return false;
+  if (!Array.isArray(details) || details.length > SSO_FORM_FIELDS.length + SSO_QUESTION_CLAIMS_MAX || !details.every(isDetail)) return false;
   return new Set(details.map(([field]) => field)).size === details.length;
 }
 

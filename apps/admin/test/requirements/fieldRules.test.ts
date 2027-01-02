@@ -5,6 +5,7 @@ import {
   draftForType,
   formatRulesFromDraft,
   hasRulesProblem,
+  questionTakesSsoClaim,
   rulesDraftFromRules,
   rulesLengthCap,
   rulesProblems,
@@ -13,6 +14,7 @@ import {
   sameRules,
   suggestionTexts,
   typeTakesRules,
+  typeTakesSsoClaim,
   typeTakesSuggestions,
   type RulesDraft,
 } from "../../src/requirements/fieldRules.js";
@@ -436,5 +438,75 @@ describe("rulesProblems: the condition", () => {
     expect(rulesProblems("text", EMPTY_RULES_DRAFT).showWhen).toBeUndefined();
     expect(rulesProblems("text", draft({ showWhen: ASKED_WHEN_PARKING })).showWhen).toBeUndefined();
     expect(rulesProblems("text", draft({ showWhen: { field: "meal", value: "Vegan" } })).showWhen).toBeUndefined();
+  });
+});
+
+describe("the claim of the company account", () => {
+  it("is taken by a text field and by no other type", () => {
+    expect(typeTakesSsoClaim("text")).toBe(true);
+    for (const type of ["long_text", "phone", "date", "datetime", "select", "boolean", "number"]) expect(typeTakesSsoClaim(type), type).toBe(false);
+  });
+
+  it("can fill a text question about the guest whose answer is not sensitive, and no other", () => {
+    expect(questionTakesSsoClaim({ type: "text", appliesTo: "guest", sensitive: false })).toBe(true);
+    expect(questionTakesSsoClaim({ type: "text", appliesTo: "companion", sensitive: false })).toBe(false);
+    expect(questionTakesSsoClaim({ type: "text", appliesTo: "guest", sensitive: true })).toBe(false);
+    expect(questionTakesSsoClaim({ type: "long_text", appliesTo: "guest", sensitive: false })).toBe(false);
+  });
+
+  it("is in the draft as the name of the claim, or as nothing", () => {
+    expect(rulesDraftFromRules({ sso_claim: "jobTitle" }).ssoClaim).toBe("jobTitle");
+    expect(rulesDraftFromRules({ max_length: 20 }).ssoClaim).toBe("");
+    expect(rulesDraftFromRules(null).ssoClaim).toBe("");
+    expect(EMPTY_RULES_DRAFT.ssoClaim).toBe("");
+  });
+
+  it("is kept in the draft of a text field, and dropped from the draft of every other type", () => {
+    const held = draft({ ssoClaim: "jobTitle", icon: "car" });
+    expect(draftForType(held, "text").ssoClaim).toBe("jobTitle");
+    for (const type of ["long_text", "phone", "date", "select", "boolean"]) {
+      expect(draftForType(held, type), type).toEqual({ ...EMPTY_RULES_DRAFT, icon: "car" });
+    }
+  });
+
+  it("is saved with the other rules of a text field", () => {
+    expect(rulesToSave(draft({ ssoClaim: "jobTitle", maxLength: "40", icon: "users" }), "text", null)).toEqual({
+      max_length: 40,
+      icon: "users",
+      sso_claim: "jobTitle",
+    });
+    expect(rulesToSave(draft({ ssoClaim: "  jobTitle  " }), "text", null)).toEqual({ sso_claim: "jobTitle" });
+  });
+
+  it("is not saved when it is cleared, and a field that held only a claim has no rules left", () => {
+    expect(rulesToSave(draft({ ssoClaim: "" }), "text", { sso_claim: "jobTitle" })).toBeNull();
+    expect(rulesToSave(draft({ ssoClaim: "   " }), "text", { sso_claim: "jobTitle", max_length: 20 })).toBeNull();
+    expect(rulesToSave(draft({ maxLength: "20" }), "text", { sso_claim: "jobTitle", max_length: 20 })).toEqual({ max_length: 20 });
+  });
+
+  it("is not saved for a type that takes none, even when the stored rules held one", () => {
+    for (const type of ["long_text", "phone", "date", "select", "boolean"]) {
+      expect(rulesToSave(draft({ ssoClaim: "jobTitle" }), type, { sso_claim: "jobTitle" }), type).toBeNull();
+    }
+  });
+
+  it("is not saved for a question that cannot take one (a companion's, a sensitive one), though the draft holds it", () => {
+    expect(rulesToSave(draft({ ssoClaim: "jobTitle", icon: "car" }), "text", { sso_claim: "jobTitle" }, false)).toEqual({ icon: "car" });
+    expect(rulesToSave(draft({ ssoClaim: "jobTitle" }), "text", null, true)).toEqual({ sso_claim: "jobTitle" });
+  });
+
+  it("is a rule the editor has a control for, so the stored claim is the draft's to keep or to clear, never a leftover", () => {
+    // A rule the editor knows nothing about is kept as it is stored; a claim is not such a rule.
+    expect(rulesToSave(draft({}), "text", { sso_claim: "jobTitle", future_rule: true } as EventCustomFieldRules)).toEqual({ future_rule: true });
+  });
+
+  it("does not make a rule of its own the format rules: an answer that is saved is judged the same with or without it", () => {
+    expect(sameRules({ sso_claim: "jobTitle" }, null)).toBe(true);
+    expect(sameAllRules({ sso_claim: "jobTitle" }, null)).toBe(false);
+    expect(sameAllRules({ sso_claim: "jobTitle", max_length: 5 }, { max_length: 5, sso_claim: "jobTitle" })).toBe(true);
+  });
+
+  it("has no problem of its own: it is picked from a list, so the rules problems ignore it", () => {
+    expect(hasRulesProblem(rulesProblems("text", draft({ ssoClaim: "jobTitle" })))).toBe(false);
   });
 });

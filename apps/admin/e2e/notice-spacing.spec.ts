@@ -79,10 +79,28 @@ interface Screen {
 
 const OVERVIEW = "**/api/admin/events/*/overview";
 const CUSTOM_FIELDS = "**/api/admin/events/*/custom-fields*";
+const REGISTRATION_SETTINGS = "**/api/admin/events/*/registration/settings";
 const ATTENDEE = /\/api\/admin\/events\/[^/]+\/attendees\/[^/?]+(\?.*)?$/;
 
 const SCREENS: Screen[] = [
-  { name: "Event settings, Registration tab (no way in chosen)", event: "checkin", path: (id) => `/admin/events/${id}/settings?tab=registration` },
+  // The Company SSO card is on the tab only for an event whose way in is Company SSO, and the seed has none: the settings are patched to one whose
+  // provider is not chosen yet, which brings the card with its notice (and the notices of the Access method card for Company SSO).
+  {
+    name: "Event settings, Registration tab (company SSO, no provider chosen)",
+    event: "checkin",
+    path: (id) => `/admin/events/${id}/settings?tab=registration`,
+    fake: {
+      url: REGISTRATION_SETTINGS,
+      patch: (body) => ({
+        ...body,
+        access_methods: ["sso"],
+        sso_provider_id: null,
+        sso_provider: null,
+        sso_providers: [{ id: "e2e-idp", display_name: "Company directory", kind: "generic" }],
+      }),
+    },
+    notice: "Choose an identity provider",
+  },
   { name: "Event settings, Registration tab (link way in)", event: "registration", path: (id) => `/admin/events/${id}/settings?tab=registration` },
   { name: "Registration, Requests", event: "checkin", path: (id) => `/admin/events/${id}/registration` },
   { name: "Registration, Legal", event: "checkin", path: (id) => `/admin/events/${id}/registration?tab=legal` },

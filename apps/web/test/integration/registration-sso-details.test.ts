@@ -97,7 +97,7 @@ beforeEach(async () => {
   // The provider lists a department and a company as extra claims: the only claims, with the ones of a person's name, an event may pick.
   await prisma.identityProvider.update({
     where: { id: PROVIDER_ID },
-    data: { extra_claims: [{ claim: "department", label: "Department" }, { claim: "company_name", label: "Company" }] },
+    data: { extra_claims: [{ claim: "department", label: "Department" }, { claim: "company_name", label: "Company" }, { claim: "jobTitle", label: "Job title" }] },
   });
   h = harness({ prisma, store: new SelectiveStore(), pace: recordingPace(250).pace });
 });
@@ -419,5 +419,194 @@ describe("what the account never fills", () => {
 
     expect(valueOf(document, "f-first_name")).toBe("Ada");
     expect(locked(document, "f-first_name")).toBe(true);
+  });
+});
+
+describe("the questions the account fills", () => {
+  const TITLE = { ...CLAIMS, jobTitle: "Lead engineer" };
+  const addQuestion = (slug: string, rules: Record<string, unknown> = { sso_claim: "jobTitle" }, overrides: Record<string, unknown> = {}) =>
+    prisma.eventCustomField.create({
+      data: { event_id: eventIds.get(slug)!, source_field: "job_title", label: "Job title", type: "text", show_on_form: true, rules: rules as never, ...overrides },
+    });
+  const answers = async (slug: string) => ((await registrations(slug))[0]?.custom_data ?? {}) as Record<string, unknown>;
+
+  it("draws the question filled with what the account gave, locked, for a guest who signed in", async () => {
+    const slug = await addEvent("q-page");
+    await addQuestion(slug);
+
+    const document = await dom(await page(slug, await signedIn(slug, TITLE)));
+
+    expect(valueOf(document, "f-q0")).toBe("Lead engineer");
+    expect(locked(document, "f-q0")).toBe(true);
+    expect(input(document, "f-q0")?.closest(".at-inputgroup")?.querySelector("use")?.getAttribute("href")).toBe("#i-lock");
+  });
+
+  it("registers the value of the account for a locked question, whatever the body says of it", async () => {
+    const slug = await addEvent("q-post");
+    await addQuestion(slug);
+    const jar = await signedIn(slug, TITLE);
+
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Chief of everything" } }));
+
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Lead engineer" });
+  });
+
+  it("registers the value of the account when the body leaves the question out, as for the fixed fields", async () => {
+    const slug = await addEvent("q-omit");
+    await addQuestion(slug);
+    const jar = await signedIn(slug, TITLE);
+
+    const res = await post(slug, jar, bodyOf());
+
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Lead engineer" });
+  });
+
+  it("keeps the other answers of the body as they came, and replaces only the locked one", async () => {
+    const slug = await addEvent("q-others");
+    await addQuestion(slug);
+    await prisma.eventCustomField.create({ data: { event_id: eventIds.get(slug)!, source_field: "team", label: "Team", type: "text", show_on_form: true } });
+    const jar = await signedIn(slug, TITLE);
+
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Hacked", team: "Platform" } }));
+
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Lead engineer", team: "Platform" });
+  });
+
+  it("registers what the guest typed when the account has no value for the question, and leaves the box open", async () => {
+    const slug = await addEvent("q-gap");
+    await addQuestion(slug);
+    const jar = await signedIn(slug, CLAIMS);
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Typed title" } }));
+
+    expect(locked(document, "f-q0")).toBe(false);
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Typed title" });
+  });
+
+  it("leaves the box open when the value breaks a rule of the question, and the guest types it", async () => {
+    const slug = await addEvent("q-rule");
+    await addQuestion(slug, { sso_claim: "jobTitle", max_length: 5 });
+    const jar = await signedIn(slug, TITLE);
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Lead" } }));
+
+    expect(locked(document, "f-q0")).toBe(false);
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Lead" });
+  });
+
+  it("locks nothing once the rules of the question were tightened and refuse the value the account gave, so the guest can still register with an answer of their own", async () => {
+    const slug = await addEvent("q-tightened");
+    const question = await addQuestion(slug);
+    const jar = await signedIn(slug, TITLE);
+    // The account gave "Lead engineer" (13 characters) under a question with no limit. The organiser then sets a limit of 10 while the sign-in lasts.
+    await prisma.eventCustomField.update({ where: { id: question.id }, data: { rules: { sso_claim: "jobTitle", max_length: 10 } } });
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Lead" } }));
+
+    expect(locked(document, "f-q0")).toBe(false);
+    expect(valueOf(document, "f-q0") ?? "").toBe("");
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Lead" });
+  });
+
+  it("keeps the question locked when the rules changed and still take the value the account gave", async () => {
+    const slug = await addEvent("q-loosened");
+    const question = await addQuestion(slug, { sso_claim: "jobTitle", max_length: 20 });
+    const jar = await signedIn(slug, TITLE);
+    await prisma.eventCustomField.update({ where: { id: question.id }, data: { rules: { sso_claim: "jobTitle", max_length: 40 } } });
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Hacked" } }));
+
+    expect(locked(document, "f-q0")).toBe(true);
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Lead engineer" });
+  });
+
+  it("locks nothing once the event stopped filling the question from the account, though the sign-in has not run out", async () => {
+    const slug = await addEvent("q-unmapped");
+    const question = await addQuestion(slug);
+    const jar = await signedIn(slug, TITLE);
+    await prisma.eventCustomField.update({ where: { id: question.id }, data: { rules: {} } });
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Typed title" } }));
+
+    expect(locked(document, "f-q0")).toBe(false);
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Typed title" });
+  });
+
+  it("fills and locks no sensitive question, even when its rules name a claim and the mapping got there by another way than the admin", async () => {
+    const slug = await addEvent("q-sensitive");
+    await addQuestion(slug, { sso_claim: "jobTitle" }, { sensitive: true });
+    const jar = await signedIn(slug, TITLE);
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Typed answer" } }));
+
+    expect(locked(document, "f-q0")).toBe(false);
+    expect(valueOf(document, "f-q0") ?? "").toBe("");
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(await registrations(slug))).not.toContain("Lead engineer");
+  });
+
+  it("locks nothing once the provider no longer lists the claim", async () => {
+    const slug = await addEvent("q-unlisted");
+    await addQuestion(slug);
+    const jar = await signedIn(slug, TITLE);
+    await prisma.identityProvider.update({ where: { id: PROVIDER_ID }, data: { extra_claims: [] } });
+
+    const document = await dom(await page(slug, jar));
+    const res = await post(slug, jar, bodyOf({ custom_data: { job_title: "Typed title" } }));
+
+    expect(locked(document, "f-q0")).toBe(false);
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Typed title" });
+  });
+
+  it("keeps the question locked when the guest chose Edit name: it lets go of the two names and nothing else", async () => {
+    const slug = await addEvent("q-edit-name");
+    await addQuestion(slug);
+    const jar = await signedIn(slug, TITLE);
+
+    const res = await post(slug, jar, bodyOf({ first_name: "Ada", last_name: "Halvorsen", names_edited: true, custom_data: { job_title: "Hacked" } }));
+
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).toMatchObject({ job_title: "Lead engineer" });
+  });
+
+  it("stores no answer to a question that its condition does not ask, whatever the account gave", async () => {
+    const slug = await addEvent("q-condition");
+    await prisma.eventCustomField.create({ data: { event_id: eventIds.get(slug)!, source_field: "badge", label: "Badge", type: "boolean", show_on_form: true } });
+    await addQuestion(slug, { sso_claim: "jobTitle", show_when: { field: "badge", value: true } });
+    const jar = await signedIn(slug, TITLE);
+
+    const res = await post(slug, jar, bodyOf({ custom_data: { badge: "false" } }));
+
+    expect(res.status).toBe(200);
+    expect(await answers(slug)).not.toHaveProperty("job_title");
+  });
+
+  it("does not fill a question that is not a short text, or about the guest's companion, even with a claim in its rules", async () => {
+    const slug = await addEvent("q-kinds");
+    await addQuestion(slug, { sso_claim: "jobTitle" }, { type: "long_text" });
+    await prisma.eventCustomField.create({
+      data: { event_id: eventIds.get(slug)!, source_field: "companion_title", label: "Companion title", type: "text", show_on_form: true, applies_to: "companion", rules: { sso_claim: "jobTitle" } },
+    });
+    const jar = await signedIn(slug, TITLE);
+
+    const document = await dom(await page(slug, jar));
+
+    expect(document.querySelectorAll("#f-questions input[readonly], [data-custom] input[readonly]")).toHaveLength(0);
+    expect(document.documentElement.innerHTML).not.toContain("Lead engineer");
   });
 });

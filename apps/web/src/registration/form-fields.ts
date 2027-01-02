@@ -357,6 +357,9 @@ export interface QuestionContext {
    * so they start hidden and disabled, as a question that waits for another answer does, and their errors have a name of
    * their own (see `companionAnswerErrorKey`). */
   recipient?: "guest" | "companion";
+  /** The answers the company account gave the guest's questions, by the key of the question (`LockedDetail` of a `question:` field). A short text question with
+   * one is drawn filled and locked, as the fixed fields are, and without its suggestions. Only the guest's own questions have them. */
+  locked?: ReadonlyMap<string, string>;
 }
 
 /** True when the question waits to be asked: it has a condition, or it is a companion's. */
@@ -470,11 +473,13 @@ function questionField(
 
 /** A short text. With suggestions it is a box with a list under it that helps and never limits. */
 function renderTextQuestion(question: FormQuestion, id: string, context: QuestionContext): string {
+  const locked = question.ssoClaim === undefined ? undefined : context.locked?.get(question.key);
   return questionField(question, id, context, {
     kind: "text",
     message: "Answer this question.",
     maxLength: REGISTRANT_TEXT_MAX,
-    suggestions: question.suggestions,
+    // A locked answer is the account's: the box is read only, with a lock where the question's icon would be, and nothing to suggest.
+    ...(locked === undefined ? { suggestions: question.suggestions } : { value: locked, readOnly: true, leadingIcon: "lock" as const }),
   });
 }
 

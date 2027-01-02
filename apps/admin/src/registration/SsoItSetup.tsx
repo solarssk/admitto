@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { RegistrationRedirectUriDto } from "../api/types.js";
 import { EVENT_ADDRESS_HINT, GATEWAY_NOTE, PROVIDER_NOTE, REDIRECT_HINT, UNVERIFIED_NOTE } from "./registrationSsoTexts.js";
 import { RetryHint } from "../components/RetryHint.js";
@@ -22,6 +23,53 @@ export interface SavedClaim {
 export function eventReturnAddress(uris: readonly RegistrationRedirectUriDto[], ownDomain: string | null): RegistrationRedirectUriDto | null {
   if (ownDomain === null) return null;
   return uris.find((entry) => entry.host === "event_domain" && hostOf(entry.uri) === ownDomain) ?? null;
+}
+
+/**
+ * A step with the words a person types or matches (a path, a claim) in the font of code, at the size of the text around them. The words are
+ * found by their own letters, so this is for the fixed sentences only: the name of a claim is whatever the superadmin typed, and is set with
+ * `<code>` where the sentence is built (`ClaimStep`).
+ */
+function withCode(text: string, literals: readonly string[]): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let rest = text;
+  while (rest !== "") {
+    let at = -1;
+    let found = "";
+    for (const literal of literals) {
+      const index = rest.indexOf(literal);
+      if (index !== -1 && (at === -1 || index < at)) {
+        at = index;
+        found = literal;
+      }
+    }
+    if (at === -1) {
+      parts.push(rest);
+      break;
+    }
+    if (at > 0) parts.push(rest.slice(0, at));
+    parts.push(<code key={parts.length}>{found}</code>);
+    rest = rest.slice(at + found.length);
+  }
+  return parts;
+}
+
+const GATEWAY_CODE = ["/sso/callback", "/r/*", "/legal/*"] as const;
+const PROVIDER_CODE = ["RS256", "email_verified", "true"] as const;
+
+/**
+ * The step that names the claim and its values, with both in code. It reads the same as `claimSentence`. A step is a flex column (the
+ * return address is a second block under its words), so the words and the code of one sentence must be in ONE element, or each piece
+ * of text and each `<code>` becomes a line of its own.
+ */
+function ClaimStep({ claim }: Readonly<{ claim: SavedClaim & { name: string } }>) {
+  const which = claim.values.length === 1 ? "this value" : `one of these ${claim.values.length} values`;
+  return (
+    <span>
+      The identity provider must send the claim <code>{claim.name}</code> with {which}: <code>{claim.values.join(", ")}</code>.{" "}
+      {keepLastWords("Guests with other values cannot register.")}
+    </span>
+  );
 }
 
 function claimSentence(claim: SavedClaim & { name: string }): string {
@@ -106,9 +154,17 @@ export function SsoItSetup({
           <ReturnAddress label={`Return address for ${hostOf(eventUri.uri)}`} uri={eventUri.uri} />
         </li>
       )}
-      <li>{keepLastWords(GATEWAY_NOTE)}</li>
-      <li>{keepLastWords(PROVIDER_NOTE)}</li>
-      {claim.name !== null && <li>{keepLastWords(claimSentence({ ...claim, name: claim.name }))}</li>}
+      <li>
+        <span>{withCode(keepLastWords(GATEWAY_NOTE), GATEWAY_CODE)}</span>
+      </li>
+      <li>
+        <span>{withCode(keepLastWords(PROVIDER_NOTE), PROVIDER_CODE)}</span>
+      </li>
+      {claim.name !== null && (
+        <li>
+          <ClaimStep claim={{ ...claim, name: claim.name }} />
+        </li>
+      )}
     </ItPanel>
   );
 }

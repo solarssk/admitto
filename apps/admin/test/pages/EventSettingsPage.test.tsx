@@ -2539,9 +2539,12 @@ describe("EventSettingsPage tabs", () => {
     vi.mocked(fetchRegistrationSettings).mockResolvedValue({ ...registrationSettingsFixture(), access_methods: ["sso"] });
     vi.mocked(fetchRegistrationReturnAddresses).mockResolvedValue({ provider_id: null, state: "not_selected", providers: [], redirect_uri: null, redirect_uris: [] });
     renderSettings("/admin/events/evt-1/settings?tab=registration");
-    const name = (await screen.findByLabelText("Claim name")) as HTMLInputElement;
-    fireEvent.change(name, { target: { value: "tid" } });
-    expect(name.value).toBe("tid");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit: Who can register" }));
+    const restriction = await screen.findByRole("dialog", { name: "Who can register" });
+    fireEvent.change(within(restriction).getByLabelText("Claim name"), { target: { value: "tid" } });
+    fireEvent.change(within(restriction).getByLabelText("Allowed values"), { target: { value: "a" } });
+    fireEvent.click(within(restriction).getByRole("button", { name: "Done" }));
+    expect(screen.getByText("Only guests whose tid is the value you listed can register.")).toBeTruthy();
     expect(fetchRegistrationSettings).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("tab", { name: "Danger zone" }));
@@ -2552,7 +2555,7 @@ describe("EventSettingsPage tabs", () => {
     // The panel was mounted afresh and read the settings again: the typed text did not survive the warning that it would be lost.
     await waitFor(() => expect(fetchRegistrationSettings).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("tab", { name: "Registration" }));
-    expect(((await screen.findByLabelText("Claim name")) as HTMLInputElement).value).toBe("");
+    expect(await screen.findByText("Any guest who signs in can register. It can be limited to the people of one company.")).toBeTruthy();
   });
 
   it("keeps the Danger zone header title-only and shows the impact notice outside the panel", async () => {
@@ -3215,7 +3218,7 @@ describe("EventSettingsPage Registration tab", () => {
     expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["General", "Location", "Ticket types", "Registration", "Images", "Check-in", "Danger zone"]);
   });
 
-  it("opens with the cards Access method, Company SSO, Form, Guest page footer and Handling requests, in that order, and no address card", async () => {
+  it("opens with the cards Access method, Form, Guest page footer and Handling requests, in that order, no card of Company SSO for a way that is not, and no address card", async () => {
     mockAssignments = superadminAssignments;
     vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
     renderSettings();
@@ -3225,7 +3228,7 @@ describe("EventSettingsPage Registration tab", () => {
     await screen.findByRole("switch", { name: "Waiting list" });
     const panel = screen.getByRole("tabpanel", { name: "Registration" });
     const titles = Array.from(panel.querySelectorAll(".at-card__title")).map((node) => node.textContent);
-    expect(titles).toEqual(["Access method", "Company SSO", "Form", "Guest page footer", "Handling requests"]);
+    expect(titles).toEqual(["Access method", "Form", "Guest page footer", "Handling requests"]);
     expect(within(panel).queryByLabelText("Own address")).toBeNull();
   });
 
@@ -3239,7 +3242,7 @@ describe("EventSettingsPage Registration tab", () => {
 
     await screen.findByRole("switch", { name: "Waiting list" });
     expect(screen.getByRole("tab", { name: "Registration" }).getAttribute("aria-selected")).toBe("true");
-    expect(isOff(screen.getByLabelText("Claim name"))).toBe(true);
+    expect(screen.queryByText("Company SSO", { selector: ".at-card__title" })).toBeNull();
     expect(isOff(screen.getByRole("radio", { name: "Link" }))).toBe(readOnly);
     expect(screen.queryAllByText("Only a superadmin can change this.").length > 0).toBe(readOnly);
     expect(vi.mocked(fetchRegistrationReturnAddresses).mock.calls.length > 0).toBe(!readOnly);
@@ -3269,7 +3272,8 @@ describe("EventSettingsPage Registration tab", () => {
     vi.mocked(fetchEventSettings).mockResolvedValueOnce(activeEvent);
     vi.mocked(fetchRegistrationSettings).mockResolvedValue({ ...registrationSettings, access_methods: ["sso"] });
     renderSettings("/admin/events/evt-1/settings?tab=registration");
-    const name = (await screen.findByLabelText("Claim name")) as HTMLInputElement;
+    fireEvent.click(await screen.findByRole("button", { name: "Edit: Who can register" }));
+    const restriction = await screen.findByRole("dialog", { name: "Who can register" });
     const leave = () => {
       const closing = new Event("beforeunload", { cancelable: true });
       window.dispatchEvent(closing);
@@ -3277,7 +3281,11 @@ describe("EventSettingsPage Registration tab", () => {
     };
     expect(leave()).toBe(false);
 
-    fireEvent.change(name, { target: { value: "tid" } });
+    // What is typed in the window is a copy until Done: the page has nothing unsaved before it, and has it after.
+    fireEvent.change(within(restriction).getByLabelText("Claim name"), { target: { value: "tid" } });
+    fireEvent.change(within(restriction).getByLabelText("Allowed values"), { target: { value: "a" } });
+    expect(leave()).toBe(false);
+    fireEvent.click(within(restriction).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(leave()).toBe(true));
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
 

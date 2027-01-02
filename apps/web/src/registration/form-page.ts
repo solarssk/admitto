@@ -27,7 +27,7 @@
  * The two gates are one card (`renderGateCard`), so they read the same and a guest sees nothing else of the event on either.
  */
 import type { BrandingTheme } from "@admitto/auth";
-import { composeContactLine } from "@admitto/shared";
+import { composeContactLine, sourceFieldOfSsoQuestion } from "@admitto/shared";
 import { renderAdmittoFaviconLink } from "../favicon.js";
 import { TURNSTILE_ORIGIN } from "../registration-page-security.js";
 import { esc } from "../ticket-page.js";
@@ -272,6 +272,16 @@ function extraScriptOf(model: RegistrationFormModel, nonce: string): string {
   return model.needsChallenge ? `\n  <script src="${TURNSTILE_SCRIPT_URL}" async defer></script>` : "";
 }
 
+/** What the company account gave the guest's questions, by the key of the question: the locked details whose field is a `question:` one. */
+function lockedAnswers(signedIn: SignedInGuest | null): ReadonlyMap<string, string> {
+  const answers = new Map<string, string>();
+  for (const { field, value } of signedIn?.locked ?? []) {
+    const key = sourceFieldOfSsoQuestion(field);
+    if (key !== null) answers.set(key, value);
+  }
+  return answers;
+}
+
 /** The form page, for the nonce of one response. */
 export function renderRegistrationFormPage(model: RegistrationFormModel, options: RegistrationPageOptions): string {
   const sso = options.sso;
@@ -281,7 +291,7 @@ export function renderRegistrationFormPage(model: RegistrationFormModel, options
   }
   const gate = behindPassword(model);
   const signedIn: SignedInGuest | null = sso !== undefined && sso.signedInAs !== null ? { email: sso.signedInAs, locked: sso.locked ?? [] } : null;
-  const questions = renderQuestions(model.questions, { timeZone: model.event.timezone });
+  const questions = renderQuestions(model.questions, { timeZone: model.event.timezone, locked: lockedAnswers(signedIn) });
   const form = `<form class="reg-form" id="reg-form" method="post" action="/r/${esc(model.event.slug)}" novalidate data-hide-when-done${model.keepOrigin ? " data-keep-origin" : ""}${gate}>
       <p class="reg-legend"><span class="reg-req" aria-hidden="true">*</span> Required</p>
       ${renderPersonalFields(model, signedIn)}${questions}${renderCompanion(model)}${renderAgreement(model)}

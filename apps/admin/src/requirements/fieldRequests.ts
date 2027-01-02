@@ -56,9 +56,9 @@ export function sameFieldSave(a: FieldSave, b: FieldSave): boolean {
 
 /** The question about the companion that is a copy of a question about the guest ("Also ask the companion"): the same label, type, description, options,
  * rules and sensitivity. The condition is left out: it names an answer of the guest, and a companion's question can wait only for another question about
- * the companion. */
+ * the companion. So is the claim of the company account: a companion has no account. */
 export function companionCopyOf(save: FieldSave): FieldSave {
-  const { show_when: _condition, ...rules } = save.rules ?? {};
+  const { show_when: _condition, sso_claim: _claim, ...rules } = save.rules ?? {};
   return { ...save, appliesTo: "companion", rules: Object.keys(rules).length > 0 ? rules : null };
 }
 

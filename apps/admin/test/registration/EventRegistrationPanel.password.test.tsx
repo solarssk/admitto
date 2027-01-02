@@ -82,6 +82,17 @@ describe("Event settings, Registration: the event password", () => {
     expect(screen.queryByRole("button", { name: "Set" })).toBeNull();
   });
 
+  it("has buttons of the normal size at the right of its row, kept there on a phone, like the Edit rows of Company SSO and the Open of the Form card", async () => {
+    await renderPanel(withPassword());
+
+    for (const name of ["Change", "Remove"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.classList.contains("at-btn--sm")).toBe(false);
+      expect(button.closest(".settings-row")?.classList.contains("settings-row--go")).toBe(true);
+    }
+    expect(screen.getByRole("button", { name: "Change" }).classList.contains("at-btn--secondary")).toBe(true);
+  });
+
   it("appears as soon as the password is chosen as the way in, before it is saved, so that it can be set first", async () => {
     await renderPanel(settings());
 

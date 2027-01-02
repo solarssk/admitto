@@ -317,7 +317,7 @@ async function signInForEvent(
       issuedAt: Date.now(),
       proof: identity.proof,
       // What the account gives the fields the event fills from it, read from the verified token and judged by the rules of the fields.
-      details: detailsFromToken(payload, provider, target.access.fieldClaims),
+      details: detailsFromToken(payload, provider, target.access.fieldClaims, target.fields),
     },
   );
   return backToPage(c, flow, slug, null);

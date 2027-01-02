@@ -85,6 +85,57 @@ export const toggle = (name: string) => screen.getByRole("switch", { name }) as 
 export const saveButton = () => screen.getByRole("button", { name: "Save" });
 export const card = (title: string) => screen.getByText(title, { selector: ".at-card__title" }).closest(".at-card") as HTMLElement;
 
+/** The window that is open on screen, by its title. */
+export const dialogOf = (title: string) => screen.getByRole("dialog", { name: title }) as HTMLElement;
+
+/** The card of Company SSO: the provider, and a row with a button for each of its two windows. */
+export const ssoCard = () => card("Company SSO");
+
+/** Opens the window "Who can register" from its row in the card of Company SSO. */
+export function openWho(): HTMLElement {
+  fireEvent.click(within(ssoCard()).getByRole("button", { name: /: Who can register$/ }));
+  return dialogOf("Who can register");
+}
+
+/** Opens the window "Details from the company account" from its row in the card of Company SSO. */
+export function openDetails(): HTMLElement {
+  fireEvent.click(within(ssoCard()).getByRole("button", { name: /: Details from the account$/ }));
+  return dialogOf("Details from the company account");
+}
+
+/** Keeps what a window holds: its Done. */
+export const pressDone = (window: HTMLElement) => fireEvent.click(within(window).getByRole("button", { name: "Done" }));
+
+/** Throws away what a window holds: its Cancel. */
+export const pressCancel = (window: HTMLElement) => fireEvent.click(within(window).getByRole("button", { name: "Cancel" }));
+
+/** Types the restriction of the company sign-in in its window and keeps it with Done. A part that is left out is left as it is. */
+export function setRestriction(name?: string, values?: string): void {
+  const window = openWho();
+  if (name !== undefined) fireEvent.change(within(window).getByLabelText("Claim name"), { target: { value: name } });
+  if (values !== undefined) fireEvent.change(within(window).getByLabelText("Allowed values"), { target: { value: values } });
+  pressDone(window);
+}
+
+/** What the window of the restriction shows now: it is opened, read and cancelled. */
+export function restrictionShown(): { name: string; values: string } {
+  const window = openWho();
+  const shown = {
+    name: (within(window).getByLabelText("Claim name") as HTMLInputElement).value,
+    values: (within(window).getByLabelText("Allowed values") as HTMLTextAreaElement).value,
+  };
+  pressCancel(window);
+  return shown;
+}
+
+/** Picks a claim for a field of the form in the window of the details, and keeps it with Done. */
+export function pickDetail(field: string, option: string): void {
+  const window = openDetails();
+  fireEvent.click(within(window).getByRole("button", { name: new RegExp(`^${field}, `) }));
+  fireEvent.click(screen.getByRole("button", { name: option }));
+  pressDone(window);
+}
+
 /** Waits until the form is on screen: the placeholder draws the titles of the cards too, so a title alone is not the answer. */
 export async function loaded() {
   await screen.findByRole("switch", { name: "Waiting list" });

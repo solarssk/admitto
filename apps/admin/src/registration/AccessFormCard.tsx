@@ -78,7 +78,7 @@ function ApprovalRow({ draft, disabled, onChange }: Readonly<{ draft: AccessDraf
   );
 }
 
-/** A settings row whose action is to go somewhere else: the title, one line, and a secondary small button at the right (the look of the rows of the Checklist tab). */
+/** A settings row whose action is to go somewhere else: the title, one line, and a secondary button at the right, small only on a phone (`settings-row--go`, in staff.css). */
 function GoToRow({ title, text, label, to }: Readonly<{ title: string; text: string; label: string; to: string }>) {
   return (
     <div className="settings-row settings-row--switch settings-row--go">
@@ -87,7 +87,7 @@ function GoToRow({ title, text, label, to }: Readonly<{ title: string; text: str
         <p>{text}</p>
       </div>
       <div className="settings-row__controls">
-        <Link className="at-btn at-btn--secondary at-btn--sm" to={to} aria-label={`${label}: ${title}`}>
+        <Link className="at-btn at-btn--secondary" to={to} aria-label={`${label}: ${title}`}>
           Open
         </Link>
       </div>

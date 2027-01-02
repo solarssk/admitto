@@ -53,6 +53,29 @@ export function ssoExtraClaimProblems(rows: readonly SsoExtraClaim[]): Array<Sso
 export const SSO_FORM_FIELDS = ["first_name", "last_name", "company", "department"] as const;
 export type SsoFormField = (typeof SSO_FORM_FIELDS)[number];
 
+/** The most questions of one event that are filled from the company account (`rules.sso_claim`): a few values in the signed cookie of a
+ * sign-in, and not a form copied from a directory. */
+export const SSO_QUESTION_CLAIMS_MAX = 5;
+
+/** A question goes by `question:` and its key (`source_field`) among the details of a sign-in, where the four fixed fields go by their own names. */
+export type SsoQuestionField = `question:${string}`;
+const QUESTION_FIELD = /^question:([a-z0-9_]{1,60})$/;
+
+/** The name of a question among the details of a sign-in. */
+export function ssoQuestionField(sourceField: string): SsoQuestionField {
+  return `question:${sourceField}`;
+}
+
+/** The key of the question that a detail's field names, or null when it names one of the four fixed fields (or anything else). */
+export function sourceFieldOfSsoQuestion(field: string): string | null {
+  return QUESTION_FIELD.exec(field)?.[1] ?? null;
+}
+
+/** Whether this is the name of a question among the details of a sign-in: `question:` and a key of the shape a question has. */
+export function isSsoQuestionField(field: string): field is SsoQuestionField {
+  return QUESTION_FIELD.test(field);
+}
+
 /** A claim an event may fill a field from: its name in the token, the name a person reads, and whether it is one of the provider's own claims
  * for a person's name or one of its extra claims. */
 export type SsoFormClaim = { claim: string; label: string; kind: "standard" | "extra" };

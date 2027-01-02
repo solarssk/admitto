@@ -14,6 +14,7 @@ import { disambiguatedLabel, findDuplicateLabels } from "./duplicateLabels.js";
 import { EventCustomFieldModal } from "./EventCustomFieldModal.js";
 import { conditionAnswerLine, conditionLine, deleteBlockedMessage } from "./fieldDependencies.js";
 import { fieldTreeRows, siblingBlocks } from "./fieldTree.js";
+import { useSsoQuestionClaims } from "./ssoQuestionClaims.js";
 import { useFieldDrag } from "./useFieldDrag.js";
 import { moveKey, useFieldFormControls, type FieldsChange, type MoveDirection } from "./useFieldFormControls.js";
 import "../attendees/attendees.css";
@@ -193,6 +194,13 @@ function CustomFieldRow({
                   </span>
                 </Tooltip>
               ) : null}
+              {field.rules?.sso_claim === undefined ? null : (
+                <Tooltip content={`Filled from the company account: ${field.rules.sso_claim}`}>
+                  <span className="requirements-item-mark requirements-item-mark--account" role="img" aria-label={`Filled from the company account: ${field.rules.sso_claim}`}>
+                    <i className="ti ti-id-badge-2" aria-hidden="true" />
+                  </span>
+                </Tooltip>
+              )}
               {isCompanionQuestion(field) ? (
                 // The For column is folded away on a phone (css); the one answer that is not the default stays here, beside the name.
                 <span className="requirements-item-mark requirements-item-mark--companion" role="img" aria-label="Companion">
@@ -282,6 +290,8 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
   // the effect that follows the render puts the focus back on the button that opened it.
   const [suggestFocusBack, setSuggestFocusBack] = useState(0);
   const form = useFieldFormControls({ eventId, fields, onChanged, onUpdated, rootRef: sectionRef });
+  // The claims a text question can be filled from, read as the window of a question opens: the event's provider may have changed since.
+  const ssoClaims = useSsoQuestionClaims(eventId, addOpen || editField !== null);
   const rows = fieldTreeRows(fields);
   const drag = useFieldDrag({ rootRef: sectionRef, rows, onPlace: (fieldId, to) => void form.place(fieldId, to) });
   // A row that is moved slides to its new place instead of jumping, unless a drag has just shown it there.
@@ -434,6 +444,7 @@ export function EventCustomFieldsCard({ eventId, event, fields, onChanged, onUpd
           field={editField}
           fields={fields}
           showOnForm
+          ssoClaims={ssoClaims}
           onClose={closeModal}
           onSaved={() => {
             closeModal();
