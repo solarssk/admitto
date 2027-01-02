@@ -68,7 +68,7 @@ On the **Checklist** tab, when every step is done, the message says to turn regi
 **The Registration tab of Event settings**
 
 <p align="center">
-  <img src="assets/registration-access-3-settings.png" width="896" alt="The top of the Registration tab of Event settings: the Access method card with Link chosen and bot protection off, and the Company SSO card, whose fields are off.">
+  <img src="assets/registration-access-3-settings.png" width="896" alt="The top of the Registration tab of Event settings for an event that uses Company SSO: the Access method card with Company SSO chosen, and the Company SSO card with the identity provider and the rows Who can register and Details from the account.">
 </p>
 
 <p align="center">
@@ -135,6 +135,10 @@ These are personal data. Mention them in the privacy notice of the event. They a
 - Choosing another method while a password is set asks "Remove the event password?" first. Cancel keeps the password; Remove changes the choice, and the password is removed when a Superadmin selects **Save** at the bottom of **Event settings → Registration**.
 
 **Company SSO**
+
+<p align="center">
+  <img src="assets/registration-access-5-company-sso-details.png" width="760" alt="The window Details from the company account: a row each for first name, last name, email, company and department. The pickers choose the claim of the provider that fills the field, and the email is always locked.">
+</p>
 
 - The guest signs in with the identity provider chosen for the event. The form shows the email address from that sign-in, and the guest cannot change it. A sign-in without an email address cannot register.
 - A guest who has not signed in sees the event name, one line and the **Sign in** button, and nothing else about the event. The date, the place, the contact and the form come after the sign-in, and the page does not hold them before.
