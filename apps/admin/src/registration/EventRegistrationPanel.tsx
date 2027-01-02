@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
-import { Card, HintLabel, Notice } from "@admitto/ui";
+import { HintLabel, Notice } from "@admitto/ui";
 import { ApiError, fetchRegistrationReturnAddresses, fetchRegistrationSettings } from "../api/client.js";
 import type { RegistrationRedirectUriDto, RegistrationSettingsDto } from "../api/types.js";
 import { useConnectionState } from "../connection/ConnectionStateProvider.js";
@@ -14,30 +14,28 @@ import { assertPresent } from "../utils/assert-present.js";
 import { AccessFooterCard } from "./AccessFooterCard.js";
 import { AccessAfterFormCard, AccessFormCard } from "./AccessFormCard.js";
 import { ProblemMessage } from "./AccessFormParts.js";
-import { AccessSsoClaim } from "./AccessSsoClaim.js";
-import { AccessSsoFields } from "./AccessSsoFields.js";
-import { AccessSsoProvider } from "./AccessSsoProvider.js";
 import { AccessWayInCard } from "./AccessWayInCard.js";
 import { EventBotProtectionRow } from "./EventBotProtectionRow.js";
-import { claimErrors, fieldClaimsFor, missingChecks, parseClaim, type AccessDraft, type Technical } from "./accessSettings.js";
+import { fieldClaimsFor, missingChecks, parseClaim, type AccessDraft } from "./accessSettings.js";
 import { hasStopped, stoppedWarning } from "./ownAddress.js";
 import { registrationTabPath } from "./registrationTabs.js";
 import { methodEdit } from "./ssoProviderChoice.js";
 import { eventReturnAddress, SsoItSetup } from "./SsoItSetup.js";
+import { SsoCard } from "./SsoCard.js";
 import { useAccessForm } from "./useAccessForm.js";
 import "./registration-access.css";
 
 const PANEL_HINT = "How guests register for this event: whether they can, what the form asks, and how they open it.";
 
-const NOT_USED_NOTE = "This event does not use Company SSO, so these fields are off. To use it, choose Company SSO under Access method, above.";
-
 /** What a person who is not a superadmin reads on the cards that only a superadmin changes. */
 export const SUPERADMIN_ONLY_NOTE = "Only a superadmin can change this.";
 
-/** The cards of the tab as its placeholder draws them: the real titles, over rows that make each card about as tall as the real one. */
+/**
+ * The cards of the tab as its placeholder draws them: the real titles, over rows that make each card about as tall as the real one. The card
+ * of Company SSO is left out: it is on the tab only for an event that uses it, and the placeholder draws what most events show.
+ */
 export const REGISTRATION_SKELETON_CARDS: ReadonlyArray<SettingsSkeletonCard> = [
   { id: "method", title: "Access method", intro: 1, rows: 1, rowHeight: 40 },
-  { id: "sso", title: "Company SSO", intro: 2, fields: 3, controlHeight: 38 },
   { id: "form", title: "Form", intro: 1, rows: 4, rowHeight: 64 },
   { id: "footer", title: "Guest page footer", intro: 1, rows: 2, rowHeight: 56 },
   { id: "after", title: "Handling requests", intro: 1, rows: 5, rowHeight: 64 },
@@ -142,12 +140,6 @@ function EventRegistrationBody({ eventId, archived, superadmin, refreshEvent, on
   );
 }
 
-/** What the Company SSO card says above its fields: why they are off, when they are. */
-function claimNote(usesSso: boolean, readOnly: boolean): string | undefined {
-  if (readOnly) return usesSso ? SUPERADMIN_ONLY_NOTE : `This event does not use Company SSO. ${SUPERADMIN_ONLY_NOTE}`;
-  return usesSso ? undefined : NOT_USED_NOTE;
-}
-
 /**
  * A change of the way in or of the identity provider takes the claims of the fields of the form with it: they were picked from the list of the provider the
  * form held, so another provider has none of them, and going back to the saved provider gives the saved ones back.
@@ -160,62 +152,6 @@ function withFieldClaims(change: Partial<AccessDraft>, draft: AccessDraft, base:
   if (method === draft.method && providerId === draft.sso_provider_id) return change;
   return { ...change, ...fieldClaimsFor(method, providerId, base) };
 }
-
-/** The card of Company SSO: the identity provider, the claim and its values. The Save of the tab saves it. While the event uses another method the fields are grey; for anybody but a superadmin they show what is set. */
-function SsoClaimCard({
-  usesSso,
-  archived,
-  saving,
-  draft,
-  settings,
-  savedMethod,
-  setup,
-  onChange,
-  readOnly,
-}: Readonly<{
-  /** The way in in the form is the company SSO: the restriction belongs to that way alone, and the server refuses it for another. */
-  usesSso: boolean;
-  archived: boolean;
-  saving: boolean;
-  draft: AccessDraft;
-  settings: RegistrationSettingsDto;
-  /** The access method and the provider as they are saved, for the notice under the provider. */
-  savedMethod: AccessDraft["method"];
-  /** The setup for IT, under the fields. */
-  setup: ReactNode;
-  onChange: (change: Partial<Technical>) => void;
-  /** Only a superadmin changes it: for everybody else the card shows what is set. */
-  readOnly: boolean;
-}>) {
-  const off = !usesSso || archived || saving || readOnly;
-  return (
-    <Card title="Company SSO">
-      <div className="settings-card-stack">
-        <AccessSsoClaim
-          name={draft.sso_claim_name}
-          values={draft.sso_claim_values}
-          errors={claimErrors(draft)}
-          disabled={off}
-          providerField={
-            <AccessSsoProvider
-              providers={settings.sso_providers}
-              current={settings.sso_provider}
-              value={draft.sso_provider_id}
-              saved={{ method: savedMethod, providerId: settings.sso_provider_id }}
-              disabled={off}
-              showNotice={usesSso && !readOnly}
-              onChange={(providerId) => onChange({ sso_provider_id: providerId })}
-            />
-          }
-          note={claimNote(usesSso, readOnly)}
-          onChange={onChange}
-        />
-        {setup}
-      </div>
-    </Card>
-  );
-}
-
 
 function EventRegistrationCards({
   eventId,
@@ -319,32 +255,32 @@ function EventRegistrationCards({
         onPasswordChanged={form.passwordChanged}
         onArchived={form.eventArchived}
       />
-      <SsoClaimCard
-        usesSso={draft.method === "sso"}
-        archived={archived}
-        saving={saving}
-        readOnly={readOnly}
-        draft={draft}
-        settings={server}
-        savedMethod={base.method}
-        setup={
-          readOnly ? null : (
-            <SsoItSetup
-              // While the addresses could not be read again, none is shown or copied: an old one would send IT to the wrong place.
-              instanceUri={setupUnsure ? null : (returnAddresses.find((entry) => entry.host === "instance")?.uri ?? null)}
-              eventUri={setupUnsure ? null : eventReturnAddress(returnAddresses, server.own_address?.domain ?? null)}
-              claim={{ name: base.sso_claim_name === "" ? null : base.sso_claim_name, values: parseClaim(base).values }}
-              readFailed={setupUnsure}
-              retrying={retryingAddresses}
-              onRetry={() => void readAddressesAgain()}
-            />
-          )
-        }
-        onChange={(change) => form.edit(withFieldClaims(change, draft, base))}
-      />
       <Reveal open={draft.method === "sso"}>
         {draft.method === "sso" && (
-          <AccessSsoFields draft={draft} provider={server.sso_provider} savedProviderId={base.sso_provider_id} disabled={off} onChange={form.edit} />
+          <SsoCard
+            eventId={eventId}
+            draft={draft}
+            settings={server}
+            savedProviderId={base.sso_provider_id}
+            savedMethod={base.method}
+            archived={archived}
+            saving={saving}
+            readOnly={readOnly}
+            setup={
+              readOnly ? null : (
+                <SsoItSetup
+                  // While the addresses could not be read again, none is shown or copied: an old one would send IT to the wrong place.
+                  instanceUri={setupUnsure ? null : (returnAddresses.find((entry) => entry.host === "instance")?.uri ?? null)}
+                  eventUri={setupUnsure ? null : eventReturnAddress(returnAddresses, server.own_address?.domain ?? null)}
+                  claim={{ name: base.sso_claim_name === "" ? null : base.sso_claim_name, values: parseClaim(base).values }}
+                  readFailed={setupUnsure}
+                  retrying={retryingAddresses}
+                  onRetry={() => void readAddressesAgain()}
+                />
+              )
+            }
+            onChange={(change) => form.edit(withFieldClaims(change, draft, base))}
+          />
         )}
       </Reveal>
       <AccessFormCard eventId={eventId} draft={draft} disabled={off} onChange={form.edit} />

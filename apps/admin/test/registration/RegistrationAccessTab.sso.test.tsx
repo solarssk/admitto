@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isOff } from "../test-utils.js";
 import { api } from "./accessApiMocks.js";
 import { settings, ssoEventSettings } from "./accessData.js";
-import { checklistPanel, openDone, radio, renderChecklistLoaded, renderLoaded, resetApi, saveButton, toggle } from "./accessFixtures.js";
+import { checklistPanel, openDone, radio, renderChecklistLoaded, renderLoaded, resetApi, saveButton, ssoCard, toggle } from "./accessFixtures.js";
 
 vi.mock("../../src/api/client.js", async (importOriginal) => {
   const { api: mocks } = await import("./accessApiMocks.js");
@@ -44,23 +44,26 @@ afterEach(() => {
 });
 
 describe("the company SSO as the way in of an event, on the Access tab", () => {
-  it("shows the access method, the provider and the claim to an administrator who is not a superadmin, with no control that works, and says who can change them", async () => {
+  it("shows the access method, the provider and the restriction to an administrator who is not a superadmin, with no control that changes them, and says who can", async () => {
     await renderLoaded(ssoEventSettings({ sso_claim_name: "tid", sso_claim_values: ["aaa-111"] }), { superadmin: false });
 
     expect(radio("Company SSO").getAttribute("aria-checked")).toBe("true");
     expect(isOff(radio("Company SSO"))).toBe(true);
     expect(isOff(radio("Link"))).toBe(true);
-    expect((screen.getByLabelText("Claim name") as HTMLInputElement).value).toBe("tid");
-    expect(isOff(screen.getByLabelText("Claim name"))).toBe(true);
-    expect(isOff(screen.getByLabelText("Allowed values"))).toBe(true);
-    expect(screen.getAllByText("Only a superadmin can change this.").length).toBeGreaterThanOrEqual(2);
+    expect(isOff(within(ssoCard()).getByRole("button", { name: /^Identity provider, / }))).toBe(true);
+    expect(within(ssoCard()).getByText("Only guests whose tid is the value you listed can register.")).toBeTruthy();
+    expect(isOff(within(ssoCard()).getByRole("button", { name: /: Who can register$/ }))).toBe(true);
+    expect(within(ssoCard()).getByText("Only a superadmin can change the provider and who can register.")).toBeTruthy();
+    // The details of the form are the administrator's: their button works.
+    expect(isOff(within(ssoCard()).getByRole("button", { name: /: Details from the account$/ }))).toBe(false);
     expect(screen.queryByText("Setup for your IT team")).toBeNull();
     expect(api.fetchRegistrationReturnAddresses).not.toHaveBeenCalled();
     cleanup();
 
     await renderLoaded(ssoEventSettings(), { superadmin: true });
     expect(isOff(radio("Link"))).toBe(false);
-    expect(isOff(screen.getByLabelText("Claim name"))).toBe(false);
+    expect(isOff(within(ssoCard()).getByRole("button", { name: /: Who can register$/ }))).toBe(false);
+    expect(within(ssoCard()).queryByText("Only a superadmin can change the provider and who can register.")).toBeNull();
   });
 
   it("does not offer the bot protection switch to an administrator who is not a superadmin, and keeps it for a superadmin", async () => {

@@ -36,7 +36,7 @@ function EventPasswordRow({
 }: Readonly<{ event: ArchivedGuardEvent; passwordSet: boolean; disabled: boolean; onSet: () => void; onRemove: () => void }>) {
   const id = useId();
   return (
-    <div className="settings-row settings-row--switch access-password">
+    <div className="settings-row settings-row--switch settings-row--go access-password">
       <div className="settings-row__text">
         <strong>Event password</strong>
         <p>

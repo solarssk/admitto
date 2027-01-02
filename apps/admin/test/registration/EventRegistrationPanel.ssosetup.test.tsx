@@ -94,17 +94,20 @@ describe("the setup for IT in the Company SSO card", () => {
     expect(panel().querySelector("ul")).toBeNull();
   });
 
-  it.each([
-    ["an event that uses the company SSO", () => ssoSettings()],
-    ["an event on another way", () => settings({ access_methods: ["link"] })],
-  ])("is shut for %s, and opens and closes with its heading", async (_what, make) => {
-    await renderPanel(make());
+  it("is shut, and opens and closes with its heading", async () => {
+    await renderPanel(ssoSettings());
 
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle());
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(toggle());
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("is not on the tab for an event on another way, since the card of Company SSO is not", async () => {
+    await renderPanel(settings({ access_methods: ["link"] }));
+
+    expect(screen.queryByRole("button", { name: "Setup for your IT team" })).toBeNull();
   });
 
   it("says, in the shared sentences, to enter the return address of the instance and that a gateway must let the callback through", async () => {
@@ -114,6 +117,22 @@ describe("the setup for IT in the Company SSO card", () => {
     expect(field("Return address").value).toBe(INSTANCE.uri);
     expect(field("Return address").readOnly).toBe(true);
     expect(field("Return address").classList.contains("copy-field__input")).toBe(true);
+  });
+
+  it("sets the paths, the algorithm and the claim in the font of code, in the text of the step and not beside it, and the copied text has none of it", async () => {
+    await renderPanel(ssoSettings({ sso_claim_name: "tid", sso_claim_values: ["aaa-111", "bbb-222"] }));
+    const literals = (step: HTMLElement | undefined) => [...(step?.querySelectorAll("code") ?? [])].map((code) => code.textContent);
+
+    const [, gateway, provider, claim] = steps();
+    expect(literals(gateway)).toEqual(["/sso/callback", "/r/*", "/legal/*"]);
+    expect(literals(provider)).toEqual(["RS256", "email_verified", "true"]);
+    expect(literals(claim)).toEqual(["tid", "aaa-111, bbb-222"]);
+    // The words round the code are the same sentence, so nothing is lost for a screen reader or for a search of the page.
+    expect(plain(gateway?.textContent)).toBe(GATEWAY_NOTE);
+    expect(plain(claim?.textContent)).toBe("The identity provider must send the claim tid with one of these 2 values: aaa-111, bbb-222. Guests with other values cannot register.");
+    expect(literals(steps()[0])).toEqual([]);
+    // A step is a flex column: the words and the code of one sentence are ONE element, or each of them would stand on a line of its own.
+    for (const step of [gateway, provider, claim]) expect([...(step?.children ?? [])].map((child) => child.tagName)).toEqual(["SPAN"]);
   });
 
   it("adds the return address of the event's own address, and no other event's", async () => {
@@ -324,11 +343,8 @@ describe("the setup for IT in the Company SSO card", () => {
     expect(css()).toMatch(/\.access-dns--single \{\s*grid-template-columns: minmax\(0, 1fr\);/);
   });
 
-  it.each([
-    ["with an address", ssoSettings({ own_address: OWN, sso_claim_name: "tid", sso_claim_values: ["aaa-111"] })],
-    ["on another way", settings({ access_methods: ["link"] })],
-  ])("is free of axe violations %s", async (_what, saved) => {
-    await renderPanel(saved, [INSTANCE, EVENT]);
+  it("is free of axe violations with an address", async () => {
+    await renderPanel(ssoSettings({ own_address: OWN, sso_claim_name: "tid", sso_claim_values: ["aaa-111"] }), [INSTANCE, EVENT]);
     for (let round = 0; round < 2; round += 1) {
       const result = await axe.run(card("Company SSO"), { rules: { "color-contrast": { enabled: false } } });
       expect(result.violations.map((violation) => violation.id)).toEqual([]);

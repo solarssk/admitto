@@ -74,7 +74,7 @@ Each tab has its own **Reset** and **Save** at the bottom, except Danger zone. B
 
 **The Registration tab**
 
-- It has five cards that follow a guest's way: **Access method**, **Company SSO**, **Form** (what guests fill in), **Guest page footer** (the line at the bottom of the guest pages) and **Handling requests** (confirming the email address, approving requests, sending the ticket with the acceptance, the waiting list, and whether a request keeps where it came from). See [Registration Access](14-Registration-Access).
+- It has up to five cards that follow a guest's way: **Access method**, **Company SSO** (only while the access method is Company SSO), **Form** (what guests fill in), **Guest page footer** (the line at the bottom of the guest pages) and **Handling requests** (confirming the email address, approving requests, sending the ticket with the acceptance, the waiting list, and whether a request keeps where it came from). See [Registration Access](14-Registration-Access).
 - Registration is switched on and off in the header of the **Registration** page.
 - A Superadmin also sets the access method of the form (with the event password and the identity provider for Company SSO), the bot protection of the event (a row of the **Access method** card, greyed while the organisation has it off) and the limit of Company SSO to one company. Everybody else sees these, greyed out.
 

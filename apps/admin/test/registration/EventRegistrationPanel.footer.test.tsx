@@ -49,7 +49,7 @@ describe("the footer of the guest pages, in Event settings, Registration", () =>
   it("is a card after Form and before Handling requests, and follows the organisation for an event that wrote none", async () => {
     await renderPanel(settings({ organisation_footer: { text: "Write to {contact_email}.", powered_by: true } }));
 
-    expect(titles()).toEqual(["Access method", "Company SSO", "Form", TITLE, "Handling requests"]);
+    expect(titles()).toEqual(["Access method", "Form", TITLE, "Handling requests"]);
     expect(within(footerCard()).getByRole("radio", { name: ORGANISATION_CHOICE }).getAttribute("aria-checked")).toBe("true");
     expect(field()).toBeNull();
     expect(footerCard().querySelector("output")?.textContent).toContain("Write to organizer@example.com.");

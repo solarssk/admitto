@@ -194,6 +194,13 @@ function CustomFieldRow({
                   </span>
                 </Tooltip>
               ) : null}
+              {field.rules?.sso_claim === undefined ? null : (
+                <Tooltip content={`Filled from the company account: ${field.rules.sso_claim}`}>
+                  <span className="requirements-item-mark requirements-item-mark--account" role="img" aria-label={`Filled from the company account: ${field.rules.sso_claim}`}>
+                    <i className="ti ti-id-badge-2" aria-hidden="true" />
+                  </span>
+                </Tooltip>
+              )}
               {isCompanionQuestion(field) ? (
                 // The For column is folded away on a phone (css); the one answer that is not the default stays here, beside the name.
                 <span className="requirements-item-mark requirements-item-mark--companion" role="img" aria-label="Companion">

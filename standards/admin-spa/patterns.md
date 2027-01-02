@@ -8,6 +8,8 @@ Read this before you add a setting, a choice or a card to a settings page. It co
 - **Tabs** switch between views of a page. A tab never holds a value the person chooses, and a filter is not a tab.
 - **Switch** is one independent on/off. It sits in a `settings-row settings-row--switch`: label and one sentence of description on the left, the switch on the right, no On/Off text beside it.
 - **Dropdown** (`SearchableSelect`, `MultiSelect`, `PhoneCountrySelect` in `src/components/`) is for five or more options or a list that comes from data, never for two to four static options. Check those components before writing a picker.
+- **A row that opens a window or another page** has one secondary button at the right, of the normal size like the buttons of the other rows. `settings-row settings-row--switch settings-row--go` keeps it beside the text on a phone and makes it small there (under 640px, as in the Danger zone), so the markup has no `size="sm"`.
+- **The words of those buttons:** rows that edit settings say **Edit**, a row for another page says **Open**, and only a secret that is set or not says **Set**, then **Change**. The row says in a sentence what is set now.
 - **Two kinds of question get two cards.** Do not put two Segmented controls under each other for a state and a way; give each its own card with its own title.
 
 ## Where the words stand
@@ -15,6 +17,7 @@ Read this before you add a setting, a choice or a card to a settings page. It co
 - A card that needs one sentence of explanation puts it directly under the card header, before the controls (`settings-card-intro`). A long explanation may also sit in the hint tooltip of the title, but the one sentence is never only in a tooltip.
 - The description of a setting stands under its label, inside its row. The explanation of the value chosen in a control, and the reason a control is off, stand directly under that control: a tooltip does not work on touch, and a disabled button gets no hover.
 - A control that is off because of a decision made elsewhere (a way in that a superadmin has not allowed) stays visible and disabled, with the reason as a line under it. A superadmin gets a link to where it is turned on, anyone else gets the name of who to ask.
+- A row for something that is not there is left out, not greyed: the Company and Department rows of the details from the company account exist only while the form asks for the field. One line under the rows says where they come from.
 
 ## Card header actions
 
