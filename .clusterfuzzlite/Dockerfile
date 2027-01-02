@@ -4,7 +4,7 @@
 # Won't Fix/False Positive action. This is a CI-only build image that compiles fuzz binaries and
 # never runs as a service, unlike the production Dockerfile's runtime `USER node` (ADR 0043) -
 # OSS-Fuzz's own base images are designed to build as root.
-FROM gcr.io/oss-fuzz-base/base-builder-javascript@sha256:f73221fe6e9e29c4ba75b55c6b7e3a83d4193362aec12b2b840027923fbac015
+FROM gcr.io/oss-fuzz-base/base-builder-javascript@sha256:1d8876ed92e04a59c05cbdafa0724355d30c13f2032d3b87e66eb1f1406ea416
 
 # Only the exact files build.sh needs, named individually - not `COPY . $SRC/admitto` (SonarCloud
 # docker:S6470, CRITICAL: a recursive copy of the whole repo into a build image can pull in
