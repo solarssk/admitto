@@ -88,6 +88,11 @@
   color: var(--status-warn-fg);
 }
 
+/* The mark of a question that is filled from the company account of a guest who signs in. */
+.requirements-item-mark--account {
+  color: var(--status-info-fg);
+}
+
 /* The companion mark beside the name is for a phone only, where the For column is gone (see the 439px rule below). */
 .requirements-item-mark--companion {
   display: none;

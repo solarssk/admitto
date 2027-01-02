@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../src/api/client.js";
 import type { RegistrationSettingsDto } from "../../src/api/types.js";
 import { isOff, plain } from "../test-utils.js";
 import { api } from "./accessApiMocks.js";
 import { PROVIDER_CLAIMS, PROVIDERS, settings, ssoEventSettings } from "./accessData.js";
-import { card, radio, resetApi, saveButton, toggle } from "./accessFixtures.js";
+import { dialogOf, openDetails, pressCancel, pressDone, radio, resetApi, saveButton, ssoCard, toggle } from "./accessFixtures.js";
 import { renderPanel, resetPanelApi } from "./panelFixtures.js";
 
 vi.mock("../../src/api/client.js", async (importOriginal) => {
@@ -31,14 +32,21 @@ vi.mock("@admitto/ui", async (importOriginal) => {
 const TITLE = "Details from the company account";
 const NOT_FILLED = "Not filled: the guest types it";
 
-const fieldsCard = () => card(TITLE);
-const trigger = (field: string) => within(fieldsCard()).getByRole("button", { name: new RegExp(`^${field}, `) }) as HTMLButtonElement;
-const pick = (field: string, option: string) => {
+/** The window of the details, open: the one that is open, or a new one from its row in the card of Company SSO. */
+const windowOf = () => (screen.queryByRole("dialog", { name: TITLE }) as HTMLElement | null) ?? openDetails();
+const closeWindow = () => pressCancel(dialogOf(TITLE));
+const trigger = (field: string) => within(windowOf()).getByRole("button", { name: new RegExp(`^${field}, `) }) as HTMLButtonElement;
+const choose = (field: string, option: string) => {
   fireEvent.click(trigger(field));
   fireEvent.click(screen.getByRole("button", { name: option }));
 };
+/** Picks a claim for a field and keeps it: Done, so that it is in the form of the tab. */
+const pick = (field: string, option: string) => {
+  choose(field, option);
+  pressDone(windowOf());
+};
 const titlesOnScreen = () => [...document.querySelectorAll(".at-card__title")].map((title) => title.textContent?.trim());
-const rowOf = (field: string) => within(fieldsCard()).getByText(field, { selector: "strong" }).closest(".settings-row") as HTMLElement;
+const rowOf = (field: string) => within(windowOf()).getByText(field, { selector: "strong" }).closest(".settings-row") as HTMLElement;
 
 beforeEach(() => {
   resetApi();
@@ -49,41 +57,82 @@ afterEach(() => {
   cleanup();
 });
 
-describe("Details from the company account, in Event settings", () => {
-  it("is a card of its own, after Company SSO and before Form, and only while the event uses Company SSO", async () => {
+describe("Details from the company account, a window of the card of Company SSO", () => {
+  it("has no card of its own: the card of Company SSO, after Access method and before Form, has its row, and only while the event uses Company SSO", async () => {
     await renderPanel(ssoEventSettings());
-    expect(titlesOnScreen()).toEqual(["Access method", "Company SSO", TITLE, "Form", "Guest page footer", "Handling requests"]);
+    expect(titlesOnScreen()).toEqual(["Access method", "Company SSO", "Form", "Guest page footer", "Handling requests"]);
+    expect(screen.queryByRole("dialog")).toBeNull();
     cleanup();
 
     await renderPanel(settings());
-    expect(titlesOnScreen()).not.toContain(TITLE);
+    expect(titlesOnScreen()).not.toContain("Company SSO");
   });
 
   it("opens as soon as a superadmin chooses Company SSO, and closes with the way in", async () => {
     await renderPanel(settings());
 
     fireEvent.click(radio("Company SSO"));
-    expect(titlesOnScreen()).toContain(TITLE);
+    expect(titlesOnScreen()).toContain("Company SSO");
     fireEvent.click(radio("Link"));
-    await waitFor(() => expect(titlesOnScreen()).not.toContain(TITLE));
+    await waitFor(() => expect(titlesOnScreen()).not.toContain("Company SSO"));
   });
 
-  it("says in one sentence what it is, and in one notice what a guest gets, and lists the fields with the address as always locked", async () => {
+  it("says in the window what a guest gets, and lists the fields with the address as always locked, and no question of the event", async () => {
     await renderPanel(ssoEventSettings());
 
-    expect(within(fieldsCard()).getByText("Which field of the form takes its value from which claim of the provider.")).toBeTruthy();
-    expect(plain(fieldsCard().querySelector(".at-notice")?.textContent)).toBe(
-      "Guests who sign in see these fields filled from their company account and locked. If the account has no value, they type it.",
-    );
-    expect([...fieldsCard().querySelectorAll(".settings-row__text strong")].map((title) => title.textContent)).toEqual([
-      "First name",
-      "Last name",
-      "Email",
-      "Company",
-      "Department",
-    ]);
+    const window = openDetails();
+
+    expect(within(window).getByText("A guest who signs in sees these fields filled from the account and locked. If the account has no value, they type it.")).toBeTruthy();
+    expect([...window.querySelectorAll(".settings-row__text strong")].map((title) => title.textContent)).toEqual(["First name", "Last name", "Email", "Company", "Department"]);
     expect(within(rowOf("Email")).getByText("Always locked")).toBeTruthy();
     expect(within(rowOf("Email")).queryByRole("button")).toBeNull();
+    // The questions of the event take their claim where the question is edited: the window says so, with the way there.
+    expect(plain(window.querySelector(".at-hint")?.textContent)).toBe("Your own questions are filled from the account in the question, on the Fields tab.");
+    expect(within(window).getByRole("link", { name: "Fields tab" }).getAttribute("href")).toBe("/admin/events/evt-1/registration?tab=fields");
+  });
+
+  it("says in the card, in one line, which fields are filled from the account, and keeps the window out of the card", async () => {
+    await renderPanel(ssoEventSettings());
+    const summary = () => plain((within(ssoCard()).getByText("Details from the account", { selector: "strong" }).closest(".settings-row") as HTMLElement).querySelector("p")?.textContent);
+
+    expect(summary()).toBe("Nothing is filled from the account. Guests type every field.");
+    pick("First name", "Given name (given_name)");
+    expect(summary()).toBe("First name is filled from the account and locked.");
+    pick("Last name", "Family name (family_name)");
+    expect(summary()).toBe("First name and last name are filled from the account and locked.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("counts Company and Department only when the form asks for them", async () => {
+    await renderPanel(ssoEventSettings({ sso_company_claim: "company_name", sso_department_claim: "department" }));
+    const summary = () => plain((within(ssoCard()).getByText("Details from the account", { selector: "strong" }).closest(".settings-row") as HTMLElement).querySelector("p")?.textContent);
+
+    expect(summary()).toBe("Nothing is filled from the account. Guests type every field.");
+    cleanup();
+
+    await renderPanel(ssoEventSettings({ ask_company: true, ask_department: true, sso_company_claim: "company_name", sso_department_claim: "department" }));
+    expect(summary()).toBe("Company and department are filled from the account and locked.");
+  });
+
+  it("keeps the picks with Done, and throws them away with Cancel and with Escape, so the tab has no change to save", async () => {
+    await renderPanel(ssoEventSettings());
+
+    choose("First name", "Given name (given_name)");
+    closeWindow();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+    expect(trigger("First name").textContent).toContain(NOT_FILLED);
+
+    choose("First name", "Given name (given_name)");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+    choose("First name", "Given name (given_name)");
+    pressDone(dialogOf(TITLE));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("Unsaved changes")).toBeTruthy();
+    expect(trigger("First name").textContent).toContain("Given name (given_name)");
   });
 
   it("offers a field none, then the claims the provider lists, and says which are extra claims", async () => {
@@ -143,6 +192,8 @@ describe("Details from the company account, in Event settings", () => {
     expect(trigger("Company").disabled).toBe(true);
     expect(within(rowOf("Company")).getByText("The form does not ask for it. Turn on “Ask for the company” in the Form card.")).toBeTruthy();
     expect(trigger("Department").disabled).toBe(true);
+    // The switch is in the Form card, behind the window: the window is closed, the switch is turned on, and the window is opened again.
+    closeWindow();
     fireEvent.click(toggle("Ask for the company"));
     expect(trigger("Company").disabled).toBe(false);
     expect(within(rowOf("Company")).queryByText(/The form does not ask for it/)).toBeNull();
@@ -197,7 +248,7 @@ describe("Details from the company account, in Event settings", () => {
     await renderPanel(ssoEventSettings());
 
     pick("First name", "Given name (given_name)");
-    fireEvent.click(within(card("Company SSO")).getByRole("button", { name: /^Identity provider, / }));
+    fireEvent.click(within(ssoCard()).getByRole("button", { name: /^Identity provider, / }));
     fireEvent.click(screen.getByRole("button", { name: PROVIDERS[0]?.display_name }));
 
     expect(trigger("First name").textContent).toContain("Given name (given_name)");
@@ -214,7 +265,7 @@ describe("Details from the company account, in Event settings", () => {
   it("is grey, with the reason, when the provider lists no claims and none is picked", async () => {
     await renderPanel(ssoEventSettings({ sso_provider: { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra", claims: [] } }));
 
-    expect(plain(fieldsCard().querySelector(".at-notice")?.textContent)).toBe("The provider lists no claims. A superadmin can list them in Organisation settings, under Identity.");
+    expect(plain(windowOf().querySelector(".at-notice")?.textContent)).toBe("The provider lists no claims. A superadmin can list them in Organisation settings, under Identity.");
     expect(trigger("First name").disabled).toBe(true);
     expect(trigger("Last name").disabled).toBe(true);
   });
@@ -236,20 +287,21 @@ describe("Details from the company account, in Event settings", () => {
   it("is grey, with the reason, while no provider is chosen in the form", async () => {
     await renderPanel(ssoEventSettings({ sso_provider_id: null, sso_provider: null }));
 
-    expect(plain(fieldsCard().querySelector(".at-notice")?.textContent)).toBe("Choose an identity provider above to pick from its claims.");
+    expect(plain(windowOf().querySelector(".at-notice")?.textContent)).toBe("Choose an identity provider first. The claims you can pick come from it.");
     expect(trigger("First name").disabled).toBe(true);
   });
 
   it("is grey, with the reason, while the provider in the form is not the saved one, and gives the saved claims back when it is again", async () => {
     await renderPanel(ssoEventSettings({ sso_first_name_claim: "given_name" }));
 
-    fireEvent.click(within(card("Company SSO")).getByRole("button", { name: /^Identity provider, / }));
+    fireEvent.click(within(ssoCard()).getByRole("button", { name: /^Identity provider, / }));
     fireEvent.click(screen.getByRole("button", { name: PROVIDERS[1]?.display_name }));
-    expect(plain(fieldsCard().querySelector(".at-notice")?.textContent)).toBe("Save the identity provider first. The claims you can pick come from the saved one.");
+    expect(plain(windowOf().querySelector(".at-notice")?.textContent)).toBe("Save the identity provider first. The claims you can pick come from the saved one.");
     expect(trigger("First name").disabled).toBe(true);
     expect(trigger("First name").textContent).toContain(NOT_FILLED);
+    closeWindow();
 
-    fireEvent.click(within(card("Company SSO")).getByRole("button", { name: /^Identity provider, / }));
+    fireEvent.click(within(ssoCard()).getByRole("button", { name: /^Identity provider, / }));
     fireEvent.click(screen.getByRole("button", { name: PROVIDERS[0]?.display_name }));
     expect(trigger("First name").disabled).toBe(false);
     expect(trigger("First name").textContent).toContain("Given name (given_name)");
@@ -259,7 +311,7 @@ describe("Details from the company account, in Event settings", () => {
     await renderPanel(ssoEventSettings({ sso_first_name_claim: "given_name", sso_last_name_claim: "family_name" }));
     api.saveRegistrationSettings.mockResolvedValue(ssoEventSettings({ sso_provider_id: "idp-google", sso_provider: { id: "idp-google", state: "ready", display_name: "Cavelmoor Google", kind: "google", claims: [] } }));
 
-    fireEvent.click(within(card("Company SSO")).getByRole("button", { name: /^Identity provider, / }));
+    fireEvent.click(within(ssoCard()).getByRole("button", { name: /^Identity provider, / }));
     fireEvent.click(screen.getByRole("button", { name: PROVIDERS[1]?.display_name }));
     fireEvent.click(saveButton());
 
@@ -273,10 +325,11 @@ describe("Details from the company account, in Event settings", () => {
     );
   });
 
-  it("is grey while the event is archived", async () => {
+  it("has a grey button, and no window, while the event is archived", async () => {
     await renderPanel(ssoEventSettings(), { archived: true });
 
-    expect(trigger("First name").disabled).toBe(true);
+    expect((within(ssoCard()).getByRole("button", { name: /: Details from the account$/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("says in a sentence that the provider does not list a claim, reads the settings again, and keeps what was picked, when the save is refused with a 422", async () => {
@@ -308,5 +361,21 @@ describe("Details from the company account, in Event settings", () => {
 
     await waitFor(() => expect(trigger("First name").textContent).toContain(NOT_FILLED));
     await waitFor(() => expect(trigger("Department").textContent).toContain("Division (division)"));
+  });
+});
+
+describe("the window of the details from the company account, for a screen reader", () => {
+  const violations = async (window: HTMLElement) => (await axe.run(window, { rules: { "color-contrast": { enabled: false } } })).violations.map((violation) => violation.id);
+
+  it("has no violation with claims picked, with a notice in place of the pickers, and when a picker is open", async () => {
+    await renderPanel(ssoEventSettings({ sso_first_name_claim: "given_name" }));
+    const window = openDetails();
+    expect(await violations(window)).toEqual([]);
+    fireEvent.click(trigger("Last name"));
+    expect(await violations(window)).toEqual([]);
+    cleanup();
+
+    await renderPanel(ssoEventSettings({ sso_provider: { id: "idp-entra", state: "ready", display_name: "Cavelmoor Entra", kind: "entra", claims: [] } }));
+    expect(await violations(openDetails())).toEqual([]);
   });
 });

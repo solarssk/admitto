@@ -94,17 +94,20 @@ describe("the setup for IT in the Company SSO card", () => {
     expect(panel().querySelector("ul")).toBeNull();
   });
 
-  it.each([
-    ["an event that uses the company SSO", () => ssoSettings()],
-    ["an event on another way", () => settings({ access_methods: ["link"] })],
-  ])("is shut for %s, and opens and closes with its heading", async (_what, make) => {
-    await renderPanel(make());
+  it("is shut, and opens and closes with its heading", async () => {
+    await renderPanel(ssoSettings());
 
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(toggle());
     expect(toggle().getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(toggle());
     expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("is not on the tab for an event on another way, since the card of Company SSO is not", async () => {
+    await renderPanel(settings({ access_methods: ["link"] }));
+
+    expect(screen.queryByRole("button", { name: "Setup for your IT team" })).toBeNull();
   });
 
   it("says, in the shared sentences, to enter the return address of the instance and that a gateway must let the callback through", async () => {
@@ -324,11 +327,8 @@ describe("the setup for IT in the Company SSO card", () => {
     expect(css()).toMatch(/\.access-dns--single \{\s*grid-template-columns: minmax\(0, 1fr\);/);
   });
 
-  it.each([
-    ["with an address", ssoSettings({ own_address: OWN, sso_claim_name: "tid", sso_claim_values: ["aaa-111"] })],
-    ["on another way", settings({ access_methods: ["link"] })],
-  ])("is free of axe violations %s", async (_what, saved) => {
-    await renderPanel(saved, [INSTANCE, EVENT]);
+  it("is free of axe violations with an address", async () => {
+    await renderPanel(ssoSettings({ own_address: OWN, sso_claim_name: "tid", sso_claim_values: ["aaa-111"] }), [INSTANCE, EVENT]);
     for (let round = 0; round < 2; round += 1) {
       const result = await axe.run(card("Company SSO"), { rules: { "color-contrast": { enabled: false } } });
       expect(result.violations.map((violation) => violation.id)).toEqual([]);

@@ -220,6 +220,17 @@ describe("EventCustomFieldsCard", () => {
     expect(rowNames()).toEqual(["Dietary requirements", "Accessibility needs"]);
   });
 
+  it("marks a question that is filled from the company account with an account icon after its name, naming the claim, and no other", () => {
+    const job: EventCustomFieldDto = { ...dietaryField, id: "field-job", source_field: "job_title", label: "Job title", rules: { sso_claim: "jobTitle" } };
+    renderCard([dietaryField, job]);
+
+    const mark = within(screen.getByText("Job title").closest("tr")!).getByRole("img", { name: "Filled from the company account: jobTitle" });
+    expect(mark.querySelector("i.ti-id-badge-2")).not.toBeNull();
+    expect(mark.classList.contains("requirements-item-mark--account")).toBe(true);
+    expect(within(screen.getByText("Dietary requirements").closest("tr")!).queryByRole("img", { name: /^Filled from the company account/ })).toBeNull();
+    expect(rowNames()).toEqual(["Dietary requirements", "Job title"]);
+  });
+
   it("marks a field that says nothing of its recipient as the guest's: no badge", () => {
     renderCard([dietaryField, { ...shirtField, applies_to: "guest" }]);
     expect(screen.queryByRole("img", { name: "Companion" })).toBeNull();

@@ -192,7 +192,8 @@ A Yes / No or Single choice question can have other questions that wait for one 
 
 **Fill from the company account**
 
-- It works for an event whose access method is **Company SSO**. The picker offers the claims of the identity provider you chose for the event, the same list as in **Details from the company account** on the Registration page. A Superadmin lists extra claims, such as a job title, under **Identity** in Organisation settings.
+- It works for an event whose access method is **Company SSO**. The picker offers the claims of the identity provider you chose for the event, the same list as in the window **Details from the company account** (the row **Details from the account** of the **Company SSO** card). A Superadmin lists extra claims, such as a job title, under **Identity** in Organisation settings.
+- On the **Fields** list, a question that takes a claim has a small account icon after its name. Its tooltip names the claim.
 - A guest who signs in sees the answer filled in, with a lock. The server takes the value from the sign-in when the form is sent, so a changed form does not change it. If the account has no value, or the value breaks a rule of the question, the box stays open and the guest types the answer.
 - The answer is saved like a typed one, with the attendee, and is erased with the attendee's other answers.
 - The picker is grey, with the reason under it, for a question about the companion (a companion has no account), for a sensitive question, and when five other questions of the event already take a claim. A Long text, Date or other type has no picker. A question with a claim that the event cannot use any more, for example after a change of provider, says so, and **Not filled: the guest types it** removes the claim.

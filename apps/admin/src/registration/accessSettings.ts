@@ -149,7 +149,7 @@ function valuesError(values: readonly string[], hasName: boolean): string | unde
  * What is wrong with the restriction of the company SSO, as the server would refuse it: the name and the values go together
  * (both or neither), within the limits. Only the company SSO has a restriction, so any other way in has none to check.
  */
-export function claimErrors(draft: AccessDraft): ClaimErrors {
+export function claimErrors(draft: Pick<AccessDraft, "method" | "sso_claim_name" | "sso_claim_values">): ClaimErrors {
   if (draft.method !== "sso") return {};
   const { name, values } = parseClaim(draft);
   const errors: ClaimErrors = {};
