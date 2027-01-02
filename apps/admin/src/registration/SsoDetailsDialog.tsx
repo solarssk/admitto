@@ -139,7 +139,7 @@ export function SsoDetailsDialog({
             <FieldRow icon="mail" title="Email" text="Always locked.">
               <span className="access-claim-fixed">
                 <i className="ti ti-lock" aria-hidden="true" />
-                From the sign-in
+                <span>From the sign-in</span>
               </span>
             </FieldRow>
             {optionalRows.map(pickerRow)}

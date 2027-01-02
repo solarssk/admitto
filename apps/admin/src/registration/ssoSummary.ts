@@ -26,6 +26,6 @@ function filledNames(draft: DetailsDraft): string[] {
 export function detailsSummary(draft: DetailsDraft): string {
   const names = filledNames(draft);
   if (names.length === 0) return "Guests type every field. Some can be filled from the company account and locked.";
-  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]!}`;
+  const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`;
   return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${names.length === 1 ? "is" : "are"} filled from the account and locked.`;
 }

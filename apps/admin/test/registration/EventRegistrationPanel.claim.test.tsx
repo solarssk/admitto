@@ -413,7 +413,7 @@ describe("what is wrong with the restriction, in its window", () => {
     expect(isOff(doneOf(window))).toBe(true);
     // A window that cannot keep what is typed keeps nothing: the form of the tab has no half restriction to refuse.
     fireEvent.submit(window.querySelector("form") as HTMLFormElement);
-    expect(screen.queryByRole("dialog", { name: "Who can register" })).not.toBeNull();
+    expect(screen.getByRole("dialog", { name: "Who can register" })).toBeTruthy();
 
     type(valuesOf(window), "aaa-111");
     expect(isOff(doneOf(window))).toBe(false);
