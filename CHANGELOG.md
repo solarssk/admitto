@@ -10,6 +10,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 
 ### Fixed
 
+- Let Dependabot update React, and watch the compose images under `deploy/` for new minor and patch versions ([#2259](https://github.com/solarssk/admitto/pull/2259))
 - Stop the pull-request fuzzing job hanging by removing its run step, which did not fuzz ([#2256](https://github.com/solarssk/admitto/pull/2256))
 - Recognize current Codex receipts and refresh fallback reviews when the base commit changes ([#2244](https://github.com/solarssk/admitto/pull/2244)).
 - Respect reduced-motion preferences when opening font styles, and preserve autocomplete sizing and setup retry colours without forced CSS overrides ([#1846](https://github.com/solarssk/admitto/pull/1846)).

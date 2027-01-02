@@ -82,10 +82,15 @@ updates:
   # The runtime deploy stack (deploy/docker-compose.yml) pins its own images separately from the
   # root Dockerfile above - without this entry, Dependabot never watches postgres/redis/nginx CVEs
   # or upstream releases in what self-hosters actually run.
-  - package-ecosystem: "docker"
+  # Major versions are left out: a new postgres major cannot start on the old data volume, so a
+  # major upgrade of any of these is planned by hand.
+  - package-ecosystem: "docker-compose"
     directory: "/deploy"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   # .clusterfuzzlite/Dockerfile pins its OSS-Fuzz base image by digest (SonarCloud docker:S6596) -
   # without this entry that pin only ever moves via a manual bump, unlike every other Dockerfile
   # in this repo.
