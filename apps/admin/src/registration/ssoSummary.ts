@@ -17,14 +17,20 @@ const FILLABLE: ReadonlyArray<{ key: FieldClaimKey; name: string; asked?: "ask_c
 
 type DetailsDraft = Pick<AccessDraft, FieldClaimKey | "ask_company" | "ask_department">;
 
-/** The names of the fields that are filled from the account: a field the form does not ask for has nothing to fill. */
-function filledNames(draft: DetailsDraft): string[] {
-  return FILLABLE.filter((field) => draft[field.key] !== null && (field.asked === undefined || draft[field.asked])).map((field) => field.name);
+/**
+ * The names of the fields that are filled from the account: a field the form does not ask for has nothing to fill, and a claim that the provider
+ * does not list (any more) is ignored by the form, so it fills nothing either.
+ */
+function filledNames(draft: DetailsDraft, listed: readonly string[]): string[] {
+  return FILLABLE.filter((field) => {
+    const claim = draft[field.key];
+    return claim !== null && listed.includes(claim) && (field.asked === undefined || draft[field.asked]);
+  }).map((field) => field.name);
 }
 
-/** What the row "Details from the account" says: which fields are filled from the company account and locked. */
-export function detailsSummary(draft: DetailsDraft): string {
-  const names = filledNames(draft);
+/** What the row "Details from the account" says: which fields are filled from the company account and locked. `listed` is what the provider lists now. */
+export function detailsSummary(draft: DetailsDraft, listed: readonly string[]): string {
+  const names = filledNames(draft, listed);
   if (names.length === 0) return "Guests type every field. Some can be filled from the company account and locked.";
   const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`;
   return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${names.length === 1 ? "is" : "are"} filled from the account and locked.`;

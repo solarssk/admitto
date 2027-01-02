@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, Card, Notice } from "@admitto/ui";
 import type { RegistrationSettingsDto } from "../api/types.js";
@@ -21,7 +21,7 @@ const SUPERADMIN_ONLY = "Only a superadmin can change the provider and who can r
  * A row of the card: what is set, in a sentence, and the button that opens its window. The button is the one of the row that opens another
  * place (the Open of the Form card): secondary, at the right on every width, and small only on a phone (`settings-row--go`, in staff.css).
  */
-function SummaryRow({ title, text, disabled, onOpen }: Readonly<{ title: string; text: string; disabled: boolean; onOpen: () => void }>) {
+function SummaryRow({ title, text, disabled, onOpen }: Readonly<{ title: string; text: string; disabled: boolean; onOpen: (opener: HTMLElement) => void }>) {
   return (
     <div className="settings-row settings-row--switch settings-row--go">
       <div className="settings-row__text">
@@ -29,7 +29,7 @@ function SummaryRow({ title, text, disabled, onOpen }: Readonly<{ title: string;
         <p>{text}</p>
       </div>
       <div className="settings-row__controls">
-        <Button type="button" variant="secondary" disabled={disabled} aria-label={`Edit: ${title}`} onClick={onOpen}>
+        <Button type="button" variant="secondary" disabled={disabled} aria-label={`Edit: ${title}`} onClick={(event) => onOpen(event.currentTarget)}>
           Edit
         </Button>
       </div>
@@ -70,11 +70,32 @@ export function SsoCard({
   setup: ReactNode;
   onChange: (change: Partial<AccessDraft>) => void;
 }>) {
-  const [open, setOpen] = useState<"who" | "details" | null>(null);
+  // The window that is open, and the provider the event had saved when it opened: a window holds a copy of the form of that moment.
+  const [open, setOpen] = useState<{ which: "who" | "details"; providerId: string | null } | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const off = archived || saving;
   const locked = off || readOnly;
   const options = providerOptions(settings.sso_providers, settings.sso_provider, draft.sso_provider_id);
+  const listedClaims = (settings.sso_provider?.claims ?? []).map((entry) => entry.claim);
   const notice = readOnly ? null : providerNotice({ providers: settings.sso_providers, current: settings.sso_provider, chosenId: draft.sso_provider_id, saved: { method: savedMethod, providerId: savedProviderId } });
+
+  // A save that finds the provider was changed meanwhile reads the form again. A window opened before that would write its old copy over what was
+  // read, so it closes. Adjusting state during render is React's documented way to reset it when a prop changes; the condition turns false on the
+  // re-render it triggers, so it cannot loop.
+  if (open !== null && open.providerId !== savedProviderId) setOpen(null);
+
+  // The keyboard comes back to the button that opened a window when the window closes, as it does for a request of the Requests tab.
+  useEffect(() => {
+    if (open !== null) return;
+    const opener = openerRef.current;
+    openerRef.current = null;
+    if (opener?.isConnected) opener.focus();
+  }, [open]);
+
+  function openWindow(which: "who" | "details", opener: HTMLElement) {
+    openerRef.current = opener;
+    setOpen({ which, providerId: savedProviderId });
+  }
 
   function close() {
     setOpen(null);
@@ -112,8 +133,8 @@ export function SsoCard({
               {NO_PROVIDER} <Link to={IDENTITY_PROVIDERS_ROUTE}>{ADD_PROVIDER}</Link>
             </p>
           )}
-          <SummaryRow title="Who can register" text={whoSummary(draft)} disabled={locked} onOpen={() => setOpen("who")} />
-          <SummaryRow title="Details from the account" text={detailsSummary(draft)} disabled={off} onOpen={() => setOpen("details")} />
+          <SummaryRow title="Who can register" text={whoSummary(draft)} disabled={locked} onOpen={(opener) => openWindow("who", opener)} />
+          <SummaryRow title="Details from the account" text={detailsSummary(draft, listedClaims)} disabled={off} onOpen={(opener) => openWindow("details", opener)} />
         </div>
         <Reveal open={notice !== null}>
           {notice !== null && (
@@ -124,7 +145,7 @@ export function SsoCard({
         </Reveal>
         {setup}
       </div>
-      {open === "who" && (
+      {open?.which === "who" && (
         <SsoWhoDialog
           claim={{ sso_claim_name: draft.sso_claim_name, sso_claim_values: draft.sso_claim_values }}
           onCancel={close}
@@ -134,7 +155,7 @@ export function SsoCard({
           }}
         />
       )}
-      {open === "details" && (
+      {open?.which === "details" && (
         <SsoDetailsDialog
           eventId={eventId}
           claims={fieldClaimsOf(draft)}
