@@ -111,13 +111,17 @@ describe("the claim control of the question editor while the event's sign-in is 
 });
 
 describe("when the server refuses a claim", () => {
-  it("says, in its own words, that a companion's question and a sensitive one cannot be filled from the company account, and keeps what was typed", async () => {
-    api.update.mockRejectedValueOnce(new ApiError(422, "sso_claim_not_allowed", "sso_claim_not_allowed"));
+  it.each([
+    ["sso_claim_not_for_companion", /A companion has no company account, so a question about a companion cannot be filled from one\. Reload the page, then clear the claim or make the question about the guest\./],
+    ["sso_claim_not_for_sensitive", /The guest always types a sensitive answer, so a sensitive question cannot be filled from the company account\. Reload the page, then clear the claim or turn off Sensitive\./],
+  ])("says, in the words of its own cause, why the server refuses the claim (%s), and keeps what was typed", async (code, words) => {
+    api.update.mockRejectedValueOnce(new ApiError(422, code, code));
     await openEditor(title);
     choose("Team (teamName)");
     fireEvent.click(saveButton());
 
-    expect(await screen.findByText(/cannot be filled from the company account\. Reload the page/)).toBeTruthy();
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(screen.queryByText(/rules do not fit the field/)).toBeNull();
     expect(trigger()!.getAttribute("aria-label")).toBe(`${PICKER}, Team (teamName)`);
     expect(saveButton().disabled).toBe(false);
   });
