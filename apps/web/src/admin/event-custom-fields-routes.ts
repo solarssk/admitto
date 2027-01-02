@@ -71,9 +71,17 @@ class FieldGoneError extends Error {}
  * longer than the type can hold). Mapped to 422 `invalid_field_rules`. */
 class InvalidFieldRulesError extends Error {}
 
-/** Thrown when a save would leave a question that is about a companion, or sensitive, filled from the company account (`rules.sso_claim`): neither can
- * carry the rule. Mapped to 422 `sso_claim_not_allowed`, so that the screen can say which refusal it is. */
-class SsoClaimNotAllowedError extends Error {}
+/** Why a question cannot carry the company account claim (`rules.sso_claim`): it is about a companion, who has no account, or it is sensitive. Each is a
+ * code of its own, since the way out of each is another (make the question about the guest, or turn off Sensitive). */
+type SsoClaimRefusal = "sso_claim_not_for_companion" | "sso_claim_not_for_sensitive";
+
+/** Thrown when a save would leave a question that is about a companion, or sensitive, filled from the company account. Mapped to 422 with the code of
+ * its refusal, so that the screen can say which one it is. */
+class SsoClaimRefusedError extends Error {
+  constructor(readonly code: SsoClaimRefusal) {
+    super(code);
+  }
+}
 
 /** Thrown when a save would leave more questions of the event filled from the company account (`rules.sso_claim`) than the sign-in cookie can
  * carry (SSO_QUESTION_CLAIMS_MAX). Mapped to 422 `sso_question_limit_reached`. */
@@ -316,8 +324,8 @@ function invalidFieldRulesResponse(c: Context): Response {
   return c.json({ error: "invalid_field_rules" }, 422);
 }
 
-function ssoClaimNotAllowedResponse(c: Context): Response {
-  return c.json({ error: "sso_claim_not_allowed" }, 422);
+function ssoClaimRefusedResponse(c: Context, code: SsoClaimRefusal): Response {
+  return c.json({ error: code }, 422);
 }
 
 function ssoQuestionLimitResponse(c: Context): Response {
@@ -325,9 +333,12 @@ function ssoQuestionLimitResponse(c: Context): Response {
 }
 
 /** `rules.sso_claim` fills the answer of a guest from the company account: a question about a companion has no account to fill it from, and the
- * answers to a sensitive question are kept out of every screen a value from a directory would reach. Neither can carry the rule. */
-function ssoClaimFits(rules: EventCustomFieldRules | null | undefined, question: { applies_to?: string; sensitive?: boolean }): boolean {
-  return rules?.sso_claim === undefined || (recipientOf(question.applies_to ?? "guest") === "guest" && question.sensitive !== true);
+ * answers to a sensitive question are kept out of every screen a value from a directory would reach. Neither can carry the rule. Null when the
+ * question may carry it; else the first reason it may not (a companion's question is not about an account at all, so that one is named first). */
+function ssoClaimRefusal(rules: EventCustomFieldRules | null | undefined, question: { applies_to?: string; sensitive?: boolean }): SsoClaimRefusal | null {
+  if (rules?.sso_claim === undefined) return null;
+  if (recipientOf(question.applies_to ?? "guest") !== "guest") return "sso_claim_not_for_companion";
+  return question.sensitive === true ? "sso_claim_not_for_sensitive" : null;
 }
 
 /** How many questions of the event other than `exceptId` are filled from the company account. Read under the custom fields lock. */
@@ -481,7 +492,8 @@ export async function handleCreateEventCustomField(c: Context, db: PrismaClient)
     return c.json({ error: "validation_failed" }, 400);
   }
   if (!eventCustomFieldRulesFitType(parsed.data.type ?? "text", parsed.data.rules)) return invalidFieldRulesResponse(c);
-  if (!ssoClaimFits(parsed.data.rules, parsed.data)) return ssoClaimNotAllowedResponse(c);
+  const refused = ssoClaimRefusal(parsed.data.rules, parsed.data);
+  if (refused !== null) return ssoClaimRefusedResponse(c, refused);
 
   const count = await db.eventCustomField.count({ where: { event_id: eventId } });
   if (count >= MAX_CUSTOM_FIELDS_PER_EVENT) {
@@ -670,7 +682,8 @@ function assertRulesFitType(current: CustomFieldRow, patch: z.infer<typeof patch
   const rules = patch.rules === undefined ? readStoredFieldRules(current.rules) : patch.rules;
   if (!eventCustomFieldRulesFitType(patch.type ?? current.type, rules)) throw new InvalidFieldRulesError();
   // A question that is filled from the company account stays one about the guest and not sensitive, as it was when the rule was saved.
-  if (!ssoClaimFits(rules, { applies_to: patch.applies_to ?? current.applies_to, sensitive: patch.sensitive ?? current.sensitive })) throw new SsoClaimNotAllowedError();
+  const refused = ssoClaimRefusal(rules, { applies_to: patch.applies_to ?? current.applies_to, sensitive: patch.sensitive ?? current.sensitive });
+  if (refused !== null) throw new SsoClaimRefusedError(refused);
 }
 
 /** True when a patch changes something that a condition between fields depends on. */
@@ -710,7 +723,7 @@ function mergedFormFlags(current: FormFlags, patch: z.infer<typeof patchFieldSch
 function patchFieldFailure(c: Context, err: unknown): Response {
   if (err instanceof RequiredFieldNotOnFormError) return requiredFieldNotOnFormResponse(c);
   if (err instanceof InvalidFieldRulesError) return invalidFieldRulesResponse(c);
-  if (err instanceof SsoClaimNotAllowedError) return ssoClaimNotAllowedResponse(c);
+  if (err instanceof SsoClaimRefusedError) return ssoClaimRefusedResponse(c, err.code);
   if (err instanceof SsoQuestionLimitError) return ssoQuestionLimitResponse(c);
   if (err instanceof ShowWhenError) return showWhenProblemResponse(c, err.problem);
   if (err instanceof FieldGoneError) return c.json({ error: "forbidden" }, 403);

@@ -189,8 +189,10 @@ export const CODE_MESSAGES: Record<string, string> = {
   sso_provider_needs_sso: "Choose Company SSO first.",
   sso_provider_not_available: "This identity provider is not available. Choose another one.",
   sso_provider_superadmin_only: "Only a superadmin can change the identity provider.",
-  sso_claim_not_allowed:
-    "A question about a companion or a sensitive question cannot be filled from the company account. Reload the page, then clear the claim or change the question.",
+  sso_claim_not_for_companion:
+    "A companion has no company account, so a question about a companion cannot be filled from one. Reload the page, then clear the claim or make the question about the guest.",
+  sso_claim_not_for_sensitive:
+    "The guest always types a sensitive answer, so a sensitive question cannot be filled from the company account. Reload the page, then clear the claim or turn off Sensitive.",
   sso_question_limit_reached: `At most ${SSO_QUESTION_CLAIMS_MAX} questions of an event can be filled from the company account. Stop filling another one first.`,
   source_provider_unavailable:
     "Select an enabled direct OIDC identity provider before enabling Cloudflare Access.",
