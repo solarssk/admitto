@@ -15,7 +15,6 @@ const SOURCE_OPTIONS: ReadonlyArray<SegmentedOption<Source>> = [
 ];
 
 const INTRO = "The line at the bottom of the registration pages of this event.";
-const ORGANISATION_NOTE = "A superadmin changes the organisation’s footer under Organisation settings, Branding.";
 const POWERED_TEXT = "A small line at the bottom of this event’s guest pages.";
 
 /** What a guest would read at the bottom of a page that follows the organisation's footer, as one line for the quiet block of the card. */
@@ -76,13 +75,10 @@ export function AccessFooterCard({
         <Segmented ariaLabel="Footer of this event" className="guest-footer__source" options={SOURCE_OPTIONS} value={source} disabled={disabled} onChange={choose} />
         <Reveal open={value === null}>
           {value === null && (
-            <div className="settings-card-stack">
-              <output className="guest-footer__preview">
-                <i className="ti ti-eye" aria-hidden="true" />
-                <span>{organisationPreview(organisationFooter, organisationName)}</span>
-              </output>
-              <p className="at-hint">{ORGANISATION_NOTE}</p>
-            </div>
+            <output className="guest-footer__preview">
+              <i className="ti ti-eye" aria-hidden="true" />
+              <span>{organisationPreview(organisationFooter, organisationName)}</span>
+            </output>
           )}
         </Reveal>
         <Reveal open={value !== null}>

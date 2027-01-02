@@ -78,13 +78,17 @@ describe("Details from the company account, a window of the card of Company SSO"
   });
 
   it("says in the window what a guest gets, and lists the fields with the address as always locked, and no question of the event", async () => {
-    await renderPanel(ssoEventSettings());
+    await renderPanel(ssoEventSettings({ ask_company: true, ask_department: true }));
 
     const window = openDetails();
 
     expect(within(window).getByText("A guest who signs in sees these fields filled from the account and locked. If the account has no value, they type it.")).toBeTruthy();
     expect([...window.querySelectorAll(".settings-row__text strong")].map((title) => title.textContent)).toEqual(["First name", "Last name", "Email", "Company", "Department"]);
-    expect(within(rowOf("Email")).getByText("Always locked")).toBeTruthy();
+    // The address is a grey box with a lock in the column of the pickers, not a picker: nothing in it can be chosen.
+    expect(within(rowOf("Email")).getByText("Always locked.")).toBeTruthy();
+    const fixed = rowOf("Email").querySelector(".access-claim-fixed");
+    expect(plain(fixed?.textContent)).toBe("From the sign-in");
+    expect(fixed?.querySelector("i.ti-lock")).not.toBeNull();
     expect(within(rowOf("Email")).queryByRole("button")).toBeNull();
     // The questions of the event take their claim where the question is edited: the window says so, with the way there.
     expect(plain(window.querySelector(".at-hint")?.textContent)).toBe("Your own questions are filled from the account in the question, on the Fields tab.");
@@ -95,7 +99,7 @@ describe("Details from the company account, a window of the card of Company SSO"
     await renderPanel(ssoEventSettings());
     const summary = () => plain((within(ssoCard()).getByText("Details from the account", { selector: "strong" }).closest(".settings-row") as HTMLElement).querySelector("p")?.textContent);
 
-    expect(summary()).toBe("Nothing is filled from the account. Guests type every field.");
+    expect(summary()).toBe("Guests type every field. Some can be filled from the company account and locked.");
     pick("First name", "Given name (given_name)");
     expect(summary()).toBe("First name is filled from the account and locked.");
     pick("Last name", "Family name (family_name)");
@@ -107,7 +111,7 @@ describe("Details from the company account, a window of the card of Company SSO"
     await renderPanel(ssoEventSettings({ sso_company_claim: "company_name", sso_department_claim: "department" }));
     const summary = () => plain((within(ssoCard()).getByText("Details from the account", { selector: "strong" }).closest(".settings-row") as HTMLElement).querySelector("p")?.textContent);
 
-    expect(summary()).toBe("Nothing is filled from the account. Guests type every field.");
+    expect(summary()).toBe("Guests type every field. Some can be filled from the company account and locked.");
     cleanup();
 
     await renderPanel(ssoEventSettings({ ask_company: true, ask_department: true, sso_company_claim: "company_name", sso_department_claim: "department" }));
@@ -186,18 +190,36 @@ describe("Details from the company account, a window of the card of Company SSO"
     await waitFor(() => expect(api.saveRegistrationSettings).toHaveBeenCalledWith("evt-1", { sso_last_name_claim: null, expected_sso_provider_id: "idp-entra" }));
   });
 
-  it("greys Company and Department while the form does not ask for them, says which switch turns them on, and takes a claim once it is on", async () => {
+  it("has no row for Company and Department while the form does not ask for them, says where they come from, and shows each one once its switch is on", async () => {
     await renderPanel(ssoEventSettings());
+    const titles = () => [...windowOf().querySelectorAll(".settings-row__text strong")].map((title) => title.textContent);
+    const hint = () => plain(windowOf().querySelector(".at-hint")?.textContent);
+    const FIELDS_HINT = "Your own questions are filled from the account in the question, on the Fields tab.";
 
-    expect(trigger("Company").disabled).toBe(true);
-    expect(within(rowOf("Company")).getByText("The form does not ask for it. Turn on “Ask for the company” in the Form card.")).toBeTruthy();
-    expect(trigger("Department").disabled).toBe(true);
-    // The switch is in the Form card, behind the window: the window is closed, the switch is turned on, and the window is opened again.
+    expect(titles()).toEqual(["First name", "Last name", "Email"]);
+    expect(hint()).toBe(`${FIELDS_HINT} Company and department appear when the form asks for them.`);
+    // The switches are in the Form card, behind the window: the window is closed, a switch is turned on, and the window is opened again.
     closeWindow();
     fireEvent.click(toggle("Ask for the company"));
+    expect(titles()).toEqual(["First name", "Last name", "Email", "Company"]);
     expect(trigger("Company").disabled).toBe(false);
-    expect(within(rowOf("Company")).queryByText(/The form does not ask for it/)).toBeNull();
-    expect(trigger("Department").disabled).toBe(true);
+    expect(hint()).toBe(`${FIELDS_HINT} Company and department appear when the form asks for them.`);
+    closeWindow();
+    fireEvent.click(toggle("Ask for the department"));
+    expect(titles()).toEqual(["First name", "Last name", "Email", "Company", "Department"]);
+    expect(trigger("Department").disabled).toBe(false);
+    expect(hint()).toBe(FIELDS_HINT);
+  });
+
+  it("keeps the claim of a field that the form stopped asking for, and gives it back when the form asks for it again", async () => {
+    await renderPanel(ssoEventSettings({ ask_company: true, sso_company_claim: "company_name" }));
+
+    fireEvent.click(toggle("Ask for the company"));
+    // Done with no row of Company in the window hands the claim back as it was.
+    pressDone(windowOf());
+    fireEvent.click(toggle("Ask for the company"));
+
+    expect(trigger("Company").textContent).toContain("Company (company_name)");
   });
 
   it("sends the claims picked for Company and Department with the two switches that add those fields to the form", async () => {
@@ -346,7 +368,7 @@ describe("Details from the company account, a window of the card of Company SSO"
   });
 
   it("is taken from what is saved again after somebody else changed the provider, and the claims picked here are dropped with it", async () => {
-    await renderPanel(ssoEventSettings());
+    await renderPanel(ssoEventSettings({ ask_department: true }));
     api.saveRegistrationSettings.mockRejectedValue(new ApiError(409, "sso_provider_changed"));
     const elsewhere: RegistrationSettingsDto = ssoEventSettings({
       sso_provider_id: "idp-google",

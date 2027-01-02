@@ -20,8 +20,8 @@ interface RowSpec {
   key: FieldClaimKey;
   title: string;
   icon: string;
-  /** The switch of the Form card that adds this field to the form: without it there is nothing to fill. */
-  asks?: { flag: "ask_company" | "ask_department"; words: string };
+  /** The switch of the Form card that adds this field to the form: a field the form does not ask for has nothing to fill, so it has no row. */
+  asks?: "ask_company" | "ask_department";
 }
 
 const NAME_ROWS: ReadonlyArray<RowSpec> = [
@@ -29,8 +29,8 @@ const NAME_ROWS: ReadonlyArray<RowSpec> = [
   { key: "sso_last_name_claim", title: "Last name", icon: "user" },
 ];
 const OPTIONAL_ROWS: ReadonlyArray<RowSpec> = [
-  { key: "sso_company_claim", title: "Company", icon: "building", asks: { flag: "ask_company", words: "Ask for the company" } },
-  { key: "sso_department_claim", title: "Department", icon: "sitemap", asks: { flag: "ask_department", words: "Ask for the department" } },
+  { key: "sso_company_claim", title: "Company", icon: "building", asks: "ask_company" },
+  { key: "sso_department_claim", title: "Department", icon: "sitemap", asks: "ask_department" },
 ];
 
 /** The line that says why the pickers are grey while the provider is not ready: none chosen yet, or chosen but not saved. */
@@ -61,8 +61,9 @@ function FieldRow({ icon, title, text, noteId, children }: Readonly<{ icon: stri
  * The window "Details from the company account": which field of the form takes its value from which claim of the identity provider (Company
  * SSO only). The administrator of the event picks from what the provider lists, which a superadmin decided (Organisation settings, Identity).
  * The pickers offer the claims of the SAVED provider: a provider that is being changed in the form has to be saved first. The address always
- * comes from the sign-in and is always locked. A field the form does not ask for has nothing to fill, and says which switch of the Form card
- * turns it on. The event's own questions are not here: a question takes its claim where it is edited, on the Fields tab.
+ * comes from the sign-in and is always locked. A field the form does not ask for has nothing to fill, so it has no row until the Form card turns it
+ * on (a claim that was picked for it stays, and works again then). The event's own questions are not here: a question takes its claim where
+ * it is edited, on the Fields tab.
  */
 export function SsoDetailsDialog({
   eventId,
@@ -90,17 +91,16 @@ export function SsoDetailsDialog({
   const listed = provider?.claims ?? [];
   const stateNote = providerStateNote(chosenProviderId, savedProviderId);
   const notice = stateNote ?? (listed.length === 0 ? NO_CLAIMS : null);
+  const optionalRows = OPTIONAL_ROWS.filter((spec) => spec.asks === undefined || asks[spec.asks]);
 
   function pickerRow(spec: RowSpec) {
     const value = picked[spec.key];
-    const asked = spec.asks === undefined || asks[spec.asks.flag];
-    const reason = asked || spec.asks === undefined ? null : `The form does not ask for it. Turn on “${spec.asks.words}” in the Form card.`;
     const stale = value !== null && !listed.some((claim) => claim.claim === value);
     // With no claim to pick the picker has nothing to offer, unless it holds a claim: then it stays open, so that the claim can be cleared.
     const nothingToPick = listed.length === 0 && value === null;
     const noteId = `access-claim-${spec.key}-note`;
     return (
-      <FieldRow key={spec.key} icon={spec.icon} title={spec.title} text={reason ?? (stale ? STALE : LOCKED_TEXT)} noteId={noteId}>
+      <FieldRow key={spec.key} icon={spec.icon} title={spec.title} text={stale ? STALE : LOCKED_TEXT} noteId={noteId}>
         <SearchableSelect
           id={`access-claim-${spec.key}`}
           label={spec.title}
@@ -110,7 +110,7 @@ export function SsoDetailsDialog({
           emptyLabel="No claims found"
           value={value ?? ""}
           options={claimOptions(listed, value)}
-          disabled={stateNote !== null || reason !== null || nothingToPick}
+          disabled={stateNote !== null || nothingToPick}
           describedBy={noteId}
           onChange={(id) => setPicked((current) => ({ ...current, [spec.key]: id === "" ? null : id }))}
         />
@@ -136,14 +136,18 @@ export function SsoDetailsDialog({
           </div>
           <div className="access-form-group__rows">
             {NAME_ROWS.map(pickerRow)}
-            <FieldRow icon="mail" title="Email" text="Comes from the sign-in.">
-              <span className="access-claim-row__fixed">Always locked</span>
+            <FieldRow icon="mail" title="Email" text="Always locked.">
+              <span className="access-claim-fixed">
+                <i className="ti ti-lock" aria-hidden="true" />
+                From the sign-in
+              </span>
             </FieldRow>
-            {OPTIONAL_ROWS.map(pickerRow)}
+            {optionalRows.map(pickerRow)}
           </div>
         </div>
         <p className="at-hint">
           Your own questions are filled from the account in the question, on the <Link to={registrationTabPath(eventId, "fields")}>Fields tab</Link>.
+          {optionalRows.length < OPTIONAL_ROWS.length && " Company and department appear when the form asks for them."}
         </p>
       </div>
     </SsoDialog>

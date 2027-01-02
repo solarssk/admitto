@@ -80,7 +80,8 @@ describe("AccessFooterCard", () => {
     expect(choice(ORGANISATION_CHOICE).getAttribute("aria-checked")).toBe("true");
     expect(choice(OWN_CHOICE).getAttribute("aria-checked")).toBe("false");
     expect(preview()).toBe("Preview: Write to organizer@example.com. “Powered by Admitto” is not shown.");
-    expect(screen.getByText("A superadmin changes the organisation’s footer under Organisation settings, Branding.")).toBeTruthy();
+    // The preview stands alone: a switch, one box and nothing under it.
+    expect(screen.queryByText(/A superadmin changes the organisation/)).toBeNull();
     expect(field()).toBeNull();
     expect(product()).toBeNull();
   });

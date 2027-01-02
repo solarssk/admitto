@@ -6,7 +6,7 @@ import { ssoProviderIcon } from "./ssoProviderKind.js";
 type Providers = RegistrationSettingsDto["sso_providers"];
 
 /** The words of the choice of the identity provider of an event. */
-export const PROVIDER_HINT = "The provider guests sign in with. Providers are set up under Identity.";
+export const PROVIDER_HINT = "Guests sign in with this provider. Providers are set up under Identity.";
 export const PROVIDER_TURNED_OFF = " (turned off)";
 const NOT_CHOSEN = "Choose an identity provider. Until you do, the form stays closed.";
 const GONE = "The identity provider that was chosen no longer exists, so the form stays closed. Choose another one.";

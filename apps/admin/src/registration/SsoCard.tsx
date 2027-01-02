@@ -17,17 +17,20 @@ import "./registration-access.css";
 const INTRO = "How guests sign in, who may register and which details come from their company account.";
 const SUPERADMIN_ONLY = "Only a superadmin can change the provider and who can register.";
 
-/** A row of the card: what is set in a line, and the button that opens its window (the look of the event password). */
-function SummaryRow({ title, text, action, disabled, onOpen }: Readonly<{ title: string; text: string; action: string; disabled: boolean; onOpen: () => void }>) {
+/**
+ * A row of the card: what is set, in a sentence, and the button that opens its window. The button is the one of the row that opens another
+ * place (the Open of the Form card): secondary, at the right on every width, and small only on a phone (`settings-row--go`, in staff.css).
+ */
+function SummaryRow({ title, text, disabled, onOpen }: Readonly<{ title: string; text: string; disabled: boolean; onOpen: () => void }>) {
   return (
-    <div className="settings-row settings-row--switch">
+    <div className="settings-row settings-row--switch settings-row--go">
       <div className="settings-row__text">
         <strong>{title}</strong>
         <p>{text}</p>
       </div>
       <div className="settings-row__controls">
-        <Button type="button" variant="secondary" disabled={disabled} aria-label={`${action}: ${title}`} onClick={onOpen}>
-          {action}
+        <Button type="button" variant="secondary" disabled={disabled} aria-label={`Edit: ${title}`} onClick={onOpen}>
+          Edit
         </Button>
       </div>
     </div>
@@ -72,7 +75,6 @@ export function SsoCard({
   const locked = off || readOnly;
   const options = providerOptions(settings.sso_providers, settings.sso_provider, draft.sso_provider_id);
   const notice = readOnly ? null : providerNotice({ providers: settings.sso_providers, current: settings.sso_provider, chosenId: draft.sso_provider_id, saved: { method: savedMethod, providerId: savedProviderId } });
-  const restricted = whoSummary(draft) !== whoSummary({ sso_claim_name: "", sso_claim_values: "" });
 
   function close() {
     setOpen(null);
@@ -110,8 +112,8 @@ export function SsoCard({
               {NO_PROVIDER} <Link to={IDENTITY_PROVIDERS_ROUTE}>{ADD_PROVIDER}</Link>
             </p>
           )}
-          <SummaryRow title="Who can register" text={whoSummary(draft)} action={restricted ? "Change" : "Limit"} disabled={locked} onOpen={() => setOpen("who")} />
-          <SummaryRow title="Details from the account" text={detailsSummary(draft)} action="Edit" disabled={off} onOpen={() => setOpen("details")} />
+          <SummaryRow title="Who can register" text={whoSummary(draft)} disabled={locked} onOpen={() => setOpen("who")} />
+          <SummaryRow title="Details from the account" text={detailsSummary(draft)} disabled={off} onOpen={() => setOpen("details")} />
         </div>
         <Reveal open={notice !== null}>
           {notice !== null && (

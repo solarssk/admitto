@@ -119,6 +119,22 @@ describe("the setup for IT in the Company SSO card", () => {
     expect(field("Return address").classList.contains("copy-field__input")).toBe(true);
   });
 
+  it("sets the paths, the algorithm and the claim in the font of code, in the text of the step and not beside it, and the copied text has none of it", async () => {
+    await renderPanel(ssoSettings({ sso_claim_name: "tid", sso_claim_values: ["aaa-111", "bbb-222"] }));
+    const literals = (step: HTMLElement | undefined) => [...(step?.querySelectorAll("code") ?? [])].map((code) => code.textContent);
+
+    const [, gateway, provider, claim] = steps();
+    expect(literals(gateway)).toEqual(["/sso/callback", "/r/*", "/legal/*"]);
+    expect(literals(provider)).toEqual(["RS256", "email_verified", "true"]);
+    expect(literals(claim)).toEqual(["tid", "aaa-111, bbb-222"]);
+    // The words round the code are the same sentence, so nothing is lost for a screen reader or for a search of the page.
+    expect(plain(gateway?.textContent)).toBe(GATEWAY_NOTE);
+    expect(plain(claim?.textContent)).toBe("The identity provider must send the claim tid with one of these 2 values: aaa-111, bbb-222. Guests with other values cannot register.");
+    expect(literals(steps()[0])).toEqual([]);
+    // A step is a flex column: the words and the code of one sentence are ONE element, or each of them would stand on a line of its own.
+    for (const step of [gateway, provider, claim]) expect([...(step?.children ?? [])].map((child) => child.tagName)).toEqual(["SPAN"]);
+  });
+
   it("adds the return address of the event's own address, and no other event's", async () => {
     await renderPanel(ssoSettings({ own_address: OWN }), [INSTANCE, OTHER_EVENT, EVENT]);
 

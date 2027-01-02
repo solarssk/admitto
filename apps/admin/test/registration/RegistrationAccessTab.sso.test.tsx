@@ -51,7 +51,7 @@ describe("the company SSO as the way in of an event, on the Access tab", () => {
     expect(isOff(radio("Company SSO"))).toBe(true);
     expect(isOff(radio("Link"))).toBe(true);
     expect(isOff(within(ssoCard()).getByRole("button", { name: /^Identity provider, / }))).toBe(true);
-    expect(within(ssoCard()).getByText("Only guests whose tid is the value you listed.")).toBeTruthy();
+    expect(within(ssoCard()).getByText("Only guests whose tid is the value you listed can register.")).toBeTruthy();
     expect(isOff(within(ssoCard()).getByRole("button", { name: /: Who can register$/ }))).toBe(true);
     expect(within(ssoCard()).getByText("Only a superadmin can change the provider and who can register.")).toBeTruthy();
     // The details of the form are the administrator's: their button works.

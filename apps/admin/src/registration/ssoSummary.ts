@@ -1,10 +1,10 @@
 import { parseClaim, type AccessDraft, type FieldClaimKey } from "./accessSettings.js";
 
-/** What the row "Who can register" says: the restriction of the company sign-in in a few words. */
+/** What the row "Who can register" says: what the restriction of the company sign-in is now, in a sentence. */
 export function whoSummary(draft: Pick<AccessDraft, "sso_claim_name" | "sso_claim_values">): string {
   const { name, values } = parseClaim(draft);
-  if (name === "" || values.length === 0) return "Anyone who signs in.";
-  return values.length === 1 ? `Only guests whose ${name} is the value you listed.` : `Only guests whose ${name} is one of ${values.length} values.`;
+  if (name === "" || values.length === 0) return "Any guest who signs in can register. It can be limited to the people of one company.";
+  return values.length === 1 ? `Only guests whose ${name} is the value you listed can register.` : `Only guests whose ${name} is one of ${values.length} listed values can register.`;
 }
 
 /** The fields of the form that can take a value from the account, with the switch that makes the form ask for the field, when it has one. */
@@ -25,7 +25,7 @@ function filledNames(draft: DetailsDraft): string[] {
 /** What the row "Details from the account" says: which fields are filled from the company account and locked. */
 export function detailsSummary(draft: DetailsDraft): string {
   const names = filledNames(draft);
-  if (names.length === 0) return "Nothing is filled from the account. Guests type every field.";
+  if (names.length === 0) return "Guests type every field. Some can be filled from the company account and locked.";
   const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]!}`;
   return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${names.length === 1 ? "is" : "are"} filled from the account and locked.`;
 }

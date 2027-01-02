@@ -168,6 +168,12 @@ span.access-check__remedy {
   overflow-wrap: anywhere;
 }
 
+/* A path or a claim inside a step is in the font of code, a little smaller, so that the line keeps its height. */
+.access-steps code {
+  font-size: 0.92em;
+  color: var(--text-primary);
+}
+
 .access-steps > li {
   position: relative;
   display: flex;
@@ -361,10 +367,25 @@ span.access-check__remedy {
   min-width: 0;
 }
 
-.access-claim-row__fixed {
-  margin-left: auto;
+/* The fixed row of the window of the details (the address): a grey box as wide as the pickers beside it, with a lock, so that the column stays whole
+ * and nothing in it looks like a field to fill. */
+.access-claim-fixed {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: var(--space-2);
+  min-width: 0;
+  height: var(--control-h);
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
   color: var(--text-secondary);
-  font-size: var(--fs-sm);
+}
+
+.access-claim-fixed .ti {
+  color: var(--text-muted);
 }
 
 /* The field and the picker stand level, whatever lines sit under the name (a reason, a note). On a phone the row is a column, as every settings row is. */
@@ -377,10 +398,6 @@ span.access-check__remedy {
 @media (max-width: 640px) {
   .access-claim-row__controls {
     width: 100%;
-  }
-
-  .access-claim-row__fixed {
-    margin-left: 0;
   }
 }
 

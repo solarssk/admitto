@@ -59,7 +59,7 @@ describe("the Company SSO card", () => {
     const trigger = within(ssoCard()).getByRole("button", { name: "Identity provider, Cavelmoor Entra" }) as HTMLButtonElement;
     expect(trigger.disabled).toBe(false);
     expect(trigger.querySelector("i")?.className).toContain("ti-brand-azure");
-    expect(within(ssoCard()).getByText("The provider guests sign in with. Providers are set up under Identity.", { normalizer: plain })).toBeTruthy();
+    expect(within(ssoCard()).getByText("Guests sign in with this provider. Providers are set up under Identity.", { normalizer: plain })).toBeTruthy();
     // The provider is the first row of the card, and the two windows have their rows after it.
     const rows = [...(ssoCard().querySelector(".access-form-group__rows") as HTMLElement).children];
     expect(rows[0]?.contains(trigger)).toBe(true);
@@ -179,19 +179,32 @@ describe("the Company SSO card", () => {
     expect(isOff(saveButton())).toBe(true);
   });
 
-  it("says in one line who can register: anyone who signs in, or the claim and how many values", async () => {
+  it("says in a sentence who can register: any guest who signs in, or the claim and how many values, with the same Edit button for both", async () => {
     await renderPanel(ssoSettings());
-    expect(rowText("Who can register")).toBe("Anyone who signs in.");
-    expect(whoButton().textContent).toBe("Limit");
+    expect(rowText("Who can register")).toBe("Any guest who signs in can register. It can be limited to the people of one company.");
+    expect(whoButton().textContent).toBe("Edit");
     cleanup();
 
     await renderPanel(restricted());
-    expect(rowText("Who can register")).toBe("Only guests whose tid is the value you listed.");
-    expect(whoButton().textContent).toBe("Change");
+    expect(rowText("Who can register")).toBe("Only guests whose tid is the value you listed can register.");
+    expect(whoButton().textContent).toBe("Edit");
     cleanup();
 
     await renderPanel(restricted({ sso_claim_values: ["aaa-111", "bbb-222"] }));
-    expect(rowText("Who can register")).toBe("Only guests whose tid is one of 2 values.");
+    expect(rowText("Who can register")).toBe("Only guests whose tid is one of 2 listed values can register.");
+  });
+
+  it("has the same secondary Edit button at the right of each row, of the normal size, as the Open of the Form card", async () => {
+    await renderPanel(ssoSettings());
+
+    for (const button of [whoButton(), detailsButton()]) {
+      expect(button.textContent).toBe("Edit");
+      // The normal size on a wide screen, as the buttons of the other rows of the app: the phone makes it small in CSS, not in the markup.
+      expect(button.classList.contains("at-btn--sm")).toBe(false);
+      expect(button.classList.contains("at-btn--secondary")).toBe(true);
+      // A row that opens another place keeps its button at the right on a phone: the class that the Form card's Open row has.
+      expect(button.closest(".settings-row")?.classList.contains("settings-row--go")).toBe(true);
+    }
   });
 
   it("shows the restriction that is saved, the name and one value on each line, with Save off", async () => {
@@ -462,7 +475,7 @@ describe("what is wrong with the restriction, in its window", () => {
     pressCancel(window);
 
     expect(screen.queryByRole("dialog", { name: "Who can register" })).toBeNull();
-    expect(rowText("Who can register")).toBe("Only guests whose tid is the value you listed.");
+    expect(rowText("Who can register")).toBe("Only guests whose tid is the value you listed can register.");
     expect(screen.queryByText("Unsaved changes")).toBeNull();
 
     window = openWho();
