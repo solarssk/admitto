@@ -25,6 +25,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Bump `es-toolkit`, `postcss-selector-parser` and the semgrep `wcmatch` pin, and run the full dependency audit daily and for releases instead of on every PR, with dated exceptions ([#2158](https://github.com/solarssk/admitto/pull/2158))
 - Bump `minimatch`, `glob`, the fuzzing toolchain's `tar` and related packages past open security advisories ([#2251](https://github.com/solarssk/admitto/pull/2251))
 - Bump `js-yaml` to 4.3.3 (high: resource exhaustion while parsing YAML, GHSA-2xrw-5p2q-h55j) ([#2250](https://github.com/solarssk/admitto/pull/2250))
+- Bump `glob` to 15.0.21 past two advisories in how it ignores files (GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3)
 
 ## [0.7.7] - 2026-10-18
 
