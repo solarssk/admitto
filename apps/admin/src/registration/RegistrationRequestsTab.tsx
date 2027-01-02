@@ -85,22 +85,12 @@ function useQueueFocus(rootRef: RefObject<HTMLDivElement | null>, answer: Reques
 }
 
 /**
- * The window of a request that is open, and where the keyboard comes back to when it closes: the button that opened it, when that
- * request is still on the page (when it is not, an action has gone through `afterAction`, which finds the next one).
+ * The window of a request that is open. When it closes the keyboard comes back to the button that opened it (`useModalFocusTrap`), when
+ * that request is still on the page (when it is not, an action has gone through `afterAction`, which finds the next one).
  */
 function useOpenRequest() {
   const [open, setOpen] = useState<RegistrationListItemDto | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (open !== null) return;
-    const opener = openerRef.current;
-    openerRef.current = null;
-    if (opener?.isConnected) opener.focus();
-  }, [open]);
-  const openRequest: OpenRequest = useCallback((row, opener) => {
-    openerRef.current = opener;
-    setOpen(row);
-  }, []);
+  const openRequest: OpenRequest = useCallback((row) => setOpen(row), []);
   const close = useCallback(() => setOpen(null), []);
   return { open, openRequest, close };
 }

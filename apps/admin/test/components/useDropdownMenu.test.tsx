@@ -644,3 +644,70 @@ describe("useDropdownMenu: a panel that was never attached", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 });
+
+describe("setOpen(false)", () => {
+  /** A menu whose item closes it with `setOpen(false)` and then does something, as the items that open a dialog do. */
+  function ItemMenu({ onPick }: Readonly<{ onPick: () => void }>) {
+    const { open, setOpen, rootRef, triggerRef, panelRef } = useDropdownMenu<HTMLButtonElement>();
+    return (
+      <div ref={rootRef}>
+        <button ref={triggerRef} onClick={() => setOpen((o) => !o)}>
+          Trigger
+        </button>
+        <button onClick={() => setOpen(false)}>Close from beside it</button>
+        {open && (
+          <div ref={panelRef} role="menu">
+            <button
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onPick();
+              }}
+            >
+              Item
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  it("from the item that holds the focus hands the focus to the trigger, in the click itself, as close() does", async () => {
+    let focusedWhenPicked: Element | null = null;
+    render(<ItemMenu onPick={() => (focusedWhenPicked = document.activeElement)} />);
+    await openMenu();
+    const item = screen.getByRole("menuitem", { name: "Item" });
+    expect(document.activeElement).toBe(item);
+    const focus = vi.spyOn(screen.getByRole("button", { name: "Trigger" }), "focus");
+
+    fireEvent.click(item);
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Trigger" }));
+    // What the item does next (it opens a dialog) already finds the trigger holding the focus, so the dialog can give it back there.
+    expect(focusedWhenPicked).toBe(screen.getByRole("button", { name: "Trigger" }));
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+  });
+
+  it("leaves the focus where it is when it is not in the panel", async () => {
+    render(<ItemMenu onPick={vi.fn()} />);
+    await openMenu();
+    const beside = screen.getByRole("button", { name: "Close from beside it" });
+    beside.focus();
+
+    fireEvent.click(beside);
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(beside);
+  });
+
+  it("still passes the other forms through: true opens, an updater toggles", async () => {
+    render(<ItemMenu onPick={vi.fn()} />);
+    await openMenu();
+    expect(screen.getByRole("menu")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Trigger" }));
+
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});

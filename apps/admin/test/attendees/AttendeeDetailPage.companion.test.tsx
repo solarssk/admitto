@@ -104,6 +104,11 @@ const card = () => screen.getByText("Companion", { selector: ".at-card__title" }
 const editButton = () => within(card()).getByRole("button", { name: "Edit" }) as HTMLButtonElement;
 const removeButton = () => within(card()).getByRole("button", { name: "Remove" }) as HTMLButtonElement;
 const dialog = () => screen.getByRole("dialog", { name: "Edit companion" });
+/** As a keyboard user presses a button: it holds the focus first, and the dialog it opens gives the focus back to it when it closes. */
+const pressFocused = (button: HTMLElement) => {
+  button.focus();
+  fireEvent.click(button);
+};
 const nameBox = () => within(dialog()).getByLabelText("Full name") as HTMLInputElement;
 const saveButton = () => within(dialog()).getByRole("button", { name: "Save" }) as HTMLButtonElement;
 const typeName = (value: string) => fireEvent.change(nameBox(), { target: { value } });
@@ -463,19 +468,19 @@ describe("where the keyboard goes when a dialog closes", () => {
     await pageLoaded();
     expect(document.activeElement).not.toBe(editButton());
 
-    fireEvent.click(editButton());
+    pressFocused(editButton());
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(document.activeElement).toBe(editButton());
+    await waitFor(() => expect(document.activeElement).toBe(editButton()));
 
-    fireEvent.click(editButton());
+    pressFocused(editButton());
     fireEvent.click(within(dialog()).getByRole("button", { name: "Cancel" }));
-    expect(document.activeElement).toBe(editButton());
+    await waitFor(() => expect(document.activeElement).toBe(editButton()));
 
-    fireEvent.click(editButton());
+    pressFocused(editButton());
     typeName("Anna Companion");
     fireEvent.click(saveButton());
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit companion" })).toBeNull());
-    expect(document.activeElement).toBe(editButton());
+    await waitFor(() => expect(document.activeElement).toBe(editButton()));
   });
 
   it("is back on the Remove button after the confirmation is cancelled, and on the open tab after a removal that worked", async () => {
@@ -484,14 +489,14 @@ describe("where the keyboard goes when a dialog closes", () => {
     renderPage();
     await pageLoaded();
 
-    fireEvent.click(removeButton());
+    pressFocused(removeButton());
     fireEvent.click(within(screen.getByRole("dialog", { name: REMOVE_TITLE })).getByRole("button", { name: "Cancel" }));
-    expect(document.activeElement).toBe(removeButton());
+    await waitFor(() => expect(document.activeElement).toBe(removeButton()));
 
-    fireEvent.click(removeButton());
+    pressFocused(removeButton());
     fireEvent.click(confirmRemove());
     await waitFor(() => expect(screen.queryByText("Companion", { selector: ".at-card__title" })).toBeNull());
-    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Overview" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Overview" })));
   });
 });
 
