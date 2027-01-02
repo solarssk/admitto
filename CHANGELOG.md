@@ -246,8 +246,8 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Fix imports, logo and font uploads above 1 MB being refused with a 413 by the bundled nginx ([#2207](https://github.com/solarssk/admitto/pull/2207))
 
 ### Security
-- Refuse a guest form sent while the event's access method, password, company sign-in or bot check changes
-- Keep repeat registration emails from holding back the first confirmation link of another event to the same address
+- Refuse a guest form sent while the event's access method, password, company sign-in or bot check changes ([#2269](https://github.com/solarssk/admitto/pull/2269))
+- Keep repeat registration emails from holding back the first confirmation link of another event to the same address ([#2269](https://github.com/solarssk/admitto/pull/2269))
 
 - Add a strict nonce-based security policy and a uniform not-found page for the coming public registration form ([#1752](https://github.com/solarssk/admitto/pull/1752))
 - Clear an attendee's earlier addresses, recorded when staff edited them, from other attendees' mail and saved import results when the attendee is erased or removed ([#1768](https://github.com/solarssk/admitto/pull/1768))
