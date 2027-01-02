@@ -196,7 +196,7 @@ Each entry is one line that starts with a verb and links to the pull request wit
 - Give a new single sign-on staff account its placeholder address when the provider has not verified the e-mail or it is not one plain address ([#2197](https://github.com/solarssk/admitto/pull/2197))
 - Refuse an extra claim label with a broken character, and say that a claim name uses printable ASCII characters only ([#2230](https://github.com/solarssk/admitto/pull/2230))
 - Show the Live signal of Overview and Reports like the Live button of the logs: the same breathing antenna and colour ([#2092](https://github.com/solarssk/admitto/pull/2092))
-- Return the keyboard focus to the button that opened a window when the window closes, so Tab no longer starts from the top of the page
+- Return the keyboard focus to the button that opened a window when the window closes, so Tab no longer starts from the top of the page ([#2273](https://github.com/solarssk/admitto/pull/2273))
 - Open a new mail template in Write, show each template's description in the picker, and keep the ticket email's name, icon and description fixed ([#2081](https://github.com/solarssk/admitto/pull/2081))
 - Keep the MJML search (Ctrl+F) open while the page updates, and let the preview widen from a phone back to desktop from the middle ([#2083](https://github.com/solarssk/admitto/pull/2083))
 - Keep the findings of the AI review when a changed file has no readable diff, and put the refusal to approve first ([#2190](https://github.com/solarssk/admitto/pull/2190))
