@@ -125,6 +125,15 @@ function judged(field: SsoFormField, text: string): string | null {
   return clean === null || clean === "" ? null : clean;
 }
 
+/** What one field takes of the text the account gave, or null when it would refuse it: a fixed field by its own rules, a question by the rules of the
+ * question. A question that is not (or no longer) one the form asks about the guest takes nothing. */
+function detailValue(field: DetailField, text: string, questions: readonly RegistrantFormField[]): string | null {
+  const key = sourceFieldOfSsoQuestion(field);
+  if (key === null) return judged(field as SsoFormField, text);
+  const question = questions.find((entry) => entry.source_field === key && entry.applies_to !== "companion");
+  return question === undefined ? null : judgedAnswer(question, text);
+}
+
 /**
  * The values the verified token holds for the fields the event fills from the account: for each field with a claim that the provider lists, the
  * value of that claim if it is text the field takes. A field with no value is left out, so the guest types it.
@@ -138,10 +147,7 @@ export function detailsFromToken(
   return listedFieldClaims(claims, provider).flatMap(({ field, claim }) => {
     const text = readClaimText(payload, claim);
     if (text === undefined) return [];
-    const key = sourceFieldOfSsoQuestion(field);
-    // A question that is not (or no longer) one the form asks about the guest gets nothing.
-    const question = key === null ? undefined : questions.find((entry) => entry.source_field === key && entry.applies_to !== "companion");
-    const value = key === null ? judged(field as SsoFormField, text) : question === undefined ? null : judgedAnswer(question, text);
+    const value = detailValue(field, text, questions);
     return value === null ? [] : [{ field, claim, value }];
   });
 }

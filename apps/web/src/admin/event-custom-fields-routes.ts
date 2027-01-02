@@ -328,6 +328,12 @@ async function countSsoQuestionClaims(tx: Prisma.TransactionClient, eventId: str
   return rows.filter((row) => row.id !== exceptId && readStoredFieldRules(row.rules)?.sso_claim !== undefined).length;
 }
 
+/** The question takes the claim of the company account with this save (it had none): the event keeps room for it in the sign-in cookie. Read under the custom fields lock. */
+async function assertRoomForSsoClaim(tx: Prisma.TransactionClient, eventId: string, current: CustomFieldRow, patch: z.infer<typeof patchFieldSchema>): Promise<void> {
+  if (patch.rules?.sso_claim === undefined || readStoredFieldRules(current.rules)?.sso_claim !== undefined) return;
+  if ((await countSsoQuestionClaims(tx, eventId, current.id)) >= SSO_QUESTION_CLAIMS_MAX) throw new SsoQuestionLimitError();
+}
+
 /** The answer to a save or a delete that a condition between fields refuses: 409 when other fields are shown by
  * the field being changed or deleted, 422 when the condition cannot be kept. */
 function showWhenProblemResponse(c: Context, problem: ShowWhenProblem): Response {
@@ -767,10 +773,7 @@ export async function handlePatchEventCustomField(c: Context, db: PrismaClient):
       const current = await loadCustomFieldInEvent(tx, eventId, fieldId);
       if (!current) throw new FieldGoneError();
       assertRulesFitType(current, parsed.data);
-      // The question takes the rule with this save (it had none): the event keeps room for it in the sign-in cookie.
-      if (parsed.data.rules?.sso_claim !== undefined && readStoredFieldRules(current.rules)?.sso_claim === undefined) {
-        if ((await countSsoQuestionClaims(tx, eventId, current.id)) >= SSO_QUESTION_CLAIMS_MAX) throw new SsoQuestionLimitError();
-      }
+      await assertRoomForSsoClaim(tx, eventId, current, parsed.data);
       // An item shows the answers of the guest (`content_fields` names questions about the guest): a question it shows is not moved to the companion.
       if (parsed.data.applies_to === "companion" && current.applies_to !== "companion" && (await itemsShowField(tx, eventId, current.source_field))) {
         throw new FieldInUseError();

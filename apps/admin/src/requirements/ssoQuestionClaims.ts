@@ -83,6 +83,27 @@ export interface ClaimControlInput {
   others: number;
 }
 
+/** Whether the picker is shut and the line under it; null when there is no picker to show. */
+interface PickerStand {
+  disabled: boolean;
+  hint: string;
+}
+
+const stand = (disabled: boolean, hint: string): PickerStand => ({ disabled, hint });
+
+/** How the picker stands for an event whose settings were read: nothing for an event with no company sign-in (unless the question holds a claim, which then can
+ * be removed); why this question cannot take a claim (a companion, a sensitive answer); why there is nothing to pick (no provider, no claims, the limit); and else
+ * the open picker, with a held claim that the provider lists no more marked. */
+function pickerStand(offer: SsoQuestionClaims, question: Pick<ClaimControlInput, "type" | "appliesTo" | "sensitive" | "held" | "others">): PickerStand | null {
+  const takes = questionTakesSsoClaim(question);
+  if (!offer.used) return question.held !== "" && takes ? stand(false, CLAIM_HINTS.notUsed) : null;
+  if (!takes) return stand(true, question.appliesTo === "companion" ? CLAIM_HINTS.companion : CLAIM_HINTS.sensitive);
+  if (question.held !== "") return stand(false, offer.claims.some((claim) => claim.claim === question.held) ? CLAIM_HINTS.normal : CLAIM_HINTS.stale);
+  if (!offer.hasProvider) return stand(true, CLAIM_HINTS.noProvider);
+  if (offer.claims.length === 0) return stand(true, CLAIM_HINTS.noClaims);
+  return question.others >= SSO_QUESTION_CLAIMS_MAX ? stand(true, CLAIM_HINTS.limit) : stand(false, CLAIM_HINTS.normal);
+}
+
 /**
  * What the claim control of a question shows, in the order a person meets it: nothing for a type that cannot take a claim, for a host that
  * reads nothing, and while the event is being read; the read that failed; nothing for an event with no company sign-in (unless the question
@@ -92,15 +113,7 @@ export interface ClaimControlInput {
 export function claimControlOf({ type, appliesTo, sensitive, held, load, others }: ClaimControlInput): ClaimControl {
   if (!typeTakesSsoClaim(type) || load === undefined) return HIDDEN;
   if (load.error !== null) return { kind: "failed", message: load.error, retry: load.retry, retrying: load.retrying };
-  const offer = load.claims;
-  if (offer === null) return HIDDEN;
-  const open = (hint: string): ClaimControl => ({ kind: "picker", claims: offer.claims, disabled: false, hint });
-  const closed = (hint: string): ClaimControl => ({ kind: "picker", claims: offer.claims, disabled: true, hint });
-  const takes = questionTakesSsoClaim({ type, appliesTo, sensitive });
-  if (!offer.used) return held !== "" && takes ? open(CLAIM_HINTS.notUsed) : HIDDEN;
-  if (!takes) return closed(appliesTo === "companion" ? CLAIM_HINTS.companion : CLAIM_HINTS.sensitive);
-  if (held !== "") return open(offer.claims.some((claim) => claim.claim === held) ? CLAIM_HINTS.normal : CLAIM_HINTS.stale);
-  if (!offer.hasProvider) return closed(CLAIM_HINTS.noProvider);
-  if (offer.claims.length === 0) return closed(CLAIM_HINTS.noClaims);
-  return others >= SSO_QUESTION_CLAIMS_MAX ? closed(CLAIM_HINTS.limit) : open(CLAIM_HINTS.normal);
+  if (load.claims === null) return HIDDEN;
+  const stand = pickerStand(load.claims, { type, appliesTo, sensitive, held, others });
+  return stand === null ? HIDDEN : { kind: "picker", claims: load.claims.claims, ...stand };
 }
