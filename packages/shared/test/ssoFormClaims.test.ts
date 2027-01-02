@@ -4,9 +4,13 @@ import {
   SSO_EXTRA_CLAIMS_MAX,
   SSO_EXTRA_CLAIM_LABEL_MAX,
   SSO_FORM_FIELDS,
+  SSO_QUESTION_CLAIMS_MAX,
+  isSsoQuestionField,
   parseSsoExtraClaims,
+  sourceFieldOfSsoQuestion,
   ssoExtraClaimProblems,
   ssoFormClaimsOf,
+  ssoQuestionField,
 } from "../src/ssoFormClaims.js";
 
 describe("the limits of the extra claims of a provider", () => {
@@ -191,5 +195,33 @@ describe("ssoFormClaimsOf", () => {
 
   it("takes a stored list that is not one as none", () => {
     expect(ssoFormClaimsOf({ ...standard, extra_claims: "department" }).map((entry) => entry.kind)).toEqual(["standard", "standard", "standard"]);
+  });
+});
+
+describe("a question among the details of a sign-in", () => {
+  it("is named `question:` and its key, and the key is read back from the name", () => {
+    expect(ssoQuestionField("job_title")).toBe("question:job_title");
+    expect(sourceFieldOfSsoQuestion("question:job_title")).toBe("job_title");
+    expect(isSsoQuestionField("question:job_title")).toBe(true);
+  });
+
+  it("is not one of the four fixed fields, and none of those is a question", () => {
+    for (const field of SSO_FORM_FIELDS) {
+      expect(isSsoQuestionField(field), field).toBe(false);
+      expect(sourceFieldOfSsoQuestion(field), field).toBeNull();
+    }
+  });
+
+  it("has a key of the shape a question's key has: lower case letters, digits and underscores, 1 to 60 of them", () => {
+    for (const name of ["question:", "question:UPPER", "question:with space", "question:a-b", `question:${"a".repeat(61)}`, "questions:a", "question", "custom:a", ""]) {
+      expect(isSsoQuestionField(name), name).toBe(false);
+      expect(sourceFieldOfSsoQuestion(name), name).toBeNull();
+    }
+    expect(isSsoQuestionField(`question:${"a".repeat(60)}`)).toBe(true);
+    expect(isSsoQuestionField("question:q_1")).toBe(true);
+  });
+
+  it("is at most five to an event, the number the sign-in cookie can carry next to the four fixed fields", () => {
+    expect(SSO_QUESTION_CLAIMS_MAX).toBe(5);
   });
 });

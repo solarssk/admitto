@@ -6,6 +6,7 @@ import {
   CUSTOM_FIELD_NOT_ANSWERED_KEY,
   EVENT_CUSTOM_FIELD_TYPES,
   planSuggestedFields,
+  SSO_QUESTION_CLAIMS_MAX,
   SUGGESTED_EVENT_FIELDS,
   type EventCustomFieldRules,
   type EventCustomFieldType,
@@ -69,6 +70,22 @@ class FieldGoneError extends Error {}
 /** Thrown when a save would leave a field with format rules that its type does not take (or a length
  * longer than the type can hold). Mapped to 422 `invalid_field_rules`. */
 class InvalidFieldRulesError extends Error {}
+
+/** Why a question cannot carry the company account claim (`rules.sso_claim`): it is about a companion, who has no account, or it is sensitive. Each is a
+ * code of its own, since the way out of each is another (make the question about the guest, or turn off Sensitive). */
+type SsoClaimRefusal = "sso_claim_not_for_companion" | "sso_claim_not_for_sensitive";
+
+/** Thrown when a save would leave a question that is about a companion, or sensitive, filled from the company account. Mapped to 422 with the code of
+ * its refusal, so that the screen can say which one it is. */
+class SsoClaimRefusedError extends Error {
+  constructor(readonly code: SsoClaimRefusal) {
+    super(code);
+  }
+}
+
+/** Thrown when a save would leave more questions of the event filled from the company account (`rules.sso_claim`) than the sign-in cookie can
+ * carry (SSO_QUESTION_CLAIMS_MAX). Mapped to 422 `sso_question_limit_reached`. */
+class SsoQuestionLimitError extends Error {}
 
 /** Thrown when a save would break a condition between two fields of the event, or a delete would leave a field
  * whose condition depends on the deleted one (see findShowWhenProblem). Mapped to 422 or 409 by showWhenProblemResponse. */
@@ -307,6 +324,35 @@ function invalidFieldRulesResponse(c: Context): Response {
   return c.json({ error: "invalid_field_rules" }, 422);
 }
 
+function ssoClaimRefusedResponse(c: Context, code: SsoClaimRefusal): Response {
+  return c.json({ error: code }, 422);
+}
+
+function ssoQuestionLimitResponse(c: Context): Response {
+  return c.json({ error: "sso_question_limit_reached", limit: SSO_QUESTION_CLAIMS_MAX }, 422);
+}
+
+/** `rules.sso_claim` fills the answer of a guest from the company account: a question about a companion has no account to fill it from, and the
+ * answers to a sensitive question are kept out of every screen a value from a directory would reach. Neither can carry the rule. Null when the
+ * question may carry it; else the first reason it may not (a companion's question is not about an account at all, so that one is named first). */
+function ssoClaimRefusal(rules: EventCustomFieldRules | null | undefined, question: { applies_to?: string; sensitive?: boolean }): SsoClaimRefusal | null {
+  if (rules?.sso_claim === undefined) return null;
+  if (recipientOf(question.applies_to ?? "guest") !== "guest") return "sso_claim_not_for_companion";
+  return question.sensitive === true ? "sso_claim_not_for_sensitive" : null;
+}
+
+/** How many questions of the event other than `exceptId` are filled from the company account. Read under the custom fields lock. */
+async function countSsoQuestionClaims(tx: Prisma.TransactionClient, eventId: string, exceptId: string | null): Promise<number> {
+  const rows = await tx.eventCustomField.findMany({ where: { event_id: eventId }, select: { id: true, rules: true } });
+  return rows.filter((row) => row.id !== exceptId && readStoredFieldRules(row.rules)?.sso_claim !== undefined).length;
+}
+
+/** The question takes the claim of the company account with this save (it had none): the event keeps room for it in the sign-in cookie. Read under the custom fields lock. */
+async function assertRoomForSsoClaim(tx: Prisma.TransactionClient, eventId: string, current: CustomFieldRow, patch: z.infer<typeof patchFieldSchema>): Promise<void> {
+  if (patch.rules?.sso_claim === undefined || readStoredFieldRules(current.rules)?.sso_claim !== undefined) return;
+  if ((await countSsoQuestionClaims(tx, eventId, current.id)) >= SSO_QUESTION_CLAIMS_MAX) throw new SsoQuestionLimitError();
+}
+
 /** The answer to a save or a delete that a condition between fields refuses: 409 when other fields are shown by
  * the field being changed or deleted, 422 when the condition cannot be kept. */
 function showWhenProblemResponse(c: Context, problem: ShowWhenProblem): Response {
@@ -416,6 +462,7 @@ function fieldLimitReachedResponse(c: Context): Response {
  * again. */
 function createFieldFailure(c: Context, err: unknown): Response {
   if (err instanceof FieldLimitReachedError) return fieldLimitReachedResponse(c);
+  if (err instanceof SsoQuestionLimitError) return ssoQuestionLimitResponse(c);
   if (err instanceof RequiredFieldNotOnFormError) return requiredFieldNotOnFormResponse(c);
   if (err instanceof ShowWhenError) return showWhenProblemResponse(c, err.problem);
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
@@ -444,9 +491,9 @@ export async function handleCreateEventCustomField(c: Context, db: PrismaClient)
   if (!parsed.success) {
     return c.json({ error: "validation_failed" }, 400);
   }
-  if (!eventCustomFieldRulesFitType(parsed.data.type ?? "text", parsed.data.rules)) {
-    return invalidFieldRulesResponse(c);
-  }
+  if (!eventCustomFieldRulesFitType(parsed.data.type ?? "text", parsed.data.rules)) return invalidFieldRulesResponse(c);
+  const refused = ssoClaimRefusal(parsed.data.rules, parsed.data);
+  if (refused !== null) return ssoClaimRefusedResponse(c, refused);
 
   const count = await db.eventCustomField.count({ where: { event_id: eventId } });
   if (count >= MAX_CUSTOM_FIELDS_PER_EVENT) {
@@ -471,6 +518,9 @@ export async function handleCreateEventCustomField(c: Context, db: PrismaClient)
         throw new FieldLimitReachedError();
       }
       await assertRequiredFieldStaysOnForm(tx, eventId, data, null);
+      if (parsed.data.rules?.sso_claim !== undefined && (await countSsoQuestionClaims(tx, eventId, null)) >= SSO_QUESTION_CLAIMS_MAX) {
+        throw new SsoQuestionLimitError();
+      }
       // A new field cannot be one that others depend on, so only its own condition is checked.
       if (parsed.data.rules?.show_when) await assertConditionsHold(tx, eventId, newConditionField(parsed.data));
       const row = await tx.eventCustomField.create({ data });
@@ -628,9 +678,12 @@ function fieldPatchData(patch: z.infer<typeof patchFieldSchema>): Prisma.EventCu
  * and rules as they will be once `patch` is applied to `current`. A patch that names neither one
  * leaves them as they are. */
 function assertRulesFitType(current: CustomFieldRow, patch: z.infer<typeof patchFieldSchema>): void {
-  if (patch.type === undefined && patch.rules === undefined) return;
+  if (patch.type === undefined && patch.rules === undefined && patch.applies_to === undefined && patch.sensitive === undefined) return;
   const rules = patch.rules === undefined ? readStoredFieldRules(current.rules) : patch.rules;
   if (!eventCustomFieldRulesFitType(patch.type ?? current.type, rules)) throw new InvalidFieldRulesError();
+  // A question that is filled from the company account stays one about the guest and not sensitive, as it was when the rule was saved.
+  const refused = ssoClaimRefusal(rules, { applies_to: patch.applies_to ?? current.applies_to, sensitive: patch.sensitive ?? current.sensitive });
+  if (refused !== null) throw new SsoClaimRefusedError(refused);
 }
 
 /** True when a patch changes something that a condition between fields depends on. */
@@ -670,6 +723,8 @@ function mergedFormFlags(current: FormFlags, patch: z.infer<typeof patchFieldSch
 function patchFieldFailure(c: Context, err: unknown): Response {
   if (err instanceof RequiredFieldNotOnFormError) return requiredFieldNotOnFormResponse(c);
   if (err instanceof InvalidFieldRulesError) return invalidFieldRulesResponse(c);
+  if (err instanceof SsoClaimRefusedError) return ssoClaimRefusedResponse(c, err.code);
+  if (err instanceof SsoQuestionLimitError) return ssoQuestionLimitResponse(c);
   if (err instanceof ShowWhenError) return showWhenProblemResponse(c, err.problem);
   if (err instanceof FieldGoneError) return c.json({ error: "forbidden" }, 403);
   if (err instanceof FieldInUseError) return c.json({ error: "field_in_use" }, 409);
@@ -739,6 +794,7 @@ export async function handlePatchEventCustomField(c: Context, db: PrismaClient):
       const current = await loadCustomFieldInEvent(tx, eventId, fieldId);
       if (!current) throw new FieldGoneError();
       assertRulesFitType(current, parsed.data);
+      await assertRoomForSsoClaim(tx, eventId, current, parsed.data);
       // An item shows the answers of the guest (`content_fields` names questions about the guest): a question it shows is not moved to the companion.
       if (parsed.data.applies_to === "companion" && current.applies_to !== "companion" && (await itemsShowField(tx, eventId, current.source_field))) {
         throw new FieldInUseError();

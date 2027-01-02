@@ -62,7 +62,7 @@ function ssoStateOf(c: Context, open: OpenRegistration): SsoPageState | undefine
   );
   // The fields the event fills from the account are locked to what the sign-in gave, while the event still fills them from the same claim.
   if (identity !== null && proofSatisfies(access.restriction, identity.proof)) {
-    return { signedInAs: identity.email, locked: lockedDetails(identity.details, access.fieldClaims) };
+    return { signedInAs: identity.email, locked: lockedDetails(identity.details, access.fieldClaims, open.fields) };
   }
   return { signedInAs: null, notice: noticeFromQuery(c.req.query("sso")) };
 }

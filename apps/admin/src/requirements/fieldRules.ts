@@ -10,12 +10,14 @@ import {
   type GuestFormIcon,
   type ShowWhen,
 } from "@admitto/shared";
+import type { EventCustomFieldRecipient } from "../api/types.js";
 import { codePointLength } from "../attendees/answerFormat.js";
 import type { OptionRow } from "./OptionsEditor.js";
 
 /** The rules of a field as the editor holds them: the text of each box, as typed. The format rules are plain settings (two lengths,
  * digits only, an example), never a pattern, and only text, long text and phone fields take them. The form rules are the icon of
- * the question, the condition that shows it and, for a text field, the suggestions it offers. The server decides what it keeps
+ * the question, the condition that shows it and, for a text field, the suggestions it offers and the claim of the company account
+ * that fills it. The server decides what it keeps
  * (`eventCustomFieldRulesSchema` and `eventCustomFieldRulesFitType` in packages/tickets, whose root the admin cannot import, see
  * standards/admin-spa/ui-gotchas.md, and the checks of `@admitto/shared` that it shares with them): the checks here say what is wrong
  * before the editor asks, with the same limits. */
@@ -31,6 +33,8 @@ export interface RulesDraft {
   showWhen: ShowWhen | null;
   /** The suggestions of a text field, a row for each, as typed. */
   suggestions: OptionRow[];
+  /** The claim of the company account that fills the answer (its name in the token of the provider); "" for none. */
+  ssoClaim: string;
 }
 
 export const EMPTY_RULES_DRAFT: RulesDraft = {
@@ -41,6 +45,7 @@ export const EMPTY_RULES_DRAFT: RulesDraft = {
   icon: null,
   showWhen: null,
   suggestions: [],
+  ssoClaim: "",
 };
 
 /** The longest answer a field of this type holds, which is also the largest length a rule may name for it; null when the type
@@ -59,6 +64,17 @@ export function typeTakesSuggestions(type: string): boolean {
   return type === "text";
 }
 
+/** True for a type that can take its answer from the company account: a text field only. */
+export function typeTakesSsoClaim(type: string): boolean {
+  return type === "text";
+}
+
+/** True for a question that the company account can fill: a text, about the guest, with an answer that is not sensitive. The answer of a
+ * companion comes from no account, and a sensitive answer is always typed. The server refuses the claim on any other question. */
+export function questionTakesSsoClaim(question: { type: string; appliesTo: EventCustomFieldRecipient; sensitive: boolean }): boolean {
+  return typeTakesSsoClaim(question.type) && question.appliesTo === "guest" && !question.sensitive;
+}
+
 export function rulesDraftFromRules(rules: EventCustomFieldRules | null | undefined): RulesDraft {
   return {
     minLength: rules?.min_length === undefined ? "" : String(rules.min_length),
@@ -68,6 +84,7 @@ export function rulesDraftFromRules(rules: EventCustomFieldRules | null | undefi
     icon: rules?.icon ?? null,
     showWhen: rules?.show_when ?? null,
     suggestions: (rules?.suggestions ?? []).map((text, index) => ({ key: `suggestion-${index}`, text, originalText: "" })),
+    ssoClaim: rules?.sso_claim ?? "",
   };
 }
 
@@ -107,6 +124,7 @@ const EDITED_RULE_KEYS: ReadonlySet<string> = new Set([
   "icon",
   "show_when",
   "suggestions",
+  "sso_claim",
 ]);
 
 /** The draft as it counts for a type: the format rules only for a type that takes them, and the suggestions for a text field only.
@@ -116,18 +134,22 @@ export function draftForType(draft: RulesDraft, type: string): RulesDraft {
     ...draft,
     ...(typeTakesRules(type) ? {} : { minLength: "", maxLength: "", digitsOnly: false, example: "" }),
     ...(typeTakesSuggestions(type) ? {} : { suggestions: [] }),
+    ...(typeTakesSsoClaim(type) ? {} : { ssoClaim: "" }),
   };
 }
 
 /** The rules a save leaves on a field of this type: what the form says, and every rule of the stored ones that the editor has no
  * control for (a rule that a newer server knows), which the server would otherwise lose, since a save with rules replaces all the
- * rules of the field. Null for none. */
+ * rules of the field. Null for none. `takesSsoClaim` says whether the company account can fill this question (`questionTakesSsoClaim`):
+ * a claim that was picked for a question that cannot take one stays in the form, but is not saved. */
 export function rulesToSave(
   draft: RulesDraft,
   type: string,
   stored: EventCustomFieldRules | null | undefined,
+  takesSsoClaim = typeTakesSsoClaim(type),
 ): EventCustomFieldRules | null {
   const counted = draftForType(draft, type);
+  const ssoClaim = takesSsoClaim ? counted.ssoClaim.trim() : "";
   const kept = Object.fromEntries(Object.entries(stored ?? {}).filter(([key]) => !EDITED_RULE_KEYS.has(key)));
   const suggestions = suggestionTexts(counted.suggestions);
   const rules: EventCustomFieldRules = {
@@ -137,6 +159,7 @@ export function rulesToSave(
     // A condition that names no answer yet is not saved: the form says so, and does not let it go.
     ...(counted.showWhen && counted.showWhen.value !== "" ? { show_when: counted.showWhen } : {}),
     ...(suggestions.length > 0 ? { suggestions } : {}),
+    ...(ssoClaim === "" ? {} : { sso_claim: ssoClaim }),
   };
   return Object.keys(rules).length > 0 ? rules : null;
 }

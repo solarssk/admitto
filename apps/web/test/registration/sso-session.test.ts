@@ -176,6 +176,40 @@ describe("the session cookie: what the account gave the fields of the form", () 
   });
 });
 
+describe("the session cookie: what the account gave the questions of the form", () => {
+  const details = [
+    { field: "first_name" as const, claim: "given_name", value: "Ada" },
+    { field: "question:job_title" as const, claim: "jobTitle", value: "Lead engineer" },
+  ];
+
+  it("carries a question by `question:` and its key, with the claim it was read from and the value, and gives them back", () => {
+    const value = signGuestSsoSession(scope, { ...identity, details });
+
+    expect(verifyGuestSsoSession(value, scope, NOW)?.details).toEqual(details);
+  });
+
+  it("holds nine values at most: the four fixed fields and five questions, each field once", () => {
+    const fixed = (["first_name", "last_name", "company", "department"] as const).map((field) => ({ field, claim: field, value: "x" }));
+    const questions = Array.from({ length: 5 }, (_unused, index) => ({ field: `question:q${index}` as const, claim: `c${index}`, value: "x" }));
+
+    expect(verifyGuestSsoSession(signGuestSsoSession(scope, { ...identity, details: [...fixed, ...questions] }), scope, NOW)?.details).toHaveLength(9);
+    for (const bad of [
+      [...fixed, ...questions, { field: "question:q5" as const, claim: "c5", value: "x" }],
+      [...questions, { field: "question:q0" as const, claim: "again", value: "y" }],
+    ]) {
+      expect(verifyGuestSsoSession(signedAs(DOMAIN, payloadOf({ d: bad.map((entry) => [entry.field, entry.claim, entry.value]) })), scope, NOW)).toBeNull();
+    }
+  });
+
+  it("reads as no cookie a field that is neither one of the four nor a question of the shape a question has", () => {
+    for (const field of ["question:", "question:UPPER", "question:with space", "question:" + "a".repeat(61), "questions:a", "custom:a", "email", "constructor"]) {
+      const value = signedAs(DOMAIN, payloadOf({ d: [[field, "claim", "value"]] }));
+
+      expect(verifyGuestSsoSession(value, scope, NOW), field).toBeNull();
+    }
+  });
+});
+
 describe("the session cookie: what is read as no cookie", () => {
   it("a value changed after it was signed: the address, the person, the event, the time", () => {
     const value = signGuestSsoSession(scope, identity);

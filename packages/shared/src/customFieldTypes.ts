@@ -117,7 +117,9 @@ export type ShowWhen = { field: string; value: true | string };
  *
  * Form rules, for the registration form: `icon` is a symbol drawn with the question, and `show_when` asks the
  * question only under a condition (see isQuestionShown). Both fit every type. `suggestions` are texts the
- * form offers while a guest types; they only suggest, any text is still accepted, and they fit `text` only. */
+ * form offers while a guest types; they only suggest, any text is still accepted, and they fit `text` only.
+ * `sso_claim` is the claim of the company account that fills the question of a guest who signs in with it (see
+ * ssoFormClaimsOf): it fits a `text` question about the guest that is not sensitive, and the form locks it. */
 export type EventCustomFieldRules = {
   min_length?: number;
   max_length?: number;
@@ -126,6 +128,7 @@ export type EventCustomFieldRules = {
   icon?: GuestFormIcon;
   show_when?: ShowWhen;
   suggestions?: string[];
+  sso_claim?: string;
 };
 
 /** The longest answer a field of this type can hold, which is also the largest length a rule may

@@ -68,7 +68,15 @@ const INVENTORY: Record<string, Decision> = {
   "apps/web/src/registration/form-fields.ts": { decision: "n/a", why: GUEST_FORM },
   "apps/web/src/registration/form-model.ts": { decision: "n/a", why: GUEST_FORM },
   "apps/web/src/registration/form-script.ts": { decision: "n/a", why: GUEST_FORM },
+  "apps/web/src/registration/sso-details.ts": {
+    decision: "n/a",
+    why: "Reads the claims of a sign-in being verified, for the questions the event fills from the account; nothing in it returns a stored answer to a reader.",
+  },
   "apps/web/src/registration/submit-body.ts": { decision: "n/a", why: GUEST_FORM },
+  "apps/web/src/registration/submit-route.ts": {
+    decision: "n/a",
+    why: "Puts what the account gave the guest's own questions over what the form sent, before the answers are judged and stored; nothing in it returns a stored answer.",
+  },
 
   // The packages.
   "packages/db/src/status.ts": { decision: "n/a", why: "A comment about where companion answers live." },
