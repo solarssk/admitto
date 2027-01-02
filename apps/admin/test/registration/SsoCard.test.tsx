@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import type { RegistrationSettingsDto } from "../../src/api/types.js";
@@ -54,7 +54,7 @@ const WAYS_TO_CLOSE: ReadonlyArray<readonly [way: string, close: (window: HTMLEl
 ];
 
 describe.each(WINDOWS)("the window of the row %s", (row, title) => {
-  it.each(WAYS_TO_CLOSE)("gives the keyboard back to its Edit button when it closes with %s", (_way, close) => {
+  it.each(WAYS_TO_CLOSE)("gives the keyboard back to its Edit button when it closes with %s", async (_way, close) => {
     render(<Harness />);
     const window = openFrom(row, title);
     expect(window.contains(document.activeElement)).toBe(true);
@@ -62,16 +62,16 @@ describe.each(WINDOWS)("the window of the row %s", (row, title) => {
     close(window);
 
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(editButton(row));
+    await waitFor(() => expect(document.activeElement).toBe(editButton(row)));
   });
 
-  it("closes when the provider of the event changes under it, and does not come back", () => {
+  it("closes when the provider of the event changes under it, and does not come back", async () => {
     const { rerender } = render(<Harness />);
     openFrom(row, title);
 
     rerender(<Harness providerId="idp-google" />);
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.activeElement).toBe(editButton(row));
+    await waitFor(() => expect(document.activeElement).toBe(editButton(row)));
 
     rerender(<Harness providerId="idp-entra" />);
     expect(screen.queryByRole("dialog")).toBeNull();

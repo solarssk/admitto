@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Button, Card, Notice } from "@admitto/ui";
 import type { RegistrationSettingsDto } from "../api/types.js";
@@ -21,7 +21,7 @@ const SUPERADMIN_ONLY = "Only a superadmin can change the provider and who can r
  * A row of the card: what is set, in a sentence, and the button that opens its window. The button is the one of the row that opens another
  * place (the Open of the Form card): secondary, at the right on every width, and small only on a phone (`settings-row--go`, in staff.css).
  */
-function SummaryRow({ title, text, disabled, onOpen }: Readonly<{ title: string; text: string; disabled: boolean; onOpen: (opener: HTMLElement) => void }>) {
+function SummaryRow({ title, text, disabled, onOpen }: Readonly<{ title: string; text: string; disabled: boolean; onOpen: () => void }>) {
   return (
     <div className="settings-row settings-row--switch settings-row--go">
       <div className="settings-row__text">
@@ -29,7 +29,7 @@ function SummaryRow({ title, text, disabled, onOpen }: Readonly<{ title: string;
         <p>{text}</p>
       </div>
       <div className="settings-row__controls">
-        <Button type="button" variant="secondary" disabled={disabled} aria-label={`Edit: ${title}`} onClick={(event) => onOpen(event.currentTarget)}>
+        <Button type="button" variant="secondary" disabled={disabled} aria-label={`Edit: ${title}`} onClick={onOpen}>
           Edit
         </Button>
       </div>
@@ -72,7 +72,6 @@ export function SsoCard({
 }>) {
   // The window that is open, and the provider the event had saved when it opened: a window holds a copy of the form of that moment.
   const [open, setOpen] = useState<{ which: "who" | "details"; providerId: string | null } | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
   const off = archived || saving;
   const locked = off || readOnly;
   const options = providerOptions(settings.sso_providers, settings.sso_provider, draft.sso_provider_id);
@@ -84,16 +83,7 @@ export function SsoCard({
   // re-render it triggers, so it cannot loop.
   if (open !== null && open.providerId !== savedProviderId) setOpen(null);
 
-  // The keyboard comes back to the button that opened a window when the window closes, as it does for a request of the Requests tab.
-  useEffect(() => {
-    if (open !== null) return;
-    const opener = openerRef.current;
-    openerRef.current = null;
-    if (opener?.isConnected) opener.focus();
-  }, [open]);
-
-  function openWindow(which: "who" | "details", opener: HTMLElement) {
-    openerRef.current = opener;
+  function openWindow(which: "who" | "details") {
     setOpen({ which, providerId: savedProviderId });
   }
 
@@ -133,8 +123,8 @@ export function SsoCard({
               {NO_PROVIDER} <Link to={IDENTITY_PROVIDERS_ROUTE}>{ADD_PROVIDER}</Link>
             </p>
           )}
-          <SummaryRow title="Who can register" text={whoSummary(draft)} disabled={locked} onOpen={(opener) => openWindow("who", opener)} />
-          <SummaryRow title="Details from the account" text={detailsSummary(draft, listedClaims)} disabled={off} onOpen={(opener) => openWindow("details", opener)} />
+          <SummaryRow title="Who can register" text={whoSummary(draft)} disabled={locked} onOpen={() => openWindow("who")} />
+          <SummaryRow title="Details from the account" text={detailsSummary(draft, listedClaims)} disabled={off} onOpen={() => openWindow("details")} />
         </div>
         <Reveal open={notice !== null}>
           {notice !== null && (

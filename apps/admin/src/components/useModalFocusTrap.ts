@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { FOCUSABLE_SELECTOR } from "./focusable.js";
 import { useFocusRecovery } from "./useFocusRecovery.js";
+import { useFocusReturn } from "./useFocusReturn.js";
 import { isAnyDropdownMenuOpen } from "./useDropdownMenu.js";
 
 /** The focus traps that are open, in the order they opened. A panel that traps focus and opens over another (a date picker's
@@ -8,7 +9,9 @@ import { isAnyDropdownMenuOpen } from "./useDropdownMenu.js";
 const openTraps: symbol[] = [];
 
 /** Trap focus inside a modal panel, close on Escape, lock body scroll while open. It also keeps focus in the
- * panel when the control that holds it goes away or is only disabled while it works (`useFocusRecovery`).
+ * panel when the control that holds it goes away or is only disabled while it works (`useFocusRecovery`), and
+ * gives focus back to the control that opened the panel once the panel has left the page (`useFocusReturn`),
+ * so a dialog needs no `.focus()` of its own for that.
  *
  * `focusWhenReady` is for a panel whose real content loads asynchronously after the
  * modal itself mounts (e.g. an always-routed editor showing a spinner first, unlike
@@ -33,6 +36,7 @@ export function useModalFocusTrap(
   }, [open, panelRef, focusWhenReady]);
 
   useFocusRecovery(panelRef, open);
+  useFocusReturn(panelRef, open);
 
   useEffect(() => {
     if (!open) return;

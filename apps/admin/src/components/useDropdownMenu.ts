@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { FOCUSABLE_SELECTOR } from "./focusable.js";
 import { useFocusRecovery } from "./useFocusRecovery.js";
 import { useClickOutside, type OutsideInteraction } from "./useClickOutside.js";
@@ -100,6 +100,13 @@ export function useDropdownMenu<
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<TTrigger>(null);
   const panelRef = useRef<TPanel>(null);
+  // The `setOpen` that this hook returns. `setOpen(false)` from a control of the panel (a menu item that opens a dialog) ends as `close()`
+  // does: the keyboard goes back to the trigger, so a dialog that the item opens in the same click finds the trigger holding the focus and
+  // gives it back there when it closes (`useFocusReturn`). Focus that is not in the panel stays where it is, and every other form passes through.
+  const setOpenReturningFocus = useCallback<Dispatch<SetStateAction<boolean>>>((next) => {
+    if (next === false && panelRef.current?.contains(document.activeElement)) triggerRef.current?.focus({ preventScroll: true });
+    setOpen(next);
+  }, []);
   // A control in the panel that goes away (a button hidden once its job is done) must not leave focus on <body>.
   useFocusRecovery(panelRef, open);
 
@@ -180,5 +187,5 @@ export function useDropdownMenu<
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, escapeSuspended]);
 
-  return { open, setOpen, close, openUpward, panelStyle, rootRef, triggerRef, panelRef };
+  return { open, setOpen: setOpenReturningFocus, close, openUpward, panelStyle, rootRef, triggerRef, panelRef };
 }

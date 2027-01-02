@@ -67,7 +67,7 @@ function RequestGuest({ row }: Readonly<{ row: RegistrationListItemDto }>) {
 }
 
 /** What a click on a request does: opens it in full. The button is the one way to it with a keyboard, and the element the focus comes back to. */
-export type OpenRequest = (row: RegistrationListItemDto, opener: HTMLElement) => void;
+export type OpenRequest = (row: RegistrationListItemDto) => void;
 
 /** The guest as the button that opens the request. `data-request-open` is how the tab finds the row the keyboard goes to when a request leaves the page. */
 function OpenRequestButton({ row, onOpen, className }: Readonly<{ row: RegistrationListItemDto; onOpen: OpenRequest; className?: string }>) {
@@ -77,7 +77,7 @@ function OpenRequestButton({ row, onOpen, className }: Readonly<{ row: Registrat
       className={["attendees-row-btn", "registration-requests__open", className].filter(Boolean).join(" ")}
       data-request-open={row.id}
       aria-haspopup="dialog"
-      onClick={(event) => onOpen(row, event.currentTarget)}
+      onClick={() => onOpen(row)}
     >
       <RequestGuest row={row} />
     </button>
