@@ -139,8 +139,8 @@ describe("the ceiling of an event", () => {
 });
 
 describe("the mail budget of an address", () => {
-  it("withholds the mail of the fourth event that would mail one address in a day, and answers exactly as for the first", async () => {
-    const slugs = [nextSlug("addr-a"), nextSlug("addr-b"), nextSlug("addr-c"), nextSlug("addr-d")];
+  it("withholds the first mail of the eleventh event that would mail one address in a day, and answers exactly as for the first", async () => {
+    const slugs = Array.from({ length: 11 }, () => nextSlug("addr-first"));
     const events = [];
     for (const slug of slugs) events.push(await seeder.addEvent(slug, { settings: { verify_email: true } }));
     const h = harness({ prisma });
@@ -154,9 +154,9 @@ describe("the mail budget of an address", () => {
 
     expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1);
     expect(answers[0]!.status).toBe(200);
-    expect(await Promise.all(events.map((eventId) => mailsOf(eventId, email)))).toEqual([1, 1, 1, 0]);
-    // The registration of the fourth is stored all the same.
-    expect(await prisma.registration.count({ where: { event_id: events[3]!, email } })).toBe(1);
+    expect(await Promise.all(events.map((eventId) => mailsOf(eventId, email)))).toEqual([...Array<number>(10).fill(1), 0]);
+    // The registration of the eleventh is stored all the same.
+    expect(await prisma.registration.count({ where: { event_id: events[10]!, email } })).toBe(1);
   });
 
   it("keeps the budget of one address apart from another's", async () => {
@@ -164,7 +164,7 @@ describe("the mail budget of an address", () => {
     const eventId = await seeder.addEvent(slug);
     const h = harness({ prisma });
     const spent = nextEmail("spent");
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 11; i += 1) {
       const other = nextSlug("addr-apart-event");
       await seeder.addEvent(other);
       await h.post(other, h.body(other, { email: spent }));
@@ -185,8 +185,8 @@ describe("the mail budget of an address", () => {
 
     await h.post(slug, h.body(slug, { email }));
 
-    const key = store.keys.find((k) => k.startsWith("registration:mail-recipient:"));
-    expect(key).toMatch(/^registration:mail-recipient:[0-9a-f]{64}$/);
+    const key = store.keys.find((k) => k.startsWith("registration:mail-recipient-first:"));
+    expect(key).toMatch(/^registration:mail-recipient-first:[0-9a-f]{64}$/);
     // Neither the address nor its domain is in any key. The domain is read from the address, so that no host name is
     // written into a substring check (CodeQL reads that as a URL check).
     const domain = email.slice(email.indexOf("@") + 1);
@@ -206,7 +206,7 @@ describe("the mail budget of an address", () => {
     const h = harness({ prisma, store });
     const held = nextEmail("held");
     await prisma.attendee.create({ data: { event_id: openId, email: held, name: "Held Attendee" } });
-    const spent = () => store.keys.filter((key) => key.startsWith("registration:mail-recipient:")).length;
+    const spent = () => store.keys.filter((key) => key.startsWith("registration:mail-recipient-first:")).length;
 
     await h.post(open, h.body(open, { email: held }));
     await h.post(full, h.body(full));
@@ -228,7 +228,7 @@ describe("the mail budget of an address", () => {
 
     for (let i = 0; i < 4; i += 1) await h.post(slug, h.body(slug, { email }));
 
-    expect(store.keys.filter((key) => key.startsWith("registration:mail-recipient:"))).toHaveLength(1);
+    expect(store.keys.filter((key) => key.startsWith("registration:mail-recipient-first:"))).toHaveLength(1);
   });
 });
 
@@ -332,7 +332,7 @@ describe("the mail budget of an event", () => {
     const store = new SelectiveStore();
     const h = harness({ prisma, store });
     const spent = nextEmail("spent-log");
-    for (let i = 0; i < 3; i += 1) await checkRegistrationMailRecipientRateLimit(store, spent);
+    for (let i = 0; i < 10; i += 1) await checkRegistrationMailRecipientRateLimit(store, spent, "first");
 
     expect((await h.post(slug, h.body(slug, { email: spent }))).status).toBe(200);
 

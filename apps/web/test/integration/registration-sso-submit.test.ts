@@ -628,10 +628,30 @@ describe("POST /r/:slug: one answer for every address, and one place for a perso
     expect(floors()).toEqual([250]);
   });
 
+  it.each([
+    ["the provider is switched off", () => prisma.identityProvider.update({ where: { id: PROVIDER_ID }, data: { enabled: false } })],
+    ["a restriction the sign-in does not meet is saved", (id: string) =>
+      prisma.eventRegistrationSettings.update({ where: { event_id: id }, data: { sso_claim_name: "tid", sso_claim_values: ["another"] } })],
+    ["the way in changes", (id: string) => prisma.eventRegistrationSettings.update({ where: { event_id: id }, data: { access_methods: ["link"], sso_provider_id: null } })],
+  ])("stores nothing when %s between the sign-in check and the write", async (_case, change) => {
+    const slug = await addEvent("late-change");
+    const jar = await signedIn(slug);
+    const hit = store.hit.bind(store);
+    store.hit = async (key, windowMs, max) => {
+      if (key.startsWith("registration:event:")) await change(eventIds.get(slug)!);
+      return hit(key, windowMs, max);
+    };
+
+    const res = await post(slug, jar);
+
+    expect(res.status).toBe(503);
+    expect(await rows(slug)).toEqual([]);
+  });
+
   it("withholds the mail, and stores the registration, when the budget of the address is spent: the answer does not change", async () => {
     const slug = await addEvent("budget");
     const jar = await signedIn(slug);
-    store.deny = (key) => key.startsWith("registration:mail-recipient:");
+    store.deny = (key) => key.startsWith("registration:mail-recipient-first:");
 
     const res = await post(slug, jar);
 

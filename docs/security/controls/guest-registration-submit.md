@@ -97,7 +97,7 @@ Each event has its own switch, `EventRegistrationSettings.bot_protection_enabled
 Nothing holds a script back except the usual counts.
 
 - A script can send the form of an event with a public link as fast as the counts allow: 600 registrations a minute for one event, 120 a minute from one client address.
-- The mail budgets (`registration:mail-recipient`, `registration:mail-event`) still bound the mail. The registration list or the seats can still fill with junk.
+- The mail budgets (`registration:mail-recipient-first`, `registration:mail-recipient`, `registration:mail-event`) still bound the mail. The registration list or the seats can still fill with junk.
 - A script can try an event password, which is often weak (a word and a year), up to 120 times a minute for one event and 30 in 15 minutes from one address. A weak password can fall to a patient script.
 - A stranger can also spend the budgets that a real guest needs, because there is no token to hold back the count.
 - Each spent password budget writes the `registration_password_tries_refused` warning, which is the signal to look.
@@ -207,9 +207,14 @@ Every form that asks a phone, a date or a time draws the product's own boxes, wi
 - After about two seconds it answers `503 {"error":"try_again"}` with `Retry-After: 5` and nothing written, the same for every address.
 - At most three submissions per process try at once, so the connection pool stays free for staff.
 
+**Late changes of the way in.** The write checks, under its locks, that what let the request in still holds.
+
+- It reads the method, the password hash, the provider, its restriction and the bot check again, and holds the settings row until it is done.
+- A change saved since the request was let in stores nothing and answers `503 {"error":"try_again"}`. The next try meets the new settings.
+
 **Mail budgets.**
 
-- The mail of a new registration is withheld, and the registration is stored, when its address has had 3 mails in 24 h across the instance or when the event has used its budget (see [Public and authentication](rate-limiting.md#public-and-authentication)). The answer does not change.
+- The mail of a new registration is withheld, and the registration is stored, when its address has had 10 first mails in 24 h across the instance or when the event has used its budget (see [Public and authentication](rate-limiting.md#public-and-authentication)). The answer does not change.
 - A spent event budget writes one `registration_mail_withheld` warning an hour per event to the system log, with the event id and nothing else.
 
 **Send again.** A form sent again for an address whose registration still waits for its confirmation queues the same link once more.
@@ -224,8 +229,9 @@ Every form that asks a phone, a date or a time draws the product's own boxes, wi
 
 - It goes to the address on the registration, so only its owner reads it. The answer, the headers and the time are those of every other address.
 - It names no state and holds no ticket, link, name or answer. The built-in text uses only the event's own values, and the row of the mail holds no address and no text. Nothing the second submission typed is stored, sent or logged.
-- It follows the limits of the link: once in 10 minutes for a registration, counted from its newest mail of any kind (so a guest who was just mailed a ticket gets no notice a second later), 3 mails a day for an address across the instance, the event's mail budget and its budget of resends. A spent limit withholds the mail and changes nothing a sender can see.
-- The address's budget is shared with the confirmation link on purpose: one cap bounds all the mail this form can send to a mailbox. So someone who sends the form for an address three times in a day can use it up before the owner's own link is mailed. That was possible before the notice, with a new registration for each send.
+- It follows the limits of the link: once in 10 minutes for a registration, counted from its newest mail of any kind (so a guest who was just mailed a ticket gets no notice a second later), 3 repeat mails a day for an address across the instance, the event's mail budget and its budget of resends. A spent limit withholds the mail and changes nothing a sender can see.
+- The address has two budgets. Repeats (the link again and this notice) share one of 3 a day. The first mail of a new registration has its own of 10 a day, so repeats that a stranger causes do not hold back a first link for another event.
+- What is left: someone who registers an address for 10 events in a day uses up its first mails until the window passes. Nobody has proven the address at that point, so the cap stays to bound what one mailbox can be sent.
 - It waits while another mail of the registration is queued or went wrong (failed, bounced or refused). The list of requests and the staff's retry work on the newest mail of a registration, and a notice that a stranger caused must not hide a failure that staff can still send again.
 - It is not sent to a refused guest, to an accepted guest whose ticket was revoked or cancelled, to an address that only an attendee holds (an import), or through single sign-on. The worker checks the same rule again before it sends.
 - An erasure deletes the registration and its mail rows, so a notice that has not passed the worker's last check is never sent. One that has passed it can still go out once, as any registration mail can (the in-flight case in [attendee-erasure.md](../../dev/attendee-erasure.md)).

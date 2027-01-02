@@ -146,7 +146,7 @@ describe("an import holds the capacity lock", () => {
 
     // More tries than the budget of an address allows in a day (3).
     for (let i = 0; i < 5; i += 1) expect((await h.post(slug, h.body(slug, { email }))).status).toBe(503);
-    expect(store.keys.some((key) => key.startsWith("registration:mail-recipient:"))).toBe(false);
+    expect(store.keys.some((key) => key.startsWith("registration:mail-recipient"))).toBe(false);
     await importing.release();
     expect((await h.post(slug, h.body(slug, { email }))).status).toBe(200);
 

@@ -190,27 +190,38 @@ describe("per-event ceiling and per-address mail limit", () => {
     expect(querySystemLogs({ source: "security" })).toHaveLength(0);
   });
 
-  it("allows three mails per address per day, whatever the case, and never stores the address", async () => {
+  it.each([
+    ["repeat", "registration:mail-recipient", 3],
+    ["first", "registration:mail-recipient-first", 10],
+  ] as const)("limits the %s mails of one address per day, whatever the case, and never stores the address", async (kind, name, max) => {
     const store = new InMemoryRateLimitStore();
     const hit = vi.spyOn(store, "hit");
+    const spellings = ["Guest@Example.com", "guest@example.com", " GUEST@example.com "];
 
-    expect(await checkRegistrationMailRecipientRateLimit(store, "Guest@Example.com")).toBe(true);
-    expect(await checkRegistrationMailRecipientRateLimit(store, "guest@example.com")).toBe(true);
-    expect(await checkRegistrationMailRecipientRateLimit(store, " GUEST@example.com ")).toBe(true);
-    expect(await checkRegistrationMailRecipientRateLimit(store, "guest@example.com")).toBe(false);
-    expect(await checkRegistrationMailRecipientRateLimit(store, "other@example.com")).toBe(true);
-
-    for (const [key, windowMs, max] of hit.mock.calls) {
-      expect(key).toMatch(/^registration:mail-recipient:[0-9a-f]{64}$/);
-      expect(key).not.toContain("example.com");
-      expect([windowMs, max]).toEqual([86_400_000, 3]);
+    for (let i = 0; i < max; i += 1) {
+      expect(await checkRegistrationMailRecipientRateLimit(store, spellings[i % 3]!, kind)).toBe(true);
     }
+    expect(await checkRegistrationMailRecipientRateLimit(store, "guest@example.com", kind)).toBe(false);
+    expect(await checkRegistrationMailRecipientRateLimit(store, "other@example.com", kind)).toBe(true);
+
+    for (const [key, windowMs, limit] of hit.mock.calls) {
+      expect(key).toMatch(new RegExp(`^${name}:[0-9a-f]{64}$`));
+      expect(key).not.toContain("example.com");
+      expect([windowMs, limit]).toEqual([86_400_000, max]);
+    }
+  });
+
+  it("counts first and repeat mails apart: spent repeats do not hold back a first mail", async () => {
+    const store = new InMemoryRateLimitStore();
+    for (let i = 0; i < 3; i += 1) await checkRegistrationMailRecipientRateLimit(store, "guest@example.com", "repeat");
+    expect(await checkRegistrationMailRecipientRateLimit(store, "guest@example.com", "repeat")).toBe(false);
+    expect(await checkRegistrationMailRecipientRateLimit(store, "guest@example.com", "first")).toBe(true);
   });
 
   it("does not share its tag with the admin test-send limit for the same address", async () => {
     const store = new InMemoryRateLimitStore();
     const hit = vi.spyOn(store, "hit");
-    await checkRegistrationMailRecipientRateLimit(store, "guest@example.com");
+    await checkRegistrationMailRecipientRateLimit(store, "guest@example.com", "repeat");
     const { checkMailTestRecipientRateLimit } = await import("../src/rate-limit/policies.js");
     await checkMailTestRecipientRateLimit(store, "guest@example.com", undefined);
     const [a, b] = hit.mock.calls.map(([key]) => key.split(":").pop());

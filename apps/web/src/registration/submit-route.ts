@@ -17,10 +17,11 @@
  *    Cloudflare. The counts of steps 5 and 7 are then the same ones as with the check, and the only brake: they are not
  *    tightened, because a company's guests share one address and a form opens at a fixed hour.
  * 5. The per-event ceiling, keyed by event id: only now, so a stranger without a token cannot spend it.
- * 6. The event is looked up once more. The challenge is a call over the network, and an administrator may have closed the
+ * 6. The event is looked up once more, with or without a challenge. The challenge is a call over the network, and an administrator may have closed the
  *    form meanwhile (a text unpublished, the keys removed, the way in switched off) or changed its questions: a form that
  *    is not open now is the same 404, and the fields are judged by what the form asks now. What `placeRegistration`
- *    rechecks itself, under its locks, is the mode, the archive and the end of the event.
+ *    rechecks itself, under its locks, is the mode, the archive and the end of the event, and that the way in is still
+ *    the one the request was let in by (./still-admitted.ts): a change saved later answers `503 try_again`.
  * 7. An event whose way in is the password (D-C3): the tries at it are counted, the client address's budget first and then
  *    the event's, and the password is checked, all before anything that depends on the address or on a field. The
  *    count comes after the challenge, so a bot that has no token spends nothing of the budget of a company behind one
@@ -63,7 +64,7 @@ import type { Context } from "hono";
 import { Prisma, type PrismaClient } from "@admitto/db";
 import { customGuestOrigin, type GuestDomain } from "@admitto/shared";
 import { emitSystemLog, recordSystemLog } from "@admitto/shared/system-log";
-import { placeRegistration, type PlaceRegistrationResult, type PublicWriteOptions, type RegistrantFormField, type RegistrantSubmission } from "@admitto/tickets";
+import { placeRegistration, type PlaceRegistrationResult, type PlacementOptions, type PublicWriteOptions, type RegistrantFormField, type RegistrantSubmission } from "@admitto/tickets";
 import {
   INLINE_RATE_LIMITS,
   checkRegistrationEventRateLimit,
@@ -88,6 +89,7 @@ import {
 } from "./form-contract.js";
 import { resolveRegistration, type GuestAccess, type ResolvedRegistration } from "./form-model.js";
 import { proofSatisfies } from "./sso-claim.js";
+import { stillAdmittedAs } from "./still-admitted.js";
 import { lockedBody, lockedDetails, type FieldClaim } from "./sso-details.js";
 import { clearGuestSsoSessionCookie, readGuestSsoSession, type GuestSsoIdentity } from "./sso-session.js";
 import { withOrigin } from "./submission-origin.js";
@@ -245,6 +247,7 @@ function placeSubmission(
   { eventId, access }: Pick<Extract<ResolvedRegistration, { kind: "open" }>, "eventId" | "access">,
   registrant: RegistrantSubmission,
   identity: GuestSsoIdentity | null,
+  stillAdmitted: PlacementOptions["stillAdmitted"],
 ): Promise<PlaceRegistrationResult> {
   const budget = INLINE_RATE_LIMITS["registration:mail-event"];
   return placeRegistration(
@@ -257,8 +260,9 @@ function placeSubmission(
     },
     {
       ...deps.placement,
+      stillAdmitted,
       mail: {
-        addressAllowed: () => checkRegistrationMailRecipientRateLimit(deps.store, registrant.email),
+        addressAllowed: (kind) => checkRegistrationMailRecipientRateLimit(deps.store, registrant.email, kind),
         resendAllowed: (cap) => checkRegistrationEventResendRateLimit(deps.store, eventId, cap),
         event: { base: budget.max, windowMs: budget.windowMs },
         onWithheld: (reason) => {
@@ -293,6 +297,8 @@ async function answerPlacement(
     // that brings too many, whatever the address.
     case "too_many_companions":
       return invalid(c, new Map([[ERROR_KEY_COMPANIONS, SUBMIT_MESSAGES.tooManyCompanions]]));
+    // The way in changed while the request ran: the next try is judged by the event as it is then.
+    case "access_changed":
     case "busy":
       return tryAgain(c);
   }
@@ -344,6 +350,8 @@ async function refusePassword(
 interface Admitted {
   open: Extract<ResolvedRegistration, { kind: "open" }>;
   startedAt: number;
+  /** A bot challenge was passed by this request. */
+  challenged: boolean;
   identity: GuestSsoIdentity | null;
   claims: readonly FieldClaim[];
 }
@@ -358,7 +366,7 @@ async function admitByChallenge(
   pace: AnswerPace,
 ): Promise<Admitted | Response> {
   const slug = target.form.event.slug;
-  // Bot protection "not used": no token and no call to Cloudflare, so no second look either. The same counts as with the check.
+  // Bot protection "not used": no token and no call to Cloudflare. The same counts and the same second look as with the check.
   const needsChallenge = target.form.needsChallenge;
   if (needsChallenge) {
     const refusal = await refuseChallenge(c, deps, slug, envelope.challenge, target.guestDomain);
@@ -366,13 +374,14 @@ async function admitByChallenge(
   }
   const startedAt = pace.now();
   if (!(await checkRegistrationEventRateLimit(deps.store, target.eventId))) return tooManyRequests(c);
-  if (!needsChallenge) return { open: target, startedAt, identity: null, claims: [] };
 
   // The second look (step 6 of the head of this file): the same lookup as the first, so that the form the guest is judged
   // against, and written for, is the one that is open now and not the one that was open before the challenge.
   const open = await resolveRegistration(deps.db, slug, new Date());
   if (open.kind !== "open") return respondRegistrationNotFound(c);
-  return { open, startedAt, identity: null, claims: [] };
+  // Switched meanwhile to the company sign-in, or to a bot check this request has not passed: the next try meets it.
+  if (open.access.method === "sso" || (open.form.needsChallenge && !needsChallenge)) return tryAgain(c);
+  return { open, startedAt, challenged: needsChallenge, identity: null, claims: [] };
 }
 
 /** The sign-in of a guest, if the request carries one that checks out for this event, this provider and the restriction of
@@ -399,7 +408,7 @@ async function admitBySignIn(
   if (identity === null) return signInRequired(c);
   const startedAt = pace.now();
   if (!(await checkRegistrationEventRateLimit(deps.store, open.eventId))) return tooManyRequests(c);
-  return { open, startedAt, identity, claims: access.fieldClaims };
+  return { open, startedAt, challenged: false, identity, claims: access.fieldClaims };
 }
 
 /**
@@ -432,7 +441,7 @@ async function submit(c: Context, deps: RegistrationSubmitDeps): Promise<Respons
   const admitted =
     access.method === "sso" ? await admitBySignIn(c, deps, target, access, pace) : await admitByChallenge(c, deps, target, envelope, pace);
   if (admitted instanceof Response) return admitted;
-  const { open, startedAt, identity, claims } = admitted;
+  const { open, startedAt, challenged, identity, claims } = admitted;
 
   // The password (step 7 of the head of this file) is judged by the event as the second look found it: an event that was
   // switched to the password between the two looks asks for it, and one switched away from it does not.
@@ -450,7 +459,8 @@ async function submit(c: Context, deps: RegistrationSubmitDeps): Promise<Respons
 
   let placed: PlaceRegistrationResult;
   try {
-    placed = await placeSubmission(deps, open, withOrigin(c, checked.registrant, open.form.keepOrigin, envelope.time_zone), identity);
+    const registrant = withOrigin(c, checked.registrant, open.form.keepOrigin, envelope.time_zone);
+    placed = await placeSubmission(deps, open, registrant, identity, stillAdmittedAs({ open, identity, challenged }));
   } catch (error) {
     if (prismaCode(error) !== "P2002") throw error;
     // The address (or the person) got a registration while this request ran: the guest is told what a known address is told, and
