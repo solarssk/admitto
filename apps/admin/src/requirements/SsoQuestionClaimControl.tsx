@@ -1,5 +1,8 @@
+import { Skeleton } from "@admitto/ui";
 import { RetryHint } from "../components/RetryHint.js";
 import { SearchableSelect } from "../components/SearchableSelect.js";
+import { SlowNote } from "../components/SlowNote.js";
+import "../pages/users-page.css";
 import { NOT_FILLED, claimOptions } from "../registration/ssoClaimOptions.js";
 import type { ClaimControl } from "./ssoQuestionClaims.js";
 
@@ -15,7 +18,7 @@ export function SsoQuestionClaimControl({
   disabled,
   onChange,
 }: Readonly<{
-  /** What the control shows: the picker, or the read that failed. */
+  /** What the control shows: the picker, the read that is on its way, or the read that failed. */
   control: Exclude<ClaimControl, { kind: "hidden" }>;
   /** The claim the question holds, "" for none; shown as none while the question cannot take one. */
   value: string;
@@ -23,6 +26,16 @@ export function SsoQuestionClaimControl({
   disabled: boolean;
   onChange: (claim: string) => void;
 }>) {
+  if (control.kind === "loading") {
+    // The placeholder of a lookup of the dialog (`LookupSlot`), drawn here because the hook has already waited its 200ms: a label and a control, and the note after 8 seconds.
+    return (
+      <output aria-label="Loading the company sign-in" className="users-modal__lookup-skeleton">
+        <Skeleton variant="rect" width="35%" height={17} />
+        <Skeleton variant="rect" height={38} />
+        {control.slow ? <SlowNote /> : null}
+      </output>
+    );
+  }
   if (control.kind === "failed") {
     return <RetryHint message={control.message} busy={control.retrying} onRetry={control.retry} retryLabel="Retry reading the company sign-in" />;
   }

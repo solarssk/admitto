@@ -71,6 +71,10 @@ class FieldGoneError extends Error {}
  * longer than the type can hold). Mapped to 422 `invalid_field_rules`. */
 class InvalidFieldRulesError extends Error {}
 
+/** Thrown when a save would leave a question that is about a companion, or sensitive, filled from the company account (`rules.sso_claim`): neither can
+ * carry the rule. Mapped to 422 `sso_claim_not_allowed`, so that the screen can say which refusal it is. */
+class SsoClaimNotAllowedError extends Error {}
+
 /** Thrown when a save would leave more questions of the event filled from the company account (`rules.sso_claim`) than the sign-in cookie can
  * carry (SSO_QUESTION_CLAIMS_MAX). Mapped to 422 `sso_question_limit_reached`. */
 class SsoQuestionLimitError extends Error {}
@@ -312,6 +316,10 @@ function invalidFieldRulesResponse(c: Context): Response {
   return c.json({ error: "invalid_field_rules" }, 422);
 }
 
+function ssoClaimNotAllowedResponse(c: Context): Response {
+  return c.json({ error: "sso_claim_not_allowed" }, 422);
+}
+
 function ssoQuestionLimitResponse(c: Context): Response {
   return c.json({ error: "sso_question_limit_reached", limit: SSO_QUESTION_CLAIMS_MAX }, 422);
 }
@@ -472,9 +480,8 @@ export async function handleCreateEventCustomField(c: Context, db: PrismaClient)
   if (!parsed.success) {
     return c.json({ error: "validation_failed" }, 400);
   }
-  if (!eventCustomFieldRulesFitType(parsed.data.type ?? "text", parsed.data.rules) || !ssoClaimFits(parsed.data.rules, parsed.data)) {
-    return invalidFieldRulesResponse(c);
-  }
+  if (!eventCustomFieldRulesFitType(parsed.data.type ?? "text", parsed.data.rules)) return invalidFieldRulesResponse(c);
+  if (!ssoClaimFits(parsed.data.rules, parsed.data)) return ssoClaimNotAllowedResponse(c);
 
   const count = await db.eventCustomField.count({ where: { event_id: eventId } });
   if (count >= MAX_CUSTOM_FIELDS_PER_EVENT) {
@@ -663,7 +670,7 @@ function assertRulesFitType(current: CustomFieldRow, patch: z.infer<typeof patch
   const rules = patch.rules === undefined ? readStoredFieldRules(current.rules) : patch.rules;
   if (!eventCustomFieldRulesFitType(patch.type ?? current.type, rules)) throw new InvalidFieldRulesError();
   // A question that is filled from the company account stays one about the guest and not sensitive, as it was when the rule was saved.
-  if (!ssoClaimFits(rules, { applies_to: patch.applies_to ?? current.applies_to, sensitive: patch.sensitive ?? current.sensitive })) throw new InvalidFieldRulesError();
+  if (!ssoClaimFits(rules, { applies_to: patch.applies_to ?? current.applies_to, sensitive: patch.sensitive ?? current.sensitive })) throw new SsoClaimNotAllowedError();
 }
 
 /** True when a patch changes something that a condition between fields depends on. */
@@ -703,6 +710,7 @@ function mergedFormFlags(current: FormFlags, patch: z.infer<typeof patchFieldSch
 function patchFieldFailure(c: Context, err: unknown): Response {
   if (err instanceof RequiredFieldNotOnFormError) return requiredFieldNotOnFormResponse(c);
   if (err instanceof InvalidFieldRulesError) return invalidFieldRulesResponse(c);
+  if (err instanceof SsoClaimNotAllowedError) return ssoClaimNotAllowedResponse(c);
   if (err instanceof SsoQuestionLimitError) return ssoQuestionLimitResponse(c);
   if (err instanceof ShowWhenError) return showWhenProblemResponse(c, err.problem);
   if (err instanceof FieldGoneError) return c.json({ error: "forbidden" }, 403);

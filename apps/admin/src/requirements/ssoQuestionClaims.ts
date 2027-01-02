@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { SSO_QUESTION_CLAIMS_MAX } from "@admitto/shared";
 import { fetchRegistrationSettings } from "../api/client.js";
 import type { EventCustomFieldDto, EventCustomFieldRecipient, EventSsoClaimDto, RegistrationSettingsDto } from "../api/types.js";
+import { useLoadingGate } from "../hooks/useDelayedLoading.js";
 import { lookupReady, useOptionsLoad, type OptionsLoad } from "../hooks/useOptionsLoad.js";
 import { questionTakesSsoClaim, typeTakesSsoClaim } from "./fieldRules.js";
 
@@ -25,9 +26,13 @@ export function ssoQuestionClaimsOf(settings: Pick<RegistrationSettingsDto, "acc
   };
 }
 
-export interface SsoQuestionClaimsLoad extends Pick<OptionsLoad<unknown>, "error" | "retry" | "retrying"> {
+export interface SsoQuestionClaimsLoad extends Pick<OptionsLoad<unknown>, "error" | "retry" | "retrying" | "slow"> {
   /** Null while the settings of the event are being read, and when that failed (`error` says so). */
   claims: SsoQuestionClaims | null;
+  /** The read has been on its way for more than 200ms (and then stays for at least 400ms), so the control shows its placeholder: an answer that comes
+   * sooner shows none, and a control that is never there does not flash. */
+  waiting: boolean;
+  /** `slow`: the read has been on its way for more than 8 seconds. */
 }
 
 /** The claims an event offers for its questions, read while `enabled` (the window of a question is open) from the registration settings of
@@ -35,7 +40,15 @@ export interface SsoQuestionClaimsLoad extends Pick<OptionsLoad<unknown>, "error
 export function useSsoQuestionClaims(eventId: string, enabled: boolean): SsoQuestionClaimsLoad {
   const load = useCallback(async (signal: AbortSignal) => [ssoQuestionClaimsOf(await fetchRegistrationSettings(eventId, signal))], [eventId]);
   const lookup = useOptionsLoad(load, READ_FALLBACK, enabled);
-  return { claims: lookupReady(lookup) ? (lookup.items[0] ?? null) : null, error: lookup.error, retry: lookup.retry, retrying: lookup.retrying };
+  const gate = useLoadingGate(lookup.loading);
+  return {
+    claims: lookupReady(lookup) ? (lookup.items[0] ?? null) : null,
+    error: lookup.error,
+    retry: lookup.retry,
+    retrying: lookup.retrying,
+    slow: lookup.slow,
+    waiting: gate.showIndicator,
+  };
 }
 
 /** How many questions of the event other than this one take a claim: an event has room for `SSO_QUESTION_CLAIMS_MAX`. */
@@ -54,10 +67,11 @@ export const CLAIM_HINTS = {
   stale: "The provider does not list this claim any more, so the form ignores it.",
 } as const;
 
-/** How the claim control of the question editor stands: not on the form, the read of the event's sign-in that failed (with its Retry), or the picker
- * with the claims it offers. Each state carries what it shows, so the control needs nothing else. */
+/** How the claim control of the question editor stands: not on the form, the read of the event's sign-in that is on its way or failed (with its Retry), or
+ * the picker with the claims it offers. Each state carries what it shows, so the control needs nothing else. */
 export type ClaimControl =
   | { kind: "hidden" }
+  | { kind: "loading"; slow: boolean }
   | { kind: "failed"; message: string; retry: () => void; retrying: boolean }
   | {
       kind: "picker";
@@ -106,13 +120,15 @@ function pickerStand(offer: SsoQuestionClaims, question: Pick<ClaimControlInput,
 
 /**
  * What the claim control of a question shows, in the order a person meets it: nothing for a type that cannot take a claim, for a host that
- * reads nothing, and while the event is being read; the read that failed; nothing for an event with no company sign-in (unless the question
+ * reads nothing, and for the first moments of the read; the read that failed; the placeholder of a read that is taking its time (with the note
+ * that it is taking longer than usual after 8 seconds); nothing for an event with no company sign-in (unless the question
  * holds a claim, which then can be removed); why this question cannot take one (a companion, a sensitive answer); why there is nothing to pick
  * (no provider, no claims, the limit); and else the picker, with a held claim that the provider lists no more marked.
  */
 export function claimControlOf({ type, appliesTo, sensitive, held, load, others }: ClaimControlInput): ClaimControl {
   if (!typeTakesSsoClaim(type) || load === undefined) return HIDDEN;
   if (load.error !== null) return { kind: "failed", message: load.error, retry: load.retry, retrying: load.retrying };
+  if (load.waiting) return { kind: "loading", slow: load.slow };
   if (load.claims === null) return HIDDEN;
   const stand = pickerStand(load.claims, { type, appliesTo, sensitive, held, others });
   return stand === null ? HIDDEN : { kind: "picker", claims: load.claims.claims, ...stand };

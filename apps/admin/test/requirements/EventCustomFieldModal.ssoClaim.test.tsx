@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SSO_QUESTION_CLAIMS_MAX } from "@admitto/shared";
+import { ApiError } from "../../src/api/client.js";
 import type { EventCustomFieldDto, EventSsoClaimDto } from "../../src/api/types.js";
 import { EventCustomFieldModal } from "../../src/requirements/EventCustomFieldModal.js";
 import { CLAIM_HINTS, type SsoQuestionClaims, type SsoQuestionClaimsLoad } from "../../src/requirements/ssoQuestionClaims.js";
@@ -42,6 +43,8 @@ const load = (claims: SsoQuestionClaims | null = OFFER, extra: Partial<SsoQuesti
   error: null,
   retry: vi.fn(),
   retrying: false,
+  slow: false,
+  waiting: false,
   ...extra,
 });
 
@@ -78,6 +81,57 @@ const typeLabel = (label: string) => fireEvent.change(screen.getByLabelText("Dis
 const recipientButton = (name: string) => within(screen.getByRole("group", { name: "Applies to" })).getByRole("button", { name, exact: true });
 const patchSent = () => api.update.mock.calls[0]![2] as Record<string, unknown>;
 const bodySent = () => api.create.mock.calls[0]![1] as Record<string, unknown>;
+
+describe("the claim control of the question editor while the event's sign-in is being read", () => {
+  it("draws the placeholder of a lookup, in the place of the picker, once the read has taken its 200ms, and the picker is not there yet", async () => {
+    await openEditor(badge, load(null, { waiting: true }));
+
+    const placeholder = screen.getByRole("status", { name: "Loading the company sign-in" });
+    expect(placeholder.querySelectorAll(".at-skeleton").length).toBeGreaterThanOrEqual(2);
+    expect(trigger()).toBeNull();
+    expect(screen.queryByText("Taking longer than usual…")).toBeNull();
+  });
+
+  it("says that it is taking longer than usual after 8 seconds, in the same place, and the rest of the form stays editable", async () => {
+    await openEditor(badge, load(null, { waiting: true, slow: true }));
+
+    expect(within(screen.getByRole("status", { name: "Loading the company sign-in" })).getByText(/Taking longer than usual/)).toBeTruthy();
+    typeLabel("Job role");
+    expect((screen.getByLabelText("Display label") as HTMLInputElement).value).toBe("Job role");
+  });
+
+  it("draws nothing before the 200ms are over, and for a question that cannot take a claim", async () => {
+    await openEditor(badge, load(null));
+    expect(screen.queryByRole("status", { name: "Loading the company sign-in" })).toBeNull();
+    cleanup();
+
+    await openEditor(notes, load(null, { waiting: true }));
+    expect(screen.queryByRole("status", { name: "Loading the company sign-in" })).toBeNull();
+  });
+});
+
+describe("when the server refuses a claim", () => {
+  it("says, in its own words, that a companion's question and a sensitive one cannot be filled from the company account, and keeps what was typed", async () => {
+    api.update.mockRejectedValueOnce(new ApiError(422, "sso_claim_not_allowed", "sso_claim_not_allowed"));
+    await openEditor(title);
+    choose("Team (teamName)");
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText(/cannot be filled from the company account\. Reload the page/)).toBeTruthy();
+    expect(trigger()!.getAttribute("aria-label")).toBe(`${PICKER}, Team (teamName)`);
+    expect(saveButton().disabled).toBe(false);
+  });
+
+  it("says the limit in its own words too, and not the generic words about the rules", async () => {
+    api.update.mockRejectedValueOnce(new ApiError(422, "sso_question_limit_reached", "sso_question_limit_reached"));
+    await openEditor(badge);
+    choose("Team (teamName)");
+    fireEvent.click(saveButton());
+
+    expect(await screen.findByText(new RegExp(`At most ${SSO_QUESTION_CLAIMS_MAX} questions of an event can be filled`))).toBeTruthy();
+    expect(screen.queryByText(/rules do not fit the field/)).toBeNull();
+  });
+});
 
 describe("the claim picker of the question editor", { timeout: 30_000 }, () => {
   it("is in the Registration form group of a text question, named Fill from the company account, with none chosen for a question that has no claim", async () => {

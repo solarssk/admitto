@@ -18,14 +18,20 @@ const NAME: EventSsoClaimDto = { claim: "given_name", label: "First name", kind:
 const OFFER: SsoQuestionClaims = { used: true, hasProvider: true, claims: [NAME, TITLE] };
 
 /** A text question about the guest, for an event whose provider lists two claims, with nothing held. */
-const control = (changes: Partial<ClaimControlInput> & { offer?: SsoQuestionClaims | null; error?: string | null } = {}): ClaimControl => {
-  const { offer = OFFER, error = null, ...rest } = changes;
-  const load: SsoQuestionClaimsLoad = { claims: offer, error, retry: vi.fn(), retrying: false };
+const control = (changes: Partial<ClaimControlInput> & { offer?: SsoQuestionClaims | null; error?: string | null; waiting?: boolean; slow?: boolean } = {}): ClaimControl => {
+  const { offer = OFFER, error = null, waiting = false, slow = false, ...rest } = changes;
+  const load: SsoQuestionClaimsLoad = { claims: offer, error, retry: vi.fn(), retrying: false, slow, waiting };
   return claimControlOf({ type: "text", appliesTo: "guest", sensitive: false, held: "", load, others: 0, ...rest });
 };
 /** What a person meets: the kind of control, and for the picker whether it is shut and the line under it. */
 const view = (state: ClaimControl) =>
-  state.kind === "picker" ? { kind: state.kind, disabled: state.disabled, hint: state.hint } : state.kind === "failed" ? { kind: state.kind, message: state.message } : { kind: state.kind };
+  state.kind === "picker"
+    ? { kind: state.kind, disabled: state.disabled, hint: state.hint }
+    : state.kind === "failed"
+      ? { kind: state.kind, message: state.message }
+      : state.kind === "loading"
+        ? { kind: state.kind, slow: state.slow }
+        : { kind: state.kind };
 const HIDDEN = { kind: "hidden" };
 const open = (hint: string) => ({ kind: "picker", disabled: false, hint });
 const shut = (hint: string) => ({ kind: "picker", disabled: true, hint });
@@ -84,6 +90,16 @@ describe("claimControlOf", () => {
     expect(view(control({ offer: null }))).toEqual(HIDDEN);
   });
 
+  it("shows the placeholder of the read once it has been on its way for a while, with the note that it takes longer after 8 seconds, for a text question only", () => {
+    expect(view(control({ offer: null, waiting: true }))).toEqual({ kind: "loading", slow: false });
+    expect(view(control({ offer: null, waiting: true, slow: true }))).toEqual({ kind: "loading", slow: true });
+    // A read that is over but whose placeholder still holds its minimum time keeps it, so that it does not flash.
+    expect(view(control({ waiting: true }))).toEqual({ kind: "loading", slow: false });
+    // A type that cannot take a claim has no control to wait for, and a failure is said at once.
+    expect(view(control({ type: "long_text", offer: null, waiting: true }))).toEqual(HIDDEN);
+    expect(view(control({ offer: null, error: "x", waiting: true }))).toEqual({ kind: "failed", message: "x" });
+  });
+
   it("says the read failed, with the Retry of the host and not the picker, for a text question", () => {
     const retry = vi.fn();
     const failed = claimControlOf({
@@ -91,7 +107,7 @@ describe("claimControlOf", () => {
       appliesTo: "guest",
       sensitive: false,
       held: "",
-      load: { claims: null, error: "Could not read the company sign-in of this event.", retry, retrying: true },
+      load: { claims: null, error: "Could not read the company sign-in of this event.", retry, retrying: true, slow: false, waiting: false },
       others: 0,
     });
     expect(failed).toEqual({ kind: "failed", message: "Could not read the company sign-in of this event.", retry, retrying: true });
