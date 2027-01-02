@@ -412,6 +412,7 @@ export {
   placeRegistration,
 } from "./registration-placement.js";
 export type {
+  AddressMailKind,
   ConfirmRegistrationInput,
   ConfirmRegistrationResult,
   PlaceRegistrationInput,

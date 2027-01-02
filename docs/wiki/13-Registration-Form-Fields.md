@@ -204,7 +204,7 @@ A guest who sends the form twice at the same moment is registered once. An addre
 | A phone question has no list of countries | The question has a digits-only rule or a length rule. Remove the rule, or keep the browser's box for a number such as a desk extension |
 | A field has an icon, but the guest sees none | A Single choice, a Long text and a required Yes / No have no place for an icon |
 | The form has no part for a companion | Only an event that takes a companion shows it. A required question about the companion that the form cannot show (for example a required single choice with no options) also leaves the part out. The rest of the form stays open |
-| A guest registered but got no mail | Admitto sends at most 3 registration mails a day to one address, and a daily number of mails for one event (1000, or 3 per seat if that is more). Over the limit the registration is saved without its mail. Ask the administrator of the system to raise the limit |
+| A guest registered but got no mail | Admitto limits the mails one address gets in a day (10 for new registrations and 3 repeats), and a daily number of mails for one event (1000, or 3 per seat if that is more). Over the limit the registration is saved without its mail. Ask the administrator of the system to raise the limit |
 
 ## 🔗 Related pages
 

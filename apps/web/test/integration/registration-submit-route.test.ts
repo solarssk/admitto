@@ -239,7 +239,7 @@ describe("one answer for every address (D-B14)", () => {
     const attendeeEmail = nextEmail("attendee");
     await prisma.attendee.create({ data: { event_id: eventId, email: attendeeEmail, name: "Held Attendee", status: "revoked" } });
     const spent = nextEmail("spent");
-    for (let i = 0; i < 3; i += 1) await checkRegistrationMailRecipientRateLimit(store, spent);
+    for (let i = 0; i < 10; i += 1) await checkRegistrationMailRecipientRateLimit(store, spent, "first");
     return {
       slug,
       eventId,
@@ -297,7 +297,7 @@ describe("one answer for every address (D-B14)", () => {
     await prisma.registration.create({
       data: { event_id: eventId, email, first_name: "Known", last_name: "Guest", name: "Known Guest", status: "waitlist" },
     });
-    for (let i = 0; i < 3; i += 1) await checkRegistrationMailRecipientRateLimit(store, email);
+    for (let i = 0; i < 3; i += 1) await checkRegistrationMailRecipientRateLimit(store, email, "repeat");
     const fresh = await signature(await h.post(slug, h.body(slug, { email: nextEmail("fresh-again") })));
 
     const known = await signature(await h.post(slug, h.body(slug, { email })));
@@ -526,7 +526,7 @@ describe("the order of the checks", () => {
     expect(calls.map((key) => key.split(":").slice(0, 2).join(":"))).toEqual([
       "registration:submit",
       "registration:event",
-      "registration:mail-recipient",
+      "registration:mail-recipient-first",
     ]);
     expect(calls[1]).toBe(`registration:event:${eventId}`);
     const challengeAt = h.cf.mock.mock.invocationCallOrder[0]!;
@@ -607,7 +607,7 @@ describe("the order of the checks", () => {
 
     expect(res.status).toBe(422);
     expect(watched.touched).not.toContain("$transaction");
-    expect(store.keys.some((key) => key.startsWith("registration:mail-recipient:"))).toBe(false);
+    expect(store.keys.some((key) => key.startsWith("registration:mail-recipient"))).toBe(false);
     // The event's ceiling is spent: the challenge was solved, and what was sent was a form.
     expect(store.keys.filter((key) => key.startsWith("registration:event:"))).toEqual([`registration:event:${eventId}`]);
     expect(await countsOf(eventId)).toEqual({ registrations: 0, mails: 0, attendees: 0, logs: 0 });

@@ -106,6 +106,7 @@ export type PlaceRegistrationInput = {
  * - `full`: no seat for the guest and the companions they bring, and no waiting list (D-B6): nothing is stored;
  * - `too_many_companions`: the submission brings more companions than the event takes now (none, or one): nothing is stored.
  *   The caller judged the body by the settings it read before the locks; this is the same judgement under them;
+ * - `access_changed`: the way in is no longer the one the request was let in by (PlacementOptions.stillAdmitted): nothing is stored;
  * - `busy`: a lock was held for as long as a guest's request may wait: nothing is stored, answer `503 try_again`.
  */
 export type PlaceRegistrationResult =
@@ -114,7 +115,12 @@ export type PlaceRegistrationResult =
   | { outcome: "closed" }
   | { outcome: "full" }
   | { outcome: "too_many_companions" }
+  | { outcome: "access_changed" }
   | { outcome: "busy" };
+
+/** Which of an address's budgets a mail is asked of: the `first` mail of a new registration, or a `repeat` to a known address
+ * (the link again, or the notice). Apart, so that mail a stranger causes again cannot hold back a first link elsewhere. */
+export type AddressMailKind = "first" | "repeat";
 
 /** Mail rows an event may queue within the window, whatever its size: the base of {@link eventMailCap}. */
 export const EVENT_MAIL_CAP_PER_SEAT = 3;
@@ -142,7 +148,7 @@ export type SubmissionMailLimits = {
    * False withholds the mail. It holds the locks of the event while it runs: it must be quick, and it must not throw.
    * Default: always true.
    */
-  addressAllowed?: () => Promise<boolean>;
+  addressAllowed?: (kind: AddressMailKind) => Promise<boolean>;
   /**
    * The event's budget of queued mail: no more rows than `eventMailCap(base, capacity)` in the last `windowMs`, for the
    * registrations created in the last `windowMs`, counted in the database under the registration queue, so that guests
@@ -171,6 +177,12 @@ export type PlacementOptions = PublicWriteOptions & {
   now?: Date;
   /** Limits on the mail this submission queues. Default: none. */
   mail?: SubmissionMailLimits;
+  /**
+   * For a submission: whether what the caller checked to let the request in (the way in, its password or sign-in) still
+   * holds. Asked under the locks before anything is read or written, so a change that was saved before the write counts.
+   * It locks the rows it reads (the settings are saved without the placement locks). Default: always true.
+   */
+  stillAdmitted?: (tx: Prisma.TransactionClient) => Promise<boolean>;
 };
 
 /** A guest's request does not wait long for a transaction: the work of one is a few queries. */
@@ -284,7 +296,7 @@ async function mailBudgetAllows({ eventBudgetLeft, mailCap, mail }: SubmissionCo
     mail?.onWithheld?.("event");
     return false;
   }
-  if (mail?.addressAllowed && !(await mail.addressAllowed())) {
+  if (mail?.addressAllowed && !(await mail.addressAllowed(resend ? "repeat" : "first"))) {
     mail.onWithheld?.("address");
     return false;
   }
@@ -460,7 +472,7 @@ async function hasUnsettledMail(tx: Prisma.TransactionClient, registrationId: st
  * ago (a guest who sends twice in a row, or someone who sends again and again, mails no one twice at once, and a guest who has just
  * been mailed the ticket is not mailed a notice a second later), or when another mail of the registration has not settled (the
  * notice never goes on top of a failure that staff can still send again), or when the event's or the address's budget is spent
- * (the same budgets as a new registration's mail: the address's, three mails a day across the instance, is asked last and spent
+ * (the same budgets as a new registration's mail: the address's for repeats, across the instance, is asked last and spent
  * only by a mail that is queued).
  */
 async function mailKnownAddress(
@@ -517,10 +529,11 @@ async function submitInTransaction(
   registrant: RegistrantSubmission,
   sso: SsoIdentity | null,
   now: Date,
-  mail: SubmissionMailLimits | undefined,
+  { mail, stillAdmitted }: PlacementOptions,
 ): Promise<Exclude<PlaceRegistrationResult, { outcome: "busy" }>> {
   const { eventId } = input;
   await lockQueueWithoutWaiting(tx, eventId);
+  if (stillAdmitted && !(await stillAdmitted(tx))) return { outcome: "access_changed" };
   const event = await readOpenEvent(tx, eventId, now);
   if (!event) return { outcome: "closed" };
   // The setting is judged here, under the locks, whatever the caller read before them: a guest is never given a companion
@@ -619,7 +632,7 @@ export async function placeRegistration(
         noPrepare,
         // The clock is read here, inside the transaction and under the locks, on every try: the call may have waited for
         // a permit and for a lock, and an event that ended meanwhile is closed.
-        (tx) => submitInTransaction(tx, input, registrant, sso, options.now ?? new Date(), options.mail),
+        (tx) => submitInTransaction(tx, input, registrant, sso, options.now ?? new Date(), options),
         PUBLIC_TRANSACTION_POLICY,
         { tryLock: true },
       ),

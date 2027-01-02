@@ -82,6 +82,7 @@ const EXPECTED_INLINE_LIMITS: Record<keyof typeof INLINE_RATE_LIMITS, { windowMs
     "registration:event": { windowMs: 60_000, max: 600 },
     "registration:password-event": { windowMs: 60_000, max: 120 },
     "registration:mail-recipient": { windowMs: 86_400_000, max: 3 },
+    "registration:mail-recipient-first": { windowMs: 86_400_000, max: 10 },
     "registration:mail-event": { windowMs: 86_400_000, max: 1000 },
   };
 

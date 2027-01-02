@@ -4,6 +4,7 @@ import type { Context, Next } from "hono";
 import { routePath } from "hono/route";
 import { logRateLimitExceeded, type RateLimitScope } from "@admitto/auth";
 import { getEncryptionKey } from "@admitto/crypto";
+import type { AddressMailKind } from "@admitto/tickets";
 import { CHECKIN_STREAM_LIMITS, type CheckinStreamLimits } from "../checkin-stream-config.js";
 import { rateLimitIpKey, resolveClientIp } from "./client-ip.js";
 import { applyRateLimitOverrides } from "./overrides.js";
@@ -109,9 +110,13 @@ export const INLINE_RATE_LIMITS = {
    * `registration:event`: after the bot challenge, with the id of the event, and for an event whose way in is the
    * password only. Silent here; the handler writes its own line (without any address). */
   "registration:password-event": { windowMs: 60_000, max: 120 },
-  /** Mails to one address (HMAC of the lowercased address), instance-wide, across all events.
-   * Gates only the queueing of a registration mail; the response to the registrant is unchanged. */
+  /** Repeat mails (the confirmation link again, the "registered already" notice) to one address (HMAC of the lowercased
+   * address), instance-wide. Gates only the queueing of the mail; the response to the registrant is unchanged. */
   "registration:mail-recipient": { windowMs: 24 * 3_600_000, max: 3 },
+  /** The first mail of a new registration to one address, instance-wide. Apart from the repeats, and wider: nobody has proven
+   * the address is theirs, so what strangers send for it must not easily hold back the link of its owner. One address has
+   * one registration per event, so this many events a day are needed to spend it. */
+  "registration:mail-recipient-first": { windowMs: 24 * 3_600_000, max: 10 },
   /** Registration mail rows (every template) one event may queue within the window, for the registrations created
    * within it (the mail that staff queue by deciding on an older registration is not counted). `max` is the base: the
    * cap is the larger of it and three per seat of the event (`eventMailCap` in `@admitto/tickets`), so a big
@@ -1199,10 +1204,12 @@ export async function checkRegistrationPasswordEventRateLimit(store: RateLimitSt
 export async function checkRegistrationMailRecipientRateLimit(
   store: RateLimitStore,
   recipientEmail: string,
+  kind: AddressMailKind,
 ): Promise<boolean> {
-  const { windowMs, max } = INLINE_RATE_LIMITS["registration:mail-recipient"];
+  const name = kind === "first" ? "registration:mail-recipient-first" : "registration:mail-recipient";
+  const { windowMs, max } = INLINE_RATE_LIMITS[name];
   const tag = hashRecipientForRateLimit(recipientEmail.trim(), "registration-mail-recipient");
-  return (await store.hit(`registration:mail-recipient:${tag}`, windowMs, max)).allowed;
+  return (await store.hit(`${name}:${tag}`, windowMs, max)).allowed;
 }
 
 /** {@link checkMailTestRecipientRateLimit} plus the "resolve IP, and on failure return the 429"

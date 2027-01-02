@@ -288,7 +288,7 @@ describe("a body the event cannot take", () => {
     expect(res.status).toBe(422);
     expect(await res.json()).toEqual({ errors });
     expect(watched.touched).not.toContain("$transaction");
-    expect(store.keys.some((key) => key.startsWith("registration:mail-recipient:"))).toBe(false);
+    expect(store.keys.some((key) => key.startsWith("registration:mail-recipient"))).toBe(false);
     expect(await countsOf(eventId)).toEqual({ registrations: 0, mails: 0, attendees: 0, companions: 0, logs: 0 });
   });
 
